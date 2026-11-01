@@ -77,12 +77,26 @@ le **synthé modulaire wavetable** et les **modes expérimentaux génératifs**.
 
 # Naviguer dans les menus
 
-Le menu principal est organisé en **3 onglets** :
+Le menu principal est organisé en **6 onglets** :
 
-- **INSTR** — les instruments/synthés jouables au clavier (SYNTH, STONE, MODULAR, les
-  modes expérimentaux…).
-- **SEQNC** — les séquenceurs pas-à-pas (DRUM2, DR2, SYSEQ, 303S, SS2, GEST…).
-- **AUTRE** — utilitaires et extras (LIGHT, animations, import SD, MIDI…).
+- **RECNT** : les derniers modes ouverts, le plus récent en premier. La liste est gardée
+  même après extinction. C'est le moyen le plus rapide de revenir à ses modes habituels.
+- **SYNTH** : les synthés joués au clavier (SYNTH, OMNI, MOD2, I303, SERUM, AMBNT, FELU,
+  PRSET).
+- **SAMPL** : tout ce qui joue des fichiers de la carte SD (SAMPL, STONE, GRANU, DJ, BREAK).
+- **GENER** : les modes génératifs et expérimentaux (NOOB, LIFE, SWRM, GEN, EXP, EXP2,
+  EXP3, PKMN).
+- **SEQNC** : les séquenceurs pas-à-pas (DRUMS, X0X, GEST2, 303S, SYNS, SAMPS, GEST,
+  GROOV, EUCLI, CRNCH).
+- **AUTRE** : utilitaires et extras (LIGHT, animations, import SD, MIDI…).
+
+Certains modes regroupent deux variantes sous une seule entrée :
+
+- **NOOB** et **OMNI** : le potard **P2** fait défiler tous les instruments du synthé, puis
+  continue sur les sons « ambient » (nappes évolutives). Les réglages en cours (densité,
+  gamme, boîte à rythme…) sont conservés quand on passe de l'un à l'autre.
+- **X0X** (boîte à rythme synthétisée) : **P2** choisit le kit, **808** (moitié gauche de
+  la course) ou **909** (moitié droite). Le rythme en cours continue avec le nouveau kit.
 
 Le joystick navigue : axe X pour changer d'onglet (sur la barre d'onglets) ou de colonne
 (dans la grille), axe Y pour descendre dans la grille ou remonter à la barre d'onglets ;

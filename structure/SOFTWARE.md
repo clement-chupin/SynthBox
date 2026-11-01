@@ -1,5 +1,10 @@
 # GrvEP / SynthBox — Software Architecture
 
+> **⚠️ 2026-11-01 : AMY a été retiré du projet.** Les sections sur les canaux, oscillateurs et la chaîne
+> de bus d'AMY sont historiques ; le son passe désormais par le moteur `engine/` et la façade
+> `audio_engine.cpp` (voir `CLAUDE.md` et `structure/MIGRATION_PLAN.md`).
+
+
 > **Lecture recommandée** : `/CLAUDE.md` (racine) puis `structure/HANDOFF.md` (état du projet, pièges, travail en attente) avant ce fichier. Celui-ci est la référence *par sous-système* ; HANDOFF.md est le point d'entrée pour reprendre le projet.
 
 ---
@@ -761,9 +766,29 @@ Les appels AMY depuis le clavier passent par une file (`s_audioEventQueue`) trai
 
 ## Menu
 
-- 3 onglets (`kMenuCatNames` : INSTR / SEQNC / AUTRE), contenu dans `kMenuCatInstr[]` /
-  `kMenuCatSeq[]` / `kMenuCatAut[]` (`main.cpp`), tailles dans `kMenuCatSizes[]` = {17, 9, 11}.
-  **Ajouter un mode = l'ajouter à une de ces trois listes ET mettre à jour `kMenuCatSizes[]`.**
+- 6 onglets (`kMenuCatNames` : RECNT / SYNTH / SAMPL / GENER / SEQNC / AUTRE). Les 5 onglets fixes
+  sont `kMenuCatSynth[]` / `kMenuCatSampl[]` / `kMenuCatGener[]` / `kMenuCatSeq[]` /
+  `kMenuCatAut[]` (`main.cpp`), regroupés dans `kMenuCats[]`, qui calcule les tailles tout seul
+  (`sizeof`). **Ajouter un mode = l'ajouter à une de ces listes**, sans viser plus de 15 entrées
+  (une page 3×5). Lire via `menuCatSize()` / `menuCatItem()`.
+- **RECNT** : les 9 derniers éléments choisis (`s_menuRecent[]`), le plus récent en premier,
+  mémorisés en NVS (`Preferences`, espace `grvep`, clé `recent`) via `menuRecentPush()` à chaque
+  choix dans `selectMenuItem()`, relus au boot par `menuRecentLoad()`. Une entrée qui n'est plus
+  dans un onglet fixe est ignorée. Au premier boot (liste vide), le menu s'ouvre sur SYNTH. Le
+  simulateur et Android écrivent dans `<racine SD simulée>/.grvep_prefs/`
+  (`simulator/hal/Preferences.h`) ; le Web garde ces valeurs en mémoire seulement
+  (`web/hal/Preferences.h`).
+- **Modes fusionnés** (une seule entrée de menu, deux `AppMode` internes) :
+  - NOOB/NOOB2 et OMNI/OMNI2 : P2 parcourt les 35 `SynthShape` puis les presets ambiants.
+    Franchir la frontière bascule de mode via `noobSetVoice()` / `omniSetVoice()` et conserve
+    les réglages (densité/rythme/forme/variation/gamme de NOOB ; boîte à rythme et P5-P7
+    d'OMNI) ;
+  - X0X (DRUMS2/DRUMS3) : P2 choisit le kit 808/909. `drumsSetKit()` transfère le pattern
+    courant, la banque de 4 patterns, le pad sélectionné et le transport au nouveau kit. Le
+    réglage pitch/decay/volume par pad reste propre à chaque kit.
+  - `MENU_NOOB2` / `MENU_OMNI2` / `MENU_DRUMS3` restent dans l'enum et dans
+    `dispatchMenuItem()`, mais ne figurent plus dans aucun onglet. TRACKER et `MENU_303S` ne
+    sont pas listés non plus.
 - Grille de `MENU_COLS`=3 colonnes dans chaque onglet. Navigation : joystick X = onglet (sur la
   barre d'onglets) / colonne, Y = ligne ; bouton court = retour à la barre d'onglets.
 - Le curseur colonne est borné à la largeur **réelle** de la ligne courante (dernière ligne
@@ -859,7 +884,24 @@ de chaque FX actif de la table ci-dessus marqué « chaîne ordonnée » (`amy_a
 `_drive`, `_resoecho`, `_wavefold_bus0`, `_ringmod`, `_compressor`). Vérifié à la mesure :
 ResEcho→LPF réduit fortement la résonance de ResEcho, LPF→ResEcho la laisse intacte.
 
-**Limites** : REVERB/CHORUS/FLANGER/DELAY/EQ/RES sont des FX *natifs AMY* qui tournent dans
+**GrvEP-fusion (2026-10-30) : nouveau moteur.** Les FX master tournent maintenant dans
+`applyMasterFx()` (`audio_engine.cpp`), sur la sortie du nouveau moteur. **Les 12 étages**
+(FILT/LADDER, DRIVE, REVERB, CHORUS, FLANGER, DELAY, EQ, RESECHO, REP+BITCRS, RINGMOD,
+COMPRESS, RES) y suivent l'ordre d'activation, y compris les ex-« natifs AMY ».
+- `fxOrderAdd/Remove` poussent la liste via `audioSetFxOrder()`. Celle-ci est mise en double
+  tampon et lue une fois par bloc par le thread audio.
+- `kFxIdxToStage[]` fait la correspondance entre index `fxList[]` et étage. REP et BITCRS
+  partagent un étage, placé à la position du premier des deux.
+- Un étage actif absent de la liste est ajouté en fin de chaîne, dans l'ancien ordre fixe :
+  rien ne peut disparaître en silence.
+- TREMOLO reste hors chaîne (LFO de volume).
+- Vérifié à la mesure dans le simulateur : on ferme le filtre pendant la queue d'écho.
+  DELAY→FILT assombrit les échos (rapport aigus/RMS 0,018), FILT→DELAY les laisse intacts
+  (0,062, comme sans filtre).
+- Le texte ci-dessous décrit la chaîne AMY d'origine, toujours présente pour ce qu'AMY rend
+  encore.
+
+**Limites (chaîne AMY d'origine)** : REVERB/CHORUS/FLANGER/DELAY/EQ/RES sont des FX *natifs AMY* qui tournent dans
 la boucle par bus d'AMY, toujours **après** la chaîne GrvEP et dans un ordre fixe entre eux
 (EQ→chorus→echo→reverb) quel que soit l'ordre d'activation. Les réordonner demanderait de
 scinder le mixeur d'AMY. TREMOLO n'est pas dans la chaîne (LFO de volume). REP et BITCRS

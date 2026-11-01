@@ -76,7 +76,7 @@ Format libre sur 128 px mais doit afficher au minimum :
 2. Implémenter `<mode>Apply()` qui appelle `audioSetShape / audioSetEnvelope / audioSetFilter / audioSetVolume`.
 3. Câbler P1–P7 dans le switch du pot-handler.
 4. Câbler B1–B4 dans `handleButton()` en suivant le tableau ci-dessus.
-5. Ajouter l'entrée dans `kMenuCatInstr[]` et `kMenuCatSizes[]`.
+5. Ajouter l'entrée dans le bon onglet (`kMenuCatSynth[]`, `kMenuCatGener[]`…).
 6. Implémenter le bloc LED dans `updateLedsAndShow()`.
 7. Implémenter le bloc OLED dans `drawScreen()`.
 

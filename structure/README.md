@@ -25,7 +25,7 @@ here for the full detail on a specific subsystem.
   wiring is "pick a template, fill in the blanks," not novel design.
 - **[NEW_MODE_CHECKLIST.md](NEW_MODE_CHECKLIST.md)** — the mechanical companion to
   TEMPLATES.md: every file/array/switch a new mode must touch (`config.h` enums,
-  `kIsSeq[]`/`kVizMode[]`/`kMenuCatSizes[]` positional arrays, `ctrlLabelsFor()`,
+  `kIsSeq[]`/`kVizMode[]` positional arrays, `kMenuCat*[]` menu tabs, `ctrlLabelsFor()`,
   `handleButton()`/`handleNoteKeyAudio()`/pot-dispatch/`drawScreen()`/`updateLedsAndShow()`
   cases), plus the mistakes already made once in this project (don't duplicate
   `drawBtnRow()`'s labels as text, reuse an existing audio engine before writing a new one,
