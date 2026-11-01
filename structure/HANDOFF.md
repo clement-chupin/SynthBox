@@ -1,5 +1,10 @@
 # GrvEP — Dossier de passation
 
+> **⚠️ 2026-11-01 : AMY a été retiré du projet.** Ce dossier décrit encore beaucoup l'ère AMY (canaux,
+> oscillateurs, chaîne de bus d'`amy.c`) : c'est de l'historique. État actuel : `CLAUDE.md` et
+> `structure/MIGRATION_PLAN.md`.
+
+
 > Écrit pour une IA (ou un dev) qui reprend le projet sans historique de conversation. Ordre de
 > lecture : `/CLAUDE.md` (court, chargé automatiquement) → **ce fichier** (état, règles de
 > collaboration, pièges, travail en attente) → `SOFTWARE.md` / `TEMPLATES.md` / `SIMULATOR.md` /
@@ -26,7 +31,7 @@
 ## 2. Règles de collaboration (déduites de la session, à respecter)
 
 1. **Ne jamais commit/push sans demande explicite** — même après un gros chantier. Rapporter, attendre.
-   (Message de commit, quand demandé : se terminer par la ligne `Co-Authored-By:` du modèle.)
+   (Message de commit, quand demandé : sans ligne `Co-Authored-By` ni attribution à Claude.)
 2. **« Fait » = compile proprement sur les deux cibles touchées ET vérifié dans le simulateur**
    (mesure, capture d'écran ou log), pas seulement « ça compile ». Fin de tâche standard :
    rebuild propre simulateur (`cd simulator && rm -rf build && ./build.sh`) + ESP32
@@ -814,8 +819,8 @@ AY. **3e cible : simulateur web (WebAssembly/Emscripten), `web/` + `docs/`** —
   dans `ctrlLabelsFor()`.
 - `drawScreen()` teste `s_overlay` **avant** `menuOpen` : tout code qui ouvre le menu doit remettre
   `s_overlay = OVERLAY_NONE`.
-- Menu : ajouter un mode = l'inscrire dans `kMenuCatInstr/Seq/Aut[]` **et** ajuster
-  `kMenuCatSizes[]`. Autres tableaux positionnels par `AppMode` : `kIsSeq[MODE_COUNT]`,
+- Menu : ajouter un mode = l'inscrire dans un onglet `kMenuCat*[]` (tailles automatiques,
+  voir SOFTWARE.md « Menu »). Autres tableaux positionnels par `AppMode` : `kIsSeq[MODE_COUNT]`,
   `kVizMode[MODE_COUNT]` (un `bool[]` trop court se complète de zéros en silence ; un
   `const char*[]` trop court plante).
 - Édition des paramètres FX au potard : **toujours relative** via `fxPotDeltaApply()` (rawDelta) — ne
@@ -840,8 +845,12 @@ AY. **3e cible : simulateur web (WebAssembly/Emscripten), `web/` + `docs/`** —
 
 ## 6. Travail en attente / pistes
 
-1. **Menu FX dans tous les modes audio où c'est utile** — demandé par le propriétaire (« si
-   possible et utile »), analysé, **non implémenté**. L'ouverture de `OVERLAY_FX` est câblée
+1. **Menu FX dans tous les modes audio où c'est utile** — **fait pour LIFE, GEN, SWARM**
+   (2026-10-30, B2 via `fxTriggerBtn()`, potards P4-P7 sur le FX seulement quand l'overlay est
+   ouvert). **Reste TRACKER**, qui n'est de toute façon plus listé dans le menu et dont
+   l'audio (`audioTrackerNoteOn/Off`) est encore un stub vide côté nouveau moteur. Le texte
+   ci-dessous date d'avant ce travail. Demandé par le propriétaire (« si possible et
+   utile »). L'ouverture de `OVERLAY_FX` est câblée
    mode par mode. Sans accès aujourd'hui : **LIFE, GEN, SWARM, TRACKER** (+ MIDI, EXP/EXP2/EXP3
    qui ont leur propre masque FX local, volontairement). Boutons : LIFE et GEN utilisent B1 (pause)
    et laissent B2-B4 libres ; SWARM n'a aucun cas ; TRACKER utilise les quatre (B1 play, B2 rec,

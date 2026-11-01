@@ -163,8 +163,10 @@ dans un dossier jetable, en lisant la sortie, puis en **retirant tout** (`grep -
 src simulator/*.cpp simulator/*.h "lib/AMY Synthesizer/src/"*.c` doit ne rien retourner
 avant de conclure). Toute instrumentation est gardée par `#ifdef TEMP_DBG_xxx` et activée par
 `cmake -DCMAKE_CXX_FLAGS="-DTEMP_DBG_xxx" -DCMAKE_C_FLAGS="-DTEMP_DBG_xxx" ..` dans un
-`simulator/build_xxx/` (à supprimer ensuite). Lancer avec `DISPLAY=:1 timeout N ./grvep_sim >
-log 2>&1`, **tuer tout `grvep_sim` restant** après (`pgrep -af grvep_sim`).
+`simulator/build_xxx/` (à supprimer ensuite). Lancer avec `timeout N ./grvep_sim >
+log 2>&1` depuis la session graphique (le `DISPLAY` de la session, souvent `:0`), ou sans écran avec
+`SDL_VIDEODRIVER=offscreen` (sans cette variable, un `DISPLAY` qui ne mène à aucun serveur X fait
+maintenant échouer le lancement au lieu d'ouvrir une fenêtre invisible), **tuer tout `grvep_sim` restant** après (`pgrep -af grvep_sim`).
 
 **Test dans `setup()`** : `setup()` s'exécute entièrement avant que `loop()` démarre (thread
 séparé, `sim_main.cpp`). Le thread audio miniaudio, lui, tourne déjà : un test peut donc

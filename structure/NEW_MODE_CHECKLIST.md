@@ -35,10 +35,10 @@ Dans l'ordre où ils apparaissent dans `main.cpp`/`config.h` :
 2. **Bloc d'état du mode** (`main.cpp`) : variables + helpers (RNG, etc.) groupés sous un
    commentaire `// ==================== X STATE ====================`. Déclarer **avant**
    tout code qui les utilise (voir piège « ordre de déclaration » ci-dessous).
-3. **`kMenuCatInstr[]` / `kMenuCatSeq[]` / `kMenuCatAut[]`** — ajouter `MENU_X` dans le bon
-   tableau de catégorie, **et incrémenter l'entrée correspondante de `kMenuCatSizes[]`**
-   (oubli facile : le tableau compile très bien avec une taille fausse, le symptôme est un
-   item de menu manquant ou un décalage silencieux).
+3. **`kMenuCatSynth[]` / `kMenuCatSampl[]` / `kMenuCatGener[]` / `kMenuCatSeq[]` /
+   `kMenuCatAut[]`** : ajouter `MENU_X` dans le bon onglet. Les tailles sont calculées par
+   `sizeof` dans `kMenuCats[]`, il n'y a pas de compteur à tenir à jour. Viser au plus
+   15 entrées par onglet (une page 3×5).
 4. **`dispatchMenuItem()`** — `case MENU_X: switchMode(MODE_X); break;`
 5. **`switchMode()` — hook de sortie** (`if (currentMode==MODE_X) { ... }`, en haut de la
    fonction) : couper proprement ce qui tournait (note-off, reset d'une pile de touches
@@ -92,7 +92,7 @@ sens (ce sont ceux qui cassent silencieusement si on les oublie) :
   d'une position** — les entrées placées *après* le mode retiré ne bougent pas de nom mais
   leur index change ; vérifier qu'aucun code ne codait en dur un index numérique à la
   place du nom d'enum.
-- `kMenuCatSizes[]` redescend d'une unité dans la bonne catégorie.
+- Retirer `MENU_X` de son onglet (`kMenuCat*[]`) : la taille suit toute seule.
 
 ## 3. Pièges déjà rencontrés dans ce projet
 

@@ -51,7 +51,7 @@ easy to leave incomplete — GrvEP has had real crashes from exactly that (see C
 
 [NEW_MODE_CHECKLIST.md](NEW_MODE_CHECKLIST.md) — the mechanical companion to TEMPLATES.md:
 the concrete list of every file/array/switch a new mode must touch (`config.h` enums,
-`kIsSeq[]`/`kVizMode[]`/`kMenuCatSizes[]` positional arrays, `ctrlLabelsFor()`,
+`kIsSeq[]`/`kVizMode[]` positional arrays, `kMenuCat*[]` menu tabs, `ctrlLabelsFor()`,
 `handleButton()`/`handleNoteKeyAudio()`/pot-dispatch/`drawScreen()`/`updateLedsAndShow()`
 cases), plus the mistakes already made once in this project and the symmetric checklist
 for *removing* a mode cleanly (relevant precedent: MODE_303A/MODE_303B were built, fully

@@ -5,8 +5,8 @@
 > pour le même matériel.** Le but : garder l'UI/UX de GrvEP, remplacer AMY mode par mode
 > par ce nouveau moteur, en profitant de son contenu bien plus riche (Mutable Instruments
 > Braids/Plaits, filtres/saturations supplémentaires, FX inédits...). **Migration en
-> cours, pas terminée** — voir `~/.claude/plans/mutable-nibbling-melody.md` pour le plan
-> détaillé et l'état exact de chaque mode. Les deux moteurs tournent actuellement en
+> cours, pas terminée** — voir [structure/MIGRATION_PLAN.md](structure/MIGRATION_PLAN.md) pour le plan
+> détaillé et l'état exact de chaque mode (objectif : retirer AMY au profit d'un DSP maison). Les deux moteurs tournent actuellement en
 > parallèle (audio mixé, voir [CLAUDE.md](CLAUDE.md)). Pas encore de binaires de release
 > propres à ce fork (`releases/` ci-dessous vient encore de GrvEP d'origine) — build depuis
 > les sources pour l'instant.
@@ -114,10 +114,10 @@ cd simulator
 ./build.sh
 
 # Lancer
-DISPLAY=:1 ./build/grvep_sim
+./build/grvep_sim
 
 # or in one line
-./simulator/build.sh; DISPLAY=:1 ./simulator/build/grvep_sim
+./simulator/build.sh; ./simulator/build/grvep_sim
 
 ```
 
