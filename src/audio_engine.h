@@ -4,11 +4,10 @@
 
 // Core
 void audioInit();
-// Pulls `frames` interleaved stereo samples from the new engine and MIXES them into
-// AMY's own output — called from lib/AMY Synthesizer/src/libminiaudio-audio.c's
-// data_callback() (desktop/Android/Web) and src/*/i2s.c-equivalent on ESP32, right after
-// AMY's own amy_simple_fill_buffer()/amy_render_audio(). extern "C": called from AMY's
-// plain-C audio driver, which can't see C++-mangled symbols.
+// Renders `frames` interleaved stereo samples: every engine, the strum voices, the master
+// FX chain and limiter — the final output. Called by the audio output for every block
+// (audio_engine.cpp's audioOutRender(), handed to audio_out_start()) and by the headless
+// test runner (simulator/sim_test.cpp).
 extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames);
 void audioAllNotesOff();
 void audioNoteOn(uint8_t note, float velocity);
@@ -81,6 +80,21 @@ void audioSetLadderFilter(float cutoffHz, float resonance, bool on);
 // alongside RESECHO/DRIVE/etc. (see audioSetFiltBus()'s own comment in
 // audio_engine.cpp). type: 0=LPF, 1=HPF, 2=BPF.
 void audioSetFiltBus(float cutoffHz, float resonance, uint8_t type, bool on);
+
+// OMNI/OMNI2's strum strip: 8 plucked voices (one per strip position) rendered by the
+// facade itself, mixed in before the master FX. wave: STRUM_SINE..STRUM_SQR. A new pluck on a
+// voice restarts it. Volume follows the VOL pot like every other sound.
+enum { STRUM_SINE, STRUM_TRI, STRUM_SAW, STRUM_SQR, STRUM_WAVE_COUNT };
+void audioStrumPluck(uint8_t voice, uint8_t midiNote, float vel, uint8_t wave);
+void audioStrumAllOff();
+
+// Milliseconds of audio rendered since boot: the clock to schedule sound against (it
+// advances with the audio itself, unlike millis()).
+uint32_t audioClockMs();
+
+// Order the master FX chain runs in: fxList[] indices, first-activated first (main.cpp's
+// fxOrderList[]). An active FX missing from the list still runs, after the listed ones.
+void audioSetFxOrder(const uint8_t *fxIdx, uint8_t count);
 
 // RINGMOD FX: multiplies bus 0 by a sine carrier. mix 0=dry, 1=fully ring-modulated.
 void audioSetRingmod(float freqHz, float mix, bool on);
@@ -368,7 +382,7 @@ void audioLoadGranular2Source(const char* path, uint8_t sampleIdx);
 bool audioIsGranular2Ready(uint8_t sampleIdx);
 uint8_t audioComputeGranular2Slices(uint8_t sampleIdx, uint8_t nSlices, uint8_t* waveform128);
 void audioApplyGranular2Splits(uint8_t sampleIdx, float* splits, int N, bool lopMode = false);
-// amyTime: AMY sysclock timestamp (ms) at which playback should start; UINT32_MAX = immediate.
+// amyTime: audioClockMs() timestamp at which playback should start; UINT32_MAX = immediate.
 // midiNote: playback pitch relative to the slice's registered base note (69) — 69=native
 // rate, 57 (-1 octave)=half speed, etc. (MODE_BREAK's half-speed performance key).
 void audioPlayGranular2(uint8_t oscIdx, uint8_t sampleIdx, uint8_t sliceIdx, bool reverse, float vel, uint8_t playMode = 0, uint16_t attackMs = 5, uint32_t amyTime = UINT32_MAX, uint8_t midiNote = 69);

@@ -1,0 +1,30 @@
+# Boîte à rythme d'OMNI (B3 = play, B2 = kit) : chaque kit joue kick + caisse claire + hi-hat
+# sur les pads du nouveau moteur. Régression attrapée le 2026-11-01 : les tables visaient
+# encore l'ancienne banque AMY, si bien que les hi-hats jouaient des kicks (beat très sombre,
+# bright ~0.02). Avec de vrais hats, bright ~0.5-0.7.
+
+fx REVERB off
+fx CHORUS off
+mode OMNI
+btn 3 press
+measure
+wait 3000
+expect rms > 200
+expect bright > 0.35
+expect clip == 0
+btn 2 press
+measure
+wait 3000
+expect rms > 200
+expect bright > 0.35
+btn 2 press
+measure
+wait 3000
+expect rms > 200
+expect bright > 0.35
+btn 2 press
+measure
+wait 3000
+expect rms > 200
+expect bright > 0.35
+btn 3 press

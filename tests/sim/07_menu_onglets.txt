@@ -1,0 +1,18 @@
+# Barre d'onglets du menu : 3 onglets visibles, le sélectionné au centre, calée aux deux
+# bouts (pas de carrousel). Images de référence dans golden/ : créées au premier passage,
+# comparées pixel à pixel ensuite (en cas d'écart, l'image obtenue est écrite à côté en
+# .actual.pbm). Après un changement VOULU de l'affichage, supprimer l'image de référence.
+
+menu tab 0
+wait 200
+oled check golden/menu_tab0_recnt.pbm
+menu tab 1
+wait 200
+oled check golden/menu_tab1_synth.pbm
+menu tab 3
+wait 200
+oled check golden/menu_tab3_gener.pbm
+menu tab 5
+wait 200
+oled check golden/menu_tab5_autre.pbm
+menu close

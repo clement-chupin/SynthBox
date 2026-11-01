@@ -8,4 +8,4 @@ cmake .. -DCMAKE_BUILD_TYPE=Debug "$@"
 make -j$(nproc)
 echo ""
 echo "Build done: build/grvep_sim"
-echo "Run with:  DISPLAY=:1 ./build/grvep_sim"
+echo "Run with:  ./build/grvep_sim   (from your desktop session)"

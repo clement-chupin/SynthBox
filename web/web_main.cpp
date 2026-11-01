@@ -18,15 +18,6 @@ void loop();
 // Defined in web_leds.cpp (the per-frame JS-readable copy of main.cpp's leds[]).
 extern CRGB g_simLeds[];
 
-// Defined in lib/AMY Synthesizer/src/libminiaudio-audio.c. amy_start() (called
-// from src/audio_engine.cpp's audioInit(), itself called from setup()) does NOT
-// call this automatically when __EMSCRIPTEN__ is defined (see api.c's amy_start —
-// deliberately skipped there so a web host can control exactly when/how audio
-// starts instead of amy_live_start_web() hijacking the main loop — see this
-// file's grvepBoot() for why we call miniaudio_start() directly instead of
-// amy_live_start_web()/amy_live_start_web_audioin(), which would replace our own
-// per-frame main loop with AMY's internal-only ticker).
-extern "C" void miniaudio_start();
 
 static bool s_booted = false;
 
@@ -35,13 +26,13 @@ static void mainLoopTick() {
     // ledUpdateTask, displayTask, bgServiceTask, djWorkerTask, ssWorkerTask —
     // see web_tasks.h) one turn per browser animation frame...
     webTasksPump();
-    // ...then run the real app tick (amy_update(), key/menu handling, mode
+    // ...then run the real app tick (key/menu handling, mode
     // logic, etc. — unmodified src/main.cpp).
     loop();
 }
 
-// Boots the app: runs the real setup() once, starts the web-audio device, then
-// hands control to the browser's animation-frame loop. Exported so docs/index.html
+// Boots the app: runs the real setup() once (its audioInit() starts the web-audio device,
+// simulator/audio_out_miniaudio.c), then hands control to the browser's animation-frame loop. Exported so docs/index.html
 // can call it once, right after createGrvEP() resolves (Module.ccall('grvepBoot',
 // null, [], [])) — not gated behind a user gesture itself (miniaudio's web-audio
 // backend auto-unlocks the AudioContext on the page's first click/keydown/touch,
@@ -51,7 +42,6 @@ extern "C" void grvepBoot() {
     if (s_booted) return;
     s_booted = true;
     setup();
-    miniaudio_start();
     emscripten_set_main_loop(mainLoopTick, 0, 1);
 }
 

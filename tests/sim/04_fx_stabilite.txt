@@ -1,0 +1,150 @@
+# Chaque FX, seul, sur un bruit blanc tenu : le son passe (le FX ne coupe pas tout) et
+# rien ne sature ni n'explose (boucles de feedback instables, NaN, gain > 1...).
+
+mode SYNTH
+shape WHT
+
+fx FILT on
+key 1 3 down
+measure
+wait 800
+expect rms > 100
+expect clip == 0
+key 1 3 up
+fx FILT off
+wait 2000
+
+fx DRIVE on
+key 1 3 down
+measure
+wait 800
+expect rms > 100
+expect clip == 0
+key 1 3 up
+fx DRIVE off
+wait 2000
+
+fx REVERB on
+key 1 3 down
+measure
+wait 800
+expect rms > 100
+expect clip == 0
+key 1 3 up
+fx REVERB off
+wait 4000
+
+fx CHORUS on
+key 1 3 down
+measure
+wait 800
+expect rms > 100
+expect clip == 0
+key 1 3 up
+fx CHORUS off
+wait 2000
+
+fx FLANGER on
+key 1 3 down
+measure
+wait 800
+expect rms > 100
+expect clip == 0
+key 1 3 up
+fx FLANGER off
+wait 2000
+
+fx DELAY on
+key 1 3 down
+measure
+wait 800
+expect rms > 100
+expect clip == 0
+key 1 3 up
+fx DELAY off
+wait 3000
+
+fx EQ on
+key 1 3 down
+measure
+wait 800
+expect rms > 100
+expect clip == 0
+key 1 3 up
+fx EQ off
+wait 2000
+
+fx RESECHO on
+key 1 3 down
+measure
+wait 800
+expect rms > 100
+expect clip == 0
+key 1 3 up
+fx RESECHO off
+wait 3000
+
+fx REP on
+key 1 3 down
+measure
+wait 800
+expect rms > 100
+expect clip == 0
+key 1 3 up
+fx REP off
+wait 2000
+
+fx BITCRS on
+key 1 3 down
+measure
+wait 800
+expect rms > 100
+expect clip == 0
+key 1 3 up
+fx BITCRS off
+wait 2000
+
+fx TREMOLO on
+key 1 3 down
+measure
+wait 800
+expect rms > 100
+expect clip == 0
+key 1 3 up
+fx TREMOLO off
+wait 2000
+
+fx RINGMOD on
+key 1 3 down
+measure
+wait 800
+expect rms > 100
+expect clip == 0
+key 1 3 up
+fx RINGMOD off
+wait 2000
+
+fx COMPRESS on
+key 1 3 down
+measure
+wait 800
+expect rms > 100
+expect clip == 0
+key 1 3 up
+fx COMPRESS off
+wait 2000
+
+fx RES on
+key 1 3 down
+measure
+wait 800
+expect rms > 100
+expect clip == 0
+key 1 3 up
+fx RES off
+wait 3000
+
+# Tous les FX coupés : retour au silence.
+measure
+wait 500
+expect rms < 5

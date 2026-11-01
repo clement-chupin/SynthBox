@@ -1,0 +1,49 @@
+# Strum d'OMNI au joystick : 8 voix pincées rendues par la façade (audioStrumPluck), qui
+# remplacent les oscillateurs AMY d'avant. Calibrées sur AMY : enveloppe, niveau par forme
+# d'onde (~10 %) et brillance. P4 = forme d'onde (SINE/TRI/SAW/SQR).
+# Signature mesurable malgré l'accord (plus fort) : en SQR, le strum rend le mélange
+# nettement plus brillant ; il s'éteint en changeant de mode.
+
+fx REVERB off
+fx CHORUS off
+mode OMNI
+pot 4 0.9
+key 2 3 down
+wait 300
+measure
+wait 400
+
+expect bright < 0.022
+joy 0 -0.9
+wait 40
+measure
+joy 0 -0.6
+wait 40
+joy 0 -0.3
+wait 40
+joy 0 0.0
+wait 40
+joy 0 0.3
+wait 40
+joy 0 0.6
+wait 40
+joy 0 0.9
+wait 300
+
+expect bright > 0.023
+expect clip == 0
+joy 0 0
+key 2 3 up
+# Strum relancé puis changement de mode immédiat : silence.
+key 2 3 down
+joy 0 -0.9
+wait 40
+joy 0 0.9
+wait 40
+key 2 3 up
+joy 0 0
+mode SYNTH
+wait 100
+measure
+wait 300
+expect rms < 5

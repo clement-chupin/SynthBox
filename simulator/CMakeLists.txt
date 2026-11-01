@@ -6,7 +6,6 @@ set(CMAKE_C_STANDARD 11)
 
 # ---- Paths ----
 set(ROOT      ${CMAKE_SOURCE_DIR}/..)
-set(AMY_SRC   ${ROOT}/lib/AMY\ Synthesizer/src)
 set(U8G2_SRC  ${ROOT}/lib/U8g2/src)
 set(U8G2_CLIB ${U8G2_SRC}/clib)
 if(WIN32)
@@ -22,38 +21,11 @@ else()
     set(SDL2_LIB  ${CMAKE_SOURCE_DIR}/sdl2_local/usr/lib/x86_64-linux-gnu)
 endif()
 
-# ---- AMY sources (exclude ESP32/Web/Python-specific files) ----
-set(AMY_SOURCES
-    ${AMY_SRC}/algorithms.c
-    ${AMY_SRC}/amy.c
-    ${AMY_SRC}/amy_midi.c
-    ${AMY_SRC}/api.c
-    ${AMY_SRC}/custom.c
-    ${AMY_SRC}/delay.c
-    ${AMY_SRC}/envelope.c
-    ${AMY_SRC}/filters.c
-    ${AMY_SRC}/instrument.c
-    ${AMY_SRC}/interp_partials.c
-    ${AMY_SRC}/libminiaudio-audio.c
-    ${AMY_SRC}/log2_exp2.c
-    ${AMY_SRC}/midi_mappings.c
-    ${AMY_SRC}/oscillators.c
-    ${AMY_SRC}/parse.c
-    ${AMY_SRC}/patches.c
-    ${AMY_SRC}/pcm.c
-    ${AMY_SRC}/sequencer.c
-    ${AMY_SRC}/transfer.c
-    ${AMY_SRC}/cv_trigger.c
-)
-
-
 # ---- U8g2 clib sources ----
 file(GLOB U8G2_SOURCES ${U8G2_CLIB}/*.c)
 
 # ---- Vendored engine sources (SevenistSynth_RitualMachine's framework/engine, see
-# ~/.claude/plans/mutable-nibbling-melody.md). Added alongside AMY_SOURCES, not yet
-# replacing it — main.cpp still has ~9 raw AMY call sites until a later phase relocates
-# them, so both engines compile side by side during the migration. ----
+# structure/MIGRATION_PLAN.md). The only synth engine since AMY's removal. ----
 file(GLOB_RECURSE ENGINE_SOURCES
     ${ROOT}/engine/core/*.cpp
     ${ROOT}/engine/dsp/*.cpp
@@ -85,12 +57,14 @@ set(SIM_SOURCES
     ${CMAKE_SOURCE_DIR}/sim_mp3dec.cpp
     ${CMAKE_SOURCE_DIR}/sim_spectrogram.cpp
     ${CMAKE_SOURCE_DIR}/sim_eq.cpp
+    ${CMAKE_SOURCE_DIR}/sim_test.cpp
+    # The audio output (engine/hal/hal_audio_out.h), shared with the Android and Web builds
+    ${CMAKE_SOURCE_DIR}/audio_out_miniaudio.c
 )
 
 add_executable(grvep_sim
     ${GRVEP_SOURCES}
     ${SIM_SOURCES}
-    ${AMY_SOURCES}
     ${ENGINE_SOURCES}
     ${U8G2_SOURCES}
 )
@@ -107,8 +81,8 @@ target_include_directories(grvep_sim PRIVATE
     # Vendored engine headers (included as "engine/core/engine.h" etc. — the repo root
     # itself is the include root, not engine/ directly)
     ${ROOT}
-    # AMY headers
-    ${AMY_SRC}
+    # miniaudio (audio_out_miniaudio.c)
+    ${CMAKE_SOURCE_DIR}/third_party/miniaudio
     # U8g2 headers
     ${U8G2_CLIB}
     ${U8G2_SRC}
@@ -123,14 +97,8 @@ target_include_directories(grvep_sim PRIVATE
 target_compile_definitions(grvep_sim PRIVATE
     SIMULATOR=1
     OOPSIE_LED_FLAG=1
-    # Vendored engine (framework/engine/dsp/config.h): match AMY's own 44.1kHz so the
-    # two engines mix sensibly while both exist side by side during the migration.
+    # Vendored engine (framework/engine/dsp/config.h): 44.1kHz, same as the board.
     ENGINE_SR=44100
-    # Enables render_wavetable() and the 5 built-in wavetables baked into
-    # pcm_samples_tiny.h (111/BRAIDS01/PPG_WA00/SINE2SAW/VIRAL) — used by the modular synth.
-    AMY_WAVETABLE=1
-    # AMY platform (Linux, not ESP32)
-    # Don't define ARDUINO — Amy checks !defined(ARDUINO) to use miniaudio
     $<$<BOOL:${WIN32}>:WIN32_LEAN_AND_MEAN>
     $<$<BOOL:${WIN32}>:NOMINMAX>
     # ^ SDL2 pulls in <windows.h> transitively on this target; without

@@ -2,7 +2,8 @@
 #include <math.h>
 #include <SD.h>
 #include <SPI.h>
-#include <AMY-Arduino.h>
+#include <Preferences.h>
+#include "amy_ids.h"   // wave/filter ids inherited from AMY, still used as data
 #include "HWConfig.h"
 #include "mux.h"
 #include "keyboard.h"
@@ -110,17 +111,17 @@ static const OmniRhythmPattern kOmniRhythms[OMNI_RHYTHM_TYPES] = {
       (1<<0)|(1<<3)|(1<<10),                                               // kick: syncopated boom-bap
       (1<<4)|(1<<12),                                                      // snare: backbeat
       (1<<0)|(1<<4)|(1<<8)|(1<<12),                                        // hat: sparse quarters, laid back
-      (1<<4)|(1<<12), 10 /*CLP*/, 0.22f },                                 // clap doubling the snare "crack" + swing
+      (1<<4)|(1<<12), 3 /*CLP*/, 0.22f },                                 // clap doubling the snare "crack" + swing
     { "House",
       (1<<0)|(1<<4)|(1<<8)|(1<<12),                                        // kick: four-on-the-floor
       (1<<4)|(1<<12),                                                      // snare/clap backbeat
       (1<<2)|(1<<6)|(1<<10)|(1<<14),                                       // hat: open off-beat
-      (1<<0)|(1<<2)|(1<<4)|(1<<6)|(1<<8)|(1<<10)|(1<<12)|(1<<14), 12 /*RDE*/, 0.0f }, // steady ride pulse, driving/straight
+      (1<<0)|(1<<2)|(1<<4)|(1<<6)|(1<<8)|(1<<10)|(1<<12)|(1<<14), 7 /*RDE*/, 0.0f }, // steady ride pulse, driving/straight
     { "Latin",
       (1<<0)|(1<<6)|(1<<10),                                               // kick: syncopated (son-ish)
       (1<<4)|(1<<12),                                                      // snare backbeat, but NO hihat at all —
       0,                                                                   // sparser/more open than the others
-      (1<<0)|(1<<3)|(1<<6)|(1<<8)|(1<<11)|(1<<14), 6 /*BNG*/, 0.12f },      // busy bongo pattern carries the groove
+      (1<<0)|(1<<3)|(1<<6)|(1<<8)|(1<<11)|(1<<14), 4 /*BNG*/, 0.12f },      // busy bongo pattern carries the groove
     { "Break",
       (1<<0)|(1<<10),                                                      // kick: sparse
       (1<<4)|(1<<7)|(1<<12)|(1<<15),                                       // snare: syncopated ghost notes — the
@@ -131,6 +132,8 @@ static bool     omniRhythmPlaying    = false;
 static uint8_t  omniRhythmType       = 0;
 static uint8_t  omniRhythmStep       = 0;
 static uint32_t omniRhythmLastStepMs = 0;
+static float    omniLastP2           = -1.0f;  // P2 pickup baseline shared by OMNI/OMNI2 (re-armed on entry, see omniSetVoice())
+static float    drumsLastP2          = -1.0f;  // P2 pickup baseline for X0X's kit select (re-armed on entry, see drumsSetKit())
 
 // Drum bank (kit) — which actual kDrumPads[] samples the kick/snare/hat lanes use. B2
 // (was "cycle fxSelected", removed per the user's own request — "je n'aime pas le FX
@@ -138,23 +141,20 @@ static uint32_t omniRhythmLastStepMs = 0;
 // PATTERN, not the bank (see kOmniRhythms[] — clap/ride/bongo is genre character, not
 // kit choice), so only kick/snare/hat vary here.
 //
-// Pad choice is constrained by a REAL measured issue, not just taste: these are raw PCM
-// one-shots with very different amounts of leading silence baked into the sample data
-// itself, so audioPlayDrumPad() firing at the exact same scheduled step still produces
-// audibly different onset times — "selon les bank, certaines drums sont à contre temps".
-// Measured via a headless onset-detection tap (trigger from silence, find the first
-// sample past a threshold): KK3 was a massive 165ms late (nearly a full 16th note at
-// typical tempos — unusable as a kick), HH1 ~54ms, SNB ~43ms, SN3 ~16ms; KK1/KK2/SN1/
-// SN2/HH2 all land under ~10ms. KK3 is excluded entirely; HH1 is excluded in favor of
-// HH2 (every bank). Kit4 keeps SNB anyway as a deliberately "looser/dirtier" snare
-// (~43ms) — a real, bounded character choice now, not an unexplained accident.
+// Pads are the fusion engine's 8 drum pads (DRUM2's convention: 0 KK1, 1 SN1, 2 HHC, 3 CLP,
+// 4 BNG, 5 OHH, 6 CHH, 7 RDE — audio_engine.cpp's kPadSetup), played with
+// audioDrum2Hit() at the pad's default pitch + the kit's tune offset (semitones). These
+// tables used to index AMY's old 32-sample bank (HH2=9, CLP=10, RDE=12...), which
+// audioPlayDrumPad() silently folded onto the kick for anything >7 after the migration:
+// every kit's hat played a kick, Kit1's "snare" a closed hat, etc. (caught 2026-11-01,
+// tests/sim/10). With one kick/snare sample now, kits differ by which pads and tuning.
 #define OMNI_DRUM_BANK_COUNT 4
-struct OmniDrumBank { const char* name; uint8_t kickPad, snarePad, hatPad; };
+struct OmniDrumBank { const char* name; uint8_t kickPad, snarePad, hatPad; int8_t kickTune, snareTune, hatTune; };
 static const OmniDrumBank kOmniDrumBanks[OMNI_DRUM_BANK_COUNT] = {
-    { "Kit1", 0, 2, 9 },  // KK1(~9ms), SN1(~0ms), HH2(~6ms) — tight
-    { "Kit2", 1, 3, 9 },  // KK2(~0ms), SN2(~0ms), HH2(~6ms) — tightest
-    { "Kit3", 0, 4, 9 },  // KK1(~9ms), SN3(~16ms), HH2(~6ms) — still tight
-    { "Kit4", 1, 7, 9 },  // KK2(~0ms), SNB(~43ms, deliberately looser), HH2(~6ms)
+    { "Kit1", 0, 1, 2,  0,  0,  0 },   // neutral
+    { "Kit2", 0, 1, 6,  3,  2,  3 },   // higher, tighter
+    { "Kit3", 0, 3, 2, -2,  0,  0 },   // clap instead of snare
+    { "Kit4", 0, 1, 2, -4, -3, -2 },   // deeper, looser
 };
 static uint8_t omniDrumBank = 0;
 
@@ -171,7 +171,7 @@ static float   omniStrumVol    = 0.7f; // strum velocity multiplier (0.1–2.0)
 // Strum note tracking for auto-release when using SYNTH_CH
 static uint8_t omniStrumNote[8] = {};  // MIDI note at each strum position (0 = free)
 static uint32_t omniStrumTime[8] = {}; // millis() when note was triggered
-static uint8_t omniStrumWave = SINE;   // wave type for raw OSC strum (pot 3)
+static uint8_t omniStrumWave = STRUM_SINE;   // strum voice wave, STRUM_SINE..STRUM_SQR (pot 4)
 
 // P5/P6/P7 (pots[4..6]) — shared OMNI/OMNI2 controls, active only while no FX is engaged
 // on those same physical knobs' FX-param role (fxList[fxSelected].active) — same
@@ -767,19 +767,9 @@ static void drumSTick(uint8_t kit) {
     drumSLastStepMs[kit] += stepMs;
     if (nowDs - drumSLastStepMs[kit] > stepMs) drumSLastStepMs[kit] = nowDs;  // catch-up guard
     drumSStep[kit] = (uint8_t)((drumSStep[kit] + 1) % DRUMS_STEPS);
-    uint16_t oscBase = (kit == DRUMS_KIT_909) ? DRUMS3_OSC_BASE : DRUMS2_OSC_BASE;
     for (uint8_t p = 0; p < DRUMS_PADS; p++) {
         uint8_t vel8 = drumSSeqVel[kit][p][drumSStep[kit]];
         if (vel8 == 0) continue;
-        if (p == DRUMS_CH || p == DRUMS_OH) {
-            uint8_t other = (p == DRUMS_CH) ? DRUMS_OH : DRUMS_CH;
-            if (drumSSeqVel[kit][other][drumSStep[kit]] == 0) {
-                amy_event stop = amy_default_event();
-                stop.osc = oscBase + other;
-                stop.velocity = 0.0f;
-                amy_add_event(&stop);
-            }
-        }
         uint8_t rv = drumSSeqRow[kit][p][drumSStep[kit]];
         const Dr2RowVar& var = kDr2RowVar[rv < KBD_NOTE_ROWS ? rv : 2];
         float vel = constrain(drumSVolume[kit][p] * vel8 / 127.0f, 0.0f, 3.0f);
@@ -2535,7 +2525,7 @@ struct Gran2SeqEntry { uint8_t sampleIdx, sliceIdx; bool reverse; };
 static Gran2SeqEntry g_gran2SeqQueue[GRAN2_SEQ_MAX];
 static uint8_t  g_gran2SeqHead = 0, g_gran2SeqTail = 0;  // head=read, tail=write
 static uint32_t g_gran2SeqEndMs   = 0;  // millis() when current slice ends (polling fallback)
-static uint32_t g_gran2SeqNextAmy = 0;  // AMY sysclock (ms) at which next slice should start
+static uint32_t g_gran2SeqNextMs = 0;  // audioClockMs() at which next slice should start
 static float    g_gran2SeqVolume = 0.7f;
 
 // SQL mode: circular loop of up to 16 slices, looping continuously
@@ -2545,7 +2535,7 @@ static uint8_t  g_gran2SqlCount    = 0;   // valid entries in loop (0..GRAN2_SQL
 static uint8_t  g_gran2SqlPlayHead = 0;   // currently playing index in loop
 static uint8_t  g_gran2SqlWriteIdx = 0;   // next write slot (overwrites oldest when full)
 static uint32_t g_gran2SqlEndMs    = 0;   // millis() when current SQL slice ends
-static uint32_t g_gran2SqlNextAmy  = 0;   // AMY sysclock for next SQL slice start
+static uint32_t g_gran2SqlNextMs  = 0;   // audioClockMs() for next SQL slice start
 
 static uint8_t gran2NumSamples() { return 4u; }
 static uint8_t gran2NumSlices()  { return 4u; }
@@ -2555,18 +2545,18 @@ static void gran2SeqStartHead() {
     const Gran2SeqEntry& e = g_gran2SeqQueue[g_gran2SeqHead];
     if (!gran2[e.sampleIdx].computed) { g_gran2SeqHead = (g_gran2SeqHead + 1) % GRAN2_SEQ_MAX; return; }
     // Schedule via AMY sysclock so back-to-back slices are sample-accurate regardless of poll jitter.
-    // g_gran2SeqNextAmy is initialised to amy_sysclock() by the caller on first enqueue.
+    // g_gran2SeqNextMs is initialised to audioClockMs() by the caller on first enqueue.
     // attackMs=2: each new slice retriggers the same oscillator (GRAN2_SEQ_OSC) — a hard cut
     // (attackMs=0) can land mid-waveform relative to the previous slice's last sample, producing
     // an audible click at every boundary. A tiny fade-in masks the discontinuity without being
     // perceptible as a fade for normal slice durations.
-    audioPlayGranular2(GRAN2_SEQ_OSC, e.sampleIdx, e.sliceIdx, e.reverse, g_gran2SeqVolume, 0, 2, g_gran2SeqNextAmy);
+    audioPlayGranular2(GRAN2_SEQ_OSC, e.sampleIdx, e.sliceIdx, e.reverse, g_gran2SeqVolume, 0, 2, g_gran2SeqNextMs);
     gran2ActiveSample = (int8_t)e.sampleIdx;
     gran2ActiveSlice  = (int8_t)e.sliceIdx;
     uint32_t totalMs = audioGranular2SampleLenMs(e.sampleIdx);
     float frac = gran2[e.sampleIdx].splits[e.sliceIdx + 1] - gran2[e.sampleIdx].splits[e.sliceIdx];
     uint32_t sliceMs = (uint32_t)(frac * (float)totalMs);
-    g_gran2SeqNextAmy += sliceMs;          // accumulate: next event starts exactly when this one ends
+    g_gran2SeqNextMs += sliceMs;          // accumulate: next event starts exactly when this one ends
     g_gran2SeqEndMs = millis() + sliceMs;  // millis-based deadline for head advance (polling fallback)
 }
 
@@ -2578,13 +2568,13 @@ static void gran2SqlStartHead() {
         return;
     }
     // attackMs=2: see gran2SeqStartHead — masks the retrigger click between back-to-back slices.
-    audioPlayGranular2(GRAN2_SEQ_OSC, e.sampleIdx, e.sliceIdx, e.reverse, g_gran2SeqVolume, 0, 2, g_gran2SqlNextAmy);
+    audioPlayGranular2(GRAN2_SEQ_OSC, e.sampleIdx, e.sliceIdx, e.reverse, g_gran2SeqVolume, 0, 2, g_gran2SqlNextMs);
     gran2ActiveSample = (int8_t)e.sampleIdx;
     gran2ActiveSlice  = (int8_t)e.sliceIdx;
     uint32_t totalMs = audioGranular2SampleLenMs(e.sampleIdx);
     float frac = gran2[e.sampleIdx].splits[e.sliceIdx + 1] - gran2[e.sampleIdx].splits[e.sliceIdx];
     uint32_t sliceMs = (uint32_t)(frac * (float)totalMs);
-    g_gran2SqlNextAmy += sliceMs;
+    g_gran2SqlNextMs += sliceMs;
     g_gran2SqlEndMs = millis() + sliceMs;
 }
 
@@ -2919,30 +2909,85 @@ static uint8_t instrBrItem = 0;  // currently highlighted item within category
 // Menu
 bool    menuOpen       = false;
 uint8_t menuRow        = 0, menuCol = 0;
-uint8_t menuCategory   = 0;    // active tab: 0=INSTR, 1=SEQNC, 2=AUTRE
+uint8_t menuCategory   = 0;    // active tab: 0=RECNT, 1=SYNTH, 2=SAMPL, 3=GENER, 4=SEQNC, 5=AUTRE
 bool    menuOnTabBar   = true;  // true=cursor on tab bar, false=cursor in item grid
 
-// Tab/sub-menu category definitions
-static const char* kMenuCatNames[] = { "INSTR", "SEQNC", "AUTRE" };
-static const MenuItem kMenuCatInstr[] = {
-    MENU_SYNTH, MENU_STONE, MENU_OMNI, MENU_SAMPLE,
-    MENU_MOD2, MENU_I303, MENU_MODULAR,
-    MENU_GRANULAR2, MENU_EXP,
-    MENU_EXP2, MENU_EXP3, MENU_POKEMON,
-    MENU_LIFE, MENU_SWARM, MENU_GEN, MENU_DJ, MENU_NOOB,
-    MENU_AMBIENT, MENU_NOOB2, MENU_OMNI2, MENU_FELU, MENU_PRESETS
+// Tab/sub-menu category definitions. Every fixed tab fits on one 3x5 screen (no scrolling).
+// NOOB2/OMNI2/DRUMS3 are deliberately absent: they're reached from inside NOOB/OMNI/X0X
+// (P2 sweeps past the SynthShapes into the ambient presets, or picks the 808/909 kit) —
+// see noobSetEngine()/omniSetEngine()/drumsSetKit(). TRACKER and the original 303S stay
+// unlisted, as before.
+static const char* kMenuCatNames[] = { "RECNT", "SYNTH", "SAMPL", "GENER", "SEQNC", "AUTRE" };
+#define MENU_TAB_COUNT   6
+#define MENU_TAB_RECENT  0
+static const MenuItem kMenuCatSynth[] = {
+    MENU_SYNTH, MENU_OMNI, MENU_MOD2, MENU_I303, MENU_MODULAR, MENU_AMBIENT, MENU_FELU, MENU_PRESETS
 };
-// CRUNCH moved here from kMenuCatInstr — it's a 4-track pattern recorder now (MothOS-
-// style live-record tracker), not a single played instrument, so it belongs alongside
-// GROOVE/DR2/EUCLI.
+static const MenuItem kMenuCatSampl[] = {
+    MENU_SAMPLE, MENU_STONE, MENU_GRANULAR2, MENU_DJ, MENU_BREAK
+};
+static const MenuItem kMenuCatGener[] = {
+    MENU_NOOB, MENU_LIFE, MENU_SWARM, MENU_GEN, MENU_EXP, MENU_EXP2, MENU_EXP3, MENU_POKEMON
+};
 static const MenuItem kMenuCatSeq[] = {
-    MENU_DRUM2, MENU_DRUMS2, MENU_DRUMS3, MENU_DR2, MENU_303S2, MENU_SYSEQ, MENU_SS2, MENU_GEST, MENU_GROOVE, MENU_EUCLI, MENU_CRUNCH, MENU_BREAK
+    MENU_DRUM2, MENU_DRUMS2, MENU_DR2, MENU_303S2, MENU_SYSEQ, MENU_SS2, MENU_GEST, MENU_GROOVE, MENU_EUCLI, MENU_CRUNCH
 };
 static const MenuItem kMenuCatAut[] = {
     MENU_LIGHT, MENU_LIGHTPLAY, MENU_ABOUT, MENU_SD, MENU_ANIM, MENU_VID, MENU_LANIM, MENU_PCMCLEAN, MENU_USB, MENU_IMPORT, MENU_MIDI
 };
-static const MenuItem* kMenuCatItems[] = { kMenuCatInstr, kMenuCatSeq, kMenuCatAut };
-static const uint8_t kMenuCatSizes[] = { 22, 12, 11 };
+#define MENU_CAT(a) { a, (uint8_t)(sizeof(a)/sizeof(a[0])) }
+struct MenuCat { const MenuItem* items; uint8_t size; };
+static const MenuCat kMenuCats[MENU_TAB_COUNT - 1] = {   // fixed tabs, i.e. menuCategory 1..5
+    MENU_CAT(kMenuCatSynth), MENU_CAT(kMenuCatSampl), MENU_CAT(kMenuCatGener),
+    MENU_CAT(kMenuCatSeq),   MENU_CAT(kMenuCatAut),
+};
+
+// RECNT tab: most-recently-picked menu items, newest first, persisted in NVS so it
+// survives a power cycle (namespace "grvep", key "recent" — one byte per MenuItem).
+#define MENU_RECENT_MAX 9
+static MenuItem s_menuRecent[MENU_RECENT_MAX];
+static uint8_t  s_menuRecentCount = 0;
+
+static uint8_t menuCatSize(uint8_t cat) {
+    return (cat == MENU_TAB_RECENT) ? s_menuRecentCount : kMenuCats[cat - 1].size;
+}
+static MenuItem menuCatItem(uint8_t cat, uint8_t idx) {
+    return (cat == MENU_TAB_RECENT) ? s_menuRecent[idx] : kMenuCats[cat - 1].items[idx];
+}
+// Only items still listed in a fixed tab are valid recents — drops entries saved by an
+// older firmware whose mode has since been merged/unlisted (NOOB2, OMNI2, DRUMS3...).
+static bool menuItemListed(uint8_t item) {
+    for (uint8_t c = 0; c < MENU_TAB_COUNT - 1; c++)
+        for (uint8_t i = 0; i < kMenuCats[c].size; i++)
+            if (kMenuCats[c].items[i] == item) return true;
+    return false;
+}
+static void menuRecentLoad() {
+    Preferences prefs;
+    uint8_t buf[MENU_RECENT_MAX] = {};
+    size_t n = 0;
+    if (prefs.begin("grvep", true)) { n = prefs.getBytes("recent", buf, sizeof(buf)); prefs.end(); }
+    s_menuRecentCount = 0;
+    for (size_t i = 0; i < n; i++)
+        if (buf[i] < MENU_ITEM_COUNT && menuItemListed(buf[i]))
+            s_menuRecent[s_menuRecentCount++] = (MenuItem)buf[i];
+    // Nothing remembered yet (first boot): open the menu on the SYNTH tab instead of an empty one.
+    if (s_menuRecentCount == 0) menuCategory = 1;
+}
+static void menuRecentPush(MenuItem item) {
+    if (!menuItemListed(item)) return;
+    uint8_t n = 0;
+    MenuItem next[MENU_RECENT_MAX];
+    next[n++] = item;
+    for (uint8_t i = 0; i < s_menuRecentCount && n < MENU_RECENT_MAX; i++)
+        if (s_menuRecent[i] != item) next[n++] = s_menuRecent[i];
+    memcpy(s_menuRecent, next, sizeof(next[0]) * n);
+    s_menuRecentCount = n;
+    uint8_t buf[MENU_RECENT_MAX];
+    for (uint8_t i = 0; i < n; i++) buf[i] = (uint8_t)s_menuRecent[i];
+    Preferences prefs;
+    if (prefs.begin("grvep", false)) { prefs.putBytes("recent", buf, n); prefs.end(); }
+}
 
 // ==================== VID STATE ====================
 struct __attribute__((packed)) BvidHeader {
@@ -3330,18 +3375,23 @@ static uint8_t s_lastFiltTyp = 255;
 static float   s_filtResByTyp[4] = {1.5f, 1.5f, 1.5f, 1.5f};
 
 // Activation order: fxOrderList[0] was activated first, fxOrderList[fxOrderCount-1] last.
-// Effects applied in this order, so the last activated filter effect wins.
+// The master FX chain (audio_engine.cpp's applyMasterFx()) runs in exactly this order —
+// switching on DELAY then FILT gives synth > delay > filter > out — so every change is
+// pushed to it with audioSetFxOrder().
 uint8_t fxOrderList[FX_COUNT] = {};
 uint8_t fxOrderCount = 0;
 
 void fxOrderAdd(uint8_t fx) {
+    for (uint8_t i = 0; i < fxOrderCount; i++) if (fxOrderList[i] == fx) return;  // already in the chain
     if (fxOrderCount < FX_COUNT) fxOrderList[fxOrderCount++] = fx;
+    audioSetFxOrder(fxOrderList, fxOrderCount);
 }
 void fxOrderRemove(uint8_t fx) {
     for (uint8_t i = 0; i < fxOrderCount; i++) {
         if (fxOrderList[i] == fx) {
             memmove(&fxOrderList[i], &fxOrderList[i+1], fxOrderCount - i - 1);
             fxOrderCount--;
+            audioSetFxOrder(fxOrderList, fxOrderCount);
             return;
         }
     }
@@ -3858,6 +3908,7 @@ static int8_t fxTriggerBtn(AppMode m) {
         case MODE_DRUMS2: case MODE_DRUMS3: case MODE_DR2: case MODE_GROOVE:
         case MODE_EUCLI: case MODE_303S2: case MODE_BREAK: case MODE_GEST:
         case MODE_303S: case MODE_SS2: case MODE_SYSEQ: case MODE_MOD2:
+        case MODE_LIFE: case MODE_SWARM: case MODE_GEN:
             return 1;  // B2
         case MODE_NOOB: case MODE_NOOB2:
             return 2;  // B3
@@ -4374,6 +4425,19 @@ void sdListDir(const String &path, bool(*filter)(const char*) = nullptr) {
         entry.close(); entry=dir.openNextFile();
     }
     dir.close();
+    // Folders first, then files, each alphabetically (case-insensitive): the raw directory
+    // order differs between the card's FAT and the simulator's filesystem.
+    auto before = [](const String &a, bool aDir, const String &b, bool bDir) {
+        if (aDir != bDir) return aDir;
+        return strcasecmp(a.c_str(), b.c_str()) < 0;
+    };
+    for (int i = 2; i < sdFileCount; i++) {   // insertion sort, entry 0 ("..") stays first
+        String n = sdFiles[i]; bool d = sdFileIsDir[i]; int j = i - 1;
+        while (j >= 1 && before(n, d, sdFiles[j], sdFileIsDir[j])) {
+            sdFiles[j + 1] = sdFiles[j]; sdFileIsDir[j + 1] = sdFileIsDir[j]; j--;
+        }
+        sdFiles[j + 1] = n; sdFileIsDir[j + 1] = d;
+    }
 }
 
 // Stops everything that could touch SD, waits (bounded) for it to actually settle, then
@@ -4637,9 +4701,12 @@ static CtrlLabels ctrlLabelsFor(AppMode m) {
             // Sequencer-only (no PAD/ANIM view) — B3 arms quantized recording of row-0's
             // live preview hits; B4 is dual-purpose (short=cycle pattern, long=clear the
             // active slot). Unified across all three drum modes.
+        {
+            const char* p2 = (m==MODE_DRUM2) ? "-" : "KIT";   // X0X: P2 picks 808/909
             if (anyFxActive())
-                return {"-", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "PLAY", "FX", "REC", "PAT/CLR"};
-            return {"-", "PITCH", "DECAY", "VOLUME", "-", "PLAY", "FX", "REC", "PAT/CLR"};
+                return {p2, fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "PLAY", "FX", "REC", "PAT/CLR"};
+            return {p2, "PITCH", "DECAY", "VOLUME", "-", "PLAY", "FX", "REC", "PAT/CLR"};
+        }
         case MODE_DR2:
             if (anyFxActive())
                 return {"-", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "PLAY", "FX", "LOOP", "COPY"};
@@ -4682,12 +4749,19 @@ static CtrlLabels ctrlLabelsFor(AppMode m) {
             return {"SHAPE", "ROTATE", "SPEED", "GRAVITY", "BOUNCE", "KICK", "REV DIR", "BALL-", "BALL+"};
         case MODE_EXP3:
             return {"SHAPE", "SCALE", "REVERB", "CUTOFF", "ENV", "RESET", "SCALE", "OCT-", "OCT+"};
+        // LIFE/SWARM/GEN: B2 = FX (fxTriggerBtn()); P4-P7 edit the FX only while its overlay is open.
         case MODE_LIFE:
-            return {"INSTR", "RULE", "TICKRATE", "RESEED", "ENV", "PAUSE", "-", "-", "-"};
+            if (s_overlay == OVERLAY_FX && fxList[fxSelected].active)
+                return {"INSTR", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "PAUSE", "FX", "-", "-"};
+            return {"INSTR", "RULE", "TICKRATE", "RESEED", "ENV", "PAUSE", "FX", "-", "-"};
         case MODE_SWARM:
-            return {"SHAPE", "FLOCK", "SPEED", "ATTRACT", "ZONE", "-", "-", "-", "-"};
+            if (s_overlay == OVERLAY_FX && fxList[fxSelected].active)
+                return {"SHAPE", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "-", "FX", "-", "-"};
+            return {"SHAPE", "FLOCK", "SPEED", "ATTRACT", "ZONE", "-", "FX", "-", "-"};
         case MODE_GEN:
-            return {"TEXTURE PARAM", "TICKRATE", "SCALE", "OCTAVE", "VOICE PARAM", "PAUSE", "-", "-", "-"};
+            if (s_overlay == OVERLAY_FX && fxList[fxSelected].active)
+                return {"TEXTURE PARAM", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "PAUSE", "FX", "-", "-"};
+            return {"TEXTURE PARAM", "TICKRATE", "SCALE", "OCTAVE", "VOICE PARAM", "PAUSE", "FX", "-", "-"};
         case MODE_NOOB:
             return {"VOICE", "DENSITY", "RHYTHM", "SHAPE", "VARIATION", "PLAY", "OCTAVE", "FX", "-"};
         case MODE_NOOB2:
@@ -5034,20 +5108,10 @@ void switchMode(AppMode newMode) {
         if (omni2Root!=0xFF && audioReady) for(int i=0;i<3;i++) audioModularNoteOff(omni2ChordNotes[i]);
     }
     if ((currentMode==MODE_OMNI || currentMode==MODE_OMNI2) && audioReady) {
-        // Hard-stop the rhythm box's own drum oscillators — audioAllNotesOff() (called
-        // unconditionally below) already covers SYNTH_CH/strum/preview, but NOT the
-        // DRUM_OSC_BASE range, so a hit still decaying when you leave kept ringing into
-        // whatever mode you switched to next ("le son s'arrete" — reported). Silence the
-        // current bank's kick/snare/hat plus every pattern's own perc pad (bank and
-        // pattern can each be switched independently, so any of them could be the one
-        // still decaying).
-        const OmniDrumBank &bank = kOmniDrumBanks[omniDrumBank];
-        uint8_t padsToStop[] = { bank.kickPad, bank.snarePad, bank.hatPad, 6, 10, 12 }; // + BNG/CLP/RDE (perc)
-        for (uint8_t padIdx : padsToStop) {
-            amy_event e = amy_default_event();
-            e.osc = DRUM_OSC_BASE + padIdx; e.velocity = 0;
-            amy_add_event(&e);
-        }
+        // Hard-stop the rhythm box's drum hits still decaying, so they don't ring into the
+        // next mode ("le son s'arrete" — reported). The Pads engine has no per-pad stop for
+        // one-shots: this stops every pad (a background sequencer's tail included, once).
+        audioDrumSynthAllOff(0);
     }
     if (currentMode==MODE_STONE) {
         audioStoneAllNotesOff();
@@ -5170,6 +5234,12 @@ void switchMode(AppMode newMode) {
             }
         }
     }
+    // Several modes set their own reverb on entry (NOOB/GEN/SWARM/EXP*: audioSetReverb()
+    // straight to the engine, invisible in the FX grid) or force it off on exit (LIFE).
+    // Hand the reverb back to the FX grid's own REVERB state on every mode change, before
+    // the new mode's entry hook optionally sets its own — otherwise a hidden 20-60% reverb
+    // leaked into every mode visited afterwards (caught by tests/sim/06).
+    if (audioReady) applyFxEffect(2, true);
     omniRoot=0xFF; omni2Root=0xFF; omniStrumPos=-1; omniLastJoyY=0.0f;
     omniRhythmPlaying=false; omniRhythmStep=0;
     memset(activeNotes,0,sizeof(activeNotes));
@@ -5298,10 +5368,12 @@ void switchMode(AppMode newMode) {
         // and instrument-mod amount start OFF so nothing new drifts/swells until dialed in.
         pots[4].value = 0.5f; pots[5].value = 0.0f; pots[6].value = 0.0f;
         omniChordPressMs = 0;
+        omniLastP2 = pots[1].value;   // P2 pickup — no jump to wherever the pot sits on entry
     }
     if (newMode==MODE_OMNI2 && audioReady) {
         omni2Preset = 0; omni2Root = 0xFF; omni2Type = 0xFF;
         pots[4].value = 0.5f; pots[5].value = 0.0f; pots[6].value = 0.0f;
+        omniLastP2 = pots[1].value;
         audioModularOscInit(MOD3_OSCA_CH, kAmbientPresets[0].oscTable);
         audioModularOscInit(MOD3_OSCB_CH, kAmbientPresets[0].oscBTable);
         ambApplyPreset(omni2Preset);
@@ -5317,6 +5389,7 @@ void switchMode(AppMode newMode) {
         if (!fxList[3].active) { fxList[3].active = true; fxLastActivated = 3; fxOrderAdd(3); }
         applyAllFx();
     }
+    if (newMode==MODE_DRUMS2 || newMode==MODE_DRUMS3) drumsLastP2 = pots[1].value;  // P2 (kit) pickup
     if (newMode==MODE_DRUM2) {
         if (!drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); }  // keep step if already playing
         memset(drum2PadFlashMs,   0, sizeof(drum2PadFlashMs));
@@ -5645,30 +5718,95 @@ void switchMode(AppMode newMode) {
     drawScreen(!drillTransition);
 }
 
-// ==================== DRUM SYNTH ====================
-struct DrumSound { const char* name; uint8_t wave; float freq; uint16_t decay; float vel; };
+// ==================== MERGED TWIN MODES (NOOB, OMNI, X0X) ====================
+// NOOB/NOOB2 and OMNI/OMNI2 are one menu entry each: P2 sweeps every SynthShape, then
+// carries on into the ambient presets — crossing that boundary swaps the underlying mode
+// (synth engine <-> MODE_AMBIENT's engine), carrying over everything the user set so the
+// swap only changes the sound. X0X (DRUMS2/DRUMS3) is one entry too: P2 picks the 808 or
+// 909 kit, and the live pattern/bank/transport follow the kit change.
+#define TWIN_VOICE_COUNT ((uint8_t)SHAPE_COUNT + (uint8_t)AMBIENT_PRESET_COUNT)
+static uint8_t twinVoiceFromPot(float v) { return (uint8_t)(v * (TWIN_VOICE_COUNT - 0.01f)); }
 
-static const DrumSound drumSounds[32] = {
-    {"Kick1",SINE,50,100,0.8f},{"Kick2",SINE,55,80,0.8f},{"Kick3",SINE,45,120,0.9f},{"Kick4",SINE,60,70,0.7f},
-    {"Kick5",SINE,40,150,0.9f},{"Kick6",SINE,65,60,0.7f},{"KickD",SINE,35,180,1.0f},{"KickH",SINE,70,50,0.6f},
-    {"Snr1",NOISE,250,80,0.7f},{"Snr2",NOISE,300,60,0.7f},{"Snr3",NOISE,200,100,0.8f},{"Snr4",NOISE,350,50,0.6f},
-    {"Clap",NOISE,1500,40,0.7f},{"Rim",SINE,800,20,0.5f},{"Snap",NOISE,2000,15,0.6f},{"Clav",SINE,1200,30,0.5f},
-    {"HH1",NOISE,6000,25,0.4f},{"HH2",NOISE,8000,20,0.4f},{"HHO",NOISE,6000,80,0.5f},{"Ride",NOISE,5000,150,0.3f},
-    {"Crsh",NOISE,4000,200,0.5f},{"Shhh",NOISE,10000,10,0.3f},{"Tik",NOISE,12000,8,0.3f},{"Cym",NOISE,3000,250,0.4f},
-    {"Tom1",SINE,100,80,0.6f},{"Tom2",SINE,130,70,0.6f},{"Tom3",SINE,80,90,0.7f},{"Tom4",SINE,160,60,0.5f},
-    {"Bong",SINE,300,40,0.5f},{"Cowb",SINE,600,25,0.4f},{"Blk",SINE,1000,15,0.4f},{"Whis",SINE,2000,100,0.3f},
-};
+static uint8_t noobCurVoice() { return (currentMode == MODE_NOOB2) ? SHAPE_COUNT + noo2Preset : nooVoice; }
+static uint8_t omniCurVoice() { return (currentMode == MODE_OMNI2) ? SHAPE_COUNT + omni2Preset : (uint8_t)currentShape; }
 
-void triggerDrumSound(uint8_t idx) {
-    if (!audioReady || idx>=32) return;
-    const DrumSound &d = drumSounds[idx];
-    uint8_t osc = AMY_OSC_DRUM_BASE + idx;  // one oscillator per sound — 32 independent voices
-    amy_event e = amy_default_event();
-    e.osc=osc; e.wave=d.wave; e.freq_coefs[0]=d.freq;
-    e.eg0_times[0]=1; e.eg0_values[0]=1.0f;
-    e.eg0_times[1]=d.decay; e.eg0_values[1]=0.0f;
-    e.velocity=d.vel*volume;
-    amy_add_event(&e);
+// voice < SHAPE_COUNT: NOOB on that SynthShape; otherwise NOOB2 on preset voice-SHAPE_COUNT.
+static void noobSetVoice(uint8_t voice) {
+    bool ambient = voice >= SHAPE_COUNT;
+    bool swap = ambient != (currentMode == MODE_NOOB2);
+    if (swap) {
+        bool  paused = ambient ? nooPaused : noo2Paused;
+        float dens   = ambient ? nooDensity : noo2Density;
+        float rhy    = ambient ? nooRhythm : noo2Rhythm;
+        float shp    = ambient ? nooShape : noo2Shape;
+        float var    = ambient ? nooVariation : noo2Variation;
+        uint8_t root = ambient ? nooScaleRootSemi : noo2ScaleRootSemi;
+        uint8_t sv   = ambient ? nooScaleVariation : noo2ScaleVariation;
+        switchMode(ambient ? MODE_NOOB2 : MODE_NOOB);   // entry re-arms the P2-P7 pickups
+        if (ambient) {
+            noo2Paused = paused; noo2Density = dens; noo2Rhythm = rhy; noo2Shape = shp; noo2Variation = var;
+            noo2ScaleRootSemi = root; noo2ScaleVariation = sv;
+        } else {
+            nooPaused = paused; nooDensity = dens; nooRhythm = rhy; nooShape = shp; nooVariation = var;
+            nooScaleRootSemi = root; nooScaleVariation = sv;
+        }
+    }
+    // Entry reseeded the pattern with its default pots — redo it with the carried-over ones.
+    if (ambient) {
+        noo2Preset = voice - SHAPE_COUNT; noo2ApplyPreset();
+        if (swap) noo2Reseed();
+    } else {
+        nooVoice = voice; nooApplyVoice();
+        if (swap) nooReseed();
+    }
+}
+
+// Same idea for OMNI/OMNI2 — the rhythm box and P5-P7 (beat volume / env depth / mod)
+// keep running/keep their values across the engine swap.
+static void omniSetVoice(uint8_t voice) {
+    bool ambient = voice >= SHAPE_COUNT;
+    if (ambient != (currentMode == MODE_OMNI2)) {
+        bool     rhythm = omniRhythmPlaying;
+        uint8_t  step   = omniRhythmStep;
+        uint32_t last   = omniRhythmLastStepMs;
+        float p5 = pots[4].value, p6 = pots[5].value, p7 = pots[6].value;
+        switchMode(ambient ? MODE_OMNI2 : MODE_OMNI);
+        pots[4].value = p5; pots[5].value = p6; pots[6].value = p7;
+        omniRhythmPlaying = rhythm; omniRhythmStep = step; omniRhythmLastStepMs = last;
+    }
+    if (ambient) {
+        omni2Preset = voice - SHAPE_COUNT;
+        ambApplyPreset(omni2Preset);
+    } else {
+        currentShape = (SynthShape)voice;
+        audioSetShape(currentShape);
+    }
+}
+
+// X0X kit select: the live pattern, its 4-slot bank, the selected pad and the transport
+// move to the new kit, so P2 swaps the sound of the beat rather than the beat itself.
+// Per-pad pitch/decay/volume stay per kit (they ARE the kit's sound).
+static void drumsSetKit(uint8_t kit) {
+    uint8_t from = (currentMode == MODE_DRUMS3) ? DRUMS_KIT_909 : DRUMS_KIT_808;
+    if (kit == from) return;
+    memcpy(drumSSeqVel[kit],     drumSSeqVel[from],     sizeof(drumSSeqVel[0]));
+    memcpy(drumSSeqRow[kit],     drumSSeqRow[from],     sizeof(drumSSeqRow[0]));
+    memcpy(drumSSeqMod[kit],     drumSSeqMod[from],     sizeof(drumSSeqMod[0]));
+    memcpy(drumSPadAltMode[kit], drumSPadAltMode[from], sizeof(drumSPadAltMode[0]));
+    memcpy(drumSPatVel[kit],     drumSPatVel[from],     sizeof(drumSPatVel[0]));
+    memcpy(drumSPatMod[kit],     drumSPatMod[from],     sizeof(drumSPatMod[0]));
+    memcpy(drumSPatRow[kit],     drumSPatRow[from],     sizeof(drumSPatRow[0]));
+    memcpy(drumSPatFilled[kit],  drumSPatFilled[from],  sizeof(drumSPatFilled[0]));
+    memset(drumSDblPendingAt[kit], 0, sizeof(drumSDblPendingAt[0]));
+    drumSActivePat[kit]  = drumSActivePat[from];
+    drumSSelPad[kit]     = drumSSelPad[from];
+    drumSSelFromAlt[kit] = drumSSelFromAlt[from];
+    drumSRecArmed[kit]   = drumSRecArmed[from];
+    drumSPlaying[kit]    = drumSPlaying[from];
+    drumSStep[kit]       = drumSStep[from];
+    drumSLastStepMs[kit] = drumSLastStepMs[from];
+    drumSPlaying[from]   = false;
+    switchMode(kit == DRUMS_KIT_909 ? MODE_DRUMS3 : MODE_DRUMS2);
 }
 
 // ==================== MENU ====================
@@ -5730,14 +5868,17 @@ static void dispatchMenuItem(MenuItem item) {
 
 void selectMenuItem() {
     if (menuOnTabBar) {
-        // Enter the items of the current tab
+        // Enter the items of the current tab (an empty RECNT tab has none to enter)
+        if (menuCatSize(menuCategory) == 0) return;
         menuOnTabBar = false; menuRow = 0; menuCol = 0;
         return;
     }
     // In items: dispatch the selected item
     uint8_t idx = menuRow * MENU_COLS + menuCol;
-    if (idx >= kMenuCatSizes[menuCategory]) return;
-    dispatchMenuItem(kMenuCatItems[menuCategory][idx]);
+    if (idx >= menuCatSize(menuCategory)) return;
+    MenuItem item = menuCatItem(menuCategory, idx);
+    menuRecentPush(item);
+    dispatchMenuItem(item);
 }
 
 // ==================== MOD2 HELPERS ====================
@@ -8261,9 +8402,15 @@ void drawScreen(bool blockWait) {
     } else if (menuOpen) {
         sdLostMsgUntil = 0;  // any other menu content drawn = banner window has passed
         // ---- Tab bar (always visible) ----
-        const uint8_t TW=42, TH=10;
-        for (uint8_t t=0;t<3;t++) {
-            uint8_t x=t*TW;
+        // 3 tabs visible out of MENU_TAB_COUNT: the selected one sits in the middle slot,
+        // except at either end of the list, where the window stops (no wrap-around).
+        const uint8_t TW=42, TH=10, TAB_VIS=3;
+        int firstTab = (int)menuCategory - 1;
+        if (firstTab > MENU_TAB_COUNT - TAB_VIS) firstTab = MENU_TAB_COUNT - TAB_VIS;
+        if (firstTab < 0) firstTab = 0;
+        oled.setFont(u8g2_font_5x7_tf);
+        for (uint8_t t=firstTab;t<firstTab+TAB_VIS;t++) {
+            uint8_t x=(t-firstTab)*TW;
             bool active=(menuCategory==t);
             if (active && menuOnTabBar) {
                 // Cursor is on this tab: invert
@@ -8290,14 +8437,18 @@ void drawScreen(bool blockWait) {
         // column width here has headroom for it.
         oled.setFont(u8g2_font_5x7_tf);
         const uint8_t CW=42,CH=23,MY=TH+2,visRows=5;
-        uint8_t catSize=kMenuCatSizes[menuCategory];
+        uint8_t catSize=menuCatSize(menuCategory);
         uint8_t catRows=(catSize+MENU_COLS-1)/MENU_COLS;
+        if (catSize==0) {
+            const char* e="Aucun mode recent";
+            oled.drawStr((128-oled.getStrWidth(e))/2,MY+40,e);
+        }
         uint8_t scroll=(!menuOnTabBar&&menuRow>=visRows)?menuRow-visRows+1:0;
         for (uint8_t vr=0;vr<visRows;vr++) {
             uint8_t r=scroll+vr; if(r>=catRows) break;
             for (uint8_t c=0;c<MENU_COLS;c++) {
                 uint8_t idx=r*MENU_COLS+c; if(idx>=catSize) continue;
-                MenuItem item=kMenuCatItems[menuCategory][idx];
+                MenuItem item=menuCatItem(menuCategory,idx);
                 uint8_t x=c*CW+1,y=MY+vr*CH;
                 bool cur=(!menuOnTabBar&&r==menuRow&&c==menuCol);
                 if(cur){oled.drawRFrame(x,y,CW-2,CH-2,3);oled.drawFrame(x+2,y+2,CW-6,CH-6);}
@@ -8443,7 +8594,7 @@ void drawScreen(bool blockWait) {
             // ---- OMNI2 (OMNI's chord grid, sounding through the ambient synth) ----
             case MODE_OMNI2: {
                 oled.setFont(u8g2_font_5x7_tf);
-                oled.drawStr(0, 7, "OMNI2");
+                oled.drawStr(0, 7, "OMNI AMB");   // OMNI2 = OMNI on the ambient presets (merged menu entry)
                 if(omni2Root!=0xFF&&omni2Root<9&&omni2Type<3){
                     snprintf(buf,sizeof(buf),"%s%s",omniNoteNames[omni2Root],omniTypeNames[omni2Type]);
                     oled.drawStr(128-oled.getStrWidth(buf)-1, 7, buf);
@@ -9143,7 +9294,7 @@ void drawScreen(bool blockWait) {
                 // modifier (NRM/50%/RND/DBL) — mirrored field-for-field from DRUM2
                 // (drumSSeqMod/drumSPadAltMode/drumSSelFromAlt ~ drum2's own).
                 uint8_t kit = (currentMode==MODE_DRUMS3) ? DRUMS_KIT_909 : DRUMS_KIT_808;
-                const char* kitName = (kit==DRUMS_KIT_909) ? "DRUMS3" : "DRUMS2";
+                const char* kitName = (kit==DRUMS_KIT_909) ? "X0X 909" : "X0X 808";
                 static const char* kAltName[4]={"NRM","50%","RND","DBL"};
                 char fxstr[32]="";
                 for(uint8_t fi=0;fi<FX_COUNT;fi++){
@@ -11311,7 +11462,7 @@ void drawScreen(bool blockWait) {
             case MODE_NOOB2: {
                 oled.setFont(u8g2_font_4x6_tf);
                 char hdr[48];
-                snprintf(hdr, sizeof(hdr), "%sNOOB2 > %s  BPM:%d Oct:%d", noo2Paused?"[||] ":"",
+                snprintf(hdr, sizeof(hdr), "%sNOOB > %s  BPM:%d Oct:%d", noo2Paused?"[||] ":"",
                          kAmbientPresets[noo2Preset % AMBIENT_PRESET_COUNT].name, bpm, noteMap.getOctave());
                 oled.drawStr(0, 7, hdr);
                 oled.drawHLine(0, 9, 128);
@@ -13226,13 +13377,6 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
                 if (padIdx >= DRUM2_PADS) break;
                 drum2SelPad     = (int8_t)padIdx;
                 drum2SelFromAlt = false;
-                if (padIdx == DRUM2_CH || padIdx == DRUM2_OH) {
-                    uint8_t other = (padIdx == DRUM2_CH) ? DRUM2_OH : DRUM2_CH;
-                    amy_event stop = amy_default_event();
-                    stop.osc = DRUM_OSC_BASE + kDrum2Remap[other];
-                    stop.velocity = 0.0f;
-                    amy_add_event(&stop);
-                }
                 playDrum(padIdx, 0.70f * drum2Volume[padIdx],
                          drum2Pitch[padIdx], drum2Decay[padIdx]);
                 drum2PadFlashMs[padIdx] = millis();
@@ -13288,13 +13432,6 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
                 if (padIdx >= DRUMS_PADS) break;
                 drumSSelPad[kit] = (int8_t)padIdx;
                 drumSSelFromAlt[kit] = false;
-                if (padIdx == DRUMS_CH || padIdx == DRUMS_OH) {
-                    uint8_t other = (padIdx == DRUMS_CH) ? DRUMS_OH : DRUMS_CH;
-                    amy_event stop = amy_default_event();
-                    stop.osc = (kit == DRUMS_KIT_909 ? DRUMS3_OSC_BASE : DRUMS2_OSC_BASE) + other;
-                    stop.velocity = 0.0f;
-                    amy_add_event(&stop);
-                }
                 audioDrumSynthHit(kit, padIdx, 0.70f * drumSVolume[kit][padIdx], drumSPitch[kit][padIdx], drumSDecay[kit][padIdx]);
                 drumSPadFlashMs[kit][padIdx] = millis();
                 // REC armed + playing: quantize this live hit into the nearest step —
@@ -13435,13 +13572,6 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
                         uint8_t padIdx = (uint8_t)(row==0 ? idx : idx+4);
                         if (padIdx >= DRUM2_PADS) break;
                         dr2SelPad = (int8_t)padIdx;
-                        if (padIdx == DRUM2_CH || padIdx == DRUM2_OH) {
-                            uint8_t other = (padIdx == DRUM2_CH) ? DRUM2_OH : DRUM2_CH;
-                            amy_event stop = amy_default_event();
-                            stop.osc = DRUM_OSC_BASE + kDrum2Remap[other];
-                            stop.velocity = 0.0f;
-                            amy_add_event(&stop);
-                        }
                         playDrum(padIdx, 0.70f * drum2Volume[padIdx], drum2Pitch[padIdx], drum2Decay[padIdx]);
                         dr2PadFlashMs[padIdx] = millis();
                         if (dr2RecArmed && dr2Playing) {
@@ -13946,7 +14076,7 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
                         g_gran2SeqQueue[g_gran2SeqTail] = {sampleIdx, sliceIdx, reverse};
                         g_gran2SeqTail = next;
                         if (wasEmpty) {
-                            g_gran2SeqNextAmy = amy_sysclock();  // first slice: play immediately
+                            g_gran2SeqNextMs = audioClockMs();  // first slice: play immediately
                             gran2SeqStartHead();
                         }
                     }
@@ -13962,7 +14092,7 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
                     if (g_gran2SqlCount < GRAN2_SQL_MAX) g_gran2SqlCount++;
                     if (wasEmpty) {
                         g_gran2SqlPlayHead = 0;
-                        g_gran2SqlNextAmy = amy_sysclock();
+                        g_gran2SqlNextMs = audioClockMs();
                         gran2SqlStartHead();
                     }
                 }
@@ -14570,6 +14700,7 @@ void setup() {
     if(SD.begin(SD_CS,SPI,SD_SPI_HZ)){
         sdReady=true; Serial.println("SD OK");
     }
+    menuRecentLoad();
 #if CONFIG_TINYUSB_MSC_ENABLED
     // Registered even when no card is present at boot — msc.begin() (needs the real card
     // geometry, and returns false without these callbacks) is redone at every MODE_USB entry.
@@ -14653,8 +14784,13 @@ static void djGateService() {
 
 // ==================== LOOP ====================
 void loop() {
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+    // loop() used to be paced by amy_update(), which waited for each audio block. The audio now
+    // runs on its own task (audio_out_esp32.cpp, same core 1, higher priority): yield a tick so
+    // loop() doesn't spin flat out and starve the idle task.
+    vTaskDelay(1);
+#endif
     potPopupFrameTick();  // snapshot pots[] BEFORE readPots() refreshes them — see its own comment
-    amy_update();
     // Both ticks can trigger background SD reads (grain decode, .pcm16 cache building) —
     // must stay fully silent for the whole MODE_USB session, not just skipped once at entry
     // (see usbMscTryEnter()'s own comment).
@@ -14690,7 +14826,7 @@ void loop() {
         // own SD.open("/") is exactly the kind of app-side FatFs access that mode requires
         // nothing else ever does (see MODE_USB's own state-block comment).
         // Also skipped while a stream is playing: this SD.open() runs on the loop task, which is the
-        // one driving audio (amy_update), and contends with the stream's own SD reads for the SPI
+        // one driving audio, and contends with the stream's own SD reads for the SPI
         // bus — blocking here long enough is heard as a dropout every time the two collide.
         if (!usbMscActive && !audioDJStreamActive() && !audioSSStreamActive()
             && nowSd - lastSdCheck > sdRetryIntervalMs && audioIsStreamingDone()) {
@@ -14762,8 +14898,9 @@ void loop() {
         // Note audio handled immediately by handleNoteKeyAudio() via kbdPollTask callback.
     }
 #ifdef SIMULATOR
-    // No audioHandlerTask in simulator builds (xTaskCreate is a no-op) — drain the audio
-    // event queue here so note keys produce sound. On ESP32 this loop is never compiled.
+    // Also drain the audio event queue here in simulator builds (audioHandlerTask does run
+    // there too, as a pthread — whichever gets an event first plays it). On ESP32 this loop
+    // is never compiled.
     {
         KeyEvent _evt;
         while (s_audioEventQueue && xQueueReceive(s_audioEventQueue, &_evt, 0))
@@ -15123,8 +15260,8 @@ void loop() {
     // Joystick Y axis = linear strum strip (like the Omnichord touch plate).
     // Each position (0=bass..7=treble) maps to a chord tone; moving through positions
     // triggers all intermediate notes. Velocity scales with joystick speed.
-    // OMNI2 shares this entire strum strip mechanism with OMNI (mode-agnostic raw
-    // oscillators, AMY_OSC_STRUM+p) — only which chord-root state to read differs.
+    // OMNI2 shares this entire strum strip mechanism with OMNI (the facade's 8 strum
+    // voices, audioStrumPluck()) — only which chord-root state to read differs.
     bool omniStrumIsOmni2 = (currentMode==MODE_OMNI2 && omni2Root!=0xFF);
     if(((currentMode==MODE_OMNI&&omniRoot!=0xFF) || omniStrumIsOmni2) && !menuOpen){
         uint8_t curRoot = omniStrumIsOmni2 ? omni2Root : omniRoot;
@@ -15156,17 +15293,8 @@ void loop() {
                 int8_t p = (omniStrumPos < 0) ? newPos : (int8_t)(omniStrumPos + step);
                 while(true){
                     uint8_t note = (uint8_t)(base + strip[p]);
-                    float freq   = 440.0f * powf(2.0f, (note - 69) / 12.0f);
-                    amy_event e  = amy_default_event();
-                    e.osc        = (uint16_t)(AMY_OSC_STRUM + p);
-                    e.wave       = omniStrumWave;
-                    e.freq_coefs[COEF_CONST] = freq;
-                    e.velocity   = strumVel;
-                    // Plucked envelope: instant attack, 600ms decay
-                    e.eg0_times[0] = 2;    e.eg0_values[0] = 1.0f;
-                    e.eg0_times[1] = 600;  e.eg0_values[1] = 0.0f;
-                    e.eg0_times[2] = 100;  e.eg0_values[2] = 0.0f;
-                    amy_add_event(&e);
+                    // Plucked voice: instant attack, 600ms decay (audio_engine.cpp's strum voices)
+                    audioStrumPluck((uint8_t)p, note, strumVel, omniStrumWave);
                     if(p == newPos) break;
                     p += step;
                 }
@@ -15236,10 +15364,13 @@ void loop() {
             omniRhythmLastStepMs = millis();
             const OmniDrumBank &bank = kOmniDrumBanks[omniDrumBank];
             uint16_t stepBit = (uint16_t)(1 << omniRhythmStep);
-            if (p.kick  & stepBit) audioPlayDrumPad(bank.kickPad, constrain(0.9f*omniRhythmVol, 0.05f, 1.3f));
-            if (p.snare & stepBit) audioPlayDrumPad(bank.snarePad, constrain(0.8f*omniRhythmVol, 0.05f, 1.3f));
-            if (p.hat   & stepBit) audioPlayDrumPad(bank.hatPad, constrain(0.5f*omniRhythmVol, 0.05f, 1.3f));
-            if (p.perc  & stepBit) audioPlayDrumPad(p.percPad, constrain(0.75f*omniRhythmVol, 0.05f, 1.3f)); // style-specific: clap/ride/bongo
+            auto hit = [](uint8_t pad, int8_t tune, float vel) {
+                audioDrum2Hit(pad, constrain(vel, 0.05f, 1.3f), (uint8_t)(kDrum2DefaultPitch[pad] + tune), 0.0f);
+            };
+            if (p.kick  & stepBit) hit(bank.kickPad,  bank.kickTune,  0.9f*omniRhythmVol);
+            if (p.snare & stepBit) hit(bank.snarePad, bank.snareTune, 0.8f*omniRhythmVol);
+            if (p.hat   & stepBit) hit(bank.hatPad,   bank.hatTune,   0.5f*omniRhythmVol);
+            if (p.perc  & stepBit) hit(p.percPad, 0, 0.75f*omniRhythmVol);   // style-specific: clap/ride/bongo
             omniRhythmStep = (uint8_t)((omniRhythmStep + 1) % OMNI_RHYTHM_STEPS);
         }
     }
@@ -15322,16 +15453,6 @@ void loop() {
                     0, 127);
                 float dec = drum2Decay[pi] > 0 ? drum2Decay[pi] * var.decayFact : 0;
                 uint8_t mod = drum2SeqMod[pi][drum2Step];
-                // Choke CH/OH
-                if(pi == DRUM2_CH || pi == DRUM2_OH){
-                    uint8_t other = (pi == DRUM2_CH) ? DRUM2_OH : DRUM2_CH;
-                    if(drum2SeqVel[other][drum2Step] == 0){
-                        amy_event stop = amy_default_event();
-                        stop.osc = DRUM_OSC_BASE + kDrum2Remap[other];
-                        stop.velocity = 0.0f;
-                        amy_add_event(&stop);
-                    }
-                }
                 switch(mod){
                     case 1: // Probabilistic 50%
                         if(random(2)){ playDrum(pi,vel,pitch,dec); drum2PadFlashMs[pi]=millis(); }
@@ -15563,15 +15684,6 @@ void loop() {
                 if (v == 0) continue;
                 uint8_t mod = dr2Mod[pi][dr2PlayBeat][dr2PlayStep][dr2PlayMicro];
                 float vel = drum2Volume[pi] * v / 127.0f;
-                if (pi == DRUM2_CH || pi == DRUM2_OH) {
-                    uint8_t other = (pi == DRUM2_CH) ? DRUM2_OH : DRUM2_CH;
-                    if (dr2Vel[other][dr2PlayBeat][dr2PlayStep][dr2PlayMicro] == 0) {
-                        amy_event stop = amy_default_event();
-                        stop.osc = DRUM_OSC_BASE + kDrum2Remap[other];
-                        stop.velocity = 0.0f;
-                        amy_add_event(&stop);
-                    }
-                }
                 switch (mod) {
                     case 1: // Probabilistic 50%
                         if (random(2)) { playDrum(pi, vel, drum2Pitch[pi], drum2Decay[pi]); dr2PadFlashMs[pi]=millis(); }
@@ -16702,13 +16814,15 @@ void loop() {
                     break;
                 }
                 case MODE_OMNI: {
-                    static float lp1=-1, lp2=-1, lp3=-1, lp4=-1, lp5=-1, lp6=-1;
+                    static float lp2=-1, lp3=-1, lp4=-1, lp5=-1, lp6=-1;
                     bool coldStartOm = (lp3 < 0.0f);  // see MODE_EXP's own comment on this guard
-                    // Pot 1 = chord/strum instrument shape
-                    if(fabsf(pots[1].value-lp1)>0.01f){
-                        uint8_t si=(uint8_t)(pots[1].value*((uint8_t)SHAPE_COUNT-0.01f));
-                        if(si!=currentShape){currentShape=(SynthShape)si;audioSetShape(currentShape);}
-                        lp1=pots[1].value;
+                    // Pot 1 = chord/strum instrument shape — past the last SynthShape it
+                    // carries on into the ambient presets (omniSetVoice() swaps to MODE_OMNI2).
+                    if(fabsf(pots[1].value-omniLastP2)>0.01f){
+                        omniLastP2=pots[1].value;
+                        uint8_t v=twinVoiceFromPot(pots[1].value);
+                        if(v!=omniCurVoice()) omniSetVoice(v);
+                        if(currentMode!=MODE_OMNI) break;
                     }
                     // Pot 2 = strum volume (always available)
                     if(fabsf(pots[2].value-lp2)>0.005f){
@@ -16717,10 +16831,9 @@ void loop() {
                     }
                     // Pot 3 = strum wave shape (SINE/TRI/SAW/SQUARE) when no FX active
                     if(!fxList[fxSelected].active && fabsf(pots[3].value-lp3)>0.01f){
-                        static const uint8_t kStrumWaves[] = {SINE, TRIANGLE, SAW_DOWN, PULSE};
                         static const char* kStrumWaveNames[] = {"SINE","TRI","SAW","SQR"};
                         uint8_t wi = (uint8_t)(pots[3].value * 3.99f);
-                        omniStrumWave = kStrumWaves[wi];
+                        omniStrumWave = wi;   // STRUM_SINE..STRUM_SQR
                         lp3=pots[3].value;
                         if (!coldStartOm) potPopupShow("WAVE",kStrumWaveNames[wi]);
                     }
@@ -16743,13 +16856,14 @@ void loop() {
                     break;
                 }
                 case MODE_OMNI2: {
-                    static float lp1=-1, lp2=-1, lp3=-1, lp4=-1, lp5=-1, lp6=-1;
+                    static float lp2=-1, lp3=-1, lp4=-1, lp5=-1, lp6=-1;
                     bool coldStartOm2 = (lp3 < 0.0f);  // see MODE_EXP's own comment on this guard
-                    // Pot 1 = ambient preset (instead of OMNI's SynthShape sweep)
-                    if(fabsf(pots[1].value-lp1)>0.01f){
-                        uint8_t pi=(uint8_t)(pots[1].value*(AMBIENT_PRESET_COUNT-0.01f));
-                        if(pi!=omni2Preset){omni2Preset=pi;ambApplyPreset(omni2Preset);}
-                        lp1=pots[1].value;
+                    // Pot 1 = same merged sweep as OMNI's — below the presets, back to MODE_OMNI.
+                    if(fabsf(pots[1].value-omniLastP2)>0.01f){
+                        omniLastP2=pots[1].value;
+                        uint8_t v=twinVoiceFromPot(pots[1].value);
+                        if(v!=omniCurVoice()) omniSetVoice(v);
+                        if(currentMode!=MODE_OMNI2) break;
                     }
                     // Pot 2 = strum volume (shared with OMNI — mode-agnostic strip state)
                     if(fabsf(pots[2].value-lp2)>0.005f){
@@ -16758,10 +16872,9 @@ void loop() {
                     }
                     // Pot 3 = strum wave shape when no FX active
                     if(!fxList[fxSelected].active && fabsf(pots[3].value-lp3)>0.01f){
-                        static const uint8_t kStrumWaves[] = {SINE, TRIANGLE, SAW_DOWN, PULSE};
                         static const char* kStrumWaveNames[] = {"SINE","TRI","SAW","SQR"};
                         uint8_t wi = (uint8_t)(pots[3].value * 3.99f);
-                        omniStrumWave = kStrumWaves[wi];
+                        omniStrumWave = wi;   // STRUM_SINE..STRUM_SQR
                         lp3=pots[3].value;
                         if (!coldStartOm2) potPopupShow("WAVE",kStrumWaveNames[wi]);
                     }
@@ -17009,9 +17122,19 @@ void loop() {
                 }
                 case MODE_DRUMS2:
                 case MODE_DRUMS3: {
-                    uint8_t kit = (currentMode==MODE_DRUMS3) ? DRUMS_KIT_909 : DRUMS_KIT_808;
                     static float lpDs[2][3]   = {{-1.f,-1.f,-1.f},{-1.f,-1.f,-1.f}};
                     static int8_t lpDsPad[2]  = {-1,-1};
+                    // P2 = kit (808 / 909), the one merged X0X menu entry — see drumsSetKit().
+                    if (fabsf(pots[1].value-drumsLastP2)>0.01f) {
+                        drumsLastP2 = pots[1].value;
+                        uint8_t want = (pots[1].value < 0.5f) ? DRUMS_KIT_808 : DRUMS_KIT_909;
+                        if (want != ((currentMode==MODE_DRUMS3) ? DRUMS_KIT_909 : DRUMS_KIT_808)) {
+                            drumsSetKit(want);
+                            lpDsPad[want] = -1;   // re-pick-up P4-P6 for the new kit, no jump
+                        }
+                        potPopupShow("KIT", want==DRUMS_KIT_909 ? "909" : "808");
+                    }
+                    uint8_t kit = (currentMode==MODE_DRUMS3) ? DRUMS_KIT_909 : DRUMS_KIT_808;
                     bool anyFxActive = false;
                     for (int f=0;f<FX_COUNT;f++) if(fxList[f].active){anyFxActive=true;break;}
                     if (anyFxActive) {
@@ -17681,6 +17804,13 @@ void loop() {
                 }
                 case MODE_LIFE: {
                     static float lp1L=-1, lp4L=-1, lp5L=-1, lp6L=-1, lp7L=-1;
+                    // FX overlay open: P4-P7 adjust the selected FX (same guard as MODE_I303),
+                    // re-arming the pickups so closing it doesn't jump RULE/RESEED/... to the pots.
+                    if (s_overlay == OVERLAY_FX) {
+                        if (fxList[fxSelected].active) applyFxPots(fxSelected);
+                        lp4L=pots[3].value; lp5L=pots[4].value; lp6L=pots[5].value; lp7L=pots[6].value;
+                        break;
+                    }
                     bool coldStartLf = (lp4L < 0.0f);  // see MODE_EXP's own comment on this guard
                     // Pot 2 (P2): instrument/algorithm — cycles through the same shape set
                     // SYNTH's OVERLAY_INSTR offers, shown by name in the OLED header.
@@ -17725,6 +17855,11 @@ void loop() {
                 }
                 case MODE_SWARM: {
                     static float lp1S=-1, lp4S=-1, lp5S=-1, lp6S=-1, lp7S=-1;
+                    if (s_overlay == OVERLAY_FX) {   // see MODE_LIFE's own comment
+                        if (fxList[fxSelected].active) applyFxPots(fxSelected);
+                        lp4S=pots[3].value; lp5S=pots[4].value; lp6S=pots[5].value; lp7S=pots[6].value;
+                        break;
+                    }
                     bool coldStartSw = (lp4S < 0.0f);  // see MODE_EXP's own comment on this guard
                     // Pot 1: shape
                     if (fabsf(pots[1].value-lp1S)>0.01f) {
@@ -17757,6 +17892,11 @@ void loop() {
                 }
                 case MODE_GEN: {
                     static float lp1G=-1, lp4G=-1, lp5G=-1, lp6G=-1, lp7G=-1;
+                    if (s_overlay == OVERLAY_FX) {   // see MODE_LIFE's own comment
+                        if (fxList[fxSelected].active) applyFxPots(fxSelected);
+                        lp4G=pots[3].value; lp5G=pots[4].value; lp6G=pots[5].value; lp7G=pots[6].value;
+                        break;
+                    }
                     bool coldStartGn = (lp4G < 0.0f);  // see MODE_EXP's own comment on this guard
                     // Pot 2: primary tuning knob for whichever generator (texture) is
                     // currently selected — WALK=wander amount, EUCL=pulse count, DRIFT=chaos.
@@ -17811,10 +17951,13 @@ void loop() {
                     // browser, per the user's own framing that NOOB is just an automated way
                     // to play SYNTH. Moved here from B3 so it's a direct pot sweep instead of
                     // a cycle-through button.
+                    // Past the last SynthShape, P2 carries on into the ambient presets
+                    // (noobSetVoice() swaps to MODE_NOOB2 — one merged NOOB menu entry).
                     if (fabsf(pots[1].value-nooLastP2)>0.01f) {
                         nooLastP2=pots[1].value;
-                        uint8_t v = (uint8_t)(pots[1].value * (SHAPE_COUNT-0.01f));
-                        if (v != nooVoice) { nooVoice = v; nooApplyVoice(); }
+                        uint8_t v = twinVoiceFromPot(pots[1].value);
+                        if (v != noobCurVoice()) noobSetVoice(v);
+                        if (currentMode != MODE_NOOB) break;
                     }
                     // Pots 4-7 each regenerate the pattern live on every accepted change
                     // (nooReseed()) — touching any of them is meant to be heard immediately,
@@ -17837,10 +17980,12 @@ void loop() {
                 }
                 case MODE_NOOB2: {
                     // Pot 2: ambient preset select (instead of NOOB's SynthShape sweep).
+                    // Same merged sweep as NOOB's — below the presets, it swaps back to MODE_NOOB.
                     if (fabsf(pots[1].value-noo2LastP2)>0.01f) {
                         noo2LastP2=pots[1].value;
-                        uint8_t v = (uint8_t)(pots[1].value * (AMBIENT_PRESET_COUNT-0.01f));
-                        if (v != noo2Preset) { noo2Preset = v; noo2ApplyPreset(); }
+                        uint8_t v = twinVoiceFromPot(pots[1].value);
+                        if (v != noobCurVoice()) noobSetVoice(v);
+                        if (currentMode != MODE_NOOB2) break;
                     }
                     if (fabsf(pots[3].value-noo2LastP4)>0.01f) { noo2LastP4=pots[3].value; noo2Density = pots[3].value; noo2Reseed();
                         char pb[8]; snprintf(pb,sizeof(pb),"%.0f%%",noo2Density*100.0f); potPopupShow("DENSITY",pb); }
@@ -17974,7 +18119,7 @@ void loop() {
         }
 
         // GR2 SEQ: advance head pointer when current slice's wall-clock deadline passes.
-        // The audio event itself is already scheduled in AMY (g_gran2SeqNextAmy), so advancing
+        // The audio event itself is already scheduled (g_gran2SeqNextMs, audioClockMs() time), so advancing
         // the head just keeps the queue state in sync and pre-schedules the next-next item.
         if (currentMode==MODE_GRANULAR2 && gran2PlayMode==3 && audioReady) {
             if (g_gran2SeqHead != g_gran2SeqTail && (int32_t)(millis() - g_gran2SeqEndMs) >= 0) {
@@ -18895,11 +19040,11 @@ void loop() {
                 if (menuOnTabBar) {
                     // On tab bar: X switches tab, Y down enters items
                     if(nx<-0.3f&&menuCategory>0){menuCategory--;menuRow=0;menuCol=0;m=true;}
-                    if(nx>0.3f&&menuCategory<2){menuCategory++;menuRow=0;menuCol=0;m=true;}
-                    if(ny>0.3f){menuOnTabBar=false;menuRow=0;menuCol=0;m=true;}
+                    if(nx>0.3f&&menuCategory<MENU_TAB_COUNT-1){menuCategory++;menuRow=0;menuCol=0;m=true;}
+                    if(ny>0.3f&&menuCatSize(menuCategory)>0){menuOnTabBar=false;menuRow=0;menuCol=0;m=true;}
                 } else {
                     // In items: X navigates columns, Y navigates rows (Y up at row 0 → tab bar)
-                    uint8_t catSize=kMenuCatSizes[menuCategory];
+                    uint8_t catSize=menuCatSize(menuCategory);
                     uint8_t catRows=(catSize+MENU_COLS-1)/MENU_COLS;
                     if(ny<-0.3f){
                         if(menuRow>0){menuRow--;m=true;}
@@ -19000,3 +19145,85 @@ void loop() {
     }
 #endif
 }
+
+#ifdef SIMULATOR
+// ==================== HEADLESS TEST API (simulator only) ====================
+// Thin entry points for simulator/sim_test.cpp (grvep_sim --test script.txt). Each one
+// goes through the same path the hardware uses — key event queue, encoder accumulator,
+// handleButton(), the FX grid's toggle — so a test exercises the real code, not a copy.
+bool simtSetMode(const char* name) {
+    static const struct { const char* n; AppMode m; } kAlias[] = {
+        {"303S2", MODE_303S2}, {"TRACKER", MODE_TRACKER}, {"X0X", MODE_DRUMS2},
+    };
+    int found = -1;
+    for (auto& a : kAlias) if (!strcasecmp(a.n, name)) found = a.m;
+    for (int m = 0; found < 0 && m < MODE_COUNT; m++) if (!strcasecmp(kVizMode[m], name)) found = m;
+    if (found < 0) return false;
+    menuOpen = false; menuOnTabBar = true;
+    s_overlay = OVERLAY_NONE; s_overlayCloseAt = 0;
+    switchMode((AppMode)found);
+    return true;
+}
+const char* simtModeName() { return currentMode == MODE_303S2 ? "303S2" : kVizMode[currentMode]; }
+// Straight to handleNoteKeyAudio() — the function audioHandlerTask runs for every key event
+// — on the runner's own thread, between two rendered blocks. Going through the event queue
+// instead lets the simulator's two queue consumers (loop() and audioHandlerTask) race the
+// render, which dropped a note now and then; the hardware has only the one consumer.
+void simtKey(uint8_t row, uint8_t col, bool down) {
+    handleNoteKeyAudio(row, col, down);
+    if (s_ledSem) xSemaphoreGive(s_ledSem);
+}
+// Pot 1..7 to an absolute value, injected as encoder travel so readPots() applies it and
+// sets rawDelta exactly like a real turn would.
+void simtPot(uint8_t pot, float value) {
+    if (pot < 1 || pot > 7) return;
+    pots[pot - 1].accum += (value - pots[pot - 1].value) * 100.0f;
+}
+void simtButton(uint8_t btn, bool down) { if (btn >= 1 && btn <= 4) handleButton(3 - (btn - 1), down); }
+static int simtFxIndex(const char* name) {
+    for (int i = 0; i < FX_COUNT; i++) if (!strcasecmp(fxList[i].name, name)) return i;
+    return -1;
+}
+bool simtFx(const char* name, bool on) {
+    int i = simtFxIndex(name);
+    if (i < 0) return false;
+    if (fxList[i].active != on) overlayFxToggle((uint8_t)i);
+    return true;
+}
+bool simtFxParam(const char* name, int p, float v) {
+    int i = simtFxIndex(name);
+    if (i < 0 || p < 0 || p > 3) return false;
+    fxList[i].params[p] = v;
+    applyFxEffect((uint8_t)i, true);
+    if (i == 0 && p == 0) lpfSmoothCut = v;   // skip the 10 ms anti-zipper glide
+    return true;
+}
+void simtFxOrder(char* out, size_t cap) {
+    size_t n = 0; out[0] = 0;
+    for (int i = 0; i < fxOrderCount && n + 12 < cap; i++)
+        n += snprintf(out + n, cap - n, "%s%s", i ? ">" : "", fxList[fxOrderList[i]].name);
+}
+bool simtShape(const char* name) {
+    for (int s = 0; s < SHAPE_COUNT; s++) if (!strcasecmp(shapeNames[s], name)) {
+        currentShape = (SynthShape)s; audioSetShape(currentShape); return true;
+    }
+    return false;
+}
+int  simtShapeCount() { return SHAPE_COUNT; }
+const char* simtShapeName(int s) { return (s >= 0 && s < SHAPE_COUNT) ? shapeNames[s] : "?"; }
+void simtSetBpm(int b) { bpm = b; }
+int  simtKeyNote(uint8_t row, uint8_t col) { return noteMap.getMidiNote(row, col); }
+// The 303's wave by its on-screen name (SAW, SWF, SNF...), through t303ApplyWave() — the
+// path the joystick's wave cycling takes.
+bool simtT303Wave(const char* name) {
+    static const uint8_t kWaves[] = {TRIANGLE, T303_TRI2_WAVE, SAW_DOWN, T303_SAW2_WAVE, PULSE, T303_SAW3_WAVE,
+                                     T303_SQ2_WAVE, T303_NAP_WAVE, T303_SWF_WAVE, T303_SQF_WAVE, T303_SNF_WAVE, T303_PINK_WAVE};
+    for (uint8_t w : kWaves) if (!strcasecmp(t303WaveName(w), name)) {
+        uint8_t prev = t303Wave; t303Wave = w; t303ApplyWave(prev); return true;
+    }
+    return false;
+}
+int  simtOverlay() { return (int)s_overlay; }
+void simtMenu(bool open) { menuOpen = open; menuOnTabBar = true; if (open) s_overlay = OVERLAY_NONE; }
+void simtMenuTab(int tab) { simtMenu(true); if (tab >= 0 && tab < MENU_TAB_COUNT) menuCategory = tab; drawScreen(true); }
+#endif

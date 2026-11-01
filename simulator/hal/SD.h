@@ -40,6 +40,8 @@
 #define O_CREAT 4
 
 static inline std::string simSdRoot() {
+    // Override (used by the headless tests, so they never touch the user's real ~/Music).
+    if (const char* forced = getenv("GRVEP_SD_ROOT")) if (forced[0]) return std::string(forced);
 #ifdef __ANDROID__
     // HOME is never set for an Android app process, so the desktop fallback
     // below resolves to an undefined/likely-unwritable "./Music" here. Use the

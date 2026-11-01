@@ -1,0 +1,28 @@
+# BREAK : générateur de breakbeat sur un sample découpé en 8 tranches (moteur GRANU, muet depuis
+# la migration). Le navigateur (trié : .., dossiers, fichiers) s'ouvre à l'entrée ; deux crans vers
+# le bas = asteps.wav (après .. et [grvsmp]), clic pour charger, B1 = lecture / arrêt.
+
+mode BREAK
+wait 300
+joy 0 -0.9
+wait 120
+joy 0 0
+wait 250
+joy 0 -0.9
+wait 120
+joy 0 0
+wait 250
+click
+sleep 2000
+realtime on
+wait 500
+btn 1 press
+measure
+wait 2000
+expect rms > 300
+expect clip == 0
+btn 1 press
+wait 300
+measure
+wait 300
+expect rms < 5

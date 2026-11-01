@@ -1,0 +1,58 @@
+# La chaîne FX suit l'ordre d'activation (synth > 1er FX > 2e FX > sortie).
+# Test décisif : on ferme le filtre pendant la queue d'écho.
+#  - DELAY puis FILT : les échos traversent le filtre -> queue sombre ;
+#  - FILT puis DELAY : les échos déjà dans le delay ne repassent pas par le filtre -> brillante.
+# Mesuré le 2026-10-31 : bright ~0.018 contre ~0.062.
+
+mode SYNTH
+shape SAW
+
+# --- DELAY puis FILT ---
+fx DELAY on
+fxparam DELAY 0 1.0
+fxparam DELAY 2 0.8
+fx FILT on
+fxparam FILT 1 0.7
+fxparam FILT 0 18000
+expect fxorder == DELAY>FILT
+key 1 3 down
+wait 400
+key 1 3 up
+wait 100
+fxparam FILT 0 150
+wait 200
+measure
+wait 800
+expect rms > 100
+expect bright < 0.035
+fx FILT off
+fx DELAY off
+expect fxorder == -
+wait 3000
+
+# --- FILT puis DELAY ---
+fx FILT on
+fxparam FILT 1 0.7
+fxparam FILT 0 18000
+fx DELAY on
+fxparam DELAY 0 1.0
+fxparam DELAY 2 0.8
+expect fxorder == FILT>DELAY
+key 1 3 down
+wait 400
+key 1 3 up
+wait 100
+fxparam FILT 0 150
+wait 200
+measure
+wait 800
+expect rms > 100
+expect bright > 0.045
+
+# Désactiver puis réactiver un FX le replace en fin de chaîne.
+fx FILT off
+expect fxorder == DELAY
+fx FILT on
+expect fxorder == DELAY>FILT
+fx FILT off
+fx DELAY off

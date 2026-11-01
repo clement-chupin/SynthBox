@@ -1,0 +1,51 @@
+# Build + automated checks on every push / pull request (proposition 04).
+#  - simulator: builds the Linux simulator and runs the headless test scripts
+#    (tests/sim/*.txt — real firmware code, offline audio, virtual clock).
+#  - esp32: builds the firmware and fails if static RAM grows past tools/ram_budget.txt.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  simulator:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          # SDL2 headers/libs are vendored in simulator/sdl2_local; only the runtime is needed.
+          sudo apt-get install -y cmake g++ libsdl2-2.0-0
+      - name: No leftover debug instrumentation
+        run: |
+          if grep -rn "TEMP_DBG" src engine simulator/*.cpp simulator/*.c simulator/*.h simulator/hal web/hal; then
+            echo "::error::TEMP_DBG instrumentation left in the sources"; exit 1
+          fi
+      - name: Build simulator
+        run: cd simulator && ./build.sh
+      - name: Headless tests
+        run: tests/run_sim_tests.sh --no-build
+
+  esp32:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('platformio.ini') }}
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Build firmware
+        run: |
+          set -o pipefail
+          # First build after a cold cache can hit a transient SCons error (CLAUDE.md): retry once.
+          pio run -e esp32-s3-devkitc-1 2>&1 | tee build.log || pio run -e esp32-s3-devkitc-1 2>&1 | tee build.log
+      - name: RAM budget
+        run: python3 tools/check_ram_budget.py build.log

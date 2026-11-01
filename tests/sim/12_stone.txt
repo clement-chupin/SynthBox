@@ -1,0 +1,53 @@
+# STONE : un sample de la carte SD joué sur tout le clavier (assets/sine440.wav : 0,5 s de
+# sinusoïde à 440 Hz). Reconstruit sur le sampler en streaming du moteur (muet depuis la
+# migration). Note 69 = hauteur d'origine du fichier ; justesse mesurée par passages par zéro.
+# "realtime on" : le sampler lit la SD sur une tâche temps réel, le rendu doit la suivre.
+
+mode STONE
+pot 2 0.6
+pot 2 0.99         # P2 choisit le fichier du dossier (ordre alphabétique) : sine440.wav est le dernier
+sleep 1500         # conversion en .smp par la tâche de chargement (temps réel)
+realtime on
+wait 300
+
+# Justesse : MIDI 53 (174,6 Hz) et 67 (392,0 Hz)
+key 1 3 down
+wait 50
+measure
+wait 300
+expect hz > 170
+expect hz < 179
+key 1 3 up
+wait 200
+measure
+wait 200
+expect rms < 5
+key 3 0 down
+wait 50
+measure
+wait 300
+expect hz > 387
+expect hz < 397
+key 3 0 up
+wait 300
+
+# Sans boucle, une note tenue s'arrête à la fin du sample (~0,56 s à MIDI 67)...
+key 3 0 down
+wait 1000
+measure
+wait 300
+expect rms < 5
+key 3 0 up
+wait 200
+# ... avec la boucle (B3), elle continue.
+btn 3 press
+key 3 0 down
+wait 1000
+measure
+wait 300
+expect rms > 1000
+key 3 0 up
+wait 200
+measure
+wait 200
+expect rms < 5

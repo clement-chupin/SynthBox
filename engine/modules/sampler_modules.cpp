@@ -141,7 +141,8 @@ public:
             p.out[0][i] = mul15(sat16(y), gain_eff_);
 
             pos_ += dir_ > 0 ? rate : -rate;
-            if (!wrap_position(pos_, dir_, loop_, frames_) || (stop_frame_ && dir_ > 0 && (pos_ >> 32) >= stop_frame_)) {
+            if (!wrap_position(pos_, dir_, loop_, frames_) || (stop_frame_ && dir_ > 0 && (pos_ >> 32) >= stop_frame_)
+                || (rev_stop_ && dir_ < 0 && (pos_ >> 32) < rev_stop_)) {                  // GrvEP-fusion: reversed window, see begin()
                 active_ = false;
                 for (int k = i + 1; k < n; k++) p.out[0][k] = 0;
                 stream_.stop();
@@ -275,11 +276,19 @@ private:
             if (slice_mode_ == 1 && slice_ + 1 < h.slice_count) stop_frame_ = h.slice[slice_ + 1];
         }
         start += static_cast<uint32_t>(static_cast<int64_t>(start_) * h.sample_rate / 16000);
+        rev_stop_ = 0;
         if (fstart_ >= 0) {                                                                          // a trim in frames (the pads)
             start = static_cast<uint32_t>(fstart_);
             stop_frame_ = 0;
             const uint32_t end = fend_ > 0 && static_cast<uint32_t>(fend_) < frames_ ? static_cast<uint32_t>(fend_) : frames_;
-            if (region_ && end > start + 1) {
+            if (reverse_ && fend_ > 0 && static_cast<uint32_t>(fend_) < start) {
+                // GrvEP-fusion: a reversed window — end < start means "play from start DOWN to end" (MODE_GRANULAR2/
+                // MODE_BREAK's reversed slices). With the region flag it loops [end, start] backwards instead of stopping.
+                const uint32_t lo = static_cast<uint32_t>(fend_);
+                if (start >= frames_) start = frames_ - 1;
+                if (region_ && start > lo + 1) { loop_ = LoopInfo{}; loop_.start = lo; loop_.end = start + 1; loop_.mode = SMP_LOOP_FWD; }
+                else rev_stop_ = lo;
+            } else if (region_ && end > start + 1) {
                 uint32_t ls = lstart_ >= 0 ? static_cast<uint32_t>(lstart_) : start;
                 if (ls < start) ls = start;
                 if (ls + 1 >= end) ls = end - 2;
@@ -361,6 +370,7 @@ private:
     Stream stream_;
     const SampleSlot *sl_ = nullptr;
     uint32_t gen_ = 0, frames_ = 0, stop_frame_ = 0, base_q28_ = 1u << 28;
+    uint32_t rev_stop_ = 0;                                                                          // GrvEP-fusion: see begin()
     LoopInfo loop_;
     int64_t pos_ = 0, cache_lo_ = 0, cache_hi_ = 0;
     int64_t miss_blk_ = -1;                     // the ring block found missing in this process() call (-1: none)
