@@ -10,6 +10,7 @@
 #include <SDL2/SDL.h>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 #include <cmath>
 
 extern volatile bool g_oledDirty;
@@ -627,6 +628,32 @@ bool simWindowInit() {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return false;
     }
+#if !defined(__ANDROID__) && !defined(_WIN32)
+    // When $DISPLAY points at no X server (e.g. a stale DISPLAY=:1), SDL silently falls back
+    // to its "offscreen" driver: the app then runs with an invisible window. Retry once on
+    // the usual desktop display :0, and refuse to start invisibly if that fails too —
+    // unless an off-screen driver was explicitly asked for (SDL_VIDEODRIVER=offscreen/dummy
+    // for headless tests).
+    const char* drv = SDL_GetCurrentVideoDriver();
+    bool offscreen = drv && (!strcmp(drv, "offscreen") || !strcmp(drv, "dummy"));
+    const char* disp = getenv("DISPLAY");
+    if (offscreen && !getenv("SDL_VIDEODRIVER") && !(disp && !strcmp(disp, ":0"))) {
+        fprintf(stderr, "DISPLAY=%s unreachable, retrying on DISPLAY=:0\n", disp ? disp : "(unset)");
+        SDL_Quit();
+        setenv("DISPLAY", ":0", 1);
+        if (SDL_Init(SDL_INIT_VIDEO) < 0) { fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()); return false; }
+        drv = SDL_GetCurrentVideoDriver();
+        offscreen = drv && (!strcmp(drv, "offscreen") || !strcmp(drv, "dummy"));
+    }
+    if (offscreen && !getenv("SDL_VIDEODRIVER")) {
+        disp = getenv("DISPLAY");
+        fprintf(stderr, "No display reachable (DISPLAY=%s) - SDL fell back to '%s', the window would be invisible.\n"
+                        "Run it from your desktop session as-is (no DISPLAY=:1 prefix), or set SDL_VIDEODRIVER=%s for a headless run.\n",
+                disp ? disp : "(unset)", drv, drv);
+        SDL_Quit();
+        return false;
+    }
+#endif
 #ifdef __ANDROID__
     // Force landscape on Android, disable touch-to-mouse (we handle SDL_FINGER directly)
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");

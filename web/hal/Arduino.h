@@ -325,3 +325,7 @@ static inline long random(long hi) { return rand() % hi; }
 // ps_malloc = PSRAM malloc → just use system malloc on Linux
 static inline void* ps_malloc(size_t sz) { return malloc(sz); }
 static inline size_t heap_caps_get_total_size(uint32_t) { return 8 * 1024 * 1024; }
+
+// ---- FreeRTOS ----
+// The board's Arduino.h brings FreeRTOS in; so does this one (it used to arrive through AMY-Arduino.h).
+#include "freertos/FreeRTOS.h"

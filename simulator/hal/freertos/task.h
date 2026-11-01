@@ -65,6 +65,60 @@ typedef pthread_mutex_t portMUX_TYPE;
 static inline void taskENTER_CRITICAL(portMUX_TYPE* mux) { pthread_mutex_lock(mux); }
 static inline void taskEXIT_CRITICAL(portMUX_TYPE* mux) { pthread_mutex_unlock(mux); }
 
-// Task notification stubs (no-op in simulator)
-static inline void xTaskNotifyGive(TaskHandle_t) {}
-static inline uint32_t ulTaskNotifyTake(int, uint32_t) { return 1; }
+// Task notifications — a real per-task counter + condition variable, keyed by the pthread
+// a task runs on (a TaskHandle_t is that pthread's id, see xTaskCreatePinnedToCore above).
+// These used to be stubs where ulTaskNotifyTake() returned 1 immediately, which turned
+// every task that sleeps on it (main.cpp's audioHandlerTask and displayTask) into a busy
+// loop pinning a whole CPU core each. `inline` (not `static inline`) so every translation
+// unit shares the one registry.
+struct SimTaskNotify {
+    pthread_mutex_t m;
+    pthread_cond_t  cv;
+    uint32_t        count;
+};
+inline SimTaskNotify* simTaskNotifyFor(pthread_t t) {
+    static pthread_mutex_t regLock = PTHREAD_MUTEX_INITIALIZER;
+    static struct { pthread_t t; SimTaskNotify* n; } reg[32];
+    static int regCount = 0;
+    pthread_mutex_lock(&regLock);
+    SimTaskNotify* n = nullptr;
+    for (int i = 0; i < regCount; i++) if (pthread_equal(reg[i].t, t)) { n = reg[i].n; break; }
+    if (!n && regCount < 32) {
+        n = new SimTaskNotify;
+        pthread_mutex_init(&n->m, nullptr);
+        pthread_cond_init(&n->cv, nullptr);
+        n->count = 0;
+        reg[regCount].t = t; reg[regCount].n = n; regCount++;
+    }
+    pthread_mutex_unlock(&regLock);
+    return n;
+}
+inline void xTaskNotifyGive(TaskHandle_t h) {
+    if (!h) return;
+    SimTaskNotify* n = simTaskNotifyFor((pthread_t)(uintptr_t)h);
+    if (!n) return;
+    pthread_mutex_lock(&n->m);
+    n->count++;
+    pthread_cond_signal(&n->cv);
+    pthread_mutex_unlock(&n->m);
+}
+inline uint32_t ulTaskNotifyTake(int clearOnExit, uint32_t ticksToWait) {
+    SimTaskNotify* n = simTaskNotifyFor(pthread_self());
+    if (!n) { usleep(ticksToWait == 0xFFFFFFFFUL ? 1000 : ticksToWait * 1000); return 0; }
+    pthread_mutex_lock(&n->m);
+    if (ticksToWait == 0xFFFFFFFFUL) {
+        while (n->count == 0) pthread_cond_wait(&n->cv, &n->m);
+    } else if (ticksToWait > 0) {
+        struct timespec ts;
+        clock_gettime(CLOCK_REALTIME, &ts);
+        ts.tv_sec  += ticksToWait / 1000;
+        ts.tv_nsec += (long)(ticksToWait % 1000) * 1000000L;
+        if (ts.tv_nsec >= 1000000000L) { ts.tv_sec++; ts.tv_nsec -= 1000000000L; }
+        while (n->count == 0)
+            if (pthread_cond_timedwait(&n->cv, &n->m, &ts) != 0) break;   // timed out
+    }
+    uint32_t v = n->count;
+    if (v) n->count = clearOnExit ? 0 : v - 1;
+    pthread_mutex_unlock(&n->m);
+    return v;
+}

@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -46,6 +47,10 @@ static void* arduinoThread(void*) {
     setup();
     while (!s_quit) {
         loop();
+        // loop() never blocks on its own: on the board that's fine (it owns its core), here it
+        // would pin a whole desktop CPU core. 1 ms is far below every tick loop() schedules
+        // (all millis()-based: 10 ms modulation ticks, sequencer steps, 100 ms display).
+        usleep(1000);
     }
     return nullptr;
 }
@@ -72,8 +77,21 @@ static void winOpenDebugConsole() {
 }
 #endif
 
+#ifndef __ANDROID__
+int simTestMain(const char* path);   // sim_test.cpp
+#endif
+
 int main(int argc, char* argv[]) {
+#ifndef __ANDROID__
+    // Headless test run (no window, no sound card, virtual clock) — see sim_test.cpp.
+    if (argc >= 3 && !strcmp(argv[1], "--test")) {
+        int rc = simTestMain(argv[2]);
+        fflush(stdout);
+        _exit(rc);   // helper threads are still blocked in their own waits — don't join them
+    }
+#else
     (void)argc; (void)argv;
+#endif
 #ifdef _WIN32
     winOpenDebugConsole();
 #endif

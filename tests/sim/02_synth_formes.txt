@@ -1,0 +1,28 @@
+# Les 35 formes de SYNTH : chacune sonne, un accord de 3 notes ne sature pas, et
+# tout s'éteint après relâchement. Le premier test à surveiller pendant la migration
+# vers le DSP maison : une forme qui devient muette ou qui sature apparaît ici.
+# Niveaux mesurés le 2026-10-31 (note seule) : ~450-1550, sauf PINK ~190 et BRWN ~85.
+
+mode SYNTH
+forshape
+shape $shape
+key 1 3 down
+measure
+wait 600
+expect rms > 50
+key 1 3 up
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 600
+expect clip == 0
+expect peak < 30000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 5
+endfor

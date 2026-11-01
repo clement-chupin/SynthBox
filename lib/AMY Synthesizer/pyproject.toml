@@ -1,6 +1,0 @@
-[project]
-name = "amy"
-version = "0.1.0"
-description = "AMY synthesizer"
-readme = "README.md"
-dependencies = ['numpy', 'soundfile']

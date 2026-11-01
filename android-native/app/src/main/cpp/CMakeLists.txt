@@ -13,7 +13,6 @@ get_filename_component(GRVEP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../.." A
 
 set(SDL2_DIR       "${ANDROID_NATIVE_ROOT}/SDL2")
 set(SIM_DIR        "${GRVEP_ROOT}/simulator")
-set(AMY_SRC        "${GRVEP_ROOT}/lib/AMY Synthesizer/src")
 set(U8G2_SRC       "${GRVEP_ROOT}/lib/U8g2/src")
 set(U8G2_CLIB      "${U8G2_SRC}/clib")
 
@@ -21,28 +20,15 @@ set(U8G2_CLIB      "${U8G2_SRC}/clib")
 # SDL2's CMakeLists detects Android via the NDK toolchain and compiles accordingly
 add_subdirectory("${SDL2_DIR}" SDL2_build)
 
-# ---- AMY sources ----
-set(AMY_SOURCES
-    "${AMY_SRC}/algorithms.c"
-    "${AMY_SRC}/amy.c"
-    "${AMY_SRC}/amy_midi.c"
-    "${AMY_SRC}/api.c"
-    "${AMY_SRC}/custom.c"
-    "${AMY_SRC}/delay.c"
-    "${AMY_SRC}/envelope.c"
-    "${AMY_SRC}/filters.c"
-    "${AMY_SRC}/instrument.c"
-    "${AMY_SRC}/interp_partials.c"
-    "${AMY_SRC}/libminiaudio-audio.c"
-    "${AMY_SRC}/log2_exp2.c"
-    "${AMY_SRC}/midi_mappings.c"
-    "${AMY_SRC}/oscillators.c"
-    "${AMY_SRC}/parse.c"
-    "${AMY_SRC}/patches.c"
-    "${AMY_SRC}/pcm.c"
-    "${AMY_SRC}/sequencer.c"
-    "${AMY_SRC}/transfer.c"
-    "${AMY_SRC}/cv_trigger.c"
+# ---- Vendored engine sources (the only synth engine since AMY's removal; same glob as
+# simulator/CMakeLists.txt — this build had not been given them since the fork) ----
+file(GLOB_RECURSE ENGINE_SOURCES
+    "${GRVEP_ROOT}/engine/core/*.cpp"
+    "${GRVEP_ROOT}/engine/dsp/*.cpp"
+    "${GRVEP_ROOT}/engine/modules/*.cpp"
+    "${GRVEP_ROOT}/engine/mi/*.cpp"
+    "${GRVEP_ROOT}/engine/sampler/*.cpp"
+    "${GRVEP_ROOT}/engine/offline/*.cpp"
 )
 
 # ---- U8g2 clib sources ----
@@ -67,13 +53,15 @@ set(SIM_SOURCES
     "${SIM_DIR}/sim_state.cpp"
     "${SIM_DIR}/sim_window.cpp"
     "${SIM_DIR}/sim_mp3dec.cpp"
+    # The audio output (engine/hal/hal_audio_out.h), shared with the desktop and Web builds
+    "${SIM_DIR}/audio_out_miniaudio.c"
 )
 
 # ---- libmain.so — loaded by SDLActivity ----
 add_library(main SHARED
     ${GRVEP_SOURCES}
     ${SIM_SOURCES}
-    ${AMY_SOURCES}
+    ${ENGINE_SOURCES}
     ${U8G2_SOURCES}
 )
 
@@ -86,8 +74,10 @@ target_include_directories(main PRIVATE
     # GrvEP project headers
     "${GRVEP_ROOT}/include"
     "${GRVEP_ROOT}/src"
-    # AMY headers
-    "${AMY_SRC}"
+    # The vendored engine (included as "engine/core/engine.h": the repo root is the include root)
+    "${GRVEP_ROOT}"
+    # miniaudio (audio_out_miniaudio.c)
+    "${SIM_DIR}/third_party/miniaudio"
     # U8g2
     "${U8G2_CLIB}"
     "${U8G2_SRC}"
@@ -99,9 +89,8 @@ target_include_directories(main PRIVATE
 target_compile_definitions(main PRIVATE
     SIMULATOR=1
     OOPSIE_LED_FLAG=1
-    # Enables render_wavetable() and the 5 built-in wavetables baked into
-    # pcm_samples_tiny.h (111/BRAIDS01/PPG_WA00/SINE2SAW/VIRAL) — used by the modular synth.
-    AMY_WAVETABLE=1
+    # Vendored engine (engine/dsp/config.h): 44.1kHz, same as the board and the simulator.
+    ENGINE_SR=44100
     # Suppress PROGMEM / pgm_read_byte for Android (already defined in hal/pgmspace.h)
 )
 

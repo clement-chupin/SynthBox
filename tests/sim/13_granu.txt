@@ -1,0 +1,61 @@
+# GRANU : 4 samples découpés en tranches, joués à l'endroit / à l'envers, en un coup ou en
+# boucle. Reconstruit sur le sampler en streaming (muet depuis la migration) ; les tranches
+# inversées utilisent la fenêtre inversée ajoutée au sampler (sampler_modules.cpp).
+# AUTOMAP (B4) charge les fichiers de la carte par ordre alphabétique : S0 = asteps.wav (4 tranches
+# de 0,25 s à 220/330/440/660 Hz, chacune de volume croissant : à l'envers, il décroît), S1 = sine440.wav.
+# Échantillon 0 : ligne 2 = endroit, ligne 3 = envers ; colonne 7 = tranche 0 ... colonne 4 = tranche 3.
+
+mode GRANU
+btn 4 press
+sleep 2000
+realtime on
+wait 300
+
+# Tranche 0 à l'endroit : 220 Hz, le volume monte
+key 2 7 down
+wait 20
+measure
+wait 90
+expect hz > 215
+expect hz < 226
+expect rms < 2600
+measure
+wait 90
+expect rms > 2800
+key 2 7 up
+wait 300
+
+# Même tranche à l'envers : le volume descend
+key 3 7 down
+wait 20
+measure
+wait 90
+expect rms > 3000
+measure
+wait 90
+expect rms < 2800
+key 3 7 up
+wait 300
+
+# Tranche 3 : 660 Hz
+key 2 4 down
+wait 20
+measure
+wait 150
+expect hz > 650
+expect hz < 670
+key 2 4 up
+wait 300
+
+# Mode LOP (B2) : la tranche (250 ms) boucle tant que la touche est tenue, puis silence
+btn 2 press
+key 2 7 down
+wait 600
+measure
+wait 200
+expect rms > 2000
+key 2 7 up
+wait 200
+measure
+wait 200
+expect rms < 5

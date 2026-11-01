@@ -6,46 +6,15 @@ set(CMAKE_C_STANDARD 11)
 
 # ---- Paths ----
 set(ROOT      ${CMAKE_SOURCE_DIR}/..)
-set(AMY_SRC   ${ROOT}/lib/AMY\ Synthesizer/src)
 set(U8G2_SRC  ${ROOT}/lib/U8g2/src)
 set(U8G2_CLIB ${U8G2_SRC}/clib)
-
-# ---- AMY sources (same set as simulator/CMakeLists.txt — exclude ESP32/Python-
-# specific files). libminiaudio-audio.c provides the Emscripten web-audio backend
-# (its own __EMSCRIPTEN__ branch) used here; web_amy_stubs.c (below) supplies the
-# emscripten_lock_* symbols amy.c's __EMSCRIPTEN__ branch calls that don't exist in
-# a single-threaded (no -pthread) build.
-set(AMY_SOURCES
-    ${AMY_SRC}/algorithms.c
-    ${AMY_SRC}/amy.c
-    ${AMY_SRC}/amy_midi.c
-    ${AMY_SRC}/api.c
-    ${AMY_SRC}/custom.c
-    ${AMY_SRC}/delay.c
-    ${AMY_SRC}/envelope.c
-    ${AMY_SRC}/filters.c
-    ${AMY_SRC}/instrument.c
-    ${AMY_SRC}/interp_partials.c
-    ${AMY_SRC}/libminiaudio-audio.c
-    ${AMY_SRC}/log2_exp2.c
-    ${AMY_SRC}/midi_mappings.c
-    ${AMY_SRC}/oscillators.c
-    ${AMY_SRC}/parse.c
-    ${AMY_SRC}/patches.c
-    ${AMY_SRC}/pcm.c
-    ${AMY_SRC}/sequencer.c
-    ${AMY_SRC}/transfer.c
-    ${AMY_SRC}/cv_trigger.c
-)
 
 # ---- U8g2 clib sources ----
 file(GLOB U8G2_SOURCES ${U8G2_CLIB}/*.c)
 
 # ---- Vendored engine sources (SevenistSynth_RitualMachine's framework/engine, see
-# ~/.claude/plans/mutable-nibbling-melody.md) — mirrors simulator/CMakeLists.txt's own
-# ENGINE_SOURCES addition. Added alongside AMY_SOURCES, not replacing it (main.cpp still
-# has raw AMY call sites until a later phase relocates them). The engine's own code has
-# no Emscripten-specific requirement — it's plain portable C++17 DSP. ----
+# structure/MIGRATION_PLAN.md) — the only synth engine since AMY's removal; plain portable
+# C++17 DSP, no Emscripten-specific requirement. ----
 file(GLOB_RECURSE ENGINE_SOURCES
     ${ROOT}/engine/core/*.cpp
     ${ROOT}/engine/dsp/*.cpp
@@ -75,13 +44,13 @@ set(WEB_SOURCES
     ${CMAKE_SOURCE_DIR}/web_mp3dec.cpp
     ${CMAKE_SOURCE_DIR}/web_state.cpp
     ${CMAKE_SOURCE_DIR}/web_tasks.cpp
-    ${CMAKE_SOURCE_DIR}/web_amy_stubs.c
+    # The audio output (engine/hal/hal_audio_out.h), shared with the desktop and Android builds
+    ${ROOT}/simulator/audio_out_miniaudio.c
 )
 
 add_executable(grvep_web
     ${GRVEP_SOURCES}
     ${WEB_SOURCES}
-    ${AMY_SOURCES}
     ${ENGINE_SOURCES}
     ${U8G2_SOURCES}
 )
@@ -97,8 +66,8 @@ target_include_directories(grvep_web PRIVATE
     ${ROOT}/src
     # Vendored engine headers (included as "engine/core/engine.h" etc.)
     ${ROOT}
-    # AMY headers
-    ${AMY_SRC}
+    # miniaudio (simulator/audio_out_miniaudio.c)
+    ${ROOT}/simulator/third_party/miniaudio
     # U8g2 headers
     ${U8G2_CLIB}
     ${U8G2_SRC}
@@ -106,29 +75,26 @@ target_include_directories(grvep_web PRIVATE
 
 # ---- Compile definitions ----
 # SIMULATOR=1 reuses every "not real ESP32 hardware" code path already present in
-# src/main.cpp/src/audio_engine.cpp for the desktop simulator (AMY_AUDIO_IS_MINIAUDIO,
+# src/main.cpp/src/audio_engine.cpp for the desktop simulator (the miniaudio output,
 # the audioHandlerTask-queue-drain fallback in loop(), the on-screen control-label
 # mirror) — all of which the web build needs too. __EMSCRIPTEN__ is defined
-# automatically by emcc itself (used by src/audio_engine.cpp's audioInit() and by
-# AMY's amy.c/amy.h/libminiaudio-audio.c — see web_amy_stubs.c's own comment).
+# automatically by emcc itself.
 # MA_ENABLE_AUDIO_WORKLETS: this vendored miniaudio.h's __EMSCRIPTEN__ backend has NO
 # non-worklet fallback at all (confirmed by reading it — every code path under
 # `#if defined(__EMSCRIPTEN__)` goes through emscripten_create_wasm_audio_worklet_node()),
 # so this define (and -sAUDIO_WORKLET=1/-sWASM_WORKERS=1/-pthread below) aren't optional
-# extras, they're the only way this backend produces sound at all. Matches AMY's own
-# upstream web build (lib/AMY Synthesizer/Makefile's `web` target) for this exact file.
+# extras, they're the only way this backend produces sound at all (the settings AMY's own
+# web build used for this same miniaudio.h, kept since its removal).
 target_compile_definitions(grvep_web PRIVATE
     SIMULATOR=1
     OOPSIE_LED_FLAG=1
-    AMY_WAVETABLE=1
-    # Vendored engine (framework/engine/dsp/config.h defaults): match AMY's 44.1kHz,
-    # same as simulator/CMakeLists.txt's own ENGINE_SR define.
+    # Vendored engine (engine/dsp/config.h): 44.1kHz, same as the board and the simulator.
     ENGINE_SR=44100
     MA_ENABLE_AUDIO_WORKLETS=1
 )
 
 # ---- Compile options ----
-# -pthread: required at COMPILE time too, not just link — without it, libminiaudio-audio.c
+# -pthread: required at COMPILE time too, not just link — without it, audio_out_miniaudio.c
 # (and anything else) calling pthread_mutex_*/pthread_create fails to link with "undefined
 # symbol", since Emscripten only provides real pthread_* implementations in a -pthread build
 # (see the matching -pthread in target_link_options below for why this is unavoidable here).

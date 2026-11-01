@@ -1,26 +1,19 @@
 // audio_engine.cpp — GrvEP-fusion facade over SevenistSynth_RitualMachine's graph-based
 // engine (engine/core/engine.h), replacing the old AMY-backed implementation.
 //
-// Phase 1 (current): one engine slot ("MAIN"), one fixed default graph (saw -> filter ->
-// env -> vca), just enough to prove note-on/off and the render path work end-to-end. Every
-// other audio_engine.h function is a no-op stub below, filled in phase by phase per
-// ~/.claude/plans/mutable-nibbling-melody.md's Phase 3-10 engine groups (core synth,
-// sample/key playback, TB-303, drums/pads, modular/wavetable, ...). Do not add new engine
-// slots/instances ad hoc outside that plan — each one has a real RAM/CPU cost (see the
-// plan's "open risks" section).
+// Engine roles today: the main graph (SYNTH and friends), T303, "mod" (wavetable modes),
+// one shared Pads instance (drums + SD sample streaming). Functions still empty are listed
+// by tools/amy_report.py and scheduled in structure/MIGRATION_PLAN.md (goal: remove AMY).
+// Do not add new engine slots/instances ad hoc outside that plan — each one has a real
+// RAM/CPU cost.
 #include "audio_engine.h"
 #include "config.h"
+#include "amy_ids.h"
 
-// AMY stays alive during this migration: main.cpp's loop() still unconditionally calls
-// amy_update() every tick (it hasn't been touched yet — see the fusion plan's Phase
-// 3-10), and its own ~9 raw amy_add_event call sites (hi-hat chokes etc.) assume a
-// running AMY instance. Skipping amy_start() here crashed on real hardware (not the
-// simulator) with a null-pointer StoreProhibited inside amy_render() — AMY's internal
-// oscillator/config state was never allocated — the moment loop() reached its first
-// audio tick. Both engines run side by side until every mode is migrated off AMY.
-#include <AMY-Arduino.h>
-extern "C" { amy_err_t esp32_setup_i2s(); }
-
+// The audio output belongs to the project now (structure/MIGRATION_PLAN.md, phase C): the
+// engine's HAL, src/audio_out_esp32.cpp on the board (I2S), simulator/audio_out_miniaudio.c
+// elsewhere. audioInit() starts it with audioOutRender() as its render function.
+#include "engine/hal/hal_audio_out.h"
 #include "engine/core/engine.h"
 #include "engine/modules/synth_modules.h"
 #include "engine/modules/fx_modules.h"
@@ -244,7 +237,8 @@ int32_t hzToPitchUnits(float hz) {
 // slide/bend call sites (audioT303PitchBend) already assume a live pitch-bend primitive,
 // the exact mechanism audioSetPitchBend() uses for SYNTH's own joystick bend, so this
 // reuses that rather than redesigning every call site around a native glide.
-enum T303Node : int { T3_NOTE = 1, T3_OSC, T3_SHAPE, T3_FILTER, T3_ENV, T3_VCA, T3_VOUT, T3_BUS, T3_MASTER };
+enum T303Node : int { T3_NOTE = 1, T3_OSC, T3_SHAPE, T3_FILTER, T3_ENV, T3_VCA, T3_VOUT, T3_BUS, T3_MASTER,
+                      T3_SUB1, T3_SUB2 };   // SW2 sub-octaves (-12 / -24), see audioSW2SetBlend()
 // 1, not 2: the real TB-303 is monophonic by design (no two notes ever truly overlap —
 // a voice-steal on a new note-on while the old one's gate is still high is itself
 // authentic 303 behavior, not a compromise). Also halves this engine's own per-block
@@ -273,6 +267,13 @@ bool buildT303Graph(GraphDesc &g, const Registry &reg) {
     // at low drive, so MIX, not DRIVE alone, is what gives a true "off" position).
     if (!(n = g.add_node(reg, T3_SHAPE, T_SHAPER_V))) return false;
     n->param[SHP_MODE] = SHPM_FOLD; n->param[SHP_DRIVE] = 256; n->param[SHP_MIX] = 0;
+    // SW2 sub-octaves (the SWF/SQF/SNF waves): the same wave one and two octaves down, silent
+    // (level 0) until audioSW2SetBlend(). They skip the wavefolder like GrvEP's AMY sub
+    // channels did (those sat on the dry bus), but go through the 303's own filter.
+    if (!(n = g.add_node(reg, T3_SUB1, T_OSC))) return false;
+    n->param[OSC_WAVE] = WAVE_SAW_DOWN_; n->param[OSC_PITCH] = kT303CenterPitch - 12 * 256; n->param[OSC_LEVEL] = 0;
+    if (!(n = g.add_node(reg, T3_SUB2, T_OSC))) return false;
+    n->param[OSC_WAVE] = WAVE_SAW_DOWN_; n->param[OSC_PITCH] = kT303CenterPitch - 24 * 256; n->param[OSC_LEVEL] = 0;
     if (!(n = g.add_node(reg, T3_FILTER, T_FILTER_V))) return false;
     n->param[FLT_MODE] = FLTM_LP; n->param[FLT_ALGO] = FLTA_LADDER;
     n->param[FLT_CUTOFF] = hzToPitchUnits(500.0f); n->param[FLT_RES] = 20000;
@@ -290,6 +291,10 @@ bool buildT303Graph(GraphDesc &g, const Registry &reg) {
     ok &= g.connect(T3_NOTE, 1, T3_ENV, Dst::In, 0);
     ok &= g.connect(T3_OSC, 0, T3_SHAPE, Dst::In, 0);
     ok &= g.connect(T3_SHAPE, 0, T3_FILTER, Dst::In, 0);
+    ok &= g.connect(T3_NOTE, 0, T3_SUB1, Dst::In, 0);
+    ok &= g.connect(T3_NOTE, 0, T3_SUB2, Dst::In, 0);
+    ok &= g.connect(T3_SUB1, 0, T3_FILTER, Dst::In, 0);     // summed with the main oscillator
+    ok &= g.connect(T3_SUB2, 0, T3_FILTER, Dst::In, 0);
     g_t303FilterEdge = g.n_edges;
     ok &= g.connect(T3_ENV, 0, T3_FILTER, Dst::Param, FLT_CUTOFF, 16384);
     ok &= g.connect(T3_NOTE, 2, T3_FILTER, Dst::Param, FLT_CUTOFF, 6000);     // accent: velocity brightens the filter
@@ -880,11 +885,18 @@ bool initPadsEngine() {
     // The board's PSRAM size isn't documented anywhere in this repo: try the big heap
     // first, fall back to smaller ones (the original 768KB last) and log what it got. A
     // load that doesn't fit then fails cleanly with KEY_ERR_ALLOC instead of silently.
+    // Leave kPadsReserve of PSRAM for what initializes after Pads (T303 and modular engines,
+    // the sample loader's stack, GRANU's state, FX Punch's looper buffer...): without AMY's own
+    // PSRAM use (removed 2026-11-01) the 1280KB try started to fit, left 3KB, and every later
+    // init failed (T303, modular, the loader task) — measured on the board. 448KB reproduces the
+    // last working layout (768KB here, 441KB free after). The 768KB try stays the last resort.
     static const size_t kPadsHeapTry[] = { 2048 * 1024, 1280 * 1024, 768 * 1024 };
+    constexpr size_t kPadsReserve = 448 * 1024;
     size_t kPadsHeapBytes = 0;
     void *mem = nullptr;
     for (size_t bytes : kPadsHeapTry) {
 #ifdef GRVEP_FUSION_USE_PSRAM
+        if (bytes != kPadsHeapTry[2] && heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) < bytes + kPadsReserve) continue;
         mem = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM);
 #else
         mem = malloc(bytes);
@@ -1154,76 +1166,147 @@ SvfStateF g_ladderState[2];
 SvfCoefF g_driveToneCoef[2];
 SvfStateF g_driveToneState[2];
 
-void applyMasterFx(int16_t *stereo, int frames) {
-    if (g_filtOn || g_ladderOn || g_driveOn) {
-        for (int i = 0; i < frames; i++) {
-            for (int ch = 0; ch < 2; ch++) {
-                float x = (float)stereo[2 * i + ch] * (1.0f / 32768.0f);
-                if (g_filtOn) {
-                    float lp, bp, hp;
-                    svf_tick_f(g_filtCoef[ch], g_filtState[ch], x, lp, bp, hp);
-                    x = (g_filtMode == FLTM_HP) ? hp : (g_filtMode == FLTM_BP) ? bp : lp;
-                }
-                if (g_ladderOn) {
-                    // Approximated with the same TPT SVF core in LP mode (real resonant
-                    // self-oscillation via its own k/Q, not a true 4-pole ladder's cascaded
-                    // one-poles+soft-clip) — a reasonable stand-in, not bit-exact Moog
-                    // character; flagged here rather than silently presented as the real thing.
-                    float lp, bp, hp;
-                    svf_tick_f(g_ladderCoef[ch], g_ladderState[ch], x, lp, bp, hp);
-                    x = lp;
-                }
-                if (g_driveOn) {
-                    x = tanhf(x * (1.0f + g_driveAmt));
-                    float lp, bp, hp;
-                    svf_tick_f(g_driveToneCoef[ch], g_driveToneState[ch], x, lp, bp, hp);
-                    x = lp * g_driveLevel;
-                }
-                stereo[2 * i + ch] = svf_out_f(x);
-            }
-        }
+// ---- Chain order: FX run in the order the user switched them on ----
+// main.cpp's fxOrderList[] (fxList[] indices, first-activated first) is pushed here by
+// audioSetFxOrder() on every toggle, so "DELAY then FILT" gives synth > delay > filter >
+// out. Double-buffered: the UI thread writes the inactive copy then flips g_fxOrderCur,
+// the audio thread snapshots the current one once per block.
+enum FxStage : uint8_t {
+    ST_FILT, ST_DRIVE, ST_REVERB, ST_CHORUS, ST_FLANGER, ST_DELAY, ST_EQ, ST_RESO,
+    ST_FOLD, ST_RING, ST_COMP, ST_RES, ST_COUNT, ST_NONE = 0xFF
+};
+// fxList[] index -> stage. FILT covers both its SVF types and LADDER (Typ=3); REP(8) and
+// BITCRS(9) share the one wavefolder; TREMOLO(10) is a volume LFO in main.cpp's 10ms
+// tick, not part of this chain.
+const uint8_t kFxIdxToStage[] = {
+    ST_FILT, ST_DRIVE, ST_REVERB, ST_CHORUS, ST_FLANGER, ST_DELAY, ST_EQ, ST_RESO,
+    ST_FOLD, ST_FOLD, ST_NONE, ST_RING, ST_COMP, ST_RES
+};
+constexpr int kFxOrderMax = 16;
+uint8_t g_fxOrder[2][kFxOrderMax];
+uint8_t g_fxOrderLen[2] = {0, 0};
+std::atomic<uint8_t> g_fxOrderCur{0};
+
+bool fxStageOn(uint8_t st) {
+    switch (st) {
+        case ST_FILT:    return g_filtOn || g_ladderOn;
+        case ST_DRIVE:   return g_driveOn;
+        case ST_REVERB:  return g_reverbOn;
+        case ST_CHORUS:  return g_chorusOn;
+        case ST_FLANGER: return g_flangerOn;
+        case ST_DELAY:   return g_fxDelayOn;
+        case ST_EQ:      return g_eqOn;
+        case ST_RESO:    return g_combOn;
+        case ST_FOLD:    return g_foldOn && g_fxFoldL && g_fxFoldR;
+        case ST_RING:    return g_ringmodOn;
+        case ST_COMP:    return g_compOn;
+        case ST_RES:     return g_resDelayOn;
     }
+    return false;
+}
 
-    // ---- Module-backed FX: REVERB/CHORUS/DELAY/EQ/RESOECHO/REP+BITCRS/RINGMOD/
-    // COMPRESSOR/RES (see fxModulesInit()'s own comment above). fxList[] index order,
-    // not fxOrderList[]'s dynamic activation order — same "fixed order" simplification
-    // FILT/DRIVE above already have, not a regression introduced here. q15 IS int16_t
-    // (engine/dsp/q.h) so `stereo` is reinterpreted directly, no sample conversion.
-    if (g_reverbOn || g_chorusOn || g_flangerOn || g_fxDelayOn || g_eqOn || g_combOn || g_foldOn
-        || g_ringmodOn || g_compOn || g_resDelayOn) {
-        ProcessCtx ctx{};
-        for (int base = 0; base < frames; base += kBlock) {
-            int n = frames - base; if (n > kBlock) n = kBlock;
-            ctx.frames = n;
-            q15 l[kBlock], r[kBlock], outl[kBlock], outr[kBlock];
-            for (int i = 0; i < n; i++) { l[i] = stereo[2*(base+i)]; r[i] = stereo[2*(base+i)+1]; }
+void fxOrderPublish(const uint8_t *fxIdx, uint8_t count) {
+    uint8_t w = (uint8_t)(1 - g_fxOrderCur.load(std::memory_order_relaxed));
+    if (count > kFxOrderMax) count = kFxOrderMax;
+    memcpy(g_fxOrder[w], fxIdx, count);
+    g_fxOrderLen[w] = count;
+    g_fxOrderCur.store(w, std::memory_order_release);
+}
 
-            auto runStereo = [&](Module *m) {
-                if (!m) return;
-                Ports p{}; p.in[0] = l; p.in[1] = r; p.out[0] = outl; p.out[1] = outr;
-                m->process(ctx, p);
-                for (int i = 0; i < n; i++) { l[i] = outl[i]; r[i] = outr[i]; }
-            };
-            if (g_reverbOn)   runStereo(g_fxReverb);
-            if (g_chorusOn)   runStereo(g_fxChorus);
-            if (g_flangerOn)  runStereo(g_fxFlanger);
-            if (g_fxDelayOn)  runStereo(g_fxDelayMod);
-            if (g_eqOn)       runStereo(g_fxEq3);
-            if (g_combOn)     runStereo(g_fxResoDelayMod);
-            if (g_foldOn && g_fxFoldL && g_fxFoldR) {
-                // Shaper: n_in=1,n_out=1 (mono) — one instance per channel.
-                Ports pl{}; pl.in[0] = l; pl.out[0] = outl;
-                g_fxFoldL->process(ctx, pl);
-                Ports pr{}; pr.in[0] = r; pr.out[0] = outr;
-                g_fxFoldR->process(ctx, pr);
-                for (int i = 0; i < n; i++) { l[i] = outl[i]; r[i] = outr[i]; }
-            }
-            if (g_ringmodOn)  runStereo(g_fxShifter);
-            if (g_compOn)     runStereo(g_fxComp);
-            if (g_resDelayOn) runStereo(g_fxResDelayMod);
-
-            for (int i = 0; i < n; i++) { stereo[2*(base+i)] = l[i]; stereo[2*(base+i)+1] = r[i]; }
+void applyMasterFx(int16_t *stereo, int frames) {
+    // Stage list for this block: activation order first, then any active stage that
+    // isn't listed (switched on by a path that skipped fxOrderAdd()) in the historical
+    // fixed order, so nothing that's on can silently drop out of the chain.
+    uint8_t stages[ST_COUNT];
+    int nStages = 0;
+    bool listed[ST_COUNT] = {};
+    {
+        uint8_t cur = g_fxOrderCur.load(std::memory_order_acquire);
+        uint8_t len = g_fxOrderLen[cur];
+        for (uint8_t i = 0; i < len; i++) {
+            uint8_t fx = g_fxOrder[cur][i];
+            uint8_t st = fx < sizeof(kFxIdxToStage) ? kFxIdxToStage[fx] : ST_NONE;
+            if (st == ST_NONE || listed[st]) continue;
+            listed[st] = true;
+            if (fxStageOn(st)) stages[nStages++] = st;
         }
+        for (uint8_t st = 0; st < ST_COUNT; st++)
+            if (!listed[st] && fxStageOn(st)) stages[nStages++] = st;
+    }
+    if (nStages == 0) return;
+
+    // Every stage works on 32-frame (ENGINE_BLOCK) chunks — the module-backed FX process
+    // that size — with FILT/DRIVE's own float SVF code run per sample on the same chunk.
+    // q15 IS int16_t (engine/dsp/q.h), so no sample conversion for the modules.
+    ProcessCtx ctx{};
+    for (int base = 0; base < frames; base += kBlock) {
+        int n = frames - base; if (n > kBlock) n = kBlock;
+        ctx.frames = n;
+        q15 l[kBlock], r[kBlock], outl[kBlock], outr[kBlock];
+        for (int i = 0; i < n; i++) { l[i] = stereo[2*(base+i)]; r[i] = stereo[2*(base+i)+1]; }
+
+        auto runStereo = [&](Module *m) {
+            if (!m) return;
+            Ports p{}; p.in[0] = l; p.in[1] = r; p.out[0] = outl; p.out[1] = outr;
+            m->process(ctx, p);
+            for (int i = 0; i < n; i++) { l[i] = outl[i]; r[i] = outr[i]; }
+        };
+        for (int s = 0; s < nStages; s++) {
+            switch (stages[s]) {
+                case ST_FILT:
+                    for (int i = 0; i < n; i++) {
+                        for (int ch = 0; ch < 2; ch++) {
+                            q15 &smp = ch ? r[i] : l[i];
+                            float x = (float)smp * (1.0f / 32768.0f);
+                            float lp, bp, hp;
+                            if (g_filtOn) {
+                                svf_tick_f(g_filtCoef[ch], g_filtState[ch], x, lp, bp, hp);
+                                x = (g_filtMode == FLTM_HP) ? hp : (g_filtMode == FLTM_BP) ? bp : lp;
+                            }
+                            if (g_ladderOn) {
+                                // Approximated with the same TPT SVF core in LP mode (real resonant
+                                // self-oscillation via its own k/Q, not a true 4-pole ladder's cascaded
+                                // one-poles+soft-clip) — a reasonable stand-in, not bit-exact Moog
+                                // character; flagged here rather than silently presented as the real thing.
+                                svf_tick_f(g_ladderCoef[ch], g_ladderState[ch], x, lp, bp, hp);
+                                x = lp;
+                            }
+                            smp = svf_out_f(x);
+                        }
+                    }
+                    break;
+                case ST_DRIVE:
+                    for (int i = 0; i < n; i++) {
+                        for (int ch = 0; ch < 2; ch++) {
+                            q15 &smp = ch ? r[i] : l[i];
+                            float x = tanhf((float)smp * (1.0f / 32768.0f) * (1.0f + g_driveAmt));
+                            float lp, bp, hp;
+                            svf_tick_f(g_driveToneCoef[ch], g_driveToneState[ch], x, lp, bp, hp);
+                            smp = svf_out_f(lp * g_driveLevel);
+                        }
+                    }
+                    break;
+                case ST_REVERB:  runStereo(g_fxReverb); break;
+                case ST_CHORUS:  runStereo(g_fxChorus); break;
+                case ST_FLANGER: runStereo(g_fxFlanger); break;
+                case ST_DELAY:   runStereo(g_fxDelayMod); break;
+                case ST_EQ:      runStereo(g_fxEq3); break;
+                case ST_RESO:    runStereo(g_fxResoDelayMod); break;
+                case ST_FOLD: {
+                    // Shaper: n_in=1,n_out=1 (mono) — one instance per channel.
+                    Ports pl{}; pl.in[0] = l; pl.out[0] = outl;
+                    g_fxFoldL->process(ctx, pl);
+                    Ports pr{}; pr.in[0] = r; pr.out[0] = outr;
+                    g_fxFoldR->process(ctx, pr);
+                    for (int i = 0; i < n; i++) { l[i] = outl[i]; r[i] = outr[i]; }
+                    break;
+                }
+                case ST_RING:    runStereo(g_fxShifter); break;
+                case ST_COMP:    runStereo(g_fxComp); break;
+                case ST_RES:     runStereo(g_fxResDelayMod); break;
+            }
+        }
+        for (int i = 0; i < n; i++) { stereo[2*(base+i)] = l[i]; stereo[2*(base+i)+1] = r[i]; }
     }
 }
 
@@ -1357,48 +1440,41 @@ void setSvfCutoffRes(SvfCoefF *coef, float cutoffHz, float resonance) {
 
 }  // namespace
 
-void audioInit() {
-    // ---- AMY (kept alive during the migration — see this file's top-of-file comment) ----
-    amy_config_t cfg = amy_default_config();
-    cfg.features.startup_bleep = 0;
-    cfg.features.default_synths = 0;
-    cfg.max_oscs = 266;
-#ifdef __EMSCRIPTEN__
-    cfg.platform.multithread = 0;
-    cfg.platform.multicore = 0;
-#else
-    cfg.platform.multithread = 1;
-    cfg.platform.multicore = 1;
-#endif
-    cfg.features.audio_in = 0;
+void audioSetFxOrder(const uint8_t *fxIdx, uint8_t count) { fxOrderPublish(fxIdx, count); }
+
 #ifdef SIMULATOR
-    cfg.audio = AMY_AUDIO_IS_MINIAUDIO;
-#else
-    cfg.audio = AMY_AUDIO_IS_I2S;
-    cfg.i2s_mclk = 9;
-    cfg.i2s_bclk = 9;
-    cfg.i2s_lrc = 7;
-    cfg.i2s_dout = 8;
+bool g_simOfflineAudio = false;   // set by simulator/sim_test.cpp before setup(): it renders blocks itself, no device
 #endif
-    amy_start(cfg);
-#ifndef SIMULATOR
-    esp32_setup_i2s();
+
+extern "C" void usbAudioCardTick(const int16_t *stereoBlock, int frames);
+// The render function handed to the audio output: the engines' mix (FX, limiter included),
+// then the USB audio card's feed (a no-op off the board).
+static void audioOutRender(int16_t *stereo, int frames) {
+    audioEngineRenderBlock(stereo, frames);
+    usbAudioCardTick(stereo, frames);
+}
+
+// The output's once-a-second statistics (the ESP32 one measures; the others never call this):
+// a line on the serial port whenever a buffer rendered late or the DMA ran dry (an audible
+// dropout), plus the first few seconds after boot so a flash can be checked from the log.
+static void audioOutReport(const audio_out_stats_t *s) {
+    static int bootReports = 3;
+    if (s->late == 0 && s->underruns == 0 && bootReports <= 0) return;
+    if (bootReports > 0) bootReports--;
+    Serial.printf("[AUDIO] %u blocks, %u late, render avg %u us / worst %u us (budget %u us), %u dropouts\n",
+                  (unsigned)s->blocks, (unsigned)s->late, (unsigned)s->avg_us, (unsigned)s->worst_us,
+                  (unsigned)s->budget_us, (unsigned)s->underruns);
+}
+
+static void audioOutStart() {
+#ifdef SIMULATOR
+    if (g_simOfflineAudio) return;
 #endif
-    delay(500);
-    {
-        amy_event e = amy_default_event();
-        e.synth = SYNTH_CH;
-        e.num_voices = NUM_SYNTH_VOICES;
-        e.oscs_per_voice = OSCS_PER_VOICE;
-        e.wave = SAW_DOWN;
-        amy_add_event(&e);
-    }
-    {
-        amy_event e = amy_default_event();
-        e.synth = SYNTH_CH;
-        e.filter_type = FILTER_NONE;
-        amy_add_event(&e);
-    }
+    audio_out_set_report(audioOutReport);
+    if (!audio_out_start(audioOutRender, kSampleRate)) Serial.println("audio: output failed to start");
+}
+
+void audioInit() {
     flashCacheInit();  // map pcmcache partition before anything tries to read it
 
     // ---- New engine (Phase 1 skeleton) ----
@@ -1454,6 +1530,8 @@ void audioInit() {
 
     if (!initRoleEngine(g_modRole, 96 * 1024, kModVoices, buildModularGraph, register_osc_engines))
         Serial.println("Modular: init failed");
+
+    audioOutStart();   // last: every engine is ready before the first block is asked for
 }
 
 // SAW_FM and SUPERSAW both route through N_OSCX (T_OSCX) — measured directly on real
@@ -1483,6 +1561,7 @@ int oscxShapeVoiceCap(SynthShape s) {
 
 void audioAllNotesOff() {
     if (g_mainReady) g_mainEngine.all_notes_off();
+    audioStrumAllOff();
     g_mainHeldCount = 0;
 }
 
@@ -1650,6 +1729,93 @@ void audioSetPitchBend(float ratio) {
 
 // Render entry point for the HAL audio-out callback (wired in Phase 1d/2's
 // engine_hal_sim/engine_hal_esp32/engine_hal_web). Replaces AMY's amy_render_audio() role.
+// ---- OMNI strum voices: a tiny hand-written voice bank (no Engine instance) ----
+// Replaces the AMY oscillators the strum strip used to fire directly. Matched to them by
+// measurement (tests/sim, AMY alone via GRVEP_MUTE_ENGINE=1): instant attack (2 ms), then
+// amplitude (1 - t/600ms)^2 (AMY's plucked envelope fits exponent ~2.2 — 126/81/46/24/11/3
+// RMS per 100 ms window — inaudibly close, and a square costs one multiply per sample), the
+// levels per wave within ~10% and the brightness alike. Saw/square are polyBLEP band-limited.
+// UI thread -> audio thread handoff: the UI fills a voice's `next*` fields, then bumps its
+// `gen`; the audio thread starts the voice when it sees a new gen.
+namespace {
+constexpr int kStrumVoices = 8;
+constexpr float kStrumAttack = 0.002f * kSampleRate;
+constexpr float kStrumDecay  = 0.600f * kSampleRate;
+// Per-voice peak at vel 1 and VOL default — calibrated against AMY's strum (see above).
+constexpr float kStrumGain = 0.0123f;
+struct StrumVoice {
+    // written by the UI thread
+    float nextInc = 0, nextAmp = 0; uint8_t nextWave = 0;
+    std::atomic<uint32_t> gen{0};
+    // audio thread only
+    uint32_t seenGen = 0;
+    float phase = 0, inc = 0, amp = 0, age = 0; uint8_t wave = 0; bool on = false;
+};
+StrumVoice g_strum[kStrumVoices];
+std::atomic<uint32_t> g_strumOffGen{0};
+uint32_t g_strumOffSeen = 0;
+
+inline float polyBlep(float t, float dt) {
+    if (t < dt) { t /= dt; return t + t - t * t - 1.0f; }
+    if (t > 1.0f - dt) { t = (t - 1.0f) / dt; return t * t + t + t + 1.0f; }
+    return 0.0f;
+}
+// One sample of every sounding strum voice, summed (mono).
+inline float strumTick() {
+    float sum = 0.0f;
+    for (StrumVoice &v : g_strum) {
+        if (!v.on) continue;
+        float t = v.phase, x;
+        switch (v.wave) {
+            case STRUM_TRI: x = 4.0f * fabsf(t - 0.5f) - 1.0f; break;
+            case STRUM_SAW: x = (1.0f - 2.0f * t + polyBlep(t, v.inc)) * 0.88f; break;   // falling ramp, like AMY's SAW_DOWN
+            case STRUM_SQR: { float t2 = t + 0.5f; if (t2 >= 1.0f) t2 -= 1.0f;
+                              x = (t < 0.5f ? 1.0f : -1.0f) + polyBlep(t, v.inc) - polyBlep(t2, v.inc); x *= 0.85f; break; }
+            default: {     // parabolic sine approximation (max error ~0.1%)
+                float y = t < 0.5f ? 2.0f * t : 2.0f * t - 2.0f;   // -1..1, sin(pi*y) has the phase of sin(2*pi*t)
+                float p = 4.0f * y * (1.0f - fabsf(y));
+                x = 0.225f * (p * fabsf(p) - p) + p;
+            }
+        }
+        float env;
+        if (v.age < kStrumAttack) env = v.age / kStrumAttack;
+        else { float d = 1.0f - (v.age - kStrumAttack) / kStrumDecay; if (d <= 0.0f) { v.on = false; continue; } env = d * d; }
+        sum += x * env * v.amp;
+        v.age += 1.0f;
+        v.phase += v.inc; if (v.phase >= 1.0f) v.phase -= 1.0f;
+    }
+    return sum;
+}
+// Called once per audio block, before the per-sample loop: picks up new plucks / all-off.
+inline void strumSync() {
+    uint32_t off = g_strumOffGen.load(std::memory_order_acquire);
+    if (off != g_strumOffSeen) { g_strumOffSeen = off; for (StrumVoice &v : g_strum) v.on = false; }
+    for (StrumVoice &v : g_strum) {
+        uint32_t g = v.gen.load(std::memory_order_acquire);
+        if (g == v.seenGen) continue;
+        v.seenGen = g;
+        v.inc = v.nextInc; v.amp = v.nextAmp; v.wave = v.nextWave;
+        v.age = 0; v.on = true;   // phase kept: a re-pluck doesn't click
+    }
+}
+}  // namespace
+
+void audioStrumPluck(uint8_t voice, uint8_t midiNote, float vel, uint8_t wave) {
+    if (voice >= kStrumVoices) return;
+    StrumVoice &v = g_strum[voice];
+    v.nextInc  = 440.0f * powf(2.0f, ((float)midiNote - 69.0f) / 12.0f) / (float)kSampleRate;
+    v.nextAmp  = vel * kStrumGain * g_masterVolume / 0.15f;   // 0.15 = g_masterVolume's default
+    v.nextWave = wave < STRUM_WAVE_COUNT ? wave : STRUM_SINE;
+    v.gen.fetch_add(1, std::memory_order_release);
+}
+
+void audioStrumAllOff() { g_strumOffGen.fetch_add(1, std::memory_order_release); }
+
+void granAudioService();   // MODE_GRANULAR2 / MODE_BREAK's command list, see "SD streaming" below
+
+static std::atomic<uint64_t> g_framesRendered{0};
+uint32_t audioClockMs() { return (uint32_t)(g_framesRendered.load(std::memory_order_relaxed) * 1000ULL / (uint64_t)kSampleRate); }
+
 extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
     static q15 blockL[kBlock], blockR[kBlock];
     static q15 padL[kBlock], padR[kBlock];
@@ -1657,6 +1823,8 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
     static q15 modL[kBlock], modR[kBlock];
     static int blockPos = kBlock;
     if (!g_mainReady) { memset(stereo, 0, (size_t)frames * 4); return; }
+    strumSync();
+    granAudioService();
     for (int i = 0; i < frames; i++) {
         if (blockPos >= kBlock) {
             g_mainEngine.render(blockL, blockR);
@@ -1687,14 +1855,16 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
             else { memset(modL, 0, sizeof(modL)); memset(modR, 0, sizeof(modR)); }
             blockPos = 0;
         }
-        int32_t l = (int32_t)blockL[blockPos] + (int32_t)padL[blockPos] + (int32_t)t3L[blockPos] + (int32_t)modL[blockPos];
-        int32_t r = (int32_t)blockR[blockPos] + (int32_t)padR[blockPos] + (int32_t)t3R[blockPos] + (int32_t)modR[blockPos];
+        int32_t strum = (int32_t)(strumTick() * 32767.0f);
+        int32_t l = (int32_t)blockL[blockPos] + (int32_t)padL[blockPos] + (int32_t)t3L[blockPos] + (int32_t)modL[blockPos] + strum;
+        int32_t r = (int32_t)blockR[blockPos] + (int32_t)padR[blockPos] + (int32_t)t3R[blockPos] + (int32_t)modR[blockPos] + strum;
         if (l > 32767) l = 32767; else if (l < -32768) l = -32768;
         if (r > 32767) r = 32767; else if (r < -32768) r = -32768;
         stereo[2 * i] = (int16_t)l;
         stereo[2 * i + 1] = (int16_t)r;
         blockPos++;
     }
+    g_framesRendered.fetch_add((uint64_t)frames, std::memory_order_relaxed);
     applyMasterFx(stereo, frames);
     applyPunch(stereo, frames);
     applyMasterLimiter(stereo, frames);
@@ -1813,11 +1983,9 @@ extern "C" void usbAudioCardTick(const int16_t *stereoBlock, int frames) {
 #endif
 
 // ==========================================================================
-// Generated no-op stubs for the rest of audio_engine.h's surface. Filled in phase by
-// phase (Phase 3: core synth group: audioSetFilter*/audioSetReverb* etc.; Phase 4: sample/
-// key playback; Phase 5: TB-303/I303/SW2; Phase 6: drums/pads; Phase 7: modular/wavetable;
-// Phase 8: FELU/PRESETS; Phase 9: sequencer migration) — see mutable-nibbling-melody.md.
-// Regenerate this block with /tmp/gen_stubs.py if audio_engine.h's signatures change.
+// No-op stubs for the rest of audio_engine.h's surface, filled in per
+// structure/MIGRATION_PLAN.md (phase B). tools/amy_report.py lists which are still empty
+// and how often main.cpp calls each.
 // ==========================================================================
 void audioSetShapeOnSynth(SynthShape shape, uint8_t synthCh) {
     (void)shape;
@@ -1839,24 +2007,30 @@ void audioTrackerNoteOff(uint8_t trackIdx, uint8_t midiNote) {
     (void)midiNote;
 }
 
+// The main graph's N_FILTER back to `shape`'s own baseline (kShapeTable, as audioSetShape()
+// sets it) — undoes any live audioSetFilter() override.
 void audioRestoreShapeFilter(SynthShape shape) {
-    (void)shape;
+    if (!g_mainReady || shape >= SHAPE_COUNT) return;
+    const ShapeParams &sp = kShapeTable[shape];
+    g_mainEngine.set_param(N_FILTER, FLT_MODE, sp.filterMode);
+    g_mainEngine.set_param(N_FILTER, FLT_CUTOFF, sp.cutoffSemi * 256);
+    g_mainEngine.set_param(N_FILTER, FLT_RES, sp.res);
 }
 
+// Live filter of the main graph (MOD2/FELU/PRESETS macros, EXP/GEN/POKEMON pots...).
+// cutoffHz <= 0 is the callers' long-standing "back to the shape's own filter" (mode
+// exits, voice changes). resonance: this codebase's ~1..4 scale (see audioSetFilterFreq).
 void audioSetFilter(float cutoffHz, float resonance) {
-    (void)cutoffHz;
-    (void)resonance;
+    if (cutoffHz <= 0.0f) { audioRestoreShapeFilter(g_currentMainShape); return; }
+    if (g_mainReady) g_mainEngine.set_param(N_FILTER, FLT_MODE, FLTM_LP);
+    audioSetFilterFreq(cutoffHz, resonance);
 }
 
-void audioSetAllFilters(float cutoffHz, float resonance) {
-    (void)cutoffHz;
-    (void)resonance;
-}
-
+// Legacy AMY-era "every synth channel" variants: the fusion engine has one main graph.
+void audioSetAllFilters(float cutoffHz, float resonance) { audioSetFilter(cutoffHz, resonance); }
 void audioSetAllFiltersT(float cutoffHz, float resonance, uint8_t filterType) {
-    (void)cutoffHz;
-    (void)resonance;
-    (void)filterType;
+    (void)filterType;   // AMY's FILTER_LPF/LPF24... — always a low-pass on N_FILTER
+    audioSetFilter(cutoffHz, resonance);
 }
 
 // Generic, live cutoff/resonance control for the CURRENT SYNTH shape — was a pure no-op
@@ -2215,54 +2389,6 @@ void audioCrunchAllNotesOff() {
 
 }
 
-void audioStoneInit() {
-
-}
-
-void audioLoadStone(const char* path) {
-    (void)path;
-}
-
-bool audioIsStoneReady() {
-    return false;
-}
-
-void audioStoneNoteOn(uint8_t note, float velocity) {
-    (void)note;
-    (void)velocity;
-}
-
-void audioStoneNoteOff(uint8_t note) {
-    (void)note;
-}
-
-void audioStoneAllNotesOff() {
-
-}
-
-void audioStoneFadeTick() {
-
-}
-
-bool audioComputeStoneWaveform(uint8_t* waveform128) {
-    (void)waveform128;
-    return false;
-}
-
-void audioStoneApplyWindow(float startFrac, float endFrac, bool loopMode) {
-    (void)startFrac;
-    (void)endFrac;
-    (void)loopMode;
-}
-
-void audioStoneSetLoopMode(bool loop) {
-    (void)loop;
-}
-
-bool audioStoneGetLoopMode() {
-    return false;
-}
-
 void flashCacheInit() {
 
 }
@@ -2310,74 +2436,8 @@ void audioUnloadGranular() {
 
 }
 
-void audioLoadGranular2Source(const char* path, uint8_t sampleIdx) {
-    (void)path;
-    (void)sampleIdx;
-}
-
-bool audioIsGranular2Ready(uint8_t sampleIdx) {
-    (void)sampleIdx;
-    return false;
-}
-
-uint8_t audioComputeGranular2Slices(uint8_t sampleIdx, uint8_t nSlices, uint8_t* waveform128) {
-    (void)sampleIdx;
-    (void)nSlices;
-    (void)waveform128;
-    return 0;
-}
-
-void audioApplyGranular2Splits(uint8_t sampleIdx, float* splits, int N, bool lopMode) {
-    (void)sampleIdx;
-    (void)splits;
-    (void)N;
-    (void)lopMode;
-}
-
-void audioPlayGranular2(uint8_t oscIdx, uint8_t sampleIdx, uint8_t sliceIdx, bool reverse, float vel, uint8_t playMode, uint16_t attackMs, uint32_t amyTime, uint8_t midiNote) {
-    (void)oscIdx;
-    (void)sampleIdx;
-    (void)sliceIdx;
-    (void)reverse;
-    (void)vel;
-    (void)playMode;
-    (void)attackMs;
-    (void)amyTime;
-    (void)midiNote;
-}
-
-void audioPlayGranular2Ful(uint8_t oscIdx, uint8_t sampleIdx, bool reverse, float vel, float startFrac) {
-    (void)oscIdx;
-    (void)sampleIdx;
-    (void)reverse;
-    (void)vel;
-    (void)startFrac;
-}
-
-void audioStopGranular2(uint8_t oscIdx) {
-    (void)oscIdx;
-}
-
-bool audioGranular2HasReverse(uint8_t sampleIdx) {
-    (void)sampleIdx;
-    return false;
-}
-
-uint32_t audioGranular2SampleLenMs(uint8_t sampleIdx) {
-    (void)sampleIdx;
-    return 0;
-}
-
-void audioUnloadGranular2Slot(uint8_t sampleIdx) {
-    (void)sampleIdx;
-}
-
-void audioUnloadGranular2() {
-
-}
-
 // amyWave carries AMY's own wave-type ids (SINE=0, PULSE=1, SAW_DOWN=2, SAW_UP=3,
-// TRIANGLE=4, NOISE=5, see lib/AMY Synthesizer/src/amy.h) — t303AmyWave() in main.cpp
+// TRIANGLE=4, NOISE=5, see src/amy_ids.h) — t303AmyWave() in main.cpp
 // still returns these, unchanged, so map them onto this engine's own WAVE_* ids here
 // rather than touching every call site.
 uint8_t t303WaveFromAmy(uint8_t amyWave) {
@@ -2462,7 +2522,10 @@ void audioT303SetSustain(float sustain) {
 void audioT303PitchBend(float ratio) {
     if (!g_t303Role.ready) return;
     float semis = (ratio > 0.0f) ? 12.0f * log2f(ratio) : 0.0f;
-    g_t303Engine.set_param(T3_OSC, OSC_PITCH, kT303CenterPitch + (int32_t)lroundf(semis * 256.0f));
+    const int32_t bend = (int32_t)lroundf(semis * 256.0f);
+    g_t303Engine.set_param(T3_OSC, OSC_PITCH, kT303CenterPitch + bend);
+    g_t303Engine.set_param(T3_SUB1, OSC_PITCH, kT303CenterPitch - 12 * 256 + bend);   // the sub-octaves slide along
+    g_t303Engine.set_param(T3_SUB2, OSC_PITCH, kT303CenterPitch - 24 * 256 + bend);
 }
 
 void audioT303Wave(uint8_t amyWave) {
@@ -2591,34 +2654,42 @@ void audioT303SetFilterType(uint8_t filterType) {
     g_t303Engine.set_param(T3_FILTER, FLT_MODE, filterType == 2 ? FLTM_BP : filterType == 3 ? FLTM_HP : FLTM_LP);
 }
 
+// ---- SW2: the 303's sub-octave layers (SWF / SQF / SNF waves) ----
+// Two extra oscillators in the 303's own voice (T3_SUB1 = -12, T3_SUB2 = -24 semitones,
+// buildT303Graph()), so they follow its notes, slides and bends by construction — the AMY
+// version needed its own sub-channels and per-note calls (audioSW2NoteOn/Off, now no-ops).
+// Init picks their wave, SetBlend their levels, Deactivate silences them.
 void audioSW2Init(float cutoff, float reso, float decay, uint8_t numVoices, uint8_t wave) {
-    (void)cutoff;
-    (void)reso;
-    (void)decay;
-    (void)numVoices;
-    (void)wave;
+    (void)cutoff; (void)reso; (void)decay; (void)numVoices;   // the voice's own filter/envelope/polyphony apply
+    if (!g_t303Role.ready) return;
+    const int32_t w = t303WaveFromAmy(wave);
+    g_t303Engine.set_param(T3_SUB1, OSC_WAVE, w);
+    g_t303Engine.set_param(T3_SUB2, OSC_WAVE, w);
+    g_t303Engine.set_param(T3_SUB1, OSC_LEVEL, 0);   // silent until the blend
+    g_t303Engine.set_param(T3_SUB2, OSC_LEVEL, 0);
 }
 
 void audioSW2Deactivate() {
-
+    if (!g_t303Role.ready) return;
+    g_t303Engine.set_param(T3_SUB1, OSC_LEVEL, 0);
+    g_t303Engine.set_param(T3_SUB2, OSC_LEVEL, 0);
 }
 
+// P2 0 -> 0.5: f-1 fades in (a = P2 * 2); P2 0.5 -> 1: f-1 full, f-2 fades in. Each layer at
+// most half the main oscillator's level, as in GrvEP's AMY version.
 void audioSW2SetBlend(float p2) {
-    (void)p2;
+    if (!g_t303Role.ready) return;
+    if (p2 < 0.0f) p2 = 0.0f; else if (p2 > 1.0f) p2 = 1.0f;
+    const float a = (p2 < 0.5f) ? p2 * 2.0f : 1.0f;
+    const float b = (p2 < 0.5f) ? 0.0f : (p2 - 0.5f) * 2.0f;
+    g_t303Engine.set_param(T3_SUB1, OSC_LEVEL, (int32_t)(a * 0.5f * kUnity));
+    g_t303Engine.set_param(T3_SUB2, OSC_LEVEL, (int32_t)(b * 0.5f * kUnity));
 }
 
-void audioSW2NoteOn(uint8_t note, float vel) {
-    (void)note;
-    (void)vel;
-}
-
-void audioSW2NoteOff(uint8_t note) {
-    (void)note;
-}
-
-void audioSW2AllNotesOff() {
-
-}
+// The sub-octaves are part of the 303's voice: its own note on/off drives them.
+void audioSW2NoteOn(uint8_t note, float vel) { (void)note; (void)vel; }
+void audioSW2NoteOff(uint8_t note) { (void)note; }
+void audioSW2AllNotesOff() {}
 
 // midiNote and decayMs both apply per hit via triggerPadTuned/kPadNeutralPitch/kPadDecay
 // above.
@@ -3139,6 +3210,336 @@ static void smpRefreshGains() {
 
 }  // namespace
 
+// ---- MODE_STONE: one SD sample played across the keyboard ----
+// Rebuilt on the engine's streaming sampler (was an empty stub since the migration): the
+// sample loads like a key's (smpAcquire: converted once to .smp, streamed from the card),
+// and each held note is one of STONE_VOICES dedicated Pads pads, tuned to the note.
+// Behaviour kept from GrvEP's AMY version: round-robin voices (oldest stolen), note 69 plays
+// the file at its own pitch, a [start,end] window, an optional loop over that window, a
+// 40 ms release fade.
+namespace {
+constexpr int     kPadStone      = kPadDJGrain + kDJGrainPads;   // 52..57
+constexpr int32_t kStoneRelease  = (int32_t)(0.040f * kSampleRate);
+static_assert(kPadStone + STONE_VOICES <= kPadCount, "not enough Pads pads for STONE");
+struct StoneBlobSent {
+    int16_t slot = -1; int32_t start = -1, end = -1, tune = 0, gain = -1; uint8_t loop = 0xFF;
+    bool operator==(const StoneBlobSent &o) const {
+        return slot == o.slot && start == o.start && end == o.end && tune == o.tune && gain == o.gain && loop == o.loop;
+    }
+};
+uint8_t       g_stoneSrc1 = 0;
+uint8_t       g_stoneNote[STONE_VOICES];
+uint8_t       g_stoneRR = 0;
+bool          g_stoneLoop = false;
+float         g_stoneStart = 0.0f, g_stoneEnd = 1.0f;
+StoneBlobSent g_stoneBlob[STONE_VOICES];
+
+void stoneReleaseVoice(int v) {
+    g_stoneNote[v] = 0xFF;
+    if (g_padsReady && padSounding(kPadStone + v)) smpPadEvent(kPadStone + v, 0.0f, true);
+}
+}  // namespace
+
+void audioStoneInit() {
+    memset(g_stoneNote, 0xFF, sizeof g_stoneNote);
+    g_stoneRR = 0;
+    for (StoneBlobSent &b : g_stoneBlob) b = StoneBlobSent{};
+}
+
+void audioLoadStone(const char* path) {
+    const uint8_t n = smpAcquire(path, true, kKeyHeadMs);   // before the release: the same file keeps its slot
+    audioStoneAllNotesOff();
+    smpRelease(g_stoneSrc1);
+    g_stoneSrc1 = n;
+    for (StoneBlobSent &b : g_stoneBlob) b = StoneBlobSent{};
+}
+
+bool audioIsStoneReady() { return srcReady(g_stoneSrc1); }
+
+void audioStoneNoteOn(uint8_t note, float velocity) {
+    SmpSource *s = src1(g_stoneSrc1);
+    if (!g_padsReady || !s || s->state.load() != SRC_READY) return;
+    int v = -1;
+    for (int i = 0; i < STONE_VOICES; i++) if (g_stoneNote[i] == 0xFF && !padSounding(kPadStone + i)) { v = i; break; }
+    if (v < 0) for (int i = 0; i < STONE_VOICES; i++) if (g_stoneNote[i] == 0xFF) { v = i; break; }   // a releasing one
+    if (v < 0) { v = g_stoneRR; g_stoneRR = (uint8_t)((g_stoneRR + 1) % STONE_VOICES); }          // steal
+    g_stoneNote[v] = note;
+
+    const int32_t frames = (int32_t)s->frames;
+    int32_t st = (int32_t)(g_stoneStart * (float)frames), en = (int32_t)(g_stoneEnd * (float)frames);
+    if (st > frames - 2) st = frames - 2;
+    if (st < 0) st = 0;
+    if (en < st + 2) en = st + 2;
+    if (en > frames) en = frames;
+    StoneBlobSent want;
+    want.slot = s->slot; want.start = st; want.end = en; want.tune = ((int32_t)note - 69) * 256;
+    want.gain = smpGain(1.0f); want.loop = g_stoneLoop ? 1 : 0;
+    StoneBlobSent &sent = g_stoneBlob[v];
+    if (!(sent == want)) {   // re-send only on change: the command queue is 32 deep
+        PadBlob b;
+        b.pad = (uint8_t)(kPadStone + v);
+        b.mode = PADM_GATE;
+        b.slot = s->slot;
+        b.start = st; b.end = en;
+        b.loop = want.loop; b.lstart = st;
+        b.tune = want.tune;
+        b.tail = kStoneRelease;
+        b.gain_l = b.gain_r = (q15)want.gain;
+        padsSetBlob(&b, sizeof b);
+        sent = want;
+    }
+    smpPadEvent(kPadStone + v, velocity, false);
+}
+
+void audioStoneNoteOff(uint8_t note) {
+    for (int i = 0; i < STONE_VOICES; i++) if (g_stoneNote[i] == note) stoneReleaseVoice(i);
+}
+
+void audioStoneAllNotesOff() {
+    for (int i = 0; i < STONE_VOICES; i++) stoneReleaseVoice(i);
+}
+
+// The release fade is the pad's own tail now (kStoneRelease) — nothing to step by hand.
+void audioStoneFadeTick() {}
+
+bool audioComputeStoneWaveform(uint8_t* waveform128) {
+    SmpSource *s = src1(g_stoneSrc1);
+    if (!waveform128 || !s || s->state.load() != SRC_READY) return false;
+    memcpy(waveform128, s->wave, SMP_WAVE_BINS);
+    return true;
+}
+
+// Applies from the next note on (like the AMY version, which re-registered its preset).
+void audioStoneApplyWindow(float startFrac, float endFrac, bool loopMode) {
+    g_stoneStart = constrain(startFrac, 0.0f, 1.0f);
+    g_stoneEnd   = constrain(endFrac, 0.0f, 1.0f);
+    g_stoneLoop  = loopMode;
+}
+
+void audioStoneSetLoopMode(bool loop) { g_stoneLoop = loop; }
+bool audioStoneGetLoopMode() { return g_stoneLoop; }
+
+// ---- MODE_GRANULAR2 / MODE_BREAK: up to 4 SD samples cut into slices ----
+// Rebuilt on the streaming sampler (was an empty stub since the migration). A slice is a pad
+// window [start, end) of the sample; reversed slices use the sampler's reversed window
+// (GrvEP-fusion addition, sampler_modules.cpp: end < start plays from start down to end);
+// LOP loops the slice while held, FUL loops from the slice to the end of the sample. Voices
+// ("osc" indices: the keys 0-31, the sequencer 32, BREAK's own) get a pad from the pool
+// 52-63, shared with STONE (the two modes are never active together).
+// Every play/stop goes through one command list run by the audio thread at each block start
+// (granAudioService(), from audioEngineRenderBlock()): it alone touches the voice->pad map,
+// and a play scheduled at an audioClockMs() time starts within one block of it — the
+// sequencer chains slices back to back on those times.
+namespace {
+constexpr int kPadGranBase  = kPadStone;
+constexpr int kPadGranCount = kPadCount - kPadGranBase;     // 12
+constexpr int kGranOscMax   = 64;
+constexpr int32_t kGranRelease = (int32_t)(0.010f * kSampleRate);   // GrvEP's 10 ms release
+struct GranSample {
+    uint8_t src1 = 0, nSlices = 0;
+    int32_t s0[GRAN2_MAX_SLICES] = {}, e0[GRAN2_MAX_SLICES] = {};
+};
+enum GranOp : uint8_t { GOP_PLAY, GOP_FUL, GOP_STOP };
+struct GranCmd {
+    std::atomic<uint8_t> state{0};      // 0 free, 2 pending (filled under g_granPushMux)
+    uint8_t op = 0, osc = 0, sample = 0, slice = 0, mode = 0, note = 69;
+    bool reverse = false;
+    float vel = 0.0f, frac = 0.0f;
+    uint32_t atMs = 0, seq = 0;
+};
+constexpr int kGranCmds = 32;
+// Everything GRANU keeps (~1.2 KB), in PSRAM (smpBigAlloc, audioStreamWorkersInit()): internal
+// RAM is the board's scarcest resource (tools/check_ram_budget.py caught it in .bss).
+struct GranState {
+    GranSample sample[GRAN2_MAX_SAMPLES];
+    GranCmd    cmd[kGranCmds];
+    // audio thread only
+    int8_t   oscPad[kGranOscMax];
+    int8_t   padOsc[kPadGranCount];
+    uint32_t padUse[kPadGranCount] = {};
+    uint32_t use = 0;
+    GranState() { memset(oscPad, -1, sizeof oscPad); memset(padOsc, -1, sizeof padOsc); }
+};
+GranState *g_gs = nullptr;
+std::mutex g_granPushMux;               // producers: loop() (sequencers) and the key task
+uint32_t   g_granSeq = 0;
+
+bool granPush(const GranCmd &c) {
+    if (!g_gs) return false;
+    std::lock_guard<std::mutex> lk(g_granPushMux);
+    for (GranCmd &e : g_gs->cmd) {
+        if (e.state.load(std::memory_order_acquire) != 0) continue;
+        e.op = c.op; e.osc = c.osc; e.sample = c.sample; e.slice = c.slice; e.mode = c.mode; e.note = c.note;
+        e.reverse = c.reverse; e.vel = c.vel; e.frac = c.frac; e.atMs = c.atMs; e.seq = ++g_granSeq;
+        e.state.store(2, std::memory_order_release);
+        return true;
+    }
+    return false;   // 32 commands pending: drop (never seen in practice)
+}
+
+int granPadFor(uint8_t osc) {
+    GranState &gs = *g_gs;
+    if (osc >= kGranOscMax) return -1;
+    if (gs.oscPad[osc] >= 0) return gs.oscPad[osc];
+    int best = -1;
+    for (int i = 0; i < kPadGranCount && best < 0; i++) if (gs.padOsc[i] < 0 && !padSounding(kPadGranBase + i)) best = i;
+    for (int i = 0; i < kPadGranCount && best < 0; i++) if (!padSounding(kPadGranBase + i)) best = i;
+    if (best < 0) { best = 0; for (int i = 1; i < kPadGranCount; i++) if (gs.padUse[i] < gs.padUse[best]) best = i; }
+    if (gs.padOsc[best] >= 0) gs.oscPad[gs.padOsc[best]] = -1;   // stolen from another voice
+    gs.padOsc[best] = (int8_t)osc;
+    gs.oscPad[osc] = (int8_t)best;
+    return best;
+}
+
+void granExec(const GranCmd &c) {
+    if (!g_padsReady) return;
+    if (c.op == GOP_STOP) {
+        if (c.osc < kGranOscMax && g_gs->oscPad[c.osc] >= 0) {
+            const int pad = kPadGranBase + g_gs->oscPad[c.osc];
+            if (padSounding(pad)) smpPadEvent(pad, 0.0f, true);
+        }
+        return;
+    }
+    if (c.sample >= GRAN2_MAX_SAMPLES) return;
+    const GranSample &g = g_gs->sample[c.sample];
+    SmpSource *src = src1(g.src1);
+    if (!src || src->state.load() != SRC_READY || src->frames < 4) return;
+    const int32_t frames = (int32_t)src->frames;
+    int32_t st, en; uint8_t loop;
+    if (c.op == GOP_FUL || c.mode == 2) {          // from a point to the end of the sample, looping
+        float f = c.op == GOP_FUL ? c.frac : (c.slice < g.nSlices ? (float)g.s0[c.slice] / (float)frames : 0.0f);
+        int32_t at = (int32_t)(constrain(f, 0.0f, 1.0f) * (float)frames);
+        if (at > frames - 2) at = 0;
+        if (!c.reverse) { st = at; en = 0; }
+        else { st = (c.op == GOP_FUL ? frames - at : at) - 1; if (st < 2) st = frames - 1; en = 1; }   // FUL's frac is in reversed time
+        loop = 1;
+    } else {
+        if (c.slice >= g.nSlices) return;
+        const int32_t s0 = g.s0[c.slice], e0 = g.e0[c.slice];
+        if (!c.reverse) { st = s0; en = e0; }
+        else { st = e0 - 1; en = s0 > 0 ? s0 : 1; }
+        loop = c.mode == 1 ? 1 : 0;
+    }
+    const int slot = granPadFor(c.osc);
+    if (slot < 0) return;
+    const int pad = kPadGranBase + slot;
+    g_gs->padUse[slot] = ++g_gs->use;
+    PadBlob b;
+    b.pad = (uint8_t)pad;
+    b.mode = PADM_GATE;
+    b.slot = src->slot;
+    b.start = st; b.end = en;
+    b.loop = loop; b.lstart = st;
+    b.reverse = c.reverse ? 1 : 0;
+    b.tune = ((int32_t)c.note - 69) * 256;
+    b.tail = kGranRelease;
+    b.gain_l = b.gain_r = smpGain(1.0f);
+    padsSetBlob(&b, sizeof b);
+    smpPadEvent(pad, c.vel, false);
+}
+}  // namespace
+
+// Audio thread, once per block: runs every command that is due, in the order they were issued.
+void granAudioService() {
+    if (!g_gs) return;
+    const uint32_t now = audioClockMs();
+    GranCmd *cmd = g_gs->cmd;
+    int ready[kGranCmds], n = 0;
+    for (int i = 0; i < kGranCmds; i++) {
+        GranCmd &c = cmd[i];
+        if (c.state.load(std::memory_order_acquire) == 2 && (int32_t)(now - c.atMs) >= 0) ready[n++] = i;
+    }
+    for (int i = 1; i < n; i++)                      // insertion sort by issue order (n <= 32)
+        for (int j = i; j > 0 && cmd[ready[j]].seq < cmd[ready[j - 1]].seq; j--) std::swap(ready[j], ready[j - 1]);
+    for (int i = 0; i < n; i++) {
+        granExec(cmd[ready[i]]);
+        cmd[ready[i]].state.store(0, std::memory_order_release);
+    }
+}
+
+void audioLoadGranular2Source(const char* path, uint8_t sampleIdx) {
+    if (sampleIdx >= GRAN2_MAX_SAMPLES || !g_gs) return;
+    const uint8_t n = smpAcquire(path, true, kKeyHeadMs);
+    smpRelease(g_gs->sample[sampleIdx].src1);
+    g_gs->sample[sampleIdx] = GranSample{};
+    g_gs->sample[sampleIdx].src1 = n;
+}
+
+bool audioIsGranular2Ready(uint8_t sampleIdx) { return g_gs && sampleIdx < GRAN2_MAX_SAMPLES && srcReady(g_gs->sample[sampleIdx].src1); }
+
+// Equal slices (4 or 8) until audioApplyGranular2Splits() moves them; the waveform for the display.
+uint8_t audioComputeGranular2Slices(uint8_t sampleIdx, uint8_t nSlices, uint8_t* waveform128) {
+    if (!audioIsGranular2Ready(sampleIdx)) return 0;
+    if (nSlices != 4 && nSlices != 8) nSlices = 8;
+    GranSample &g = g_gs->sample[sampleIdx];
+    SmpSource *src = src1(g.src1);
+    const int32_t frames = (int32_t)src->frames;
+    for (int i = 0; i < nSlices; i++) {
+        g.s0[i] = (int32_t)((int64_t)frames * i / nSlices);
+        g.e0[i] = (int32_t)((int64_t)frames * (i + 1) / nSlices);
+    }
+    g.nSlices = nSlices;
+    if (waveform128) memcpy(waveform128, src->wave, SMP_WAVE_BINS);
+    return nSlices;
+}
+
+// splits: N+1 fractions, slice i = [splits[i], splits[i+1]]. lopMode was AMY-specific (its LOP
+// presets had to extend to the end of the sample); a pad loops its window either way.
+void audioApplyGranular2Splits(uint8_t sampleIdx, float* splits, int N, bool lopMode) {
+    (void)lopMode;
+    if (!splits || N < 1 || !audioIsGranular2Ready(sampleIdx)) return;
+    GranSample &g = g_gs->sample[sampleIdx];
+    const int32_t frames = (int32_t)src1(g.src1)->frames;
+    if (N > GRAN2_MAX_SLICES) N = GRAN2_MAX_SLICES;
+    for (int i = 0; i < N; i++) {
+        int32_t s0 = (int32_t)(constrain(splits[i], 0.0f, 1.0f) * (float)frames);
+        int32_t e0 = (int32_t)(constrain(splits[i + 1], 0.0f, 1.0f) * (float)frames);
+        if (s0 > frames - 2) s0 = frames - 2;
+        if (e0 < s0 + 2) e0 = s0 + 2;
+        if (e0 > frames) e0 = frames;
+        g.s0[i] = s0; g.e0[i] = e0;
+    }
+    g.nSlices = (uint8_t)N;
+}
+
+void audioPlayGranular2(uint8_t oscIdx, uint8_t sampleIdx, uint8_t sliceIdx, bool reverse, float vel, uint8_t playMode, uint16_t attackMs, uint32_t amyTime, uint8_t midiNote) {
+    (void)attackMs;   // the pad starts at once (a 1 ms fade when mid-sample), the sequencer's 2 ms cut included
+    GranCmd c;
+    c.op = GOP_PLAY; c.osc = oscIdx; c.sample = sampleIdx; c.slice = sliceIdx; c.reverse = reverse;
+    c.vel = vel; c.mode = playMode; c.note = midiNote;
+    c.atMs = amyTime == UINT32_MAX ? audioClockMs() : amyTime;
+    granPush(c);
+}
+
+void audioPlayGranular2Ful(uint8_t oscIdx, uint8_t sampleIdx, bool reverse, float vel, float startFrac) {
+    GranCmd c;
+    c.op = GOP_FUL; c.osc = oscIdx; c.sample = sampleIdx; c.reverse = reverse; c.vel = vel; c.frac = startFrac;
+    c.atMs = audioClockMs();
+    granPush(c);
+}
+
+void audioStopGranular2(uint8_t oscIdx) {
+    GranCmd c;
+    c.op = GOP_STOP; c.osc = oscIdx; c.atMs = audioClockMs();
+    granPush(c);
+}
+
+bool audioGranular2HasReverse(uint8_t sampleIdx) { return audioIsGranular2Ready(sampleIdx); }   // no separate reversed copy any more
+
+uint32_t audioGranular2SampleLenMs(uint8_t sampleIdx) {
+    if (!audioIsGranular2Ready(sampleIdx)) return 0;
+    SmpSource *src = src1(g_gs->sample[sampleIdx].src1);
+    return src->rate ? (uint32_t)((uint64_t)src->frames * 1000u / src->rate) : 0;
+}
+
+void audioUnloadGranular2Slot(uint8_t sampleIdx) {
+    if (sampleIdx >= GRAN2_MAX_SAMPLES || !g_gs) return;
+    smpRelease(g_gs->sample[sampleIdx].src1);
+    g_gs->sample[sampleIdx] = GranSample{};
+}
+
+void audioUnloadGranular2() { for (uint8_t i = 0; i < GRAN2_MAX_SAMPLES; i++) audioUnloadGranular2Slot(i); }
+
 void audioStreamWorkersInit() {
     if (g_src) return;
     if (!g_padsReady) { Serial.println("smp: no Pads engine, sample streaming disabled"); return; }
@@ -3149,6 +3550,8 @@ void audioStreamWorkersInit() {
     for (int i = 0; i < kMaxSources; i++) new (&t[i]) SmpSource();
     g_imp = new (imp) SmpImporter();
     g_src = t;
+    if (void *gm = smpBigAlloc(sizeof(GranState))) g_gs = new (gm) GranState();   // GRANU/BREAK (PSRAM)
+    else Serial.println("smp: GRANU state alloc failed (GRANU/BREAK silent)");
     // Low priority on core 0 like GrvEP's own SD workers. Its stack (MP3 decoding + SD) goes to PSRAM on the board:
     // internal RAM is nearly full (CLAUDE.md, "RAM is tight"), and this task never writes to flash, which is what a
     // PSRAM stack would forbid.

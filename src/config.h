@@ -135,7 +135,7 @@ static const char* menuLabels[] = {
     "NOOB","EUCLI","CRNCH",
     "AMBNT","NOOB2","OMNI2",
     "BREAK","FELU",
-    "DRUM2","DRUM3","PRSET"
+    "X0X","DRUM3","PRSET"   // MENU_DRUMS2 = the merged 808/909 synth kit (P2 picks the kit); MENU_DRUMS3 no longer listed
 };
 #define MENU_ROWS ((MENU_ITEM_COUNT + MENU_COLS - 1) / MENU_COLS)
 
@@ -243,7 +243,6 @@ static const char* fxNames[] = {"LPF","DRIVE","DELAY","REVERB"};
 // ==================== DRUMS ====================
 #define DRUM_ROWS 4
 #define DRUM_MAX_STEPS 16
-#define AMY_OSC_DRUM_BASE 200
 
 // ==================== GROOVE (MODE_GROOVE) ====================
 // Unified step sequencer: DRUM2's 8 pads + one monophonic synth track + one
@@ -265,7 +264,7 @@ enum {
 // ==================== AUDIO ====================
 #define SYNTH_CH 1
 #define T303_CH  2
-#define SW2_CH_BASE  10   // AMY synth channels 10-13 for SW2 ±1/±2 semitone layers
+#define SW2_CH_BASE  10   // (AMY era) synth channels of the SW2 sub-octave layers (-12 / -24); now oscillators in the 303 voice
 #define SW2_VOICES    4   // polyphony per SW2 sub-channel
 #define MOD3_OSCA_CH 14   // modular synth (MODE_MODULAR, MODE_AMBIENT, MODE_NOOB2, MODE_OMNI2 — mutually
                           // exclusive, shared channels/state, see main.cpp's amb*/kAmbientPresets) — osc A
@@ -312,7 +311,6 @@ static const AmbientPresetDef kAmbientPresets[] = {
 };
 #define AMBIENT_PRESET_COUNT (sizeof(kAmbientPresets)/sizeof(kAmbientPresets[0]))
 
-#define AMY_OSC_STRUM 50
 #define PCM_PREVIEW_PRESET  100  // AMY preset slot for sample browser preview
 #define PCM_PREVIEW_OSC      60  // AMY oscillator for preview playback
 #define DRUM_PRESET_BASE    101  // AMY presets 101-132 for drum pads (32 slots)
@@ -336,10 +334,8 @@ static const AmbientPresetDef kAmbientPresets[] = {
 // (audioStoneNoteOn()'s round-robin-voice pattern, not amyPlayPcm()'s fixed-pitch-69). Zero
 // new sample data, zero flash/PSRAM cost beyond the preset table itself. Presets sit in the
 // genuinely-free 133-199 gap between DRUM_PRESET_BASE's end (132) and SAMPLE_PRESET_BASE's
-// start (200). Oscillators sit right after SAMPLE_OSC_BASE's own range (182-213) —
-// AMY_OSC_DRUM_BASE (200, above) looks like it overlaps that gap on paper, but its only
-// caller (main.cpp's triggerDrumSound()) is dead code (confirmed: zero call sites) — 214-239
-// has no LIVE user before STONE_OSC_BASE (240).
+// start (200). Oscillators sit right after SAMPLE_OSC_BASE's own range (182-213) — 214-239
+// has no other user before STONE_OSC_BASE (240).
 #define CRUNCH_PRESET_BASE  133  // AMY presets 133-164 (32 slots, one per kDrumPads[] entry)
 #define CRUNCH_SAMPLE_COUNT  32
 // 5 real MothOS instrument samples (instrument1/2/3/7/10 from the user's own
@@ -372,7 +368,7 @@ static const AmbientPresetDef kAmbientPresets[] = {
 // Uses fixed, directly-addressed oscillators (own round-robin polyphony) rather than an
 // AMY multi-voice channel (e.synth=N + num_voices): the dynamic voice allocator pulls from
 // a shared oscillator pool that isn't aware of the fixed ranges other subsystems address
-// directly (GRANULAR_OSC_BASE, SAMPLE_OSC_BASE, DRUM_OSC_BASE, AMY_OSC_DRUM_BASE) — with
+// directly (GRANULAR_OSC_BASE, SAMPLE_OSC_BASE, DRUM_OSC_BASE) — with
 // enough channels already competing for that pool, a new channel can land on and corrupt
 // one of those fixed oscillators. Fixed osc addressing (this pattern, same as SAMPLE/
 // GRANULAR/DRUM) sidesteps that collision entirely.

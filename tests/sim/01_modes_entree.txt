@@ -1,0 +1,87 @@
+# Entrée dans chaque mode listé au menu : pas de plantage, le bon mode est actif,
+# et un mode qu'on vient d'ouvrir sans rien toucher est silencieux.
+# (USB / IMPORT / PURGE / MEDIA exclus : ils agissent sur la carte SD ou l'USB.)
+
+mode SYNTH
+expect mode == SYNTH
+mode OMNI
+expect mode == OMNI
+mode MOD2
+expect mode == MOD2
+mode I303
+expect mode == I303
+mode SERUM
+expect mode == SERUM
+mode AMBIENT
+expect mode == AMBIENT
+mode FELU
+expect mode == FELU
+mode PRESETS
+expect mode == PRESETS
+mode SAMPL
+expect mode == SAMPL
+mode STONE
+expect mode == STONE
+mode GRANU
+expect mode == GRANU
+mode DJ
+expect mode == DJ
+mode BREAK
+expect mode == BREAK
+mode NOOB
+expect mode == NOOB
+mode LIFE
+expect mode == LIFE
+mode SWARM
+expect mode == SWARM
+mode GEN
+expect mode == GEN
+mode EXP
+expect mode == EXP
+mode EXP2
+expect mode == EXP2
+mode EXP3
+expect mode == EXP3
+mode PKMN
+expect mode == PKMN
+mode DRUMS
+expect mode == DRUMS
+mode X0X
+expect mode == DRUMS2
+mode GEST2
+expect mode == GEST2
+mode 303S2
+expect mode == 303S2
+mode SYNS
+expect mode == SYNS
+mode SAMPS
+expect mode == SAMPS
+mode GEST
+expect mode == GEST
+mode GRV
+expect mode == GRV
+mode EUCLI
+expect mode == EUCLI
+mode CRUNCH
+expect mode == CRUNCH
+mode LIGHT
+expect mode == LIGHT
+mode LPLY
+expect mode == LPLY
+mode BATT
+expect mode == BATT
+mode DIAG
+expect mode == DIAG
+mode ANIM
+expect mode == ANIM
+mode LANIM
+expect mode == LANIM
+mode MIDI
+expect mode == MIDI
+
+# Retour en SYNTH : rien ne doit sonner sans touche pressée.
+mode SYNTH
+wait 2000
+measure
+wait 500
+expect rms < 5

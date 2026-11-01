@@ -92,17 +92,30 @@ typedef uint32_t dword;
 #define RAD_TO_DEG (180.0f / PI)
 
 // ---- Time ----
+// Headless test mode (grvep_sim --test, simulator/sim_test.cpp) switches to a virtual
+// clock advanced by the test runner as it renders audio, so a script's "wait 500" means
+// 500 ms of rendered sound and every millis()-driven tick (sequencers, 10 ms modulation,
+// display) lands deterministically, faster than real time.
+inline volatile bool     g_simVirtualTime = false;
+inline volatile uint64_t g_simVirtualUs   = 0;
 static inline uint32_t millis() {
+    if (g_simVirtualTime) return (uint32_t)(g_simVirtualUs / 1000);
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint32_t)(ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
 }
 static inline uint32_t micros() {
+    if (g_simVirtualTime) return (uint32_t)g_simVirtualUs;
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint32_t)(ts.tv_sec * 1000000 + ts.tv_nsec / 1000);
 }
-static inline void delay(uint32_t ms)     { usleep((useconds_t)ms * 1000); }
+// In virtual time a delay() advances the clock itself (nothing else would), with a tiny
+// real sleep so helper threads (display, sample loader) still get to run.
+static inline void delay(uint32_t ms) {
+    if (g_simVirtualTime) { g_simVirtualUs += (uint64_t)ms * 1000; usleep(100); return; }
+    usleep((useconds_t)ms * 1000);
+}
 static inline void delayMicroseconds(uint32_t us) { usleep((useconds_t)us); }
 static inline void yield() {}
 
@@ -325,3 +338,7 @@ static inline long random(long hi) { return rand() % hi; }
 // ps_malloc = PSRAM malloc → just use system malloc on Linux
 static inline void* ps_malloc(size_t sz) { return malloc(sz); }
 static inline size_t heap_caps_get_total_size(uint32_t) { return 8 * 1024 * 1024; }
+
+// ---- FreeRTOS ----
+// The board's Arduino.h brings FreeRTOS in; so does this one (it used to arrive through AMY-Arduino.h).
+#include "freertos/FreeRTOS.h"
