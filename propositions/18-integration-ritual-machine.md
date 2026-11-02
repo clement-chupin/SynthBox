@@ -1,6 +1,6 @@
 # 18 — Intégrer le rack, la FM, les Strings et les outils de samples de la Ritual Machine
 
-**Statut** : retenue (2026-11-01) · **Priorité** : haute, après le retrait d'AMY (proposition 02) · **Effort** : L à XL
+**Statut** : en cours (2026-11-01 : mode RACK fait, étapes 1 et 2) · **Priorité** : haute, après le retrait d'AMY (proposition 02) · **Effort** : L à XL
 
 Source : le projet de l'ami, `https://github.com/sevenist/SevenistSynth_RitualMachine` (cloné dans
 `~/projects/SevenistSynth_RitualMachine`). Son moteur (`framework/engine/`) est déjà copié dans
@@ -29,10 +29,10 @@ Source : le projet de l'ami, `https://github.com/sevenist/SevenistSynth_RitualMa
 
 ## Plan proposé (à détailler au démarrage)
 
-1. **Mode RACK, son.** Copier `rack.c` et `rack_graph.cpp` (en gardant l'en-tête d'auteur), créer un
+1. **[fait 2026-11-01] Mode RACK, son.** Copier `rack.c` et `rack_graph.cpp` (en gardant l'en-tête d'auteur), créer un
    rôle moteur « rack » dans la façade (une instance d'`Engine`, graphe dans le `scratchGraph()` en
    PSRAM), jouer un rack par défaut au clavier. Tests : un script par type de module.
-2. **Mode RACK, édition.** Écran inspiré de son onglet RACK, avec les contrôles de GrvEP : le joystick
+2. **[fait 2026-11-01] Mode RACK, édition.** Écran inspiré de son onglet RACK, avec les contrôles de GrvEP : le joystick
    choisit la cellule et la ligne, un clic ouvre le menu du module, les potards P4-P7 règlent les
    paramètres du module sélectionné, B1 = FX comme partout, B2 = profondeur ou cible de la modulation.
    Images de référence OLED dans `tests/sim/golden/`.

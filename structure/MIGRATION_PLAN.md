@@ -9,7 +9,7 @@
 
 ## Où on en est (2026-11-01)
 
-**AMY est retiré** (phases A, C et D faites) : le firmware et les quatre cibles n'ont plus
+**AMY est retiré** (phases A à D faites ; reste la phase E, continue) : le firmware et les quatre cibles n'ont plus
 qu'un moteur, `engine/`, derrière la façade `audio_engine.cpp`, et une sortie audio propre au
 projet (`src/audio_out_esp32.cpp`, `simulator/audio_out_miniaudio.c`). L'inventaire des
 fonctions encore vides se régénère avec `python3 tools/amy_report.py`.
@@ -21,13 +21,11 @@ fonctions encore vides se régénère avec `python3 tools/amy_report.py`.
 | SYNTH, NOOB, LIFE, SWARM, GEN, EXP*, PKMN | nouveau moteur (graphe principal) | — (`audioSetFilter()` branché, B1) |
 | OMNI / OMNI2 | nouveau moteur ; strum par les voix de la façade (`audioStrumPluck`) | — |
 | SERUM, AMBIENT, NOOB2, OMNI2 | nouveau moteur (rôle « mod ») | — |
-| 303S, 303S2, I303, piste 303 GEST/GROOVE | nouveau moteur (rôle T303) | couches sub-octave SW2 vides (`audioSW2*`) ; `audioT303Feedback` vide (sans effet audible d'après son commentaire) |
+| 303S, 303S2, I303, piste 303 GEST/GROOVE | nouveau moteur (rôle T303) | — (SW2, B2) |
 | DRUMS, GEST2, X0X, GROOVE, EUCLI | nouveau moteur (Pads, synthé de batterie), choke natif | — |
-| SAMPL, SAMPS, aperçu du navigateur, DJ | nouveau moteur (SampleBank + streaming SD) | quelques accesseurs DJ vides (`audioDJChunkTouches*`) |
+| SAMPL, SAMPS, aperçu du navigateur, DJ | nouveau moteur (SampleBank + streaming SD) | — |
 | STONE | nouveau moteur (sampler en streaming, 6 pads dédiés) | — (B3) |
 | GRANU, BREAK | nouveau moteur (sampler en streaming, pads 52 à 63 partagés avec STONE) | — (B4) |
-| **CRUNCH** | **muet** (`audioCrunch*` vides) | à reconstruire sur Pads/sampler |
-| **TRACKER** | **muet** (`audioTracker*` vides) et absent du menu | décider : reconstruire ou retirer (proposition 10) |
 | MOD2, FELU, PRESETS | nouveau moteur (approximation par forme) ; macros de filtre branchées (B1) | — |
 
 Les lignes « à vérifier » le seront par un script `tests/sim` au moment d'y toucher.
@@ -64,12 +62,20 @@ Les lignes « à vérifier » le seront par un script `tests/sim` au moment d'y 
   octets (voix de strum). Flashé sur la carte, démarrage OK ; **à écouter** : beat et strum
   d'OMNI.
 
-### B. Fonctions vides encore appelées — gros (plusieurs sessions) — **en cours**
+### B. Fonctions vides encore appelées — **faite le 2026-11-01**
 - B1. **Fait (2026-11-01)** : `audioSetFilter()` (39 appels) pilote le filtre du graphe
   principal ; `cutoff ≤ 0` restaure le filtre de la forme (`audioRestoreShapeFilter()`, ex-vide).
   `audioSetAllFilters*()` (hérités) y renvoient. Les macros de MOD2/FELU/PRESETS et les potards
   de filtre des modes EXP/GEN/POKEMON agissent de nouveau. Test `11_filtre_live`.
-- B2. 303 : couches SW2.
+- B2. **Fait (2026-11-01)** : SW2, les sous-octaves du 303 (ondes SWF/SQF/SNF), sont deux
+  oscillateurs de la voix du 303 (-12 et -24 demi-tons, `T3_SUB1`/`T3_SUB2`) : ils suivent ses
+  notes, glissandos et bends ; P2 dose -12 (0 à 50 %) puis -24 (50 à 100 %). Au passage :
+  - le `drive` du shaper du moteur est en **octaves** (gain 2^(drive/256)), pas en multiplicateur :
+    le wavefold de P2, la disto du 303 et les FX REP/BITCRS lui envoyaient un gain qu'il lisait
+    comme 2^gain (jusqu'à x64) ; SAW à P2 = 1 était quasi muet. Conversion unique
+    `shaperDriveFromGain()` ; le pli du 303 s'arrête à 7x et 60 % de mélange ;
+  - changer d'onde vers SWF/SQF/SNF gardait le pli de l'onde précédente : corrigé.
+  - Test `15_t303_p2`.
 - B3. **Fait (2026-11-01)** : STONE sur le sampler en streaming (même chargement que les touches
   de SAMPL), 6 pads dédiés (52 à 57) comme voix, note 69 = hauteur du fichier, fenêtre
   start/end, boucle sur la fenêtre, relâchement de 40 ms (fondu du pad). Justesse mesurée à
@@ -87,9 +93,14 @@ Les lignes « à vérifier » le seront par un script `tests/sim` au moment d'y 
   - Tests `13_granu` (hauteur de chaque tranche, sens de lecture, LOP) et `14_break`.
   - Au passage, le navigateur SD est maintenant **trié** (dossiers puis fichiers, ordre
     alphabétique) : même ordre sur la carte et sur PC, et des tests déterministes.
-- B5. CRUNCH (banque de 32 samples + instruments).
-- B6. TRACKER : selon la décision de la proposition 10.
-- B7. Les autres fonctions vides restantes (liste : `tools/amy_report.py`).
+- B5/B6. **Supprimés (2026-11-01)** : les modes CRUNCH (venu d'un autre projet, jugé non
+  nécessaire par le propriétaire) et TRACKER (absent du menu, muet). Récupérables dans le
+  commit `3321d4e`. RAM statique -2,9 Ko.
+- B7. **Fait (2026-11-01)** : les autres fonctions vides sont supprimées (appels compris) :
+  `audioT303Feedback` (toujours appelée avec 0), `audioStoneFadeTick`, `audioKeyIsLarge`/
+  `audioPlayKeyStreamed` (toutes les touches sont en streaming), `audioDJChunkTouches*`,
+  l'ancienne API granulaire et le cache flash d'AMY. `tools/amy_report.py` ne liste plus que
+  `usbAudioCardBegin`, vide seulement dans les builds sans USB.
 - Outils de test ajoutés pour cette phase : `tests/sim/assets/` (copiés sur la carte SD du
   banc), `sleep`, `realtime on` (le streaming SD est temps réel), `keynote`, et la mesure de
   hauteur `hz` (passages par zéro, insensible au résidu aigu du rééchantillonnage).
@@ -135,4 +146,5 @@ Les lignes « à vérifier » le seront par un script `tests/sim` au moment d'y 
 
 - 2026-11-01 : plan créé (proposition 01), inventaire `tools/amy_report.py`, sondes `GRVEP_MUTE_AMY` / `GRVEP_MUTE_ENGINE`.
 - 2026-11-01 : phase A faite (voir ci-dessus). Phase B : B1, B3 et B4 faits. Fonctions vides encore appelées : 45 → 22. RAM interne +176 octets au total pour B. Flashé, démarrage OK.
-- 2026-11-01 : phases C et D faites : **AMY est retiré**. Reste : fin de la phase B (SW2, CRUNCH, TRACKER) et la phase E.
+- 2026-11-01 : phases C et D faites : **AMY est retiré**.
+- 2026-11-01 : phase B finie : SW2 et le drive du shaper (B2), CRUNCH et TRACKER supprimés, plus aucune fonction vide. RAM statique 149 884 octets (-2,9 Ko). Reste la phase E.

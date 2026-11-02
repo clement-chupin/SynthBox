@@ -41,13 +41,6 @@ Le même code applicatif (`src/` + le moteur vendu dans `engine/`) tourne sur qu
 
 ## Nouveautés récentes
 
-- **MODE_CRUNCH — tracker 4 pistes façon MothOS** — port du modèle de contrôle du
-  firmware [MothOS](https://github.com/MothSynths/MothOS) : pas d'édition pas-à-pas,
-  enregistrement live (jouer pendant que le pattern tourne capture directement la note),
-  clavier simulant le clavier 4×4 + 4 touches shift d'origine, 12 slots instrument (2
-  banks de percussions/bruitages + 10 instruments mélodiques, dont 5 échantillons MothOS
-  authentiques nouvellement intégrés). Bus FX partagé de GrvEP accessible en plus (B2 +
-  potards habituels). Détails dans [structure/SOFTWARE.md](structure/SOFTWARE.md).
 - **MODE_EUCLI — séquenceur euclidien 4 pistes** — chaque piste choisit son propre nombre
   de pas (palette 4 à 32 via une touche) et son nombre de coups (un potard par piste),
   répartis automatiquement par algorithme euclidien ; polymètre réel (chaque piste a sa

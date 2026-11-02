@@ -1,14 +1,13 @@
 # 02 — Terminer la migration vers le moteur à graphe, puis retirer AMY
 
-**Statut** : en cours (2026-11-01) · **Priorité** : haute · **Effort** : XL (par lots)
+**Statut** : faite (2026-11-01 ; la phase E, continue, se poursuit dans `structure/MIGRATION_PLAN.md`) · **Priorité** : haute · **Effort** : XL (par lots)
 
 ## Avancement
 
 Le suivi détaillé se trouve dans `structure/MIGRATION_PLAN.md` (phases A à E, état par mode).
 - [x] Phase A (2026-11-01) : derniers sons et régressions liés à AMY. Choke vérifié, strum
       d'OMNI réécrit, beat d'OMNI corrigé (régression), horloge audio, code mort supprimé.
-- [ ] Phase B, en cours : faits `audioSetFilter` (B1), STONE (B3), GRANU et BREAK (B4).
-      Restent les couches SW2 du 303 (B2), CRUNCH (B5) et TRACKER (B6).
+- [x] Phase B : `audioSetFilter` (B1), SW2 et drive du shaper (B2), STONE (B3), GRANU et BREAK (B4) ; CRUNCH et TRACKER supprimés ; plus aucune fonction vide.
 - [x] Phase C (2026-11-01) : sortie audio propre au projet (driver I2S de l'ami porté,
       miniaudio pour PC, Android et Web).
 - [x] Phase D (2026-11-01) : **AMY retiré** ; RAM interne libre de ~10 Ko à ~78 Ko après
