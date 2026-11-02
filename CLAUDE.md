@@ -7,10 +7,10 @@ addressable LEDs), forked to run a friend's own graph-based DSP engine (from
 cloned locally at `~/projects/SevenistSynth_RitualMachine`) underneath GrvEP's own UI/UX.
 **AMY, GrvEP's original synth engine, was removed on 2026-11-01**; the goal now is a custom
 DSP optimized for the ESP32-S3 on top of that engine. `structure/MIGRATION_PLAN.md` holds the
-plan and per-mode status (what's left: phase B's last empty facade functions — the 303's SW2
-sub layers, CRUNCH, TRACKER — and phase E, the DSP work); `python3 tools/amy_report.py` lists
-the facade functions that are still empty. Next after that: proposition 18 (his rack,
-FM, Strings and sample tools in GrvEP's modes).
+plan and per-mode status (phases A-D done 2026-11-01 — CRUNCH and TRACKER were removed; what's
+left is phase E, the DSP work); `python3 tools/amy_report.py` checks no facade function is
+empty. Proposition 18 (his rack, FM, Strings and sample tools in GrvEP's modes) is under way:
+MODE_RACK (steps 1-2) is in; saving racks, FM, Strings and the sample tools are next.
 
 The same application code (`src/`) runs on four targets. **Read this whole file before
 touching build config, the audio path or the vendored engine.**
@@ -25,7 +25,8 @@ touching build config, the audio path or the vendored engine.**
   `SevenistSynth_RitualMachine/apps/template/src/synth.cpp`.
 - **One render function**: `audioEngineRenderBlock()` (every engine, the strum voices, the
   master FX chain in activation order, FX Punch, the limiter). Two callers only: the audio
-  output (through `audioOutRender()`, which also feeds the USB audio card) and the headless
+  output (through `audioOutRender()`, which also feeds the USB audio card when it is built: off by
+  default, `GRVEP_USB_AUDIO_CARD`, its capture breaks next to USB MIDI and froze FL Studio) and the headless
   test runner. Change the sound there, once, and every target follows.
 - **The audio output is the engine's HAL** (`engine/hal/hal_audio_out.h`,
   `audio_out_start(render, sample_rate)`), started at the end of `audioInit()`:
@@ -45,9 +46,27 @@ touching build config, the audio path or the vendored engine.**
   many tables in `main.cpp` still name sounds that way; the facade translates them.
 - **The engine is vendored, with a few GrvEP-fusion changes marked as such in the source**:
   `engine/modules/sampler_modules.*` (live tune/direction on a sounding pad, `PadBlob.reverse`
-  and `decay`, the reversed window `end < start` used by GRANU/BREAK's reversed slices) and
-  `SampleBank::kMaxSamples` 32→64. Keep new changes there minimal and marked, so the
+  and `decay`, the reversed window `end < start` used by GRANU/BREAK's reversed slices),
+  `SampleBank::kMaxSamples` 32→64, `Engine::commands_pending()` (an engine rendered only while it sounds
+  must also be rendered while commands wait, or a 32-entry ring fills and drops the next note-on: I303
+  went mute after a pot move), and every module file's `type_of<T>()` (a temporary probe
+  instead of one static instance per module type: ~20 KB of internal RAM). Keep new changes there minimal and marked, so the
   friend's upstream changes can still be merged.
+
+## MODE_RACK — the friend's module rack
+
+`ritual/` holds his rack model and its graph compiler, copied unchanged (`ritual/README.md`):
+`rack_t` (16 slots on rows 1, 2 and M) is pure data that `main.cpp` edits with `core/rack.h`;
+`audio_engine.cpp`'s "RACK" section compiles it (`rack_graph_build`) into a fifth `Engine`, created
+on the first entry into the mode, its heap sized from the free PSRAM (up to 512 KB). A changed
+structure reloads the graph, a moved value is only posted (`audioRackApply()`). Not offered in the
+mode: the sampler module (no sample bank on that engine) and the motion sequencer (no editor yet).
+The rack heap spills into the master FX heap (`Heap::set_spill`, as his fast heap spills into his bulk
+one). The lower half of the screen draws the selected module with his `ui_graphs.c` (shims in
+`ritual/README.md`). A branch's heavy FX gets `PARA_ENV_VOICE` (`rackNormalizeParaEnv()`): with his
+default shared envelope after it, a delay's echo stopped at key release. A modulator can aim at another
+(LFO Rate / Depth, ENV / EG Depth): a marked GrvEP-fusion change in `rack_graph.cpp` (`ritual/README.md`).
+Test `16_rack` (level, chord, insert/delete, OLED goldens).
 
 ## Sample playback from SD (keys, preview, MODE_DJ) — the engine's own streaming sampler
 
@@ -208,6 +227,9 @@ default when touching related code:
   engine (`ModSlot`/`gModSlots[]`) can automate any `fxList[]` param already; a bespoke
   fixed-destination FX (the project used to have a dedicated filter-cutoff-only "LFO" FX
   slot) is redundant once that exists.
+- **The engine's Shaper `drive` is in octaves of gain** (Q8: 256 = x2, clamped at x64), not a
+  multiplier — go through `shaperDriveFromGain()`. Writing a plain gain there made the 303's
+  P2 fold silence SAW and pinned the 303 disto / REP at x64.
 - **Exact-equality thresholds and flat clamps near a parameter's own range boundary are
   fragile, in two different ways.** (1) A hard `value >= 18000.0f`-style bypass check can
   flicker unpredictably even at a fixed knob position, because an exponential pot-to-value

@@ -1,6 +1,6 @@
 # 07 — MIDI complet : horloge in/out, notes entrantes, CC
 
-**Statut** : idée · **Priorité** : moyenne · **Effort** : M
+**Statut** : en grande partie faite (2026-11-01 : notes entrantes et horloge in/out ; restent le MIDI learn, le canal d'entrée réglable et le TRS) · **Priorité** : moyenne · **Effort** : M
 
 ## Constat
 
@@ -13,7 +13,21 @@
   attendu sur ce type d'instrument.
 - Seul l'USB-MIDI existe : pas de MIDI DIN/TRS.
 
-## Proposition
+## Fait (2026-11-01)
+
+- **Notes entrantes** (tous canaux) : jouées par le moteur du mode courant avec leur hauteur et leur vélocité
+  (`midiInMessage()`, `main.cpp`) ; pitch bend ±2 demi-tons sur SYNTH_CH ; All Notes Off ; relâchées au
+  changement de mode. Test `19_midi_in`.
+- **Horloge entrante** : tempo mesuré (`bpmF()`), Start / Continue / Stop sur le transport du mode
+  (`seqTransportToggle()`, partagé avec B1). Les séquenceurs en doubles croches (DRUM2/SYSEQ/303S/SS2/GEST,
+  X0X, DR2, GROOVE, EUCLI, rythmique d'OMNI ; BREAK à la croche) avancent d'un pas tous les 6 tops reçus :
+  comptés, pas chronométrés, donc sans dérive. Les autres cadences suivent le tempo mesuré. Test
+  `20_midi_clock` (64 noires à 128 BPM : exactement 256 pas).
+- **Horloge sortante** : 24 tops par noire quand l'ordinateur n'en envoie pas, depuis une tâche de 1 ms sur
+  le cœur 0 (mesuré sur la carte : un top toutes les 62,5 ms ± 1 ms) ; Start / Stop quand B1 lance ou arrête
+  un séquenceur.
+
+## Proposition (d'origine)
 
 ### Horloge
 - **Sortie** : depuis l'horloge maître des séquenceurs (BPM global, P3), émettre 24 PPQN plus

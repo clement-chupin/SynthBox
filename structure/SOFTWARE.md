@@ -3,6 +3,7 @@
 > **⚠️ 2026-11-01 : AMY a été retiré du projet.** Les sections sur les canaux, oscillateurs et la chaîne
 > de bus d'AMY sont historiques ; le son passe désormais par le moteur `engine/` et la façade
 > `audio_engine.cpp` (voir `CLAUDE.md` et `structure/MIGRATION_PLAN.md`).
+> Les modes CRUNCH et TRACKER ont été supprimés le même jour ; les mentions restantes sont historiques.
 
 
 > **Lecture recommandée** : `/CLAUDE.md` (racine) puis `structure/HANDOFF.md` (état du projet, pièges, travail en attente) avant ce fichier. Celui-ci est la référence *par sous-système* ; HANDOFF.md est le point d'entrée pour reprendre le projet.
@@ -67,7 +68,6 @@ structure/                Documentation (voir README.md ; HANDOFF.md = point d'e
 | MOD2 | `MODE_MOD2` | Synthé analogique modulaire : algorithmes + modulation P4-P7 |
 | GRANULAR2 | `MODE_GRANULAR2` | Granular multi-sample (2 ou 4 slots), fwd+rev, split par pad |
 | MIDI | `MODE_MIDI` | USB MIDI device : clavier → NoteOn/Off, host → feedback LEDs |
-| TRACKER | `MODE_TRACKER` | Enregistreur quantisé 32 steps : 4×4 instruments + 4×4 notes |
 | DRUM2 | `MODE_DRUM2` | TR-808 style : 8 pads, pitch/decay/vol par pad, séquenceur, FX |
 | SYSEQ | `MODE_SYSEQ` | Séquenceur polyphonique 16 steps (jusqu'à 4 notes/step) |
 | 303S | `MODE_303S` | Séquenceur TB-303 16 steps (note + accent + slide par step) |
@@ -93,7 +93,6 @@ structure/                Documentation (voir README.md ; HANDOFF.md = point d'e
 | DJ | `MODE_DJ` | Platine DJ/remix : un gros sample SD (mp3/wav), scrub/vitesse/reverse + FX partagés |
 | GROOVE | `MODE_GROOVE` | Séquenceur unifié drums+synth+303 : la grille 4×8 entière = le pattern de la piste focus (voir section dédiée plus bas) |
 | EUCLI | `MODE_EUCLI` | Séquenceur euclidien 4 pistes : touche = nombre de pas (palette 4-32), P4-P7 = nombre de coups, affichage en anneaux concentriques (voir section dédiée plus bas) |
-| CRUNCH | `MODE_CRUNCH` | Tracker 4 pistes façon MothOS, enregistrement live (pas d'édition pas-à-pas) : touches = 4 shifts + 12 notes/commandes, 12 slots instrument (2 banks + 10 mélodiques) (voir section dédiée plus bas) |
 | AMBIENT | `MODE_AMBIENT` | Synthé drone/pad inspiré de Casual Machines "Slide Synth Lab" : réutilise le moteur de MODE_MODULAR (mêmes canaux/fonctions) avec des défauts ambiants — reverb+chorus auto, dérive de wavetable active, mode drone/latch (voir section dédiée plus bas) |
 | NOOB2 | `MODE_NOOB2` | NOOB (mélodie générative) rejouant à travers le moteur de MODE_AMBIENT au lieu de SYNTH_CH ; P2 choisit un `AmbientPresetDef` au lieu d'un `SynthShape` |
 | OMNI2 | `MODE_OMNI2` | OMNI (accords + strum) rejouant à travers le moteur de MODE_AMBIENT, même bascule P2 que NOOB2 |
@@ -126,7 +125,6 @@ prolongent cette famille — voir la section « Modes expérimentaux » plus bas
 | 70–101 | `DRUM_OSC_BASE + 0..31` | Pads batterie (32 sons uniques) |
 | 150–181 | `GRANULAR_OSC_BASE + 0..31` | Granular slicer slices |
 | 182–213 | `SAMPLE_OSC_BASE + 0..31` | Lecture keys samples (polyphonique) |
-| 214–217 | `CRUNCH_OSC_BASE + 0..3` | CRUNCH : 4 pistes, un oscillateur fixe et monophonique par piste (pas de round-robin — une nouvelle note sur une piste déjà sonore retrigger simplement l'oscillateur de cette piste) |
 | 240–245 | `STONE_OSC_BASE + 0..5` | STONE : 6 voix round-robin sur un seul sample |
 
 `MODE_MODULAR` (canaux 14-15) n'appartient PAS à `SYNTH_CH` — c'est un des modes (avec
@@ -1806,112 +1804,6 @@ La touche de la colonne 0 d'une ligne (`col == 0`) ouvre le réglage de la piste
 
 Deux inversions gauche/droite et haut/bas ont dû être corrigées après coup (rapportées par
 l'utilisateur, pas visibles en lisant le code seul) — voir « Bugs corrigés » plus bas :
-
-## MODE_CRUNCH — Tracker 4 pistes façon MothOS
-
-Nouveau mode, catégorie SEQNC (pas INSTR — un tracker/enregistreur de pattern, pas un
-instrument joué). Port du modèle de contrôle de
-[MothOS](https://github.com/MothSynths/MothOS) (firmware du synthé MothSynth), pas une
-création originale : l'utilisateur avait déjà lui-même adapté MothOS à un clavier 4×8 très
-proche de celui de GrvEP dans son propre fork
-`/home/cchupin/projects/MothOS_GroovePadBox`, qui a servi de référence directe pour le
-portage — voir `Voice.cpp`/`Tracker.cpp`/`InputManager.cpp`/`ScreenManager.cpp` de ce fork
-pour la source originale de tout ce qui suit.
-
-### Enregistrement live, pas édition pas-à-pas
-
-Contrairement à tous les autres séquenceurs du projet (DRUM2/GROOVE/SYSEQ/SS2/EUCLI…),
-CRUNCH n'a **aucune** grille d'édition de pas. Le modèle MothOS d'origine
-(`Tracker::SetNote()`) : tant que le transport tourne (`crunchPlaying`), tout ce qui est
-joué au clavier est capturé en direct dans le pattern de la piste sélectionnée, à la
-position courante de la tête de lecture — « jouer, c'est enregistrer », sans étape d'armement
-séparée. `crunchTick()` (autonome, même raison qu'`eucliTick()` — testable en headless) ne
-fait que la **lecture** ; la capture se fait entièrement dans `handleNoteKeyAudio()`.
-
-### Le clavier remplace le clavier 4×4 + 4 touches shift de MothOS
-
-Le firmware MothOS original tourne sur un clavier matriciel 4×4 (16 touches : 4 touches
-« shift » collantes M/N/O/P + 12 touches note/commande A-L). Le fork de l'utilisateur avait
-déjà résolu l'adaptation à un clavier 4×8 physique (colonnes dupliquées par moitié,
-`col % KEY_COLS`) — repris ici à l'identique plutôt que d'inventer un schéma GrvEP maison :
-ligne physique du haut (row==3) = les 4 touches shift, les 3 lignes du dessous = les 12
-touches note/commande (A-D/E-H/I-L). Une touche shift arme un mode « collant » (montré à
-l'écran par un overlay légende façon `UpdateInstructionsScreen`) ; la touche suivante
-(n'importe laquelle, y compris une autre touche shift) consomme l'armement et exécute la
-commande — `crunchDispatchCommand()` (dans `main.cpp`) est un portage quasi-littéral de
-`Tracker::SetCommand()` : sélection d'instrument, octave, sélection/mute/solo/volume de
-piste, forme d'enveloppe, longueur de note, effacer piste/pattern, sélection de pattern,
-copier/coller, mode chanson, presets BPM, play/stop.
-
-**Convention colonne** : dans ce codebase, la colonne 0 est la touche la plus à **droite**
-(col7 la plus à gauche — voir le commentaire d'OMNI). Un `col % 4` brut ferait donc
-*descendre* la colonne logique de gauche à droite sur le clavier alors que la légende à
-l'écran la dessine en *montant* — d'où `3 - (col % 4)`, pas `col % 4` tout court (bug
-rapporté par l'utilisateur, voir « Bugs corrigés »).
-
-### 12 slots instrument, pas 12 pitches d'un seul sample
-
-Piège du premier portage (corrigé après coup, signalé par l'utilisateur) : l'original
-distingue clairement, via `Voice::ReadDrumWaveform`/`ReadSfxWaveform` vs `ReadWaveform`,
-deux familles d'instruments sous la commande `'I'` (0-11) — pas 12 variations d'un seul
-timbre :
-
-- **Slot 0 « DRUM »** et **slot 1 « SFX »** : chacune des 12 touches note joue un
-  échantillon **différent** (un kit de percussions / un kit de bruitages), toujours à sa
-  hauteur native — aucun pitch-shift.
-- **Slots 2-11** (10 instruments mélodiques) : un seul échantillon fixe par slot, dont les
-  12 touches note pilotent la hauteur chromatique (`60 + octave*12 + val`).
-
-`audioCrunchResolveSampleIndex()`/`audioCrunchSlotIsBank()`/`audioCrunchSlotIsNative()`/
-`audioCrunchSlotName()` (`audio_engine.cpp`) sont la source de vérité unique pour cette
-résolution — utilisés à la fois par la lecture audio et par l'UI (légende, header, browser
-B4), pour qu'ils ne puissent pas diverger.
-
-Les slots 0-6 (banks + 5 des 10 mélodiques) réutilisent purement et simplement le buffer
-PSRAM des 32 pads batterie déjà chargés (`pcm_get_sample_ram_for_preset`, zéro donnée
-neuve — même technique que le premier portage). Les slots 7-11 (5 instruments mélodiques
-supplémentaires) sont en revanche du **contenu audio réellement nouveau** : les timbres
-`instrumentN` originaux de MothOS n'ont pas d'équivalent dans la banque `kDrumPads[]`
-existante — 5 des 11 fichiers du fork utilisateur (les plus petits, ~194 Ko une fois
-reconditionnés `int32`→`int16_t`) ont été vendorisés dans `src/sounds/crunchinstr1-5.h` et
-chargés via un nouveau `pcm_load()` dédié (`audioLoadCrunchNativeInstruments()`) — pas
-aliasés, cette donnée n'existe nulle part ailleurs dans GrvEP.
-
-### Ce qui n'a PAS été porté
-
-Les effets par voix de MothOS (echo/arp-chord/whoosh/pitchbend, lowpass/retrig/wobble,
-overdrive) n'ont aucun équivalent DSP dans GrvEP — plutôt que d'improviser un mapping vers
-des effets sans rapport, les commandes clavier correspondantes (`'D'`/`'A'`) sont
-reconnues (la légende les affiche, l'armement se consomme normalement) mais restent des
-no-op sonores. Le vrai façonnage du son de CRUNCH passe par le bus FX partagé de GrvEP
-(B2 + `OVERLAY_FX`, P4-P7 quand un FX est actif) — convention standard, pas un pont vers les
-commandes clavier no-op ci-dessus.
-
-### Contrôles
-
-| Contrôle | Rôle |
-|----------|------|
-| Clavier | 4 shifts (M/N/O/P, ligne du haut) + 12 notes/commandes (A-L) — voir ci-dessus |
-| Joystick X | Cycle la piste sélectionnée (même idiome que GROOVE) |
-| Clic joystick | Mute/unmute la piste sélectionnée |
-| P2 | Octave de la piste sélectionnée (continu, -2..+2) |
-| P4 | Volume/vélocité de la piste sélectionnée (hors FX actif) |
-| P5 | Longueur de relâchement de la piste sélectionnée (hors FX actif) |
-| P4-P7 | Paramètres du FX actif (`OVERLAY_FX` ouvert) — convention standard |
-| B1 | Play/Stop |
-| B2 | `OVERLAY_FX` |
-| B4 | Browser des 12 slots instrument (`OVERLAY_CRUNCH`) pour la piste sélectionnée |
-
-### Écran
-
-Porté directement du propre fork `MothOS_GroovePadBox` de l'utilisateur
-(`ScreenManager::UpdateMainScreen`, déjà adapté là-bas pour un panneau 128×128) : colonne
-gauche = contexte (instrument/piste/octave/statut), colonne droite = gros compteur de pas +
-numéro de pattern + BPM + marqueur de battement clignotant, bas = une ligne par piste avec
-VU-mètre à décroissance de crête. Overlay légende (4×4) affiché à la place tant qu'un shift
-est armé.
-
----
 
 ## MODE_BREAK — Générateur de breakbeat probabiliste (inspiré X0X/BB-Gen)
 

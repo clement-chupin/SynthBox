@@ -75,6 +75,49 @@ le **synthé modulaire wavetable** et les **modes expérimentaux génératifs**.
 
 \newpage
 
+# RACK : construire son synthé module par module
+
+RACK reprend le rack modulaire de la Ritual Machine. Un son est une suite de modules sur trois
+lignes : **1** et **2** sont deux branches jouées par les mêmes notes, **M** traite leur somme
+(delay, reverb...). Sur une ligne, une source (OC, l'oscillateur) s'ajoute au signal, un
+traitement (FL le filtre, SA la saturation...) agit sur tout ce qui est à sa gauche. Un
+modulateur (LF, EN, EG, VL, marqué `~`) agit sur un paramètre d'un autre module.
+
+- **Joystick** : déplace le curseur (gauche / droite sur la ligne, haut / bas pour changer de
+  ligne). La dernière case d'une ligne, **+**, sert à ajouter un module.
+- **P4 à P7** : les paramètres du module sélectionné, 4 par page ; **B2** passe à la page suivante.
+- **P2** : la cible d'un modulateur (le paramètre qu'il fait bouger).
+- **B3** : le menu des modules, rangés par famille (SOURCE, FILTRE, MODUL, EFFET) : le joystick
+  gauche / droite change de famille, haut / bas choisit le module, B3 l'ajoute, B4 annule.
+- **B4** : supprime le module sélectionné.
+- **B1** : les FX, comme partout. Dans RACK, les deux dernières cases du menu FX (en bas à droite)
+  sont **OCT-** et **OCT+** : elles changent l'octave du clavier.
+- Le bas de l'écran dessine le module sélectionné (forme d'onde, courbe du filtre, enveloppe,
+  écho du delay...) et sa modulation : `-> FL1 Cutoff` pour ce qu'un modulateur fait bouger,
+  `<- LF1:Cut` pour ce qui module le module affiché.
+
+Au départ : un oscillateur, un filtre, une saturation et un LFO sur la coupure du filtre. Pour
+l'écho et la réverbération, les FX (B1) suffisent ; un delay ou une reverb dans le rack prennent
+beaucoup de mémoire. Si la mémoire manque pour un module, il n'est pas ajouté (« PLEIN »).
+
+# Jouer avec un ordinateur (FL Studio...) en MIDI
+
+La groovebox branchée en USB est un périphérique MIDI (« GrvEP MIDI 1 »), dans les deux sens :
+
+- **Notes** : les notes envoyées par l'ordinateur jouent le son du mode affiché (SYNTH, RACK, I303,
+  SERUM...), à leur hauteur et leur vélocité. Dans FL Studio : Options > MIDI settings, activer
+  « GrvEP MIDI 1 » en sortie, puis un MIDI Out sur ce port.
+- **Synchronisation** : si l'ordinateur envoie son horloge MIDI (FL Studio : « Send master sync » sur ce
+  port), la groovebox prend son tempo, et Play / Stop lancent et arrêtent le séquenceur du mode affiché
+  (X0X, GROOVE, EUCLI...), calé sur l'ordinateur. Sans horloge de l'ordinateur, c'est la groovebox qui
+  envoie la sienne (au tempo de P3) : FL Studio peut la suivre (MIDI settings : synchronisation sur
+  l'entrée « GrvEP MIDI 1 »).
+- Les touches s'allument sous les notes reçues, avec une couleur selon la vélocité : un arc-en-ciel, du rouge
+  (jouée doucement) au violet (jouée fort). Une note absente de la grille (gamme, octave) n'allume rien.
+- Le mode MIDI garde son rôle propre (clavier MIDI et LED façon LaunchPad) ; **B0** y lance et arrête la
+  lecture de l'ordinateur (commande MMC : FL Studio, Options > MIDI settings, entrée de la groovebox en
+  « generic controller »). Le canal de sortie se règle dans sa configuration (B0 long).
+
 # Naviguer dans les menus
 
 Le menu principal est organisé en **6 onglets** :
@@ -82,12 +125,12 @@ Le menu principal est organisé en **6 onglets** :
 - **RECNT** : les derniers modes ouverts, le plus récent en premier. La liste est gardée
   même après extinction. C'est le moyen le plus rapide de revenir à ses modes habituels.
 - **SYNTH** : les synthés joués au clavier (SYNTH, OMNI, MOD2, I303, SERUM, AMBNT, FELU,
-  PRSET).
+  PRSET, RACK).
 - **SAMPL** : tout ce qui joue des fichiers de la carte SD (SAMPL, STONE, GRANU, DJ, BREAK).
 - **GENER** : les modes génératifs et expérimentaux (NOOB, LIFE, SWRM, GEN, EXP, EXP2,
   EXP3, PKMN).
 - **SEQNC** : les séquenceurs pas-à-pas (DRUMS, X0X, GEST2, 303S, SYNS, SAMPS, GEST,
-  GROOV, EUCLI, CRNCH).
+  GROOV, EUCLI).
 - **AUTRE** : utilitaires et extras (LIGHT, animations, import SD, MIDI…).
 
 Certains modes regroupent deux variantes sous une seule entrée :
@@ -104,6 +147,22 @@ un clic sur un élément l'ouvre. Un appui bref sur B1 depuis un mode ouvre en g
 **grille d'effets** de ce mode plutôt que de retourner au menu (voir plus bas) — pour
 revenir réellement au menu principal, il y a un raccourci dédié par appui long sur B1
 selon les modes, ou en sortant du sous-menu affiché à l'écran.
+
+Le menu se parcourt aussi sans joystick, avec les boutons :
+
+- **B1** : remonte à la barre d'onglets (il ne referme pas le menu). Appui long depuis un mode :
+  ouvre le menu.
+- **B2** : entre dans l'onglet sélectionné, puis ouvre le mode sélectionné.
+- **B3 / B4** : précédent / suivant — l'onglet sur la barre, le mode dans la grille (en boucle).
+
+Ou avec les touches de notes, allumées tant que le menu est ouvert : une **croix** à gauche
+(haut / bas / gauche / droite, comme le joystick), une touche **rouge** (retour, comme B1) et une
+**verte** (entrer / ouvrir, comme B2) à droite.
+
+Ou avec les potards : **P2** change d'onglet, **P3** parcourt les modes de l'onglet (dans le menu,
+ils ne touchent ni au BPM ni au mode resté dessous).
+
+On sort du menu en choisissant un mode.
 
 \newpage
 
@@ -151,6 +210,13 @@ wavefold, bitcrush, ring modulator, compresseur.
 35+ timbres AMY (formes d'onde de base, FM, patches Juno/DX7, presets thématiques…),
 gammes/octave/arpégiateur, accès à la grille FX complète.
 
+Dans **I303** :
+- **B4** passe au **patch** suivant (24dB, 12dB, BPF, Acid, Soft, DISTO), comme le B3 de 303S ; le joystick
+  gauche / droite change l'onde. Le patch s'affiche en haut de l'écran.
+- **P6 (SUSTAIN)** règle la durée des notes : à 50 % (TENU), la note dure le temps de l'appui ; au-dessus, elle
+  continue après le relâchement (jusqu'à 3 s de plus) ; en dessous, elle s'éteint d'elle-même pendant
+  l'appui (de 1,5 s juste sous 50 % à 40 ms tout en bas). La fenêtre du potard affiche cette durée.
+
 ## Séquenceurs pas-à-pas
 
 **DRUM2** (boîte à rythmes 8 pads), **DR2** (séquenceur batterie hiérarchique 64 pas),
@@ -179,8 +245,7 @@ avant/arrière, découpage par pad).
 
 **LIGHT**/**LIGHTPLAY**/**LANIM**/**ANIM** (light shows et animations), **VID**
 (lecteur MEDIA 1-bit — vidéos `.bvid`, photos, **`.gif` animés** convertis automatiquement,
-aperçu audio `.wav`/`.mp3`), **MIDI** (périphérique MIDI USB), **TRACKER** (enregistreur
-quantisé), **PCMCLEAN** (nettoyage du cache SD), **IMPORT** (Android : import de
+aperçu audio `.wav`/`.mp3`), **MIDI** (périphérique MIDI USB), **PCMCLEAN** (nettoyage du cache SD), **IMPORT** (Android : import de
 fichiers depuis le téléphone), **BATTERY**/**SYSINFO** (diagnostics).
 
 \newpage
