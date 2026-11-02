@@ -15,24 +15,18 @@ void audioNoteOff(uint8_t note);
 void audioSetEnvelope(const EnvParams &env);
 void audioSetPitchBend(float ratio);
 void audioSetShape(SynthShape shape);
-void audioSetShapeOnSynth(SynthShape shape, uint8_t synthCh);  // like audioSetShape but on a specific AMY synth channel
 // Reads back the cutoff/resonance/FM-depth baseline audioSetShape() actually applies for
 // this shape (kShapeTable, converted to the same Hz/1..4/0..1 conventions main.cpp's own
 // pot formulas use) — lets a pot-dispatch site re-sync its own tracked value to the shape's
 // real current state on a shape change, instead of snapping to the pot's unrelated absolute
 // position on first touch. Any out-pointer may be null.
 void audioGetShapeDefaults(SynthShape shape, float *cutoffHz, float *resonance, float *fmDepth);
-void audioTrackerInit();           // initialize one AMY synth channel per tracker synth track
-void audioTrackerNoteOn(uint8_t trackIdx, uint8_t midiNote, float vel);
-void audioTrackerNoteOff(uint8_t trackIdx, uint8_t midiNote);
 void audioRestoreShapeFilter(SynthShape shape); // restore native filter after FX filter off
 void audioSetVolume(float vol);
 void audioSetFilter(float cutoffHz, float resonance);
 void audioSetAllFilters(float cutoffHz, float resonance); // LPF on synth + all sample/seq oscs (0=open)
 void audioSetAllFiltersT(float cutoffHz, float resonance, uint8_t filterType); // same but with explicit filter type
 void audioSetFilterFreq(float cutoffHz, float resonance); // update cutoff/reso only — no filter_type (no state reset)
-void audioSetGranular2FilterFreq(float cutoffHz, float resonance); // smooth update for currently-playing GR2 oscillators
-void audioSetPCMFilter(float cutoffHz, float resonance);  // future PCM triggers only (0=off)
 void audioSetFmParams(float depth, float cutoffHz, float resonance);
 void audioSetFmDepth(float depth);  // feedback only for SHAPE_SAW_FM (ALGO), no filter reset
 void audioStopAllSamples();  // velocity=0 on all PCM oscillators (call when leaving sample/seq mode)
@@ -127,38 +121,23 @@ uint32_t audioKeyLengthMs(uint8_t keyIdx);   // playback duration in ms (0 if un
 void audioClearAllKeys();  // abort pending loads and mark all keys unloaded
 
 // Drum pad samples (loaded once at init from .h files)
-void audioLoadDrumSamples();
 void audioPlayDrumPad(uint8_t col, float vel);
-const char* audioDrumPadLabel(uint8_t col);
 
-// ==================== CRUNCH (MODE_CRUNCH) ====================
-// MothOS-style 4-track live-record tracker: CRUNCH_TRACKS (4) independent, monophonic
-// tracks, each set to one of CRUNCH_INSTR_SLOTS (12) instrument slots — matching
-// MothOS's own original structure (see Voice::ReadDrumWaveform/ReadSfxWaveform vs.
-// ReadWaveform): slot 0 = "DRUM" bank (12 different drum hits, one per note value, all at
-// native pitch), slot 1 = "SFX" bank (same idea), slots 2-6 = 5 melodic instruments
-// aliased from the drum-pad bank (BS1/BS2/GTR/SYN/PAD), slots 7-11 = 5 MORE melodic
-// instruments using genuine vendored MothOS sample content (not aliased — see
-// CRUNCH_INSTR_PRESET_BASE in config.h). Call audioLoadCrunchSamples() after
-// audioLoadDrumSamples(), and audioLoadCrunchNativeInstruments() once after that.
-// Pattern/transport/track-select state lives in main.cpp
-// (crunchTrackInstrument[]/crunchNote[][][]/etc.) — this is just the per-track voice layer.
-void audioLoadCrunchSamples();
-void audioLoadCrunchNativeInstruments();
-void audioCrunchSetTrackInstrument(uint8_t track, uint8_t slot);  // slot: 0-11, see CRUNCH_INSTR_SLOTS
-uint8_t audioCrunchGetTrackInstrument(uint8_t track);
-void audioCrunchSetTrackDecayMod(uint8_t track, float mod);  // release-time multiplier, 1.0=default 40ms
-void audioCrunchSetTrackEnvelope(uint8_t track, uint8_t envIdx);  // 0=FadeOut 1=FadeIn 2=NoFade 3=Loop (MothOS's 'E')
-// Resolves (slot, note val 0-11) to a raw kDrumPads[]/CRUNCH_PRESET_BASE sample index —
-// only valid for bank slots (0/1) and the 5 aliased melodic slots (2-6); the 5 native
-// instrument slots (7-11) have no kDrumPads index, see audioCrunchSlotIsNative() below.
-uint8_t audioCrunchResolveSampleIndex(uint8_t slot, uint8_t val0to11);
-bool audioCrunchSlotIsBank(uint8_t slot);    // true for slots 0 (DRUM) and 1 (SFX)
-bool audioCrunchSlotIsNative(uint8_t slot);  // true for the 5 vendored-instrument slots (7-11)
-const char* audioCrunchSlotName(uint8_t slot);  // "DRUM"/"SFX"/sample name — single source of truth for the UI
-void audioCrunchNoteOn(uint8_t track, uint8_t val0to11, int8_t octave, float velocity);
-void audioCrunchNoteOff(uint8_t track, uint8_t note);
-void audioCrunchAllNotesOff();
+// ==================== RACK (MODE_RACK) ====================
+// The RitualMachine's module rack (ritual/core/rack.h) on its own engine instance, created by the first
+// audioRackEnter(). main.cpp edits the rack_t that audioRack() returns with the rack.h functions, then
+// calls audioRackApply() (only the moved values are posted when the structure is the same).
+#include "core/rack.h"
+bool     audioRackEnter();            // false: the engine could not be created (PSRAM) — the mode stays silent
+void     audioRackExit();
+rack_t  *audioRack();                 // null until audioRackEnter() succeeded
+bool     audioRackApply();
+void     audioRackTick();             // from loop(): retries a refused reload, frees swapped-out graphs
+void     audioRackNoteOn(uint8_t note, float vel);
+void     audioRackNoteOff(uint8_t note);
+void     audioRackAllNotesOff();
+uint32_t audioRackHeapUsed();
+void     audioRackGraphStats(int *nodes, int *edges);
 
 // ==================== STONE (sample tone) ====================
 // One SD sample played pitched across the keyboard, like a normal synth voice. Polyphony
@@ -174,7 +153,6 @@ void audioStoneNoteOff(uint8_t note);
 void audioStoneAllNotesOff();
 // Advances any releasing STONE voices' software fade-out; call every ~10ms from
 // main.cpp's loop() (cheap no-op when nothing is releasing).
-void audioStoneFadeTick();
 // Waveform (128 peak bins) from the pristine loaded buffer, for OLED display.
 bool audioComputeStoneWaveform(uint8_t* waveform128);
 // Re-windows the played sample to [startFrac,endFrac] (0..1) of the loaded buffer —
@@ -230,8 +208,6 @@ float audioDJGetPosFrac();
 // cursor drawn over audioDJComputeWaveform()'s image, not audioDJGetPosFrac() (which is
 // relative to the whole track, not the one chunk actually shown).
 float audioDJGetChunkProgressFrac();
-bool audioDJChunkTouchesStart();
-bool audioDJChunkTouchesEnd();
 // Playback rate, pitch coupled (turntable-style, like a real deck's speed/pitch fader) —
 // 1.0 = normal, 0.5 = half speed/an octave down, 2.0 = double/an octave up. Updates a
 // SOUNDING voice smoothly with no retrigger (AMY's per-voice fractional midi_note).
@@ -301,25 +277,10 @@ bool audioDJJobBusy();       // true if a grain-decode or pcm16-cache-build task
 void audioDJCloseFiles();    // closes open cache/tee files; only call with no grain job in flight
 void audioDJForceQuiesce();  // bumps the track generation so any in-flight pcm16 build aborts ASAP (does not touch playback state)
 
-// ==================== SS2 large-sample streaming ====================
-// SS2 slots (keyIdx 0-15) and MODE_SAMPLE keys share one underlying per-key storage
-// (config.h's SS2 comment) and one loader, audioLoadKey() — which now decides on its own
-// whether a file fits the normal full-decode-into-PSRAM path or needs this streaming path
-// instead (see config.h's "SS2 large-sample streaming" block for the design/rationale).
-// Callers don't choose; they just check audioKeyIsLarge() to pick which play function to
-// call. Only ONE large key streams at a time — a single shared mono voice, like MODE_DJ's
-// one deck — triggering any large key (same or different) cuts whatever it was doing.
-bool audioKeyIsLarge(uint8_t keyIdx);
-// Triggers/retriggers the shared streaming voice for keyIdx, forward or backward. No-op if
-// keyIdx isn't flagged large. Unlike audioPlayKey()/audioPlayKeyRev() (instant, static
-// buffer), this cuts any other large key that was streaming and (re)starts fresh — the
-// first chunk decodes in the background, so there's a short (bounded) latency before
-// sound starts, same tradeoff as MODE_DJ's initial chunk load.
-void audioPlayKeyStreamed(uint8_t keyIdx, bool reverse, float vel);
-// True while the shared voice is actively streaming THIS key and hasn't reached the true
-// end (forward) or true start (backward) of the file yet — use this instead of the
-// elapsed-ms-vs-audioKeyLengthMs() comparison for a large key's "still playing" check
-// (e.g. SS2's FUL alteration, which doesn't retrigger while true).
+// ==================== Sample keys: streaming state ====================
+// Every key (SS2 slots and MODE_SAMPLE keys) streams from the SD through the engine's
+// sampler and plays with audioPlayKey()/audioPlayKeyRev().
+// True while keyIdx's pad is still sounding (SS2's FUL alteration doesn't retrigger then).
 bool audioKeyStreamStillPlaying(uint8_t keyIdx);
 // Drives the shared streaming voice's chunk-boundary prefetch/handoff — call
 // unconditionally from loop(), same reasoning as audioDJTick().
@@ -342,35 +303,7 @@ void audioStopSamplePreset(uint16_t preset);
 // Returns true when the background load task has finished filling the buffer
 bool audioIsStreamingDone();
 
-// Flash PCM cache (~10MB partition, memory-mapped, zero PSRAM for sample playback)
-void flashCacheInit();   // called by audioInit — maps pcmcache partition
-void flashCacheClear();  // wipe all cached entries (use when sample files change)
-
 extern bool audioReady;
-
-// ==================== GRANULAR SLICER ====================
-// Flow: audioLoadGranularSource → poll audioIsGranularReady → audioComputeGranularSlices
-//       → audioPlayGranularSlice / audioStopGranularOsc → audioUnloadGranular on exit.
-//
-// Forward slices use pcm_register_extern16 (no copy, points into source buffer).
-// Reverse slices are independently allocated (inverted copy).
-// All slices are unloaded before source is freed to avoid use-after-free in the audio thread.
-void audioLoadGranularSource(const char* path);   // load file into GRANULAR_SOURCE_PRESET
-bool audioIsGranularReady();                       // true once source is loaded and slices computed
-// Set the sample window [0.0-1.0] used by the next audioComputeGranularSlices call.
-// waveform128 always shows the full sample; slices are computed within [startFrac,endFrac].
-void audioSetGranularWindow(float startFrac, float endFrac);
-// Compute slices from the loaded source. mode=0: 8-slice, mode=1: 1/16 energy-ranked.
-// Fills waveform[128] with normalised amplitude (0-255) of FULL source for display.
-// Returns actual slice count (8 or 16) or 0 on failure.
-uint8_t audioComputeGranularSlices(uint8_t mode, uint8_t* waveform128);
-// Re-register all granular presets from (N+1) split points [0.0..1.0] within the window.
-// splits[0]=0.0 and splits[N]=1.0 by convention. Call after audioComputeGranularSlices.
-// Updates GRANULAR_PRESET_BASE (one-shot), GRANULAR_DBL_PRESET (double), GRANULAR_TAIL_PRESET (tail), GRANULAR_REV_PRESET (reverse).
-void audioApplyGranularSplits(float* splits, int N);
-void audioPlayGranularSlice(uint8_t keyOscIdx, uint16_t slicePreset, float vel, bool loop);
-void audioStopGranularOsc(uint8_t keyOscIdx);
-void audioUnloadGranular();  // stop all OSCs, wait for audio thread, free all granular presets
 
 // ==================== GRANULAR2 (multi-sample) ====================
 // Fixed x4 layout: 4 samples (TL=S0, TR=S1, BL=S2, BR=S3), 4 slices each, fwd+rev rows.
@@ -399,6 +332,7 @@ void audioUnloadGranular2();
 void audioT303Init(float cutoff, float reso, float envMod, float decay, uint8_t amyWave);
 void audioT303NoteOn(uint8_t midiNote, float vel);
 void audioT303NoteOff(uint8_t midiNote);
+void audioT303AllNotesOffEngine();   // every T303 voice off (mode switch), held count forgotten
 void audioT303Params(float cutoff, float reso, float envMod, float decay);  // update synth params live
 void audioT303SetAmpEnv(float atkMs, float sus, float relMs);               // no-op for monophonic 303 (uses single EG)
 void audioI303SetAmpEnv(float atkMs, float sus, float decMs, float relMs);  // apply amp EG0 to polyphonic I303 voices
@@ -406,7 +340,6 @@ void audioT303SetSustain(float sustain);                                    // 0
 void audioT303PitchBend(float ratio);
 void audioT303Wave(uint8_t amyWave);                                        // any AMY wave constant
 void audioI303Init(float cutoff, float reso, float envMod, float decay, uint8_t amyWave); // polyphonic 303 (6 voices)
-void audioT303Feedback(float fb);                                           // no-op (AMY feedback is inactive for simple waveforms)
 void audioT303Duty(float duty);                                             // PULSE duty 0.5→0.01 for continuous wave morphing
 void audioT303Wavefold(float depth);                                        // wavefolder depth 0→1 symmetric — drives signal into triangle fold (1x→8x)
 void audioT303WavefoldAsym(float depth);                                    // wavefolder depth 0→1 positive-only (TRI2: fold peaks, preserve bass)
@@ -420,9 +353,6 @@ void audioT303SetFilterType(uint8_t filterType);                            // "
 void audioSW2Init(float cutoff, float reso, float decay, uint8_t numVoices, uint8_t wave); // init sous-canaux
 void audioSW2Deactivate();                               // all-notes-off + restore T303_CH amp
 void audioSW2SetBlend(float p2);                         // update a/b from P2
-void audioSW2NoteOn(uint8_t note, float vel);            // trigger sub-channels only
-void audioSW2NoteOff(uint8_t note);                      // release sub-channels only
-void audioSW2AllNotesOff();                              // flush all sub-channel notes
 
 // ==================== DRUM2 (TR-808 style per-pad control) ====================
 // Like audioPlayDrumPad but with per-pad pitch (midiNote) and optional EG decay override.

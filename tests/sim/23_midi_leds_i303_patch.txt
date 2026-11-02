@@ -1,0 +1,42 @@
+# Les notes reçues de l'ordinateur allument la touche qui les jouerait, en arc-en-ciel selon la vélocité
+# (rouge à 0 %, violet à 100 %), et l'éteignent au note-off. I303 : le patch du 303 (24dB, 12dB, BPF, Acid,
+# Soft, DISTO, comme le B3 de 303S) se choisit avec B4.
+
+mode SYNTH
+wait 300
+keynote 1 3
+midi 0x90 53 127
+keyled 1 3 on
+keyled 1 4 off
+midi 0x80 53 0
+keyled 1 3 off
+midi 0x90 53 10
+keyled 1 3 on
+midi 0x80 53 0
+keyled 1 3 off
+
+# I303 : B4 passe au patch suivant ; deux appuis : 24dB -> 12dB -> BPF, le son change (filtre passe-bande)
+mode I303
+wait 300
+pot 7 0.7
+wait 200
+pot 6 0.5
+wait 300
+key 1 3 down
+measure
+wait 500
+show
+key 1 3 up
+wait 1500
+btn 4 press
+wait 200
+btn 4 press
+wait 2500
+oled check golden/i303_patch_bpf.pbm
+key 1 3 down
+measure
+wait 500
+show
+expect rms > 50
+expect clip == 0
+key 1 3 up

@@ -24,6 +24,14 @@
 #include "engine/sampler/sample_bank.h"
 #include "engine/sampler/smp_format.h"
 #include "engine/sampler/storage.h"
+#include "engine/modules/strings_modules.h"
+#include "engine/modules/para_modules.h"
+#include "engine/modules/dx7_voice.h"
+#include "engine/modules/motion_seq.h"
+#include "engine/modules/mi_osc.h"
+#include "core/rack.h"
+#include "core/synth_params.h"
+#include "platform/engine/rack_graph.h"
 #include "smp_import.h"
 
 #include <SD.h>
@@ -238,7 +246,8 @@ int32_t hzToPitchUnits(float hz) {
 // the exact mechanism audioSetPitchBend() uses for SYNTH's own joystick bend, so this
 // reuses that rather than redesigning every call site around a native glide.
 enum T303Node : int { T3_NOTE = 1, T3_OSC, T3_SHAPE, T3_FILTER, T3_ENV, T3_VCA, T3_VOUT, T3_BUS, T3_MASTER,
-                      T3_SUB1, T3_SUB2 };   // SW2 sub-octaves (-12 / -24), see audioSW2SetBlend()
+                      T3_SUB1, T3_SUB2,     // SW2 sub-octaves (-12 / -24), see audioSW2SetBlend()
+                      T3_ACC };             // the accent: velocity scales the enveloped signal
 // 1, not 2: the real TB-303 is monophonic by design (no two notes ever truly overlap —
 // a voice-steal on a new note-on while the old one's gate is still high is itself
 // authentic 303 behavior, not a compromise). Also halves this engine's own per-block
@@ -251,7 +260,9 @@ enum T303Node : int { T3_NOTE = 1, T3_OSC, T3_SHAPE, T3_FILTER, T3_ENV, T3_VCA, 
 // most direct lever available without a deeper investigation.
 constexpr int kT303Voices = 1;
 constexpr float kT303BaseLevel = 0.5f;
-RoleEngine g_t303Role;    // reuses the same {ptr, heap, ready, nvoices, activeUntilMs} shape initRoleEngine() already handles
+RoleEngine g_t303Role;
+std::atomic<int> g_t303Held{0};       // T303 notes on and not yet off (keeps the engine rendering while held)
+float g_t303ReleaseMs = 10.0f;         // its envelope's release (T3_ENV ENV_RELEASE, built at 10)    // reuses the same {ptr, heap, ready, nvoices, activeUntilMs} shape initRoleEngine() already handles
 #define g_t303Engine (*g_t303Role.ptr)
 int g_t303FilterEdge = -1;    // edge index of ENV->FLT_CUTOFF — audioT303Params' envMod, live, via set_edge_depth
 constexpr int32_t kT303CenterPitch = 60 * 256;
@@ -266,7 +277,7 @@ bool buildT303Graph(GraphDesc &g, const Registry &reg) {
     // passthrough — SHPM_FOLD's sine-based transform always colors the signal some even
     // at low drive, so MIX, not DRIVE alone, is what gives a true "off" position).
     if (!(n = g.add_node(reg, T3_SHAPE, T_SHAPER_V))) return false;
-    n->param[SHP_MODE] = SHPM_FOLD; n->param[SHP_DRIVE] = 256; n->param[SHP_MIX] = 0;
+    n->param[SHP_MODE] = SHPM_FOLD; n->param[SHP_DRIVE] = 0; n->param[SHP_MIX] = 0;
     // SW2 sub-octaves (the SWF/SQF/SNF waves): the same wave one and two octaves down, silent
     // (level 0) until audioSW2SetBlend(). They skip the wavefolder like GrvEP's AMY sub
     // channels did (those sat on the dry bus), but go through the 303's own filter.
@@ -281,6 +292,8 @@ bool buildT303Graph(GraphDesc &g, const Registry &reg) {
     n->param[ENV_ATTACK] = 2; n->param[ENV_DECAY] = 500; n->param[ENV_SUSTAIN] = 0; n->param[ENV_RELEASE] = 10;
     if (!(n = g.add_node(reg, T3_VCA, T_VCA_V))) return false;
     n->param[VCA_LEVEL] = 0;
+    if (!(n = g.add_node(reg, T3_ACC, T_VCA_V))) return false;
+    n->param[VCA_LEVEL] = 24576;   // 0.75; the velocity cable adds up to ~0.3 (clamped at unity)
     if (!(n = g.add_node(reg, T3_VOUT, T_VOICE_OUT))) return false;
     n->param[VO_LEVEL] = (int32_t)(g_masterVolume * kT303BaseLevel * 32767.0f);
     n->param[VO_TAIL_MS] = 550;
@@ -300,8 +313,12 @@ bool buildT303Graph(GraphDesc &g, const Registry &reg) {
     ok &= g.connect(T3_NOTE, 2, T3_FILTER, Dst::Param, FLT_CUTOFF, 6000);     // accent: velocity brightens the filter
     ok &= g.connect(T3_FILTER, 0, T3_VCA, Dst::In, 0);
     ok &= g.connect(T3_ENV, 0, T3_VCA, Dst::Param, VCA_LEVEL);
-    ok &= g.connect(T3_NOTE, 2, T3_VCA, Dst::Param, VCA_LEVEL, 10000);        // accent: velocity also adds loudness
-    ok &= g.connect(T3_VCA, 0, T3_VOUT, Dst::In, 0);
+    // Accent: velocity scales the enveloped signal (0.75 .. ~1.0). It used to be added to the envelope on T3_VCA,
+    // a floor no envelope could close: I303's notes never died away while held, nor stopped at release until the
+    // voice was freed (2026-11-02, the SUSTAIN pot's short / held settings).
+    ok &= g.connect(T3_VCA, 0, T3_ACC, Dst::In, 0);
+    ok &= g.connect(T3_NOTE, 2, T3_ACC, Dst::Param, VCA_LEVEL, 10000);
+    ok &= g.connect(T3_ACC, 0, T3_VOUT, Dst::In, 0);
     ok &= g.connect(T3_BUS, 0, T3_MASTER, Dst::In, 0);
     ok &= g.connect(T3_BUS, 1, T3_MASTER, Dst::In, 1);
     return ok;
@@ -340,7 +357,7 @@ bool buildT303Graph(GraphDesc &g, const Registry &reg) {
 // detuneSemisB argument is unused. Every kAmbientPresets[] entry's oscBTable/oscBPos/
 // detuneSemisB fields are consequently dead data, not wrong data — left as-is rather than
 // scrubbed, since main.cpp's own preset-apply code can keep reading them without error.
-enum ModNode : int { MOD_NOTE = 1, MOD_OSC, MOD_FILTER, MOD_ENV, MOD_VCA, MOD_VOUT, MOD_BUS, MOD_MASTER };
+enum ModNode : int { MODN_NOTE = 1, MODN_OSC, MODN_FILTER, MODN_ENV, MODN_VCA, MODN_VOUT, MODN_BUS, MODN_MASTER };
 constexpr int kModVoices = 4;    // OMNI2's 3-note chord-grid + NOOB2's 4-voice pool
 constexpr float kModBaseLevel = 0.5f;
 RoleEngine g_modRole;
@@ -361,35 +378,35 @@ float g_modEnvReleaseMs = 400.0f;   // last value sent via audioModularSetEnvelo
 
 bool buildModularGraph(GraphDesc &g, const Registry &reg) {
     NodeDesc *n;
-    if (!g.add_node(reg, MOD_NOTE, T_NOTE_IN)) return false;
-    if (!(n = g.add_node(reg, MOD_OSC, T_OSCX))) return false;
+    if (!g.add_node(reg, MODN_NOTE, T_NOTE_IN)) return false;
+    if (!(n = g.add_node(reg, MODN_OSC, T_OSCX))) return false;
     n->param[OSCX_ENGINE] = OSCX_ADD;
     n->param[OSCX_LEVEL] = kUnity;
-    if (!(n = g.add_node(reg, MOD_FILTER, T_FILTER_V))) return false;
+    if (!(n = g.add_node(reg, MODN_FILTER, T_FILTER_V))) return false;
     n->param[FLT_MODE] = FLTM_LP;
     n->param[FLT_CUTOFF] = hzToPitchUnits(4000.0f);
     n->param[FLT_RES] = 4000;
     n->param[FLT_ALGO] = FLTA_LADDER;
-    if (!(n = g.add_node(reg, MOD_ENV, T_ENV))) return false;
+    if (!(n = g.add_node(reg, MODN_ENV, T_ENV))) return false;
     n->param[ENV_ATTACK] = 50; n->param[ENV_DECAY] = 300; n->param[ENV_SUSTAIN] = (int32_t)(0.7f * 32767.0f); n->param[ENV_RELEASE] = 400;
-    if (!(n = g.add_node(reg, MOD_VCA, T_VCA_V))) return false;
+    if (!(n = g.add_node(reg, MODN_VCA, T_VCA_V))) return false;
     n->param[VCA_LEVEL] = 0;
-    if (!(n = g.add_node(reg, MOD_VOUT, T_VOICE_OUT))) return false;
+    if (!(n = g.add_node(reg, MODN_VOUT, T_VOICE_OUT))) return false;
     n->param[VO_LEVEL] = (int32_t)(g_masterVolume * kModBaseLevel * 32767.0f);
     n->param[VO_TAIL_MS] = 600;
-    if (!g.add_node(reg, MOD_BUS, T_BUS_IN)) return false;
-    if (!g.add_node(reg, MOD_MASTER, T_MASTER_OUT)) return false;
+    if (!g.add_node(reg, MODN_BUS, T_BUS_IN)) return false;
+    if (!g.add_node(reg, MODN_MASTER, T_MASTER_OUT)) return false;
 
     bool ok = true;
-    ok &= g.connect(MOD_NOTE, 0, MOD_OSC, Dst::In, 0);                     // pitch
-    ok &= g.connect(MOD_NOTE, 1, MOD_OSC, Dst::In, 1);                     // gate
-    ok &= g.connect(MOD_NOTE, 1, MOD_ENV, Dst::In, 0);                     // gate
-    ok &= g.connect(MOD_OSC, 0, MOD_FILTER, Dst::In, 0);
-    ok &= g.connect(MOD_ENV, 0, MOD_VCA, Dst::Param, VCA_LEVEL);
-    ok &= g.connect(MOD_FILTER, 0, MOD_VCA, Dst::In, 0);
-    ok &= g.connect(MOD_VCA, 0, MOD_VOUT, Dst::In, 0);
-    ok &= g.connect(MOD_BUS, 0, MOD_MASTER, Dst::In, 0);
-    ok &= g.connect(MOD_BUS, 1, MOD_MASTER, Dst::In, 1);
+    ok &= g.connect(MODN_NOTE, 0, MODN_OSC, Dst::In, 0);                     // pitch
+    ok &= g.connect(MODN_NOTE, 1, MODN_OSC, Dst::In, 1);                     // gate
+    ok &= g.connect(MODN_NOTE, 1, MODN_ENV, Dst::In, 0);                     // gate
+    ok &= g.connect(MODN_OSC, 0, MODN_FILTER, Dst::In, 0);
+    ok &= g.connect(MODN_ENV, 0, MODN_VCA, Dst::Param, VCA_LEVEL);
+    ok &= g.connect(MODN_FILTER, 0, MODN_VCA, Dst::In, 0);
+    ok &= g.connect(MODN_VCA, 0, MODN_VOUT, Dst::In, 0);
+    ok &= g.connect(MODN_BUS, 0, MODN_MASTER, Dst::In, 0);
+    ok &= g.connect(MODN_BUS, 1, MODN_MASTER, Dst::In, 1);
     return ok;
 }
 
@@ -1106,11 +1123,10 @@ void fxModulesInit() {
     // margin over the measured 317584 actually used, no fragmentation risk since these
     // are this heap's first and only allocations), leaving the other role engines their
     // own room in the shared ~2MB PSRAM budget.
-#ifdef SIMULATOR
-    constexpr size_t kFxMemBytes = 1024 * 1024;
-#else
+    // Same size on every target since the simulator builds the engine with the board's flags (ENGINE_FX_MONO,
+    // ENGINE_REVERB_HALF): it used to get 1 MB, stereo FX and 634 KB used. What stays free here, MODE_RACK's
+    // heap spills into (rackInit()).
     constexpr size_t kFxMemBytes = 512 * 1024;
-#endif
 #ifdef GRVEP_FUSION_USE_PSRAM
     void *fxMem = heap_caps_malloc(kFxMemBytes, MALLOC_CAP_SPIRAM);
     if (!fxMem) { Serial.println("fx modules: PSRAM alloc failed"); return; }
@@ -1475,8 +1491,6 @@ static void audioOutStart() {
 }
 
 void audioInit() {
-    flashCacheInit();  // map pcmcache partition before anything tries to read it
-
     // ---- New engine (Phase 1 skeleton) ----
     // Phase 1's placeholder graph is one tiny 8-voice saw->filter->env->vca patch — this
     // only needs to fit it, not a real synth's worth of modules. On real hardware, both
@@ -1614,7 +1628,7 @@ void audioSetVolume(float vol) {
     if (g_padsReady) setupPadBlobs();
     smpRefreshGains();   // the sample keys / preview / DJ deck pads, same reason (see "SD streaming")
     if (g_t303Role.ready) g_t303Engine.set_param(T3_VOUT, VO_LEVEL, (int32_t)(vol * kT303BaseLevel * 32767.0f));
-    if (g_modRole.ready) g_modEngine.set_param(MOD_VOUT, VO_LEVEL, (int32_t)(vol * kModBaseLevel * 32767.0f));
+    if (g_modRole.ready) g_modEngine.set_param(MODN_VOUT, VO_LEVEL, (int32_t)(vol * kModBaseLevel * 32767.0f));
 }
 
 // Early approximation, not the real Phase 3 per-shape graph table: picks a wave +
@@ -1811,6 +1825,235 @@ void audioStrumPluck(uint8_t voice, uint8_t midiNote, float vel, uint8_t wave) {
 
 void audioStrumAllOff() { g_strumOffGen.fetch_add(1, std::memory_order_release); }
 
+// ==================== RACK (MODE_RACK) ====================
+// The RitualMachine's module rack (ritual/, proposition 18): rack_t is pure data that main.cpp edits with
+// ritual/core/rack.h; rack_graph_build() compiles it into a GraphDesc for a fifth Engine instance, played
+// from the keyboard. Same rebuild rules as the friend's engine_synth.cpp: a changed structure or voice
+// count reloads the graph (Engine::load swaps it at the next block), otherwise only the moved values are
+// posted (set_param / set_edge_depth / set_blob).
+// Created on the first entry into the mode, never before (its heap and graphs are all PSRAM).
+// No sample bank: the rack's sampler module (SM) is not offered in MODE_RACK.
+namespace {
+struct RackState {
+    rack_t rack;
+    synth_params_t params;
+    RackGraph cur, last;
+    ConvBlob convBlobs[(kConvMaxTaps + kConvChunk - 1) / kConvChunk];   // rackSendConv()'s scratch (~2.3 KB, not internal RAM)
+    int16_t convTaps[kConvMaxTaps];
+    bool haveLast = false;
+    int lastVoices = 0;
+};
+// Measured: an empty rack 3 KB, an OSC ~6 KB (+2.3 KB per voice), a delay in row M 177 KB (one 1 s line
+// per channel), a reverb 97 KB; a reload needs room for new instances next to the old ones. Up to 512 KB,
+// sized from the largest free PSRAM block at the first entry minus a margin for what allocates later (as
+// the friend's audio_esp32.cpp does). On the board (2026-11-01) the largest block was 311 KB: a 64 KB
+// margin left only 56 KB of PSRAM for everything else, so 128 KB -> a ~183 KB heap (room for a reverb,
+// not a delay). Under 96 KB the mode stays silent.
+constexpr size_t kRackHeapMax = 512 * 1024, kRackHeapMin = 96 * 1024, kRackPsramMargin = 128 * 1024;
+// The simulator has no PSRAM to measure: it gets what the board got (183 KB, 2026-11-01), so a rack that
+// doesn't fit on the board doesn't fit in the tests either.
+constexpr size_t kRackHeapSim = 184 * 1024;
+constexpr uint32_t kRackTailMs = 4000;        // after the last note-off: release + the delay / reverb of row M
+// The demo rack at full cfg.volume measured 9435 RMS for one note (SYNTH's shapes: 450-1550, tests 02/16):
+// scaled to the same range at the VOL pot's default (0.7), following it like the other engines.
+constexpr float kRackGain = 0.23f;
+RackState *g_rk = nullptr;
+Engine *g_rackEng = nullptr;
+Heap g_rackHeap;
+std::mutex g_rackCtl;                         // the engine has one control thread; loop() and audioHandlerTask both post
+std::atomic<bool> g_rackReady{false};
+std::atomic<int> g_rackHeld{0};
+std::atomic<uint32_t> g_rackUntilMs{0};
+bool g_rackDirty = false;                     // a reload was refused (the previous one not swapped in yet): retried by audioRackTick()
+
+bool rackSameStructure(const GraphDesc &a, const GraphDesc &b) {
+    if (a.n_nodes != b.n_nodes || a.n_edges != b.n_edges) return false;
+    for (int i = 0; i < a.n_nodes; i++) if (a.node[i].id != b.node[i].id || a.node[i].type != b.node[i].type) return false;
+    for (int i = 0; i < a.n_edges; i++) {
+        const EdgeDesc &x = a.edge[i], &y = b.edge[i];
+        if (x.src_id != y.src_id || x.src_port != y.src_port || x.dst_id != y.dst_id || x.dst_port != y.dst_port ||
+            x.dst_kind != y.dst_kind || x.delayed != y.delayed) return false;
+    }
+    return true;
+}
+
+void rackSendConv(const RackGraph &r, int k) {
+    ConvBlob *b = g_rk->convBlobs;
+    int16_t *taps = g_rk->convTaps;
+    const int len = r.conv_len[k] < 16 ? 16 : (r.conv_len[k] > kConvMaxTaps ? kConvMaxTaps : r.conv_len[k]);
+    conv_builtin_ir(r.conv_ir[k], len, taps);
+    const int n = conv_blobs(taps, len, b);
+    for (int i = 0; i < n; i++) g_rackEng->set_blob(r.conv_node[k], &b[i], sizeof(ConvBlob));
+}
+
+void rackSendVoiceMode() {
+    const rack_t &r = g_rk->rack;
+    const bool mono = synth_config_is_mono(&r.cfg);
+    g_rackEng->set_voice_mode(mono ? VoiceMode::Mono : VoiceMode::Poly, mono && r.cfg.legato, synth_config_glide_ms(&r.cfg));
+}
+
+// Lock held. Builds g_rk->cur from the rack and loads it.
+bool rackLoad() {
+    if (g_rackEng->switching()) { g_rackDirty = true; return false; }
+    const int nv = synth_config_voices(&g_rk->rack.cfg);
+    if (g_rackEng->load(g_rk->cur.g, nv) != Err::Ok) { Serial.printf("rack: load failed (rack heap %u/%u, spilled %u, FX heap free %u)\n", (unsigned)g_rackHeap.used(),
+                                                                   (unsigned)g_rackHeap.capacity(), (unsigned)g_rackHeap.spilled(), (unsigned)g_fxHeap.largest_free());
+                                                     return false; }
+    rackSendVoiceMode();
+    const RackGraph &c = g_rk->cur;
+    if (c.fm) g_rackEng->set_blob(c.dx7_node, &c.fm_patch, sizeof c.fm_patch);
+    for (int i = 0; i < c.ms_count; i++) g_rackEng->set_blob(c.ms_node[i], &c.ms_blob[i], sizeof(MotionBlob));
+    for (int k = 0; k < c.conv_count; k++) rackSendConv(c, k);
+    g_rk->last = g_rk->cur;
+    g_rk->haveLast = true;
+    g_rk->lastVoices = nv;
+    g_rackDirty = false;
+    return true;
+}
+
+// Lock held. Posts what moved since the last graph; false = needs a reload.
+bool rackUpdateInPlace() {
+    RackGraph &c = g_rk->cur, &o = g_rk->last;
+    if (!g_rk->haveLast || synth_config_voices(&g_rk->rack.cfg) != g_rk->lastVoices) return false;
+    if (!rackSameStructure(o.g, c.g) || o.fm != c.fm) return false;
+    for (int k = 0; k < c.g.n_edges; k++)
+        if (c.g.edge[k].depth != o.g.edge[k].depth && !g_rackEng->set_edge_depth(k, c.g.edge[k].depth)) return false;
+    for (int i = 0; i < c.g.n_nodes; i++)
+        for (int p = 0; p < kMaxParams; p++)
+            if (c.g.node[i].param[p] != o.g.node[i].param[p] && !g_rackEng->set_param(c.g.node[i].id, p, c.g.node[i].param[p])) return false;
+    if (c.fm && memcmp(&c.fm_patch, &o.fm_patch, sizeof(Dx7Patch)) != 0) g_rackEng->set_blob(c.dx7_node, &c.fm_patch, sizeof c.fm_patch);
+    for (int i = 0; i < c.ms_count; i++)
+        if (memcmp(&c.ms_blob[i], &o.ms_blob[i], sizeof(MotionBlob)) != 0) g_rackEng->set_blob(c.ms_node[i], &c.ms_blob[i], sizeof(MotionBlob));
+    for (int k = 0; k < c.conv_count; k++)
+        if (c.conv_ir[k] != o.conv_ir[k] || c.conv_len[k] != o.conv_len[k]) rackSendConv(c, k);
+    rackSendVoiceMode();
+    o = c;
+    return true;
+}
+
+bool rackInit() {
+    if (g_rackEng) return g_rackReady.load();
+    g_rk = static_cast<RackState *>(smpBigAlloc(sizeof(RackState)));
+#ifdef GRVEP_FUSION_USE_PSRAM
+    const size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
+    size_t bytes = block > kRackPsramMargin ? block - kRackPsramMargin : 0;
+    if (bytes > kRackHeapMax) bytes = kRackHeapMax;
+    void *mem = bytes >= kRackHeapMin ? heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM) : nullptr;
+    void *engMem = heap_caps_malloc(sizeof(Engine), MALLOC_CAP_SPIRAM);
+#else
+    const size_t bytes = kRackHeapSim;
+    void *mem = malloc(bytes);
+    void *engMem = malloc(sizeof(Engine));
+#endif
+    if (!g_rk || !mem || !engMem) { Serial.printf("rack: out of PSRAM (%u bytes for its heap)\n", (unsigned)bytes); return false; }
+    new (g_rk) RackState();
+    g_rackEng = new (engMem) Engine();
+    g_rackHeap.init(mem, bytes);
+    // Like the friend's fast heap spilling into his big one (engine_synth.cpp): a full rack heap takes its
+    // blocks from the master FX heap, whose modules are all created at boot and leave ~190 KB unused (the
+    // board's "fx modules: heap used=321600/524288"). Both heaps are only touched from the control side.
+    g_rackHeap.set_spill(&g_fxHeap);
+    Memory m{&g_rackHeap, &g_rackHeap};
+    if (!g_rackEng->init(m, SYNTH_MAX_VOICES)) { Serial.println("rack: engine init failed"); return false; }
+    Registry &reg = g_rackEng->registry();
+    register_synth_modules(reg);
+    register_fx_modules(reg);
+    register_fx2_modules(reg);
+    register_strings_modules(reg);
+    register_para_modules(reg);
+    register_dx7_module(reg);
+    register_motion_module(reg);
+    register_osc_engines(reg);
+    register_mi_osc(reg);
+    // The friend's demo rack (rack_init) minus its delay and reverb in row M: those two alone take 270 KB
+    // of the rack heap (177 + 97, measured), which the board's PSRAM doesn't have at the first entry
+    // (2026-11-01: largest free block 311 KB), and GrvEP's own FX chain (B1) already has both.
+    rack_clear(&g_rk->rack);
+    rack_insert(&g_rk->rack, 0, MOD_OSC);
+    rack_insert(&g_rk->rack, 1, MOD_FILTER);
+    rack_insert(&g_rk->rack, 2, MOD_SAT);
+    rack_insert(&g_rk->rack, 3, MOD_LFO);
+    g_rk->rack.slot[3].tgt_id = g_rk->rack.slot[1].id;   // LFO -> filter cutoff
+    g_rk->rack.slot[3].tgt_param = 0;
+    g_rk->rack.slot[3].v[MP_LF_DEPTH] = 1.5f;            // octaves of cutoff
+    g_rk->rack.cfg.voices = 4;                 // his default is mono (1); the keyboard plays chords here
+    g_rk->rack.cfg.mono = 0;
+    synth_params_default(&g_rk->params);
+    std::lock_guard<std::mutex> lk(g_rackCtl);
+    if (!rack_graph_build(g_rk->rack, g_rk->params, reg, g_rk->cur) || !rackLoad()) { Serial.println("rack: first build failed"); return false; }
+    g_rackReady = true;
+    Serial.printf("rack: ready, heap %u of %u bytes\n", (unsigned)g_rackHeap.used(), (unsigned)g_rackHeap.capacity());
+    return true;
+}
+}  // namespace
+
+bool audioRackEnter() { return rackInit(); }
+
+void audioRackExit() { audioRackAllNotesOff(); }
+
+rack_t *audioRack() { return g_rackReady ? &g_rk->rack : nullptr; }
+
+bool audioRackApply() {
+    if (!g_rackReady) return false;
+    std::lock_guard<std::mutex> lk(g_rackCtl);
+    if (!rack_graph_build(g_rk->rack, g_rk->params, g_rackEng->registry(), g_rk->cur)) return false;   // over the graph limits: keep the old sound
+    if (rackUpdateInPlace()) return true;
+    return rackLoad();
+}
+
+void audioRackTick() {
+    if (!g_rackReady) return;
+    std::lock_guard<std::mutex> lk(g_rackCtl);
+    if (g_rackDirty && !g_rackEng->switching()) rackLoad();
+    g_rackEng->gc();                           // [CONTROL]: frees a graph the audio thread has swapped out
+}
+
+void audioRackNoteOn(uint8_t note, float vel) {
+    if (!g_rackReady) return;
+    int v = (int)(vel * 127.0f);
+    if (v < 1) v = 1; else if (v > 127) v = 127;
+    std::lock_guard<std::mutex> lk(g_rackCtl);
+    g_rackHeld++;
+    g_rackEng->note_on(note, v);
+}
+
+void audioRackNoteOff(uint8_t note) {
+    if (!g_rackReady) return;
+    std::lock_guard<std::mutex> lk(g_rackCtl);
+    g_rackEng->note_off(note);
+    if (g_rackHeld > 0) g_rackHeld--;
+    if (g_rackHeld == 0) g_rackUntilMs = millis() + kRackTailMs;
+}
+
+void audioRackAllNotesOff() {
+    if (!g_rackReady) return;
+    std::lock_guard<std::mutex> lk(g_rackCtl);
+    g_rackEng->all_notes_off();
+    g_rackHeld = 0;
+    g_rackUntilMs = millis() + kRackTailMs;
+}
+
+// The friend's engine_synth_osc_preview(), for his ui_graphs.c's draw_mi_preview() (ritual/core/audio.h): `n`
+// samples of a Mutable Instruments model at a pitch whose period is `period` samples. Control side only
+// (mi_render_preview uses one static oscillator). 1 = periodic, 2 = struck (its decay was rendered).
+extern "C" int audio_osc_preview(int model, float timbre, float morph, float harm, int period, int16_t *out, int n) {
+    if (model < 0 || model >= MI_MODELS || period < 2 || n <= 0) return 0;
+    auto q = [](float v) { return static_cast<q15>(lroundf(fmaxf(0.0f, fminf(1.0f, v)) * 32767.0f)); };
+    const double hz = static_cast<double>(kSampleRate) / period;
+    const int32_t pitch = static_cast<int32_t>(lround((69.0 + 12.0 * log2(hz / 440.0)) * 256.0));
+    const bool struck = mi_model_percussive(model);
+    mi_render_preview(model, q(timbre), q(morph), q(harm), pitch, 8 * period, struck ? 4 : 1, out, n);
+    return struck ? 2 : 1;
+}
+
+// The loaded rack graph's size (the test runner's "racknodes" / "rackedges").
+void audioRackGraphStats(int *nodes, int *edges) {
+    *nodes = g_rackReady ? g_rk->last.g.n_nodes : 0;
+    *edges = g_rackReady ? g_rk->last.g.n_edges : 0;
+}
+
+uint32_t audioRackHeapUsed() { return g_rackReady ? (uint32_t)g_rackHeap.used() : 0; }
+
 void granAudioService();   // MODE_GRANULAR2 / MODE_BREAK's command list, see "SD streaming" below
 
 static std::atomic<uint64_t> g_framesRendered{0};
@@ -1821,6 +2064,7 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
     static q15 padL[kBlock], padR[kBlock];
     static q15 t3L[kBlock], t3R[kBlock];
     static q15 modL[kBlock], modR[kBlock];
+    static q15 rkL[kBlock], rkR[kBlock];
     static int blockPos = kBlock;
     if (!g_mainReady) { memset(stereo, 0, (size_t)frames * 4); return; }
     strumSync();
@@ -1840,7 +2084,9 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
             if (g_padsReady) { g_padsEngine.render(padL, padR); g_padsEngine.gc(); }
             else { memset(padL, 0, sizeof(padL)); memset(padR, 0, sizeof(padR)); }
             uint32_t now = millis();
-            if (g_t303Role.ready && now < g_t303Role.activeUntilMs) { g_t303Engine.render(t3L, t3R); g_t303Engine.gc(); }
+            // (also while commands wait: a pot moved in silence posts several, and a full 32-entry ring drops the
+            // next note-on — I303 went mute after any pot move once the simulator got the board's ring size)
+            if (g_t303Role.ready && (g_t303Held.load() > 0 || now < g_t303Role.activeUntilMs || g_t303Engine.commands_pending())) { g_t303Engine.render(t3L, t3R); g_t303Engine.gc(); }
             else { memset(t3L, 0, sizeof(t3L)); memset(t3R, 0, sizeof(t3R)); }
             // 4th engine (MODE_MODULAR/AMBIENT/NOOB2/OMNI2's dual-oscillator voice) — same
             // windowed render-skip idiom as T303/Pads so it costs nothing while silent, but
@@ -1851,13 +2097,22 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
             // not yet re-measured on real hardware against the budget this session found
             // ("303S + DRUMS = bug et lag") — worth a direct timing check (see CLAUDE.md's
             // testing methodology) before calling this feature's CPU cost settled.
-            if (g_modRole.ready && (g_modHeldNotes > 0 || now < g_modRole.activeUntilMs)) { g_modEngine.render(modL, modR); g_modEngine.gc(); }
+            if (g_modRole.ready && (g_modHeldNotes > 0 || now < g_modRole.activeUntilMs || g_modEngine.commands_pending())) { g_modEngine.render(modL, modR); g_modEngine.gc(); }
             else { memset(modL, 0, sizeof(modL)); memset(modR, 0, sizeof(modR)); }
+            // 5th engine, MODE_RACK only (created on its first entry): rendered while a note is held and for its tail,
+            // and while a reloaded graph waits (switching()): the swap only happens in render(), so an edit made in
+            // silence used to wait for the next note, which then started on the old graph (a deleted OSC still played).
+            if (g_rackReady.load(std::memory_order_acquire) &&
+                (g_rackHeld.load() > 0 || now < g_rackUntilMs.load() || g_rackEng->switching() || g_rackEng->commands_pending())) {
+                g_rackEng->render(rkL, rkR);
+                const int32_t g = (int32_t)(kRackGain * g_masterVolume * 32768.0f);
+                for (int k = 0; k < kBlock; k++) { rkL[k] = (q15)((rkL[k] * g) >> 15); rkR[k] = (q15)((rkR[k] * g) >> 15); }
+            } else { memset(rkL, 0, sizeof(rkL)); memset(rkR, 0, sizeof(rkR)); }
             blockPos = 0;
         }
         int32_t strum = (int32_t)(strumTick() * 32767.0f);
-        int32_t l = (int32_t)blockL[blockPos] + (int32_t)padL[blockPos] + (int32_t)t3L[blockPos] + (int32_t)modL[blockPos] + strum;
-        int32_t r = (int32_t)blockR[blockPos] + (int32_t)padR[blockPos] + (int32_t)t3R[blockPos] + (int32_t)modR[blockPos] + strum;
+        int32_t l = (int32_t)blockL[blockPos] + (int32_t)padL[blockPos] + (int32_t)t3L[blockPos] + (int32_t)modL[blockPos] + (int32_t)rkL[blockPos] + strum;
+        int32_t r = (int32_t)blockR[blockPos] + (int32_t)padR[blockPos] + (int32_t)t3R[blockPos] + (int32_t)modR[blockPos] + (int32_t)rkR[blockPos] + strum;
         if (l > 32767) l = 32767; else if (l < -32768) l = -32768;
         if (r > 32767) r = 32767; else if (r < -32768) r = -32768;
         stereo[2 * i] = (int16_t)l;
@@ -1940,7 +2195,9 @@ void audioPunchCrush(int bits, int hold) {
 // FIFO (own header: "call in I2S receive callback", i.e. designed for exactly this kind of
 // real-time-task call site) and returns immediately — if the host isn't draining fast
 // enough the FIFO simply drops/truncates, it never blocks the caller.
-#ifndef SIMULATOR
+// Off by default (-DGRVEP_USB_AUDIO_CARD=1 to build it): constructing g_usbAudioCard alone registers the UAC
+// interface, whose capture fails next to USB MIDI and froze FL Studio (see setup() in main.cpp).
+#if !defined(SIMULATOR) && GRVEP_USB_AUDIO_CARD
 #include "USBAudioCard.h"
 
 namespace {
@@ -1987,26 +2244,6 @@ extern "C" void usbAudioCardTick(const int16_t *stereoBlock, int frames) {
 // structure/MIGRATION_PLAN.md (phase B). tools/amy_report.py lists which are still empty
 // and how often main.cpp calls each.
 // ==========================================================================
-void audioSetShapeOnSynth(SynthShape shape, uint8_t synthCh) {
-    (void)shape;
-    (void)synthCh;
-}
-
-void audioTrackerInit() {
-
-}
-
-void audioTrackerNoteOn(uint8_t trackIdx, uint8_t midiNote, float vel) {
-    (void)trackIdx;
-    (void)midiNote;
-    (void)vel;
-}
-
-void audioTrackerNoteOff(uint8_t trackIdx, uint8_t midiNote) {
-    (void)trackIdx;
-    (void)midiNote;
-}
-
 // The main graph's N_FILTER back to `shape`'s own baseline (kShapeTable, as audioSetShape()
 // sets it) — undoes any live audioSetFilter() override.
 void audioRestoreShapeFilter(SynthShape shape) {
@@ -2053,16 +2290,6 @@ void audioSetFilterFreq(float cutoffHz, float resonance) {
     float resoQ = (resonance - 1.0f) / 3.0f;
     if (resoQ < 0.0f) resoQ = 0.0f; else if (resoQ > 1.0f) resoQ = 1.0f;
     g_mainEngine.set_param(N_FILTER, FLT_RES, (int32_t)(resoQ * 32767.0f));
-}
-
-void audioSetGranular2FilterFreq(float cutoffHz, float resonance) {
-    (void)cutoffHz;
-    (void)resonance;
-}
-
-void audioSetPCMFilter(float cutoffHz, float resonance) {
-    (void)cutoffHz;
-    (void)resonance;
 }
 
 // SAW_FM's own DEPTH+CUTOFF pots — cutoff/resonance go through the same generic
@@ -2242,11 +2469,20 @@ void audioSetEq(float low, float mid, float high) {
 // introducing a new, different-sounding dedicated bit-crusher. gain>1 catches both an
 // active FX and MODE_POKEMON's own baseline wavefold (baseWf, applied even with the FX
 // off — see main.cpp's own case 8/9) uniformly, since both route through this same gain.
+// The Shaper's SHP_DRIVE is in octaves of input gain (Q8: 256 = x2, 0 = x1, clamped at
+// 6*256 = x64 — synth_modules.cpp's gain_q8()), not a multiplier. Every caller here thinks in
+// plain gain (REP's 3.5x, the 303's 1x..10x fold), so they all go through this.
+static int32_t shaperDriveFromGain(float gain) {
+    if (gain <= 1.0f) return 0;
+    int32_t d = (int32_t)(log2f(gain) * 256.0f);
+    return d > 6 * 256 ? 6 * 256 : d;
+}
+
 void audioSetWavefold(float gain) {
     g_foldOn = gain > 1.001f;
     if (!g_fxFoldL || !g_fxFoldR) return;
     if (!g_foldOn) { g_fxFoldL->set_param(SHP_MIX, 0); g_fxFoldR->set_param(SHP_MIX, 0); return; }
-    int32_t drive = (int32_t)(constrain(gain, 1.0f, 128.0f) * 256.0f);
+    int32_t drive = shaperDriveFromGain(constrain(gain, 1.0f, 128.0f));
     for (Module *m : {g_fxFoldL, g_fxFoldR}) {
         m->set_param(SHP_MODE, SHPM_FOLD);
         m->set_param(SHP_DRIVE, drive);
@@ -2298,10 +2534,6 @@ void audioSetCompressor(float threshold, float ratio, bool on) {
     g_fxComp->set_param(CMP_MIX, kUnity);
 }
 
-void audioLoadDrumSamples() {
-
-}
-
 void audioPlayDrumPad(uint8_t col, float vel) {
     // col follows DRUM2's own pad convention (KK1/SN1/HHC/CLP/BNG/OHH/CHH/RDE,
     // kDrum2Labels in main.cpp — NOT DRUMS_BD..OH, confirmed via main.cpp:1867's own
@@ -2309,131 +2541,6 @@ void audioPlayDrumPad(uint8_t col, float vel) {
     // kPadSetup above — no extra mapping needed here any more.
     uint8_t pad = (col < 8) ? col : 0;
     triggerPadTuned(pad, vel, 0, 0.0f);
-}
-
-const char* audioDrumPadLabel(uint8_t col) {
-    // Stub default was nullptr, matching the other stubs' "safe" return — but this one
-    // feeds straight into oled.drawStr() with no null-check (confirmed via a real
-    // segfault in the mode sweep, same bug class as audioCrunchSlotName below) and
-    // crashes. Any const-char*-returning stub that a mode draws unconditionally needs a
-    // non-null placeholder, not nullptr.
-    (void)col;
-    return "-";
-}
-
-void audioLoadCrunchSamples() {
-
-}
-
-void audioLoadCrunchNativeInstruments() {
-
-}
-
-void audioCrunchSetTrackInstrument(uint8_t track, uint8_t slot) {
-    (void)track;
-    (void)slot;
-}
-
-uint8_t audioCrunchGetTrackInstrument(uint8_t track) {
-    (void)track;
-    return 0;
-}
-
-void audioCrunchSetTrackDecayMod(uint8_t track, float mod) {
-    (void)track;
-    (void)mod;
-}
-
-void audioCrunchSetTrackEnvelope(uint8_t track, uint8_t envIdx) {
-    (void)track;
-    (void)envIdx;
-}
-
-uint8_t audioCrunchResolveSampleIndex(uint8_t slot, uint8_t val0to11) {
-    (void)slot;
-    (void)val0to11;
-    return 0;
-}
-
-bool audioCrunchSlotIsBank(uint8_t slot) {
-    (void)slot;
-    return false;
-}
-
-bool audioCrunchSlotIsNative(uint8_t slot) {
-    (void)slot;
-    return false;
-}
-
-const char* audioCrunchSlotName(uint8_t slot) {
-    // nullptr crashed MODE_CRUNCH's screen (oled.drawStr(audioCrunchSlotName(...)) has
-    // no null-check) — confirmed via a real segfault in the mode sweep. See
-    // audioDrumPadLabel's own comment above — same bug class.
-    (void)slot;
-    return "-";
-}
-
-void audioCrunchNoteOn(uint8_t track, uint8_t val0to11, int8_t octave, float velocity) {
-    (void)track;
-    (void)val0to11;
-    (void)octave;
-    (void)velocity;
-}
-
-void audioCrunchNoteOff(uint8_t track, uint8_t note) {
-    (void)track;
-    (void)note;
-}
-
-void audioCrunchAllNotesOff() {
-
-}
-
-void flashCacheInit() {
-
-}
-
-void flashCacheClear() {
-
-}
-
-void audioLoadGranularSource(const char* path) {
-    (void)path;
-}
-
-bool audioIsGranularReady() {
-    return false;
-}
-
-void audioSetGranularWindow(float startFrac, float endFrac) {
-    (void)startFrac;
-    (void)endFrac;
-}
-
-uint8_t audioComputeGranularSlices(uint8_t mode, uint8_t* waveform128) {
-    (void)mode;
-    (void)waveform128;
-    return 0;
-}
-
-void audioApplyGranularSplits(float* splits, int N) {
-    (void)splits;
-    (void)N;
-}
-
-void audioPlayGranularSlice(uint8_t keyOscIdx, uint16_t slicePreset, float vel, bool loop) {
-    (void)keyOscIdx;
-    (void)slicePreset;
-    (void)vel;
-    (void)loop;
-}
-
-void audioStopGranularOsc(uint8_t keyOscIdx) {
-    (void)keyOscIdx;
-}
-
-void audioUnloadGranular() {
-
 }
 
 // amyWave carries AMY's own wave-type ids (SINE=0, PULSE=1, SAW_DOWN=2, SAW_UP=3,
@@ -2480,12 +2587,36 @@ void audioT303NoteOn(uint8_t midiNote, float vel) {
     if (vel127 > 127) vel127 = 127;
     // decay can reach ~3000ms (t303Decay = 30 * 100^pot) — same "cover the longest
     // built-in decay plus release/tail margin" approach as the drum roles' own window.
+    // A held note keeps the voice rendering past that (g_t303Held): it used to go silent 3.3 s after
+    // its note-on, key still down (I303 "le sustain n'affecte pas la durée", 2026-11-02).
     g_t303Role.activeUntilMs = millis() + 3300;
+    if (g_t303Held.load() < 32) g_t303Held++;
     g_t303Engine.note_on(midiNote, vel127);
 }
 
 void audioT303NoteOff(uint8_t midiNote) {
-    if (g_t303Role.ready) g_t303Engine.note_off(midiNote);
+    if (!g_t303Role.ready) return;
+    g_t303Engine.note_off(midiNote);
+    if (g_t303Held.load() > 0) g_t303Held--;
+    const uint32_t tail = millis() + (uint32_t)g_t303ReleaseMs + 300;   // the release, then a margin
+    if ((int32_t)(tail - g_t303Role.activeUntilMs) > 0) g_t303Role.activeUntilMs = tail;
+}
+
+// Every voice of the T303 engine off (mode switches): forgets the held count, keeps the release tail.
+void audioT303AllNotesOffEngine() {
+    if (!g_t303Role.ready) return;
+    g_t303Engine.all_notes_off();
+    g_t303Held = 0;
+    g_t303Role.activeUntilMs = millis() + (uint32_t)g_t303ReleaseMs + 300;
+}
+
+// The T303 envelope's release (ms) also sets how long a released voice stays allocated (VO_TAIL_MS)
+// and how long the engine keeps rendering after the last note-off.
+static void t303SetRelease(float relMs) {
+    if (relMs < 1.0f) relMs = 1.0f;
+    g_t303ReleaseMs = relMs;
+    g_t303Engine.set_param(T3_ENV, ENV_RELEASE, (int32_t)relMs);
+    g_t303Engine.set_param(T3_VOUT, VO_TAIL_MS, (int32_t)relMs + 400);
 }
 
 void audioT303Params(float cutoff, float reso, float envMod, float decay) {
@@ -2498,7 +2629,7 @@ void audioT303SetAmpEnv(float atkMs, float sus, float relMs) {
     if (!g_t303Role.ready) return;
     g_t303Engine.set_param(T3_ENV, ENV_ATTACK, (int32_t)atkMs);
     g_t303Engine.set_param(T3_ENV, ENV_SUSTAIN, (int32_t)(sus * 32767.0f));
-    g_t303Engine.set_param(T3_ENV, ENV_RELEASE, (int32_t)relMs);
+    t303SetRelease(relMs);
 }
 
 // I303 shares this same T303 voice (see its own comment) rather than a dedicated 6-voice
@@ -2508,7 +2639,7 @@ void audioI303SetAmpEnv(float atkMs, float sus, float decMs, float relMs) {
     g_t303Engine.set_param(T3_ENV, ENV_ATTACK, (int32_t)atkMs);
     g_t303Engine.set_param(T3_ENV, ENV_DECAY, (int32_t)decMs);
     g_t303Engine.set_param(T3_ENV, ENV_SUSTAIN, (int32_t)(sus * 32767.0f));
-    g_t303Engine.set_param(T3_ENV, ENV_RELEASE, (int32_t)relMs);
+    t303SetRelease(relMs);
 }
 
 void audioT303SetSustain(float sustain) {
@@ -2541,10 +2672,6 @@ void audioI303Init(float cutoff, float reso, float envMod, float decay, uint8_t 
     audioT303Init(cutoff, reso, envMod, decay, amyWave);
 }
 
-void audioT303Feedback(float fb) {
-    (void)fb;   // no equivalent DSP wired yet — the ladder's own feedback (k) comes from Reso, not a separate knob
-}
-
 void audioT303Duty(float duty) {
     if (!g_t303Role.ready) return;
     int32_t pw = (int32_t)(duty * 32767.0f);
@@ -2552,19 +2679,18 @@ void audioT303Duty(float duty) {
     g_t303Engine.set_param(T3_OSC, OSC_PW, pw);
 }
 
-// depth 0..1 (P2's own pot range) -> SHP_DRIVE (how hard the fold bites, up to 3 octaves
-// of input gain) and SHP_MIX (dry/wet — 0 at depth=0 so the pot's bottom end is a clean
-// passthrough, not a flat SHPM_FOLD coloration). Explicitly sets SHP_MODE=SHPM_FOLD every
+// depth 0..1 (P2's own pot range) -> SHP_DRIVE (input gain 1x..10x, through
+// shaperDriveFromGain()) and SHP_MIX (dry/wet — 0 at depth=0 so the pot's bottom end is a
+// clean passthrough, not a flat SHPM_FOLD coloration). Explicitly sets SHP_MODE=SHPM_FOLD every
 // call (not just once at graph build time) so switching P1's wave away from TRI2/SAW2 — and
 // back to any wave that routes P2 here (PULSE/NAP/default) — can't leave the shaper stuck
 // in SHPM_DIODE from a previous audioT303WavefoldAsym() call.
-// DRIVE 1x..10x (was 1x..4x — reported "pas assez d'effet / trop subtil" after the
-// asymmetric-fold fix; measured directly that the shaper's own effect, isolated from the
-// filter, was barely audible at the old 4x ceiling: zc 22->20 over the full depth range
-// with cutoff wide open/resonance flat). The Shaper module itself doesn't clamp SHP_DRIVE
-// to its own ModuleInfo-declared range (that's documentation for a generic UI slider, not
-// an internal limit — set_param() just stores whatever value it's given), so there's no
-// DSP-side ceiling stopping a louder drive here.
+// Until 2026-11-01 the drive was written as 256 + depth*9*256, which the Shaper reads as
+// 2^(1 + 9*depth), clamped at x64: SAW at full P2 folded so many times that nothing was left
+// under the 303's filter (near-silence). A sine fold of a ramp at gain g is mostly harmonic
+// g/2, so even 10x left SAW silent: the fold now stops at 7x and never takes more than 60% of
+// the mix (measured: SAW 458 -> 327 -> 200 RMS over P2, NAP 2784 -> 560). Test 15_t303_p2.
+constexpr float kT303FoldMaxMix = 0.6f;
 // --- DISTO (6th t303Patch, see t303CyclePatch() in main.cpp) --------------------------
 // First attempt used SHPM_DIODE (asymmetric: the negative half is driven at a REDUCED,
 // scaled-down gain before its own tanh) — reported directly as muffling the acid sound
@@ -2596,11 +2722,11 @@ void audioT303SetDisto(bool on, float drv, float mix) {
     if (!g_t303Role.ready) return;
     if (on) {
         g_t303Engine.set_param(T3_SHAPE, SHP_MODE, SHPM_TANH);
-        g_t303Engine.set_param(T3_SHAPE, SHP_DRIVE, (int32_t)(g_t303DistoDrv * 256.0f));
+        g_t303Engine.set_param(T3_SHAPE, SHP_DRIVE, shaperDriveFromGain(g_t303DistoDrv));
         g_t303Engine.set_param(T3_SHAPE, SHP_MIX, (int32_t)(g_t303DistoMix * 32767.0f));
     } else {
         g_t303Engine.set_param(T3_SHAPE, SHP_MODE, SHPM_FOLD);
-        g_t303Engine.set_param(T3_SHAPE, SHP_DRIVE, 256);
+        g_t303Engine.set_param(T3_SHAPE, SHP_DRIVE, 0);
         g_t303Engine.set_param(T3_SHAPE, SHP_MIX, 0);
     }
 }
@@ -2609,14 +2735,14 @@ void audioT303Wavefold(float depth) {
     if (!g_t303Role.ready) return;
     if (g_t303DistoOn) {
         g_t303Engine.set_param(T3_SHAPE, SHP_MODE, SHPM_TANH);
-        g_t303Engine.set_param(T3_SHAPE, SHP_DRIVE, (int32_t)(g_t303DistoDrv * 256.0f));
+        g_t303Engine.set_param(T3_SHAPE, SHP_DRIVE, shaperDriveFromGain(g_t303DistoDrv));
         g_t303Engine.set_param(T3_SHAPE, SHP_MIX, (int32_t)(g_t303DistoMix * 32767.0f));
         return;
     }
     if (depth < 0.0f) depth = 0.0f; else if (depth > 1.0f) depth = 1.0f;
     g_t303Engine.set_param(T3_SHAPE, SHP_MODE, SHPM_FOLD);
-    g_t303Engine.set_param(T3_SHAPE, SHP_DRIVE, 256 + (int32_t)(depth * 9.0f * 256.0f));
-    g_t303Engine.set_param(T3_SHAPE, SHP_MIX, (int32_t)(depth * 32767.0f));
+    g_t303Engine.set_param(T3_SHAPE, SHP_DRIVE, shaperDriveFromGain(1.0f + depth * 6.0f));
+    g_t303Engine.set_param(T3_SHAPE, SHP_MIX, (int32_t)(depth * kT303FoldMaxMix * 32767.0f));
 }
 
 // Genuine asymmetric distortion for TRI2/SAW2's own P2 mapping, not a relabeled symmetric
@@ -2634,13 +2760,13 @@ void audioT303WavefoldAsym(float depth) {
     if (!g_t303Role.ready) return;
     if (g_t303DistoOn) {
         g_t303Engine.set_param(T3_SHAPE, SHP_MODE, SHPM_TANH);
-        g_t303Engine.set_param(T3_SHAPE, SHP_DRIVE, (int32_t)(g_t303DistoDrv * 256.0f));
+        g_t303Engine.set_param(T3_SHAPE, SHP_DRIVE, shaperDriveFromGain(g_t303DistoDrv));
         g_t303Engine.set_param(T3_SHAPE, SHP_MIX, (int32_t)(g_t303DistoMix * 32767.0f));
         return;
     }
     if (depth < 0.0f) depth = 0.0f; else if (depth > 1.0f) depth = 1.0f;
     g_t303Engine.set_param(T3_SHAPE, SHP_MODE, SHPM_DIODE);
-    g_t303Engine.set_param(T3_SHAPE, SHP_DRIVE, 256 + (int32_t)(depth * 9.0f * 256.0f));
+    g_t303Engine.set_param(T3_SHAPE, SHP_DRIVE, shaperDriveFromGain(1.0f + depth * 9.0f));
     g_t303Engine.set_param(T3_SHAPE, SHP_MIX, (int32_t)(depth * 32767.0f));
 }
 
@@ -2657,7 +2783,7 @@ void audioT303SetFilterType(uint8_t filterType) {
 // ---- SW2: the 303's sub-octave layers (SWF / SQF / SNF waves) ----
 // Two extra oscillators in the 303's own voice (T3_SUB1 = -12, T3_SUB2 = -24 semitones,
 // buildT303Graph()), so they follow its notes, slides and bends by construction — the AMY
-// version needed its own sub-channels and per-note calls (audioSW2NoteOn/Off, now no-ops).
+// version needed its own sub-channels and per-note calls (audioSW2NoteOn/Off, gone).
 // Init picks their wave, SetBlend their levels, Deactivate silences them.
 void audioSW2Init(float cutoff, float reso, float decay, uint8_t numVoices, uint8_t wave) {
     (void)cutoff; (void)reso; (void)decay; (void)numVoices;   // the voice's own filter/envelope/polyphony apply
@@ -2687,10 +2813,6 @@ void audioSW2SetBlend(float p2) {
 }
 
 // The sub-octaves are part of the 303's voice: its own note on/off drives them.
-void audioSW2NoteOn(uint8_t note, float vel) { (void)note; (void)vel; }
-void audioSW2NoteOff(uint8_t note) { (void)note; }
-void audioSW2AllNotesOff() {}
-
 // midiNote and decayMs both apply per hit via triggerPadTuned/kPadNeutralPitch/kPadDecay
 // above.
 void audioDrum2Hit(uint8_t padIdx, float vel, uint8_t midiNote, float decayMs) {
@@ -2721,7 +2843,7 @@ void audioDrumSynthAllOff(uint8_t kit) {
 void audioModularOscInit(uint8_t ch, uint8_t tableIdx) {
     if (!g_modRole.ready || ch != MOD3_OSCA_CH) return;
     if (tableIdx >= OSCX_ENGINES) tableIdx = OSCX_ENGINES - 1;
-    g_modEngine.set_param(MOD_OSC, OSCX_ENGINE, tableIdx);
+    g_modEngine.set_param(MODN_OSC, OSCX_ENGINE, tableIdx);
 }
 
 // Same underlying param as audioModularOscInit — two names survive from the original
@@ -2733,12 +2855,12 @@ void audioModularSetTable(uint8_t ch, uint8_t tableIdx) {
 void audioModularSetWtPos(uint8_t ch, float pos01) {
     if (!g_modRole.ready || ch != MOD3_OSCA_CH) return;
     if (pos01 < 0.0f) pos01 = 0.0f; else if (pos01 > 1.0f) pos01 = 1.0f;
-    g_modEngine.set_param(MOD_OSC, OSCX_MORPH, (int32_t)(pos01 * 32767.0f));
+    g_modEngine.set_param(MODN_OSC, OSCX_MORPH, (int32_t)(pos01 * 32767.0f));
 }
 
 void modRetunePitch() {
     if (!g_modRole.ready) return;
-    g_modEngine.set_param(MOD_OSC, OSCX_PITCH, (int32_t)lroundf(g_modBendSemis * 256.0f));
+    g_modEngine.set_param(MODN_OSC, OSCX_PITCH, (int32_t)lroundf(g_modBendSemis * 256.0f));
 }
 
 // detuneSemisB is unused now (no osc B to detune) — kept in the signature since main.cpp's
@@ -2770,19 +2892,19 @@ void audioModularAllNotesOff() {
 
 void audioModularSetFilter(float cutoffHz, float resonance) {
     if (!g_modRole.ready) return;
-    g_modEngine.set_param(MOD_FILTER, FLT_CUTOFF, hzToPitchUnits(cutoffHz));
+    g_modEngine.set_param(MODN_FILTER, FLT_CUTOFF, hzToPitchUnits(cutoffHz));
     float resoQ = (resonance - 1.0f) / 3.0f;
     if (resoQ < 0.0f) resoQ = 0.0f; else if (resoQ > 1.0f) resoQ = 1.0f;
-    g_modEngine.set_param(MOD_FILTER, FLT_RES, (int32_t)(resoQ * 32767.0f));
+    g_modEngine.set_param(MODN_FILTER, FLT_RES, (int32_t)(resoQ * 32767.0f));
 }
 
 void audioModularSetEnvelope(const EnvParams &env) {
     if (!g_modRole.ready) return;
     g_modEnvReleaseMs = (float)env.rel;
-    g_modEngine.set_param(MOD_ENV, ENV_ATTACK, env.atk);
-    g_modEngine.set_param(MOD_ENV, ENV_DECAY, env.dec);
-    g_modEngine.set_param(MOD_ENV, ENV_SUSTAIN, (int32_t)(env.sus * 32767.0f));
-    g_modEngine.set_param(MOD_ENV, ENV_RELEASE, env.rel);
+    g_modEngine.set_param(MODN_ENV, ENV_ATTACK, env.atk);
+    g_modEngine.set_param(MODN_ENV, ENV_DECAY, env.dec);
+    g_modEngine.set_param(MODN_ENV, ENV_SUSTAIN, (int32_t)(env.sus * 32767.0f));
+    g_modEngine.set_param(MODN_ENV, ENV_RELEASE, env.rel);
 }
 
 void audioModularSetPitchBend(float ratio) {
@@ -2808,8 +2930,7 @@ void audioModularSetPitchBend(float ratio) {
 //   * every key, the preview and the deck are Pads pads (PadBlob), sharing its 8 voices
 //     with the drums.
 // What this changes in the facade's API (inherited from GrvEP): no "large key" path any
-// more — every key streams, so audioKeyIsLarge() is false and the *Streamed functions
-// just forward; MODE_DJ holds the whole track, not ~30 s chunks, so its single "chunk" is
+// more — every key streams through audioPlayKey()/audioPlayKeyRev(); MODE_DJ holds the whole track, not ~30 s chunks, so its single "chunk" is
 // the whole track (touches both ends; the waveform covers all of it).
 
 namespace {
@@ -3300,8 +3421,6 @@ void audioStoneAllNotesOff() {
 }
 
 // The release fade is the pad's own tail now (kStoneRelease) — nothing to step by hand.
-void audioStoneFadeTick() {}
-
 bool audioComputeStoneWaveform(uint8_t* waveform128) {
     SmpSource *s = src1(g_stoneSrc1);
     if (!waveform128 || !s || s->state.load() != SRC_READY) return false;
@@ -3613,8 +3732,6 @@ void audioStopAllSamples() {
 }
 
 // Every key streams now (see this section's header): no separate large-file path.
-bool audioKeyIsLarge(uint8_t keyIdx) { (void)keyIdx; return false; }
-void audioPlayKeyStreamed(uint8_t keyIdx, bool reverse, float vel) { smpPlayKey(keyIdx, vel, reverse); }
 bool audioKeyStreamStillPlaying(uint8_t keyIdx) { return keyIdx < SAMPLE_KEY_COUNT && padSounding(kPadKeyBase + keyIdx); }
 
 void audioSSTick() { smpServiceMain(); }
@@ -3728,9 +3845,6 @@ float audioDJGetChunkProgressFrac() {
     const float f = audioDJGetPosFrac();
     return g_dj.reverse ? 1.0f - f : f;
 }
-bool audioDJChunkTouchesStart() { return true; }
-bool audioDJChunkTouchesEnd() { return true; }
-
 // 1.0 = normal, pitch follows (a turntable's fader). Applied to the sounding voice at once, no retrigger.
 void audioDJSetSpeed(float speed) {
     g_dj.speed = speed < 0.25f ? 0.25f : (speed > 4.0f ? 4.0f : speed);

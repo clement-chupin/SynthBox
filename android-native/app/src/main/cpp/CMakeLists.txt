@@ -29,6 +29,8 @@ file(GLOB_RECURSE ENGINE_SOURCES
     "${GRVEP_ROOT}/engine/mi/*.cpp"
     "${GRVEP_ROOT}/engine/sampler/*.cpp"
     "${GRVEP_ROOT}/engine/offline/*.cpp"
+    "${GRVEP_ROOT}/ritual/core/*.c"
+    "${GRVEP_ROOT}/ritual/platform/engine/*.cpp"
 )
 
 # ---- U8g2 clib sources ----
@@ -83,6 +85,8 @@ target_include_directories(main PRIVATE
     "${U8G2_SRC}"
     # SDL2 headers (from the SDL2 build target)
     "$<TARGET_PROPERTY:SDL2,INCLUDE_DIRECTORIES>"
+    # The RitualMachine's rack (ritual/README.md), included as "core/rack.h" etc.
+    "${GRVEP_ROOT}/ritual"
 )
 
 # ---- Compile definitions ----
@@ -91,6 +95,13 @@ target_compile_definitions(main PRIVATE
     OOPSIE_LED_FLAG=1
     # Vendored engine (engine/dsp/config.h): 44.1kHz, same as the board and the simulator.
     ENGINE_SR=44100
+    # Same engine build as the board (platformio.ini): mono delay/reverb, half-rate reverb tank and the
+    # 32-entry command ring, so the simulator sounds, fills its heaps and drops commands like the ESP32.
+    ENGINE_CMD_RING=32
+    ENGINE_FX_MONO=1
+    ENGINE_REVERB_HALF=1
+    # The board's USB MIDI code paths (MODE_MIDI, notes / clock in, MMC), on the platform stubs (sim_midi.cpp).
+    CONFIG_TINYUSB_MIDI_ENABLED=1
     # Suppress PROGMEM / pgm_read_byte for Android (already defined in hal/pgmspace.h)
 )
 

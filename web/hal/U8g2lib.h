@@ -53,6 +53,7 @@ public:
     // Simulate sendF — ignore vendor commands
     void sendF(const char*, ...) {}
 
+    u8g2_t *getU8g2()     { return &u8g2; }   // as the real U8G2 class: the C drawing functions (ritual/core/ui_graphs.c) take it
     void clearBuffer()   { u8g2_ClearBuffer(&u8g2); }
     void sendBuffer()    {
         u8g2_SendBuffer(&u8g2);

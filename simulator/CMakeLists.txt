@@ -33,6 +33,8 @@ file(GLOB_RECURSE ENGINE_SOURCES
     ${ROOT}/engine/mi/*.cpp
     ${ROOT}/engine/sampler/*.cpp
     ${ROOT}/engine/offline/*.cpp
+    ${ROOT}/ritual/core/*.c
+    ${ROOT}/ritual/platform/engine/*.cpp
 )
 
 # ---- GrvEP original sources (compiled with simulator HAL) ----
@@ -91,6 +93,8 @@ target_include_directories(grvep_sim PRIVATE
     ${SDL2_INC}/SDL2
     ${SDL2_INC}/x86_64-linux-gnu
     ${SDL2_INC}/x86_64-linux-gnu/SDL2
+    # The RitualMachine's rack (ritual/README.md), included as "core/rack.h" etc.
+    ${ROOT}/ritual
 )
 
 # ---- Compile definitions ----
@@ -99,6 +103,13 @@ target_compile_definitions(grvep_sim PRIVATE
     OOPSIE_LED_FLAG=1
     # Vendored engine (framework/engine/dsp/config.h): 44.1kHz, same as the board.
     ENGINE_SR=44100
+    # Same engine build as the board (platformio.ini): mono delay/reverb, half-rate reverb tank and the
+    # 32-entry command ring, so the simulator sounds, fills its heaps and drops commands like the ESP32.
+    ENGINE_CMD_RING=32
+    ENGINE_FX_MONO=1
+    ENGINE_REVERB_HALF=1
+    # The board's USB MIDI code paths (MODE_MIDI, notes / clock in, MMC), on the platform stubs (sim_midi.cpp).
+    CONFIG_TINYUSB_MIDI_ENABLED=1
     $<$<BOOL:${WIN32}>:WIN32_LEAN_AND_MEAN>
     $<$<BOOL:${WIN32}>:NOMINMAX>
     # ^ SDL2 pulls in <windows.h> transitively on this target; without

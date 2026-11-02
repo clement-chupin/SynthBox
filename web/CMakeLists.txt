@@ -22,6 +22,8 @@ file(GLOB_RECURSE ENGINE_SOURCES
     ${ROOT}/engine/mi/*.cpp
     ${ROOT}/engine/sampler/*.cpp
     ${ROOT}/engine/offline/*.cpp
+    ${ROOT}/ritual/core/*.c
+    ${ROOT}/ritual/platform/engine/*.cpp
 )
 
 # ---- GrvEP original sources (compiled with the web HAL) ----
@@ -71,6 +73,8 @@ target_include_directories(grvep_web PRIVATE
     # U8g2 headers
     ${U8G2_CLIB}
     ${U8G2_SRC}
+    # The RitualMachine's rack (ritual/README.md), included as "core/rack.h" etc.
+    ${ROOT}/ritual
 )
 
 # ---- Compile definitions ----
@@ -90,6 +94,13 @@ target_compile_definitions(grvep_web PRIVATE
     OOPSIE_LED_FLAG=1
     # Vendored engine (engine/dsp/config.h): 44.1kHz, same as the board and the simulator.
     ENGINE_SR=44100
+    # Same engine build as the board (platformio.ini): mono delay/reverb, half-rate reverb tank and the
+    # 32-entry command ring, so the simulator sounds, fills its heaps and drops commands like the ESP32.
+    ENGINE_CMD_RING=32
+    ENGINE_FX_MONO=1
+    ENGINE_REVERB_HALF=1
+    # The board's USB MIDI code paths (MODE_MIDI, notes / clock in, MMC), on the platform stubs (sim_midi.cpp).
+    CONFIG_TINYUSB_MIDI_ENABLED=1
     MA_ENABLE_AUDIO_WORKLETS=1
 )
 

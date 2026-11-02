@@ -45,8 +45,22 @@ void        simtSetBpm(int b);
 int         simtKeyNote(uint8_t row, uint8_t col);
 bool        simtT303Wave(const char* name);
 int         simtOverlay();
+int         simtMenuOpen();
 void        simtMenu(bool open);
 void        simtMenuTab(int tab);
+void        simtRedraw();
+void        simtMidi(uint8_t status, uint8_t d1, uint8_t d2);
+float       simtBpm();
+int         simtPlaying();
+uint32_t    simtSeqSteps();
+int         simtRackNodes();
+uint32_t    simtKeyLed(uint8_t r, uint8_t c);
+int         simtRackEdges();
+extern uint32_t g_simMidiClockOut;
+extern int      g_simMidiMMC;
+extern uint32_t g_simMidiNotesOut;
+static uint32_t g_notesOutBase = 0;
+static uint32_t g_clkOutBase = 0;
 
 namespace {
 
@@ -231,6 +245,32 @@ bool run(const Line& L) {
     if (c == "fx")      { if (!need(3)) return false; if (!simtFx(a[1].c_str(), a[2] == "on")) { printf("  !!   l.%d: unknown FX %s\n", L.no, a[1].c_str()); return false; } return true; }
     if (c == "fxparam") { if (!need(4)) return false; if (!simtFxParam(a[1].c_str(), atoi(a[2].c_str()), atof(a[3].c_str()))) { printf("  !!   l.%d: bad fxparam\n", L.no); return false; } return true; }
     if (c == "click")   { g_simJoySW = true; waitMs(80); g_simJoySW = false; waitMs(80); return true; }   // joystick button
+    if (c == "keyled") {   // keyled ROW COL on|off: the LED under that key (the LED task runs on its own thread: give it 50 ms)
+        if (!need(4)) return false;
+        usleep(50000);
+        uint32_t rgb = simtKeyLed((uint8_t)atoi(a[1].c_str()), (uint8_t)atoi(a[2].c_str()));
+        bool lit = (rgb & 0xFFFFFF) != 0;
+        char b2[96]; snprintf(b2, sizeof(b2), "keyled %s %s %s  (is #%06X)", a[1].c_str(), a[2].c_str(), a[3].c_str(), (unsigned)rgb);
+        report(lit == (a[3] == "on"), L.no, b2);
+        return true;
+    }
+    if (c == "midiclock") {   // the computer's clock: midiclock BPM QUARTERS (24 ticks per quarter, in virtual time)
+        if (!need(3)) return false;
+        const double per = 60e6 / (atof(a[1].c_str()) * 24.0);
+        const long ticks = lround(atof(a[2].c_str()) * 24.0);
+        double t = (double)g_simVirtualUs;
+        for (long k = 0; k < ticks; k++) {
+            while ((double)g_simVirtualUs < t) step();
+            simtMidi(0xF8, 0, 0);
+            t += per;
+        }
+        return true;
+    }
+    if (c == "midi")    {   // one MIDI message from the computer: midi STATUS D1 D2 (decimal or 0x..)
+        if (!need(4)) return false;
+        simtMidi((uint8_t)strtol(a[1].c_str(), nullptr, 0), (uint8_t)strtol(a[2].c_str(), nullptr, 0), (uint8_t)strtol(a[3].c_str(), nullptr, 0));
+        step(); return true;
+    }
     if (c == "joy")     { if (!need(3)) return false; g_simJoyX = (float)atof(a[1].c_str()); g_simJoyY = (float)atof(a[2].c_str()); return true; }
     if (c == "keynote") {   // the MIDI note a key plays right now (scale/octave dependent), with its frequency
         if (!need(3)) return false;
@@ -242,11 +282,12 @@ bool run(const Line& L) {
     if (c == "t303wave") { if (!need(2)) return false; if (!simtT303Wave(a[1].c_str())) { printf("  !!   l.%d: unknown 303 wave %s\n", L.no, a[1].c_str()); return false; } return true; }
     if (c == "sleep")   { if (!need(2)) return false; usleep((useconds_t)(atof(a[1].c_str()) * 1000)); return true; }   // real time, no audio (background loading)
     if (c == "wait")    { if (!need(2)) return false; waitMs(atof(a[1].c_str())); return true; }
-    if (c == "measure") { g_win = Stats{}; return true; }
+    if (c == "measure") { g_win = Stats{}; g_clkOutBase = g_simMidiClockOut; g_notesOutBase = g_simMidiNotesOut; return true; }
     if (c == "oled") {
         // oled save f.pbm | oled check f.pbm (golden image: created on first run, compared after)
         if (!need(3)) return false;
         std::string path = a[2][0] == '/' ? a[2] : g_scriptDir + "/" + a[2];
+        simtRedraw();
         if (a[1] == "save") { dumpOled(path.c_str()); return true; }
         if (a[1] != "check") { printf("  !!   l.%d: oled save|check <file>\n", L.no); return false; }
         std::string cur = oledPbm();
@@ -301,8 +342,17 @@ bool run(const Line& L) {
         else if (what == "bright") v = winBright();
         else if (what == "hz")     v = zcHz();
         else if (what == "overlay") v = simtOverlay();
+        else if (what == "menu")    v = simtMenuOpen();
+        else if (what == "bpm")     v = simtBpm();
+        else if (what == "playing") v = simtPlaying();
+        else if (what == "steps")   v = simtSeqSteps();
+        else if (what == "clkout")  v = g_simMidiClockOut - g_clkOutBase;
+        else if (what == "notesout") v = g_simMidiNotesOut - g_notesOutBase;
+        else if (what == "mmc")      v = g_simMidiMMC;
+        else if (what == "racknodes") v = simtRackNodes();
+        else if (what == "rackedges") v = simtRackEdges();
         else { printf("  !!   l.%d: unknown expect '%s'\n", L.no, what.c_str()); return false; }
-        if (what != "overlay" && g_win.count == 0) { report(false, L.no, what + ": empty measure window (wait after measure)"); return true; }
+        if (what != "overlay" && what != "menu" && what != "bpm" && what != "playing" && what != "steps" && what != "racknodes" && what != "rackedges" && what != "mmc" && g_win.count == 0) { report(false, L.no, what + ": empty measure window (wait after measure)"); return true; }
         snprintf(buf, sizeof(buf), "%s %s %s  (is %.4g)", what.c_str(), op.c_str(), a[3].c_str(), v);
         report(compare(v, op, ref), L.no, buf);
         return true;

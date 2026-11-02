@@ -1,0 +1,78 @@
+# RACK : un delay au bout de la ligne 1 (une branche). Un effet lourd y tourne une seule fois sur la
+# somme des voix ; avec l'enveloppe partagée par défaut du rack (PARA_ENV_LEGATO), l'ampli de la branche
+# venait après lui et coupait l'écho au relâchement (le propriétaire, 2026-11-01 : « le delay est actif
+# que si je maintiens la touche »). MODE_RACK le passe en PARA_ENV_VOICE : l'écho doit durer.
+
+mode RACK
+expect mode == RACK
+wait 300
+joy 1 0
+wait 150
+joy 0 0
+wait 300
+joy 1 0
+wait 150
+joy 0 0
+wait 300
+joy 1 0
+wait 150
+joy 0 0
+wait 300
+joy 1 0
+wait 150
+joy 0 0
+wait 300
+# menu : famille EFFET (trois crans à droite), DELAY cinq crans plus bas
+btn 3 press
+wait 100
+joy 1 0
+wait 150
+joy 0 0
+wait 100
+joy 1 0
+wait 150
+joy 0 0
+wait 100
+joy 1 0
+wait 150
+joy 0 0
+wait 100
+joy 0 -1
+wait 150
+joy 0 0
+wait 100
+joy 0 -1
+wait 150
+joy 0 0
+wait 100
+joy 0 -1
+wait 150
+joy 0 0
+wait 100
+joy 0 -1
+wait 150
+joy 0 0
+wait 100
+joy 0 -1
+wait 150
+joy 0 0
+wait 100
+btn 3 press
+wait 300
+oled check golden/rack_branch_delay.pbm
+key 1 3 down
+measure
+wait 500
+show
+expect rms > 500
+expect clip == 0
+key 1 3 up
+wait 400
+measure
+wait 300
+show
+expect rms > 20
+wait 6000
+measure
+wait 300
+expect rms < 5

@@ -23,7 +23,9 @@ inline int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : 
 inline uint32_t lfo_inc(int32_t rate, uint32_t one_hz) { return exp2_scale(one_hz, clampi(rate, -6 * 12 * kSemi, 8 * 12 * kSemi) * 256 / 12); }
 
 template <typename T>
-ModuleType type_of() { static T probe; return {&probe.info(), &create_module<T>}; }
+// GrvEP-fusion: a temporary probe, not a static one. info() returns its own static ModuleInfo, so the instance
+// only serves the call; one static probe per module type cost GrvEP ~20 KB of internal RAM (Pads alone 6.2 KB).
+ModuleType type_of() { T *probe = new T(); const ModuleInfo *i = &probe->info(); delete probe; return {i, &create_module<T>}; }
 
 /* ------------------------------------------------------------------ Phaser */
 

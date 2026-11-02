@@ -15,4 +15,6 @@ void midiAllNotesOff(uint8_t)                 {}
 void midiCC(uint8_t, uint8_t, uint8_t)        {}
 void midiPitchBend(double, uint8_t)           {}
 void midiDrum(uint8_t, uint8_t)               {}
+void midiRealtime(uint8_t)                    {}
+void midiMMC(uint8_t)                         {}
 bool midiReadPacket(midiEventPacket_t*)        { return false; }

@@ -32,7 +32,7 @@ Une commande par ligne, `#` pour les commentaires.
 | `mode NOM` | Ouvre un mode, par son nom à l'écran (`SYNTH`, `NOOB`, `GRV`, `SERUM`...) ou `X0X`, `303S2`. Ferme le menu. |
 | `shape NOM` | Forme de SYNTH (`SAW`, `J:PNO`, `WHT`...) |
 | `bpm N` | Tempo |
-| `key L C down\|up` | Touche ligne `L` (0-3), colonne `C` (0-7), comme sur le clavier |
+| `key L C down\|up` | Touche ligne `L` (0-3), colonne `C` (0-7), comme sur le clavier : jouée, et donnée au menu ouvert (FX...) comme le fait `loop()` |
 | `tap L C [ms]` | Appui, attente (200 ms par défaut), relâchement |
 | `pot N V` | Potard 1-7 à la valeur `V` (0-1), injecté comme une vraie rotation d'encodeur |
 | `btn N press\|down\|up` | Bouton B1-B4 |
@@ -50,8 +50,12 @@ Une commande par ligne, `#` pour les commentaires.
 | `expect mode == NOM` | Mode actif |
 | `expect fxorder == A>B` | Ordre de la chaîne FX (`-` = vide) |
 | `expect overlay == N` | Overlay affiché (0 = aucun) |
+| `expect menu == 0\|1` | Menu principal fermé / ouvert |
 | `show [texte]` | Affiche les mesures de la fenêtre, sans verdict (pour calibrer un seuil) |
 | `print texte` | Affiche un texte |
+| `midi S D1 D2` | Un message MIDI reçu de l'ordinateur (décimal ou `0x..`), ex. `midi 0x90 69 100` |
+| `midiclock BPM N` | L'horloge MIDI de l'ordinateur : N noires de 24 tops, en temps virtuel |
+| `expect bpm\|playing\|steps\|clkout ...` | Tempo suivi, transport du mode (1/0, -1 : aucun), pas accordés par `seqStepDue()`, tops d'horloge envoyés depuis `measure` |
 | `wav start f.wav` / `wav stop` | Enregistre la sortie pour l'écouter |
 | `oled save f.pbm` | Capture l'écran OLED (chemin relatif au script) |
 | `oled check f.pbm` | Compare l'écran à une image de référence, créée au premier passage (en cas d'écart : `f.pbm.actual.pbm`) |

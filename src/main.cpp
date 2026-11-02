@@ -13,6 +13,7 @@
 #include "NoteMap.h"
 #include "config.h"
 #include "audio_engine.h"
+#include "core/ui_internal.h"   // MODE_RACK: the friend's module pictures (ritual/core/ui_graphs.c)
 #include "midi_usb.h"
 #if CONFIG_TINYUSB_MSC_ENABLED
 #include "USBMSC.h"
@@ -89,7 +90,7 @@ static uint32_t omni2ChordPressMs = 0;
 // button works).
 //
 // 4 lanes: kick/snare/hat are always the same 3 pads (KK1/SN1/HH1 — audioPlayDrumPad(),
-// the same 32-pad bank DRUM2/GROOVE/EUCLI/CRUNCH already share), but `perc` uses a
+// the same 32-pad bank DRUM2/GROOVE/EUCLI already share), but `perc` uses a
 // DIFFERENT pad per style (clap/ride/bongo) for genuinely distinct timbre, not just
 // timing. The first version had all 5 styles share the exact same snare (4,12) and two
 // even shared the identical hat pattern — reported as "se ressemblent énormément": what
@@ -209,6 +210,48 @@ bool    drumPlaying = false;
 uint16_t bpm        = 120;
 uint8_t drumBank    = 0;
 
+// ==================== MIDI CLOCK (proposition 07) ====================
+// In: the computer's clock (0xF8, 24 per quarter note). While it runs (a tick in the last 300 ms) it is
+// the master: bpmF() is its tempo, smoothed over the last ticks (bpm, the integer the UI shows and P3
+// sets, follows it), and the 16th-note sequencers step once per 6 ticks (seqStepDue()), counted, not
+// timed, so they cannot drift from the host; Start / Stop (0xFA / 0xFC) run the current mode's transport.
+// Out: with no host clock, while B1 plays a sequencer, GrvEP sends its own from bpmF()
+// (midiClockOutService()), framed by the Start / Stop B1 sends.
+static uint32_t g_clkLastTickUs = 0;
+static float    g_clkPeriodUs   = 0.0f;   // smoothed tick period
+static uint32_t g_clkTicks      = 0;      // ticks since the host's Start (its 16ths fall on multiples of 6)
+static uint32_t g_ext16         = 0;      // 16th notes the host has clocked (every 6 ticks)
+static uint32_t g_seqStepsTaken = 0;
+static uint8_t  midiInVel[128] = {};      // MIDI IN: velocity of each note the computer holds (0 = off), lights its key      // steps seqStepDue() has granted (the test runner's "steps")
+static bool extClockActive() { return g_clkPeriodUs > 0.0f && (uint32_t)(micros() - g_clkLastTickUs) < 300000u; }
+// The tempo every timing uses: the host's (not rounded to the integer bpm) or GrvEP's own.
+static float bpmF() { return extClockActive() ? 60000000.0f / (g_clkPeriodUs * 24.0f) : (float)(bpm ? bpm : 1); }
+static void midiClockTick() {
+    const uint32_t now = micros(), dt = now - g_clkLastTickUs;
+    const bool running = extClockActive();
+    g_clkLastTickUs = now;
+    if (dt > 1000u && dt < 300000u)      // 8..2500 BPM; the first tick after a pause only stamps the time
+        g_clkPeriodUs = running ? g_clkPeriodUs + ((float)dt - g_clkPeriodUs) / 24.0f : (float)dt;
+    if (++g_clkTicks % 6 == 0) g_ext16++;
+    if (extClockActive()) { const long b = lroundf(bpmF()); if (b >= 20 && b <= 300) bpm = (uint16_t)b; }
+}
+// A 16th-note sequencer's "next step now?": its own timer (as before) or, under the host's clock, one
+// step per host 16th (`seen16`: the count the caller last stepped on). Swing then comes from the host.
+static bool seqStepDue(unsigned long &lastMs, unsigned long waitMs, uint32_t &seen16) {
+    if (extClockActive()) {
+        if (seen16 == g_ext16) return false;
+        seen16 = g_ext16; lastMs = millis();
+        g_seqStepsTaken++;
+        return true;
+    }
+    seen16 = g_ext16;
+    if (millis() - lastMs < waitMs) return false;
+    lastMs += waitMs;
+    if (millis() - lastMs > waitMs) lastMs = millis();   // catch-up guard
+    g_seqStepsTaken++;
+    return true;
+}
+
 // Sequencer state (MODE_SEQ)
 bool    seqPattern[8][8] = {};
 String  seqPaths[8];             // file path assigned to each track (2 pages × 4)
@@ -223,7 +266,6 @@ enum OverlayType : uint8_t {
     OVERLAY_INSTR, OVERLAY_SEQ_OPT, OVERLAY_SAMP_OPT, OVERLAY_303, OVERLAY_303_PRESET,
     OVERLAY_SYSEQ, OVERLAY_SEQB2, OVERLAY_PKMN, OVERLAY_I303_WAVE, OVERLAY_MOD2_ALGO,
     OVERLAY_FX_MOD,  // double-click an active FX slot in OVERLAY_FX to automate one of its params
-    OVERLAY_CRUNCH,  // instrument browser for MODE_CRUNCH (B4) — flat list, joystick Y=item
     OVERLAY_FELU_ALGO, // algorithm browser for MODE_FELU (B3) — mirrors OVERLAY_MOD2_ALGO
     OVERLAY_FX_PUNCH, // momentary "punch-in" FX menu (Sloop-style) — see fxTriggerBtn()
     OVERLAY_PRESETS  // MODE_PRESETS' 2-column category/item browser (B3) — mirrors OVERLAY_PKMN
@@ -458,8 +500,8 @@ static volatile AppMode gestDrillTarget = MODE_COUNT;  // pending switchMode fro
 static inline float t303EffReso()   { return t303Reso   * kT303PatchResoMult[t303Patch]; }
 static inline float t303EffEnvMod() { return t303EnvMod * kT303PatchEnvModMult[t303Patch]; }
 
-static inline void t303CyclePatch() {
-    t303Patch = (uint8_t)((t303Patch + 1) % T303_PATCH_COUNT);
+static inline void t303SetPatch(uint8_t p) {
+    t303Patch = (uint8_t)(p % T303_PATCH_COUNT);
     if (audioReady) {
         audioT303SetFilterType(kT303PatchFilterTypes[t303Patch]);
         // Push the new reso/envMod multiplier immediately too, so switching patches is
@@ -471,6 +513,7 @@ static inline void t303CyclePatch() {
         audioT303SetDisto(t303Patch == T303_PATCH_DISTO, 16.0f, 1.0f);
     }
 }
+static inline void t303CyclePatch() { t303SetPatch((uint8_t)(t303Patch + 1)); }
 
 // Returns the AMY wave constant for any t303Wave value (sentinels map to their base wave).
 static inline uint8_t t303AmyWave(uint8_t w) {
@@ -762,10 +805,10 @@ static inline void drumSInitState() {
 static void drumSTick(uint8_t kit) {
     if (!audioReady || !drumSPlaying[kit]) return;
     uint32_t nowDs = millis();
-    unsigned long stepMs = (unsigned long)fmaxf(10.0f, 60000.0f / bpm / 4.0f);
-    if (nowDs - drumSLastStepMs[kit] < stepMs) return;
-    drumSLastStepMs[kit] += stepMs;
-    if (nowDs - drumSLastStepMs[kit] > stepMs) drumSLastStepMs[kit] = nowDs;  // catch-up guard
+    unsigned long stepMs = (unsigned long)fmaxf(10.0f, 60000.0f / bpmF() / 4.0f);
+    static uint32_t seen16[2] = {};
+    (void)nowDs;
+    if (!seqStepDue(drumSLastStepMs[kit], stepMs, seen16[kit & 1])) return;
     drumSStep[kit] = (uint8_t)((drumSStep[kit] + 1) % DRUMS_STEPS);
     for (uint8_t p = 0; p < DRUMS_PADS; p++) {
         uint8_t vel8 = drumSSeqVel[kit][p][drumSStep[kit]];
@@ -989,7 +1032,7 @@ static void dr2RecomputeActivePatFilled() {
 // beat/step/micro carry) for GEST2's B1-double-click live-record feature — same
 // shape as DRUM2's own nearStep quantization (main.cpp, "elapsed > stepMs/2").
 static void dr2RecordNearestSlot(uint8_t* outBeat, uint8_t* outStep, uint8_t* outMicro) {
-    unsigned long microMs = (unsigned long)fmaxf(5.0f, 60000.0f / (float)bpm / 4.0f);
+    unsigned long microMs = (unsigned long)fmaxf(5.0f, 60000.0f / bpmF() / 4.0f);
     unsigned long elapsed = millis() - dr2LastMicroMs;
     uint8_t b=dr2PlayBeat, s=dr2PlayStep, m=dr2PlayMicro;
     if (elapsed > microMs/2) {
@@ -2021,11 +2064,20 @@ static void eucliTick() {
         }
     }
     if (!euPlaying) return;
-    float stepMs = fmaxf(10.0f, 60000.0f / bpm / 4.0f);
+    float stepMs = fmaxf(10.0f, 60000.0f / bpmF() / 4.0f);
+    // Under the host's MIDI clock every lane steps once per host 16th (seqStepDue()'s rule, shared by the 4 lanes).
+    static uint32_t euSeen16 = 0;
+    const bool ext = extClockActive(), extStep = ext && euSeen16 != g_ext16;
+    euSeen16 = g_ext16;
     for (uint8_t l = 0; l < EUCLI_LANES; l++) {
-        if ((int32_t)(nowEu - euLastStepMs[l]) < (int32_t)stepMs) continue;
-        euLastStepMs[l] += (uint32_t)stepMs;
-        if ((int32_t)(nowEu - euLastStepMs[l]) > (int32_t)stepMs) euLastStepMs[l] = nowEu;  // catch-up guard
+        if (ext) {
+            if (!extStep) continue;
+            euLastStepMs[l] = nowEu;
+        } else {
+            if ((int32_t)(nowEu - euLastStepMs[l]) < (int32_t)stepMs) continue;
+            euLastStepMs[l] += (uint32_t)stepMs;
+            if ((int32_t)(nowEu - euLastStepMs[l]) > (int32_t)stepMs) euLastStepMs[l] = nowEu;  // catch-up guard
+        }
         euPlayhead[l] = (uint8_t)((euPlayhead[l] + 1) % euSteps[l]);
         uint8_t patIdx = (uint8_t)((euPlayhead[l] + euRotation[l]) % euSteps[l]);
         if (!euPattern[l][patIdx]) continue;
@@ -2045,181 +2097,6 @@ static void eucliTick() {
             euDblPendingAt[l] = nowEu + (unsigned long)(stepMs / 2);
             euDblPitch[l] = pitch;
         }
-    }
-}
-
-// ==================== CRUNCH STATE (MODE_CRUNCH) ====================
-// MothOS-style 4-track live-record tracker. No step-grid editing: while crunchPlaying,
-// whatever you play is captured live into the selected track's pattern at the current
-// step (mirrors MothOS's Tracker::SetNote() — "playing IS recording", no separate arm
-// step). The key-grid input scheme is ALSO a literal port of MothOS's own InputManager:
-// the user already adapted MothOS's original 4x4 (4 shift keys + 12 note keys) layout
-// onto an 8-wide physical grid in their own /home/cchupin/projects/MothOS_GroovePadBox
-// fork (columns mirrored in halves, physical top row = the 4 shift keys) — this mirrors
-// that exact technique instead of a bespoke GrvEP-native scheme, per their explicit
-// request to stay as close to the original control surface as possible. See
-// handleNoteKeyAudio's MODE_CRUNCH case (key resolution) and crunchDispatchCommand()
-// (mirrors Tracker::SetCommand) for the full mapping.
-static uint8_t  crunchTrackInstrument[CRUNCH_TRACKS] = {0,1,2,3}; // mirrored into audio_engine
-static int8_t   crunchTrackOctave[CRUNCH_TRACKS]     = {0,0,0,0};
-static bool     crunchTrackMute[CRUNCH_TRACKS]       = {false,false,false,false};
-static float    crunchTrackVolume[CRUNCH_TRACKS]     = {0.9f,0.9f,0.9f,0.9f};  // P4 / 'V' key, per-track velocity scale
-static uint8_t  crunchVolStep[CRUNCH_TRACKS]         = {3,3,3,3};  // 'V'+val1 cycles through a 4-step volume preset table
-static uint8_t  crunchNote[CRUNCH_PATTERNS][CRUNCH_TRACKS][CRUNCH_STEPS] = {}; // 0=empty, else midi+1
-static uint8_t  crunchSelectedTrack = 0;
-static uint8_t  crunchPattern       = 0;
-static bool     crunchPlaying       = false;
-static bool     crunchPressedOnce   = false;  // gates transport start, mirrors MothOS
-static uint8_t  crunchStep          = 0;
-static uint32_t crunchLastStepMs    = 0;
-static uint8_t  crunchBrItem        = 0;      // OVERLAY_CRUNCH browse cursor (selected track's)
-static uint8_t  crunchVuLevel[CRUNCH_TRACKS]  = {};  // peak-decay VU meter (UI only)
-static int8_t   crunchLastNote[CRUNCH_TRACKS] = {-1,-1,-1,-1};  // for the note-name readout
-static float    crunchLastP2 = -1.0f, crunchLastP4 = -1.0f, crunchLastP5 = -1.0f; // pot-pickup baselines
-static bool     crunchFnc[4]        = {false,false,false,false};  // M,N,O,P shift-key arm state
-static uint8_t  crunchTrackEnv[CRUNCH_TRACKS] = {0,0,0,0};  // mirrors audio_engine's own copy, for display
-static int8_t   crunchSolo          = -1;     // which track is soloed, -1 = none
-static bool     crunchSongMode      = false;  // 'C': chain all 4 patterns instead of looping one
-static uint8_t  crunchPatternCopy[CRUNCH_TRACKS][CRUNCH_STEPS] = {};
-static bool     crunchPatternCopyValid = false;
-
-
-// Playback-only: fires whatever's recorded at the new step for every unmuted track.
-// Live capture (writing INTO crunchNote[] while a key is pressed) happens in
-// handleNoteKeyAudio() instead, not here — mirrors MothOS's own split (Tracker::
-// UpdateTracker() plays back; Tracker::SetNote() is where capture happens).
-// Standalone (not inlined into loop()) for the same reason eucliTick() is: must be
-// directly callable outside loop()'s own cadence for headless testing (see CLAUDE.md's
-// documented testing methodology — setup() never sees loop()-driven ticks).
-static void crunchTick() {
-    if (!crunchPlaying || !crunchPressedOnce || !audioReady) return;
-    uint32_t now = millis();
-    float stepMs = fmaxf(10.0f, 60000.0f / bpm / 4.0f);
-    if ((int32_t)(now - crunchLastStepMs) < (int32_t)stepMs) return;
-    crunchLastStepMs += (uint32_t)stepMs;
-    if ((int32_t)(now - crunchLastStepMs) > (int32_t)stepMs) crunchLastStepMs = now;
-    crunchStep++;
-    if (crunchStep >= CRUNCH_STEPS) {
-        crunchStep = 0;
-        // Song mode ('C'): chain all 4 patterns instead of looping the current one —
-        // mirrors Tracker::UpdateTracker()'s own allPatternPlay wrap.
-        if (crunchSongMode) crunchPattern = (uint8_t)((crunchPattern + 1) % CRUNCH_PATTERNS);
-    }
-    for (uint8_t t = 0; t < CRUNCH_TRACKS; t++) {
-        if (crunchTrackMute[t]) continue;
-        uint8_t stored = crunchNote[crunchPattern][t][crunchStep];
-        if (!stored) continue;
-        uint8_t val = (uint8_t)(stored - 1);  // 0-11: WHICH drum/sfx (bank slots) or WHICH pitch (melodic slots)
-        audioCrunchNoteOn(t, val, crunchTrackOctave[t], crunchTrackVolume[t]);
-        crunchLastNote[t] = (int8_t)val;
-        crunchVuLevel[t] = 23;  // peak; decayed once per redraw in drawScreen (MothOS's own shape)
-    }
-}
-
-// Mirrors MothOS's own Tracker::SetCommand() — one command letter + a 0-3 or 0-11
-// argument, exactly as InputManager.cpp's ProcessClick/ProcessFunctionClick produce (see
-// handleNoteKeyAudio's MODE_CRUNCH case, which resolves key presses into these same
-// command/value pairs). Commands with no GrvEP-side equivalent DSP yet (arp/chord,
-// whoosh, pitchbend, echo depth, retrig, wobble/phaser, overdrive, master headphone
-// level, pattern-length change, sampler-mode) are acknowledged (so the sticky-shift
-// state still resets correctly) but are no-ops — flagged to the user rather than silently
-// guessed at with unrelated GrvEP DSP.
-static void crunchDispatchCommand(char command, uint8_t val) {
-    uint8_t t = crunchSelectedTrack;
-    switch (command) {
-        case 'N': {  // play / live-record a key (val = 0-11: WHICH drum/sfx on bank slots,
-                     // WHICH chromatic pitch on melodic slots — see audioCrunchNoteOn)
-            if (crunchPlaying) {
-                if (!crunchPressedOnce) {
-                    crunchPressedOnce = true;
-                    crunchStep = 0;
-                    crunchLastStepMs = millis();
-                }
-                crunchNote[crunchPattern][t][crunchStep] = (uint8_t)(val + 1);
-            }
-            audioCrunchNoteOn(t, val, crunchTrackOctave[t], crunchTrackVolume[t]);
-            crunchLastNote[t] = (int8_t)val;
-            crunchVuLevel[t] = 23;
-            break;
-        }
-        case 'O':  // octave (0-3) — only affects melodic slots (2-11); bank slots (DRUM/SFX)
-                   // always play at native pitch, matching the original.
-            crunchTrackOctave[t] = (int8_t)val;
-            break;
-        case 'I':  // instrument SLOT select (0-11: 0=DRUM bank, 1=SFX bank, 2-11=melodic)
-            crunchTrackInstrument[t] = val;
-            audioCrunchSetTrackInstrument(t, val);
-            crunchBrItem = val;
-            break;
-        case 'T':  // select track (0-3)
-            crunchSelectedTrack = val;
-            break;
-        case 'V':
-            if (val == 3) {  // solo toggle
-                if (crunchSolo == (int8_t)t) {
-                    crunchSolo = -1;
-                    for (uint8_t i = 0; i < CRUNCH_TRACKS; i++) crunchTrackMute[i] = false;
-                } else {
-                    crunchSolo = (int8_t)t;
-                    for (uint8_t i = 0; i < CRUNCH_TRACKS; i++) crunchTrackMute[i] = (i != t);
-                }
-            } else if (val == 0) {  // mute toggle
-                crunchTrackMute[t] = !crunchTrackMute[t];
-            } else if (val == 1) {  // cycle a 4-step volume preset
-                static const float kVolSteps[4] = {0.3f, 0.55f, 0.8f, 1.0f};
-                crunchVolStep[t] = (uint8_t)((crunchVolStep[t] + 1) % 4);
-                crunchTrackVolume[t] = kVolSteps[crunchVolStep[t]];
-            }
-            // val==2 (overdrive toggle): no per-track equivalent in GrvEP — unported, no-op.
-            break;
-        case 'E':  // envelope shape: 0=FadeOut 1=FadeIn 2=NoFade 3=Loop
-            crunchTrackEnv[t] = val;
-            audioCrunchSetTrackEnvelope(t, val);
-            break;
-        case 'L': {  // note/release length, 3 discrete presets (only val 0-2 reachable)
-            static const float kLenMult[3] = {0.5f, 1.0f, 2.5f};
-            audioCrunchSetTrackDecayMod(t, kLenMult[val < 3 ? val : 2]);
-            break;
-        }
-        case '^':  // clear one track's current pattern (val = track 0-3)
-            if (val < CRUNCH_TRACKS) memset(crunchNote[crunchPattern][val], 0, CRUNCH_STEPS);
-            break;
-        case '$':  // select pattern (0-3)
-            crunchPattern = val;
-            break;
-        case '#':  // clear the current pattern, all tracks
-            memset(crunchNote[crunchPattern], 0, sizeof(crunchNote[crunchPattern]));
-            break;
-        case 'C':  // song mode toggle (chain all 4 patterns)
-            crunchSongMode = !crunchSongMode;
-            break;
-        case '*':
-            if (val == 0) {  // copy current pattern
-                for (uint8_t j = 0; j < CRUNCH_TRACKS; j++)
-                    memcpy(crunchPatternCopy[j], crunchNote[crunchPattern][j], CRUNCH_STEPS);
-                crunchPatternCopyValid = true;
-            } else if (val == 1 && crunchPatternCopyValid) {  // paste into current pattern
-                for (uint8_t j = 0; j < CRUNCH_TRACKS; j++)
-                    memcpy(crunchNote[crunchPattern][j], crunchPatternCopy[j], CRUNCH_STEPS);
-            } else if (val == 2 && crunchPatternCopyValid) {  // paste into all 4 patterns
-                for (uint8_t p = 0; p < CRUNCH_PATTERNS; p++)
-                    for (uint8_t j = 0; j < CRUNCH_TRACKS; j++)
-                        memcpy(crunchNote[p][j], crunchPatternCopy[j], CRUNCH_STEPS);
-            }
-            // val==3 (sampler mode toggle): no equivalent — unported, no-op.
-            break;
-        case 'B': {  // BPM preset (0-3)
-            static const uint16_t kBpmPresets[4] = {120, 140, 95, 180};
-            bpm = kBpmPresets[val < 4 ? val : 0];
-            break;
-        }
-        case 'P':  // play/stop
-            crunchPlaying = !crunchPlaying;
-            if (!crunchPlaying) audioCrunchAllNotesOff();
-            break;
-        // 'D' (echo/arpchord/whoosh/pitchbend), 'A' (lowpass/retrig/wobble), 'X' (pattern
-        // length), 'H' (master/headphone volume): acknowledged, no GrvEP-side effect yet.
-        default: break;
     }
 }
 
@@ -2825,38 +2702,68 @@ static void gran2KeyInfo(uint8_t row, uint8_t col, uint8_t& sampleIdx, uint8_t& 
     sliceIdx  = (uint8_t)(col >= 4 ? (7u - col) : (3u - col));
 }
 
-// ==================== TRACKER STATE ====================
-// Left 4×4 (cols 0-3): instrument selector. Right 4×4 (cols 4-7): note grid.
-// TRACKER_TRACKS = 16: 0-6 synth, 7 drum, 8-15 sample slots 0-7.
-// trkNotes[track][step][chord_slot]: up to TRK_CHORD_SIZE simultaneous notes per step. -1 = unused slot.
-static int8_t   trkNotes[TRACKER_TRACKS][TRACKER_STEPS][TRK_CHORD_SIZE];
-static uint8_t  trkVel  [TRACKER_TRACKS][TRACKER_STEPS];
-static uint8_t  trkStep       = 0;
-static bool     trkPlaying    = false;
-static bool     trkRec        = false;
-static uint8_t  trkInstr      = 0;   // selected track (0-15)
-static uint32_t trkLastStepMs = 0;
-// Shape per synth track — diverse defaults so each track sounds distinctly different
-static uint8_t  trkSynthShape[TRACKER_SYNTHS] = {
-    SHAPE_SAW, SHAPE_SQUARE, SHAPE_SINE, SHAPE_BASS, SHAPE_PLUCK, SHAPE_ACID, SHAPE_SUPERSAW
-};
-static uint8_t  trkDrumPad = 0;  // which drum pad the drum track uses
-static int8_t   trkOctave  = 0;  // octave offset: -4..+4, applied to note grid
-// C-major diatonic note grid: right 4×4 (rows top→bottom, cols left→right)
-// Indexed as kTrkNoteGrid[3-row] so physical row 0 (bottom) = low notes.
-static const uint8_t kTrkNoteGrid[4][4] = {
-    {60, 62, 64, 65},   // [0] physical bottom row: C4  D4  E4  F4
-    {65, 67, 69, 71},   // [1]                      F4  G4  A4  B4
-    {72, 74, 76, 77},   // [2]                      C5  D5  E5  F5
-    {79, 81, 83, 84},   // [3] physical top row:    G5  A5  B5  C6
-};
-static const char* kTrkInstrNames[TRACKER_TRACKS] = {
-    "SYN1","SYN2","SYN3","SYN4","SYN5","SYN6","SYN7",
-    "DRUM","SMP1","SMP2","SMP3","SMP4","SMP5","SMP6","SMP7","SMP8"
-};
-// Per-track last-played notes (for note-off on step change); [track][chord_slot]
-static int8_t trkPlayingNote[TRACKER_TRACKS][TRK_CHORD_SIZE];
+// ==================== RACK STATE (MODE_RACK) ====================
+// The RitualMachine's module rack (ritual/, proposition 18); its engine is audio_engine.cpp's "RACK"
+// section. Template SYNTH. Screen: rows 1 and 2 (two parallel branches playing the same notes) and M
+// (a chain on their sum), 4 cells of 30 px per row; the last cell of a row is "+" (insert there).
+//   JX = cursor along the row, JY = row      P2 = the selected modulator's target (LFO/ENV/EG/VEL/OSC)
+//   P4-P7 = 4 parameters of the selected module, page by page (B2)
+//   B1 = FX (its two spare cells: OCT- / OCT+)   B2 = next page   B3 = the module menu: families (JX)
+//   and their modules (JY), B3 adds, B4 cancels   B4 = delete the selected module
+// The lower half of the screen shows the selected module (the friend's ui_graphs.c pictures) and its
+// modulation (what it modulates, or what modulates it).
+static int8_t  rackRow = 0, rackCol = 0, rackScroll = 0;
+static uint8_t rackPage = 0;
+static bool    rackPicking = false;
+static uint8_t rackPickFam = 0, rackPickItem = 0;
+static float   rackLp[5] = {-1, -1, -1, -1, -1};   // P2, P4-P7 baselines
+// The module menu's families (GrvEP's own grouping: the friend's Type list is flat). No SM (the rack
+// engine has no sample bank) and no MS (its step editor is not ported).
+struct RackFamily { const char *name; const module_type_t *types; uint8_t n; };
+static const module_type_t kRackFamSrc[]  = {MOD_OSC};
+static const module_type_t kRackFamProc[] = {MOD_FILTER, MOD_SAT, MOD_COMB, MOD_EQ, MOD_RING, MOD_COMP};
+static const module_type_t kRackFamMod[]  = {MOD_LFO, MOD_ENV, MOD_EG, MOD_VEL};
+static const module_type_t kRackFamFx[]   = {MOD_TREM, MOD_PHASER, MOD_FLANGER, MOD_CHORUS, MOD_ENSEMBLE, MOD_DELAY, MOD_REVERB,
+                                             MOD_SPECTRAL, MOD_CAB};
+#define RACK_FAM(name, a) {name, a, (uint8_t)(sizeof(a) / sizeof(a[0]))}
+static const RackFamily kRackFamilies[] = {
+    RACK_FAM("SOURCE", kRackFamSrc), RACK_FAM("FILTRE", kRackFamProc), RACK_FAM("MODUL", kRackFamMod), RACK_FAM("EFFET", kRackFamFx)};
+static const int kRackFamCount = (int)(sizeof(kRackFamilies) / sizeof(kRackFamilies[0]));
 
+// The slot indexes of `row`, in slot order (a row is the global order filtered by row).
+static int rackRowSlots(const rack_t *r, int row, int *out) {
+    int n = 0;
+    for (int i = 0; i < r->count; i++) if (r->slot[i].row == row) out[n++] = i;
+    return n;
+}
+static int rackSelSlot(const rack_t *r) {
+    int sl[RACK_MAX]; int n = rackRowSlots(r, rackRow, sl);
+    return rackCol < n ? sl[rackCol] : RACK_NONE;
+}
+static void rackClampCursor(const rack_t *r) {
+    int sl[RACK_MAX]; int n = rackRowSlots(r, rackRow, sl);
+    if (rackCol > n) rackCol = (int8_t)n;
+    if (rackCol < 0) rackCol = 0;
+    if (rackScroll > rackCol) rackScroll = rackCol;
+    if (rackCol > rackScroll + 3) rackScroll = (int8_t)(rackCol - 3);
+}
+static int rackMenuFams(const rack_t *) { return kRackFamCount; }
+static int rackMenuItems(const rack_t *, int fam) { return fam < kRackFamCount ? kRackFamilies[fam].n : 0; }
+static int rackPageCount(const rack_t *r) {
+    int sl = rackSelSlot(r);
+    int n = sl == RACK_NONE ? 0 : rack_mparam_count((module_type_t)r->slot[sl].type);
+    return n > 0 ? (n + 3) / 4 : 1;
+}
+// What P2 sweeps for a modulator: every modulation target of every other module.
+static int rackTargets(const rack_t *r, int self, uint8_t *ids, uint8_t *params, int max) {
+    int n = 0;
+    for (int i = 0; i < r->count && n < max; i++) {
+        if (i == self) continue;
+        module_type_t t = (module_type_t)r->slot[i].type;
+        for (int p = 0; p < rack_param_count(t) && n < max; p++) { ids[n] = r->slot[i].id; params[n] = (uint8_t)p; n++; }
+    }
+    return n;
+}
 // ==================== MIDI STATE ====================
 static uint8_t midiLedVel[KBD_ROWS][KBD_COLS] = {};  // velocity 0=off, >0=on color
 static uint8_t midiOctave   = 4;    // base octave for MIDI note output (C4=60 at oct=4)
@@ -2869,7 +2776,8 @@ static float   midiLastPB   = -999.f; // last sent pitch bend (joystick Y)
 static uint8_t midiPotCC[7] = {7, 1, 11, 74, 71, 91, 93};
 //                              P0  P1  P2  P3   P4  P5  P6
 //                             Vol Mod Exp Brt  Res Rev Cho
-static int8_t  midiPotSel   = -1; // -1 = normal play; 0-7 = config mode (0-6=pot, 7=layout)
+static int8_t  midiPotSel   = -1; // -1 = normal play; 0-8 = config mode (0-6=pot, 7=layout, 8=channel)
+static bool    midiHostPlaying = false;  // B0's Play / Stop toggle sent to the computer (MMC)
 
 // ==================== KEYBOARD LAYOUT ====================
 enum KbdLayout : uint8_t { KBD_LAYOUT_GRID=0, KBD_LAYOUT_PIANO };
@@ -2915,13 +2823,13 @@ bool    menuOnTabBar   = true;  // true=cursor on tab bar, false=cursor in item 
 // Tab/sub-menu category definitions. Every fixed tab fits on one 3x5 screen (no scrolling).
 // NOOB2/OMNI2/DRUMS3 are deliberately absent: they're reached from inside NOOB/OMNI/X0X
 // (P2 sweeps past the SynthShapes into the ambient presets, or picks the 808/909 kit) —
-// see noobSetEngine()/omniSetEngine()/drumsSetKit(). TRACKER and the original 303S stay
+// see noobSetEngine()/omniSetEngine()/drumsSetKit(). The original 303S stays
 // unlisted, as before.
 static const char* kMenuCatNames[] = { "RECNT", "SYNTH", "SAMPL", "GENER", "SEQNC", "AUTRE" };
 #define MENU_TAB_COUNT   6
 #define MENU_TAB_RECENT  0
 static const MenuItem kMenuCatSynth[] = {
-    MENU_SYNTH, MENU_OMNI, MENU_MOD2, MENU_I303, MENU_MODULAR, MENU_AMBIENT, MENU_FELU, MENU_PRESETS
+    MENU_SYNTH, MENU_OMNI, MENU_MOD2, MENU_I303, MENU_MODULAR, MENU_AMBIENT, MENU_FELU, MENU_PRESETS, MENU_RACK
 };
 static const MenuItem kMenuCatSampl[] = {
     MENU_SAMPLE, MENU_STONE, MENU_GRANULAR2, MENU_DJ, MENU_BREAK
@@ -2930,7 +2838,7 @@ static const MenuItem kMenuCatGener[] = {
     MENU_NOOB, MENU_LIFE, MENU_SWARM, MENU_GEN, MENU_EXP, MENU_EXP2, MENU_EXP3, MENU_POKEMON
 };
 static const MenuItem kMenuCatSeq[] = {
-    MENU_DRUM2, MENU_DRUMS2, MENU_DR2, MENU_303S2, MENU_SYSEQ, MENU_SS2, MENU_GEST, MENU_GROOVE, MENU_EUCLI, MENU_CRUNCH
+    MENU_DRUM2, MENU_DRUMS2, MENU_DR2, MENU_303S2, MENU_SYSEQ, MENU_SS2, MENU_GEST, MENU_GROOVE, MENU_EUCLI
 };
 static const MenuItem kMenuCatAut[] = {
     MENU_LIGHT, MENU_LIGHTPLAY, MENU_ABOUT, MENU_SD, MENU_ANIM, MENU_VID, MENU_LANIM, MENU_PCMCLEAN, MENU_USB, MENU_IMPORT, MENU_MIDI
@@ -3280,6 +3188,9 @@ FxEffect fxList[] = {
      {1.5f, 0.85f, 0.9f, 6.0f}},
 };
 static const uint8_t FX_COUNT = 14;
+// The FX grid's two spare cells (opt FX_COUNT and FX_COUNT + 1, bottom right) set the keyboard octave in
+// the modes whose four buttons have no room for it (MODE_RACK: B4 deletes a module).
+static bool fxMenuHasOctave() { return currentMode == MODE_RACK; }
 
 // Noms des types de filtre FILT — LPF, HPF, BPF
 static const char* kFiltTypN[] = {"LPF","HPF","BPF","LDR"};
@@ -3625,7 +3536,7 @@ void applyFxEffect(uint8_t fx, bool silent = false) {
             break;
         case 5: {  // Delay — tempo-synced; param[1] = subdivision index 0..6
             uint8_t si = (uint8_t)constrain((int)roundf(e.params[1]), 0, DELAY_SUBDIV_COUNT-1);
-            float dms  = 60000.0f / (float)bpm * kDelaySubdiv[si];
+            float dms  = 60000.0f / bpmF() * kDelaySubdiv[si];
             dms = constrain(dms, 30.0f, 700.0f);
             if (!silent) Serial.printf("FX5 DLY %s lvl=%.2f div=%s %.0fms\n", on?"ON":"off", on?e.params[0]:0.0f, kDelaySubdivName[si], dms);
             audioSetDelay(on ? e.params[0] : 0.0f, dms, e.params[2], e.params[3]);
@@ -3648,7 +3559,7 @@ void applyFxEffect(uint8_t fx, bool silent = false) {
                    // Wild took that slot; never exposed to the user anyway,
                    // paramNames[3] was "" before this).
             const uint8_t si = 2;  // "1/8"
-            float dms  = 60000.0f / (float)bpm * kDelaySubdiv[si];
+            float dms  = 60000.0f / bpmF() * kDelaySubdiv[si];
             dms = constrain(dms, 30.0f, 700.0f);
             float wild = constrain(e.params[3], 0.0f, 1.0f);
             if (!silent) Serial.printf("FX7 RESECHO %s lvl=%.2f fb=%.2f damp=%.2f wild=%.2f %s=%.0fms\n",
@@ -3696,7 +3607,7 @@ void applyFxEffect(uint8_t fx, bool silent = false) {
         case 13: {  // RES — the original ResEcho: own Delay module instance (see
                    // audioSetResDelay()'s own comment), exposes FB/Tone as knobs too.
             uint8_t si = (uint8_t)constrain((int)roundf(e.params[3]), 0, DELAY_SUBDIV_COUNT-1);
-            float dms  = 60000.0f / (float)bpm * kDelaySubdiv[si];
+            float dms  = 60000.0f / bpmF() * kDelaySubdiv[si];
             dms = constrain(dms, 30.0f, 700.0f);
             if (!silent) Serial.printf("FX13 RES %s lvl=%.2f fb=%.2f tone=%.2f %s=%.0fms\n",
                           on?"ON":"off", on?e.params[0]:0.0f, e.params[1], e.params[2],
@@ -3763,10 +3674,10 @@ static void fxPunchApply(uint8_t opt) {
         if (s_fxPunchLooperOpt >= 0) return;  // engine is a singleton — first looper held wins
         s_fxPunchLooperOpt = opt;
         switch (kind) {
-            case PUNCH_LOOP14:  audioPunchLoopStart(60.0f / bpm); break;
-            case PUNCH_LOOP18:  audioPunchLoopStart(30.0f / bpm); break;
-            case PUNCH_LOOP116: audioPunchLoopStart(15.0f / bpm); break;
-            case PUNCH_LOOP132: audioPunchLoopStart(7.5f  / bpm); break;
+            case PUNCH_LOOP14:  audioPunchLoopStart(60.0f / bpmF()); break;
+            case PUNCH_LOOP18:  audioPunchLoopStart(30.0f / bpmF()); break;
+            case PUNCH_LOOP116: audioPunchLoopStart(15.0f / bpmF()); break;
+            case PUNCH_LOOP132: audioPunchLoopStart(7.5f / bpmF()); break;
             case PUNCH_STUTTER: audioPunchLoopStart(0.06f); break;  // fixed ~60ms glitch, not tempo-synced
             case PUNCH_REVERSE:  audioPunchReverseStart(); break;
             case PUNCH_HALFSPD:  audioPunchHalfSpeedStart(); break;
@@ -3902,9 +3813,9 @@ static int8_t fxTriggerBtn(AppMode m) {
     switch (m) {
         case MODE_SYNTH: case MODE_POKEMON: case MODE_I303: case MODE_STONE:
         case MODE_OMNI: case MODE_OMNI2: case MODE_MODULAR: case MODE_FELU:
-        case MODE_AMBIENT: case MODE_GRANULAR2: case MODE_PRESETS:
+        case MODE_AMBIENT: case MODE_GRANULAR2: case MODE_PRESETS: case MODE_RACK:
             return 0;  // B1
-        case MODE_CRUNCH: case MODE_DJ: case MODE_SAMPLE: case MODE_DRUM2:
+        case MODE_DJ: case MODE_SAMPLE: case MODE_DRUM2:
         case MODE_DRUMS2: case MODE_DRUMS3: case MODE_DR2: case MODE_GROOVE:
         case MODE_EUCLI: case MODE_303S2: case MODE_BREAK: case MODE_GEST:
         case MODE_303S: case MODE_SS2: case MODE_SYSEQ: case MODE_MOD2:
@@ -4616,6 +4527,122 @@ static bool anyFxActive() {
     return false;
 }
 
+// MODE_RACK's lower half: the selected module's picture, drawn by the friend's ui_graphs.c (his dispatch,
+// ui_draw.c's page graph), and its modulation.
+static void rackDrawModule(const rack_t *r, int sel) {
+    u8g2_t *g = oled.getU8g2();
+    const rack_slot_t *ms = &r->slot[sel];
+    gui_rect_t box = gui_rect(0, 67, 128, 48);
+    u8g2_DrawFrame(g, box.x, box.y, box.w, box.h);
+    switch (ms->type) {
+        case MOD_LFO: {
+            static const int kLfoWave[4] = {WAVE_SINE, WAVE_TRIANGLE, WAVE_SAW_DOWN, WAVE_PULSE};
+            draw_wave(g, box, kLfoWave[(int)ms->v[MP_LF_SHAPE] & 3], 0.5f, 2.0f);
+            break;
+        }
+        case MOD_OSC:
+            if (ms->v[MP_OC_WAVE] >= OC_FIRST_MI) {
+                char nm[16]; rack_mparam_format(ms, MP_OC_WAVE, nm, sizeof(nm));
+                draw_mi_preview(g, box, (int)ms->v[MP_OC_WAVE] - OC_FIRST_MI, ms->v[MP_OC_PW], ms->v[MP_OC_MORPH], ms->v[MP_OC_HARM], 2.0f, nm);
+            } else if (ms->v[MP_OC_WAVE] >= OC_FIRST_ENGINE) {
+                draw_engine_preview(g, box, (int)ms->v[MP_OC_WAVE] - OC_FIRST_ENGINE, ms->v[MP_OC_PW], ms->v[MP_OC_MORPH], 2.0f);
+            } else draw_wave(g, box, (int)ms->v[MP_OC_WAVE], ms->v[MP_OC_PW], 2.0f);
+            break;
+        case MOD_FILTER: draw_filter(g, box, (int)ms->v[MP_FL_TYPE], ms->v[MP_FL_CUT], ms->v[MP_FL_RES]); break;
+        case MOD_ENV: {
+            env_params_t e = {ms->v[MP_EN_A], ms->v[MP_EN_D], ms->v[MP_EN_S], ms->v[MP_EN_R], ms->v[MP_EN_HOLD],
+                              ms->v[MP_EN_ACV], ms->v[MP_EN_DCV], ms->v[MP_EN_RCV]};
+            draw_env(g, box, &e);
+            break;
+        }
+        case MOD_EG:    draw_eg_graph(g, box, ms, -1); break;
+        case MOD_SAT:   draw_sat(g, box, (int)ms->v[MP_SA_MODE], ms->v[MP_SA_DRIVE], ms->v[MP_SA_MIX]); break;
+        case MOD_COMB:  draw_comb(g, box, ms->v[MP_RS_FB], ms->v[MP_RS_MIX]); break;
+        case MOD_VEL:   gui_draw_text_centered(g, box, "velocite de la note"); break;
+        default:        if (rack_is_fx((module_type_t)ms->type)) draw_fx_module(g, box, ms); break;
+    }
+    u8g2_SetDrawColor(g, 1);
+    // Modulation: where this one goes (a modulator, or an OSC with a target), else what reaches it.
+    char line[40] = "";
+    if (rack_slot_is_mod(r, sel) && ms->tgt_id) {
+        int ts = rack_find(r, ms->tgt_id);
+        if (ts != RACK_NONE) {
+            module_type_t tt = (module_type_t)r->slot[ts].type;
+            snprintf(line, sizeof(line), "-> %s%d %s", rack_type_code(tt), rack_instance(r, ts), rack_param_long(tt, ms->tgt_param));
+        }
+    } else {
+        int n = snprintf(line, sizeof(line), "<-");
+        for (int i = 0; i < r->count && n < (int)sizeof(line) - 12; i++) {
+            if (i == sel || r->slot[i].tgt_id != ms->id || !rack_slot_is_mod(r, i)) continue;
+            n += snprintf(line + n, sizeof(line) - n, " %s%d:%s", rack_type_code((module_type_t)r->slot[i].type), rack_instance(r, i),
+                          rack_param_name((module_type_t)ms->type, r->slot[i].tgt_param));
+        }
+        if (n <= 2) line[0] = 0;
+    }
+    if (line[0]) oled.drawStr(0, 124, line);
+}
+
+// The module menu (B3): the families as tabs (JX), the chosen family's modules as a list (JY).
+static void rackDrawMenu(const rack_t *r) {
+    const int nf = rackMenuFams(r);
+    const int tw = 128 / nf;
+    for (int f = 0; f < nf; f++) {
+        const char *nm = kRackFamilies[f].name;
+        int x = f * tw;
+        if (f == rackPickFam) { oled.drawBox(x, 50, tw - 1, 8); oled.setDrawColor(0); }
+        oled.drawStr(x + (tw - 1 - oled.getStrWidth(nm)) / 2, 56, nm);
+        oled.setDrawColor(1);
+    }
+    oled.drawHLine(0, 59, 128);
+    const int ni = rackMenuItems(r, rackPickFam);
+    const int vis = 7, top = rackPickItem >= vis ? rackPickItem - vis + 1 : 0;
+    char item[40];
+    for (int k = 0; k < vis && top + k < ni; k++) {
+        int i = top + k, y = 61 + k * 9;
+        module_type_t t = kRackFamilies[rackPickFam].types[i];
+        snprintf(item, sizeof(item), "%s  %s", rack_type_code(t), rack_type_name(t));
+        if (i == rackPickItem) { oled.drawBox(0, y, 128, 9); oled.setDrawColor(0); }
+        oled.drawStr(3, y + 7, item);
+        oled.setDrawColor(1);
+    }
+}
+
+// MODE_RACK helpers that need the pots (see RACK STATE above)
+// A heavy FX (delay, reverb...) always runs once on the sum of a branch's voices. With the rack's default
+// shared envelope (PARA_ENV_LEGATO) the branch's amp comes after it and cut the echo at key release (the
+// owner, 2026-11-01: "le delay est actif que si je maintiens la touche"); PARA_ENV_VOICE, the friend's own
+// third choice, gives every voice its own amp before the shared part. MODE_RACK has no Para editor yet,
+// so a branch's shared start always takes it.
+static void rackNormalizeParaEnv(rack_t *r) {
+    for (int row = 0; row < RACK_BRANCHES; row++) {
+        int ss = rack_shared_start(r, row);
+        if (ss != RACK_NONE) r->slot[ss].penv = PARA_ENV_VOICE;
+    }
+}
+static void rackPotsPickup() { rackLp[0] = pots[1].value; for (int p = 0; p < 4; p++) rackLp[1 + p] = pots[3 + p].value; }
+static void rackInsertPicked() {
+    rack_t *r = audioRack();
+    if (!r) return;
+    int sl[RACK_MAX]; int n = rackRowSlots(r, rackRow, sl);
+    int pos = rackCol < n ? sl[rackCol] : (n > 0 ? sl[n - 1] + 1 : r->count);
+    if (rackPickFam >= kRackFamCount) return;
+    module_type_t t = kRackFamilies[rackPickFam].types[rackPickItem];
+    if (!rack_insert_row(r, pos, rackRow, t)) { potPopupShow("RACK", "REFUSE"); return; }
+    if (rack_is_modulator(t)) {   // a new LFO/ENV/... starts on the first target, not on nothing (an OSC stays a plain source)
+        uint8_t ids[8], prm[8];
+        if (rackTargets(r, pos, ids, prm, 8) > 0) { r->slot[pos].tgt_id = ids[0]; r->slot[pos].tgt_param = prm[0]; }
+    }
+    rackPage = 0;
+    rackNormalizeParaEnv(r);
+    if (!audioRackApply()) {   // over the graph limits or the rack engine's heap: take it back out
+        rack_delete(r, pos);
+        rackNormalizeParaEnv(r);
+        audioRackApply();
+        potPopupShow("RACK", "PLEIN");
+    }
+    rackPotsPickup();
+}
+
 static CtrlLabels ctrlLabelsFor(AppMode m) {
     switch (m) {
         case MODE_SYSEQ:
@@ -4650,8 +4677,8 @@ static CtrlLabels ctrlLabelsFor(AppMode m) {
         }
         case MODE_I303:
             if (s_overlay == OVERLAY_FX && fxList[fxSelected].active)
-                return {"WAVE", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "FX", "ARP", "ENV", "WAVE"};
-            return {"WAVE", "RESO", "ENVMOD", "SUSTAIN", "CUTOFF", "FX", "ARP", "ENV", "WAVE"};
+                return {"WAVE", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "FX", "ARP", "ENV", "PATCH"};
+            return {"WAVE", "RESO", "ENVMOD", "SUSTAIN", "CUTOFF", "FX", "ARP", "ENV", "PATCH"};
         case MODE_303S: {
             // B3 is "SLD" in SEQ view (toggles a step's slide flag) and "PATCH" in PAD
             // view (cycles the 303 texture) — same physical button, two different jobs
@@ -4743,6 +4770,21 @@ static CtrlLabels ctrlLabelsFor(AppMode m) {
             return {"-", "N", "SPEED", "HUE", "INTENSITY", "-", "-", "-", "-"};
         case MODE_MODULAR:
             return {"OSCA WAVE", "OSCA POS", "OSCB POS", "FILT CUT", "LFO DEPTH", "FX", "ENV", "OSCB WV", "OCTAVE"};
+        case MODE_RACK: {
+            if (s_overlay == OVERLAY_FX)
+                return {"-", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "FX", "PAGE", "MODULE", "SUPPR"};
+            const char *pl[4] = {"-", "-", "-", "-"};
+            const char *p2 = "-";
+            rack_t *r = audioRack();
+            int sl = r ? rackSelSlot(r) : RACK_NONE;
+            if (sl != RACK_NONE) {
+                module_type_t t = (module_type_t)r->slot[sl].type;
+                for (int p = 0; p < 4; p++) if (rackPage * 4 + p < rack_mparam_count(t)) pl[p] = rack_mparam_label(t, rackPage * 4 + p);
+                if (rack_can_target(t)) p2 = "TARGET";
+            }
+            if (rackPicking) return {p2, pl[0], pl[1], pl[2], pl[3], "FX", "-", "AJOUT", "ANNUL"};
+            return {p2, pl[0], pl[1], pl[2], pl[3], "FX", "PAGE", "MODULE", "SUPPR"};
+        }
         case MODE_EXP:
             return {"SHAPE", "CUTOFF", "RESO", "FOLD", "REVERB", "RESET", "-", "OCT-", "OCT+"};
         case MODE_EXP2:
@@ -4772,10 +4814,6 @@ static CtrlLabels ctrlLabelsFor(AppMode m) {
             if (euTuneLane >= 0)
                 return {"-", (euLaneMod[euTuneLane]==EUCLI_MOD_PITCHRAND)?"RAND AMT":"PITCH", "DECAY", "VOLUME", "-", "PLAY", "FX", "BANK", "RESET"};
             return {"-", "LANE1 HITS", "LANE2 HITS", "LANE3 HITS", "LANE4 HITS", "PLAY", "FX", "BANK", "RESET"};
-        case MODE_CRUNCH:
-            if (anyFxActive())
-                return {"OCTAVE", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "PLAY", "FX", "-", "INSTR"};
-            return {"OCTAVE", "VOL", "DECAY", "-", "-", "PLAY", "FX", "-", "INSTR"};
         case MODE_AMBIENT:
             return {"OSCA WAVE", "OSCA POS", "OSCB POS", "FILT CUT", "DRIFT DEPTH", "FX", "ENV/ARP", "OSCB WV", "OCT/DRN"};
         case MODE_GROOVE:
@@ -4909,14 +4947,18 @@ static void presetApply(uint16_t idx);    // forward-decl
 static const char* kVizMode[MODE_COUNT]={
     "SYNTH","OMNI","SAMPL","LIGHT","LPLY",
     "BATT","DIAG","MOD2","GRANU",
-    "MIDI","TRKR","DRUMS","SYNS","303S","SAMPS","ANIM","I303","MEDIA","LANIM",
+    "MIDI","DRUMS","SYNS","303S","SAMPS","ANIM","I303","MEDIA","LANIM",
     "EXP","EXP2","EXP3","303S","PKMN","SERUM","GEST",
-    "PURGPCM","USB","STONE","GEST2","IMPORT","LIFE","SWARM","GEN","DJ","GRV","NOOB","EUCLI","CRUNCH","AMBIENT","NOOB2","OMNI2","BREAK","FELU","DRUMS2","DRUMS3","PRESETS"};
+    "PURGPCM","USB","STONE","GEST2","IMPORT","LIFE","SWARM","GEN","DJ","GRV","NOOB","EUCLI","AMBIENT","NOOB2","OMNI2","BREAK","FELU","DRUMS2","DRUMS3","PRESETS","RACK"};
 
 // ==================== GLOBAL / LOCAL VOLUME ====================
-// P1's target for the current context (see gVolGlobal). The pot only takes over a target once it has
-// reached that target's stored value (soft pickup): after switching context the physical pot sits wherever
-// the previous target left it, and jumping to it would be an audible level jump.
+// P1's target for the current context (see gVolGlobal). P1 is an endless encoder: its turn (rawDelta) moves the
+// current target from wherever that target is, so switching context never jumps and nothing has to be caught
+// (the owner did not want the soft pickup, 2026-11-02). GRVEP_POT_PICKUP=1 brings the pickup back for
+// absolute pots with end stops: the pot then only takes over a target once it reaches the stored value.
+#ifndef GRVEP_POT_PICKUP
+#define GRVEP_POT_PICKUP 0
+#endif
 static const AppMode kGestSeqMode[GEST_NSEQ] = {MODE_DRUM2, MODE_303S2, MODE_SYSEQ, MODE_SS2};
 static const char*   kGestSeqNames[GEST_NSEQ] = {"DRUM", "303S", "SYNS", "SAMP"};
 static int gestDrillSeq() {
@@ -4938,6 +4980,7 @@ static void volPotTick() {
     static float lastPot = -1.0f;
     static float lastEff = -1.0f;
     float* t = volTarget();
+#if GRVEP_POT_PICKUP
     float p = pots[0].value;
     if (t != tgt) {
         tgt = t;
@@ -4950,6 +4993,13 @@ static void volPotTick() {
         lastPot = p;
         s_volPopupUntilMs = millis() + POT_POPUP_HOLD_MS;
     }
+#else
+    (void)tgt; (void)lastPot;
+    if (fabsf(pots[0].rawDelta) > 0.0001f) {
+        *t = constrain(*t + pots[0].rawDelta, 0.0f, 2.0f);   // same 0..2 range as P1's own value
+        s_volPopupUntilMs = millis() + POT_POPUP_HOLD_MS;
+    }
+#endif
     // Drilled from GEST, the sequencer plays at GEST's own local level (its track volume is in gestSeqVol[]).
     float local = gestDrillSeq() >= 0 ? gVolLocal[MODE_GEST] : gVolLocal[currentMode];
     float eff = gVolGlobal * local / kVolUnity;
@@ -4996,7 +5046,27 @@ static void drawVolPopup() {
     }
 }
 
+// I303's SUSTAIN pot (P6, t303Duration) sets how long a note lasts (the owner, 2026-11-02): 50 % (+-3 %) = as
+// long as the key is held; above, it rings on after the release, up to +3 s at 100 %; below, it dies away while
+// the key is still down (sustain 0, its decay from ~1.5 s just under 50 % to 40 ms at 0 %). One envelope drives
+// the 303's filter and amp, so the filter follows the same shape. The ENV overlay keeps setting the attack.
+static void i303ApplyLength() {
+    if (!audioReady) return;
+    const float p = t303Duration;
+    float sus = 1.0f, rel = 10.0f;
+    if (p > 0.53f) {
+        const float x = (p - 0.53f) / 0.47f;
+        rel = 10.0f + x * x * 3000.0f;
+    } else if (p < 0.47f) {
+        sus = 0.0f;
+        t303Decay = 40.0f * powf(1500.0f / 40.0f, p / 0.47f);   // ENV_DECAY (audioT303Params() writes it too)
+    }
+    audioI303SetAmpEnv((float)envTable[currentEnv].atk, sus, t303Decay, rel);
+}
+
+void midiInReleaseAll();   // MIDI IN (below handleNoteKeyAudio): the notes the computer still holds
 void switchMode(AppMode newMode) {
+    midiInReleaseAll();   // they were started on the mode being left
     if (currentMode==MODE_USB) usbMscExit();
 
     // Stop sample oscillators when leaving any mode that uses them
@@ -5057,6 +5127,7 @@ void switchMode(AppMode newMode) {
     }
     if (currentMode==MODE_I303){
         midiAllNotesOff(MIDI_CH_BASS);
+        if (audioReady) audioT303AllNotesOffEngine();   // (the held count keeps the T303 engine rendering otherwise)
     }
     if (currentMode==MODE_BREAK){
         // Nothing to note-off (NRM one-shot playback decays on its own) — just clear the
@@ -5082,23 +5153,6 @@ void switchMode(AppMode newMode) {
         g_gran2SqlCount = g_gran2SqlPlayHead = g_gran2SqlWriteIdx = 0;
         audioUnloadGranular2();
     }
-    if (currentMode==MODE_TRACKER && trkPlaying) {
-        trkPlaying=false;
-        for (int t=0;t<TRACKER_TRACKS;t++) {
-            if (t<TRACKER_SYNTHS) {
-                for (int ci=0;ci<TRK_CHORD_SIZE;ci++) {
-                    if (trkPlayingNote[t][ci]>=0) {
-                        audioTrackerNoteOff((uint8_t)t,(uint8_t)trkPlayingNote[t][ci]);
-                        trkPlayingNote[t][ci]=-1;
-                    }
-                }
-            } else if (t==TRACKER_DRUM_TRK) { /* percussive — let decay */
-            } else {
-                audioStopKey((uint8_t)(t-TRACKER_SAMP_BASE));
-                trkPlayingNote[t][0]=-1;
-            }
-        }
-    }
     if (currentMode==MODE_OMNI) {
         if (omniRoot!=0xFF) for(int i=0;i<3;i++) audioNoteOff(omniChordNotes[i]);
         omniChordPressMs = 0;
@@ -5115,11 +5169,6 @@ void switchMode(AppMode newMode) {
     }
     if (currentMode==MODE_STONE) {
         audioStoneAllNotesOff();
-    }
-    if (currentMode==MODE_CRUNCH) {
-        audioCrunchAllNotesOff();
-        crunchPlaying = false;
-        crunchPressedOnce = false;
     }
     if (currentMode==MODE_DR2) {
         dr2Playing = false;
@@ -5185,6 +5234,7 @@ void switchMode(AppMode newMode) {
     if (currentMode==MODE_NOOB2) {
         noo2AllNotesOff(); // also covered by the shared gModSlots leave-hook's audioModularAllNotesOff() below, but this clears noo2Voices[] bookkeeping too
     }
+    if (currentMode==MODE_RACK) { audioRackExit(); rackPicking = false; }
     if (currentMode==MODE_MODULAR || currentMode==MODE_AMBIENT || currentMode==MODE_NOOB2 || currentMode==MODE_OMNI2) {
         gModSlots[4].active = false;
         gModSlots[4].destKind = MODDEST_NONE;
@@ -5208,7 +5258,7 @@ void switchMode(AppMode newMode) {
             static const bool kIsSeq[MODE_COUNT] = {
                 false,false,false,false,false, // SYNTH,OMNI,SAMPLE,LIGHT,LIGHTPLAY
                 false,false,false,false,false, // BATTERY,SYSINFO,MOD2,GRANULAR2,MIDI
-                false,true, true, true, true,  // TRACKER,DRUM2,SYSEQ,303S,SS2
+                true, true, true, true,        // DRUM2,SYSEQ,303S,SS2
                 false,false,false,false,false, // ANIM,I103,VID,LANIM,EXP
                 false,false,true, false,false, // EXP2,EXP3,303S2,POKEMON,MODULAR
                 true,                          // GEST
@@ -5220,13 +5270,13 @@ void switchMode(AppMode newMode) {
                 true,                            // GROOVE
                 false,                           // NOOB
                 true,                            // EUCLI
-                true,                            // CRUNCH (now a real sequencer, MothOS-style tracker)
                 false,                           // AMBIENT (played instrument, not a sequencer)
                 false, false,                    // NOOB2, OMNI2 (played instruments, not sequencers)
                 true,                             // BREAK (has its own transport/clock — breakPlaying)
                 false,                            // FELU (played instrument, not a sequencer)
                 true, true,                        // DRUMS2, DRUMS3 (own transport/clock, like EUCLI)
-                false                             // PRESETS (played instrument, not a sequencer)
+                false,                            // PRESETS (played instrument, not a sequencer)
+                false                             // RACK (played instrument)
             };
             if (!kIsSeq[currentMode]) {
                 audioSetFilter(0.0f, 1.5f);
@@ -5299,6 +5349,11 @@ void switchMode(AppMode newMode) {
     }
     if (newMode==MODE_PRESETS) {
         presetApply((uint16_t)constrain((int)presetCurIdx, 0, (int)PRESET_COUNT-1));
+    }
+    if (newMode==MODE_RACK && audioReady) {
+        if (audioRackEnter()) rackClampCursor(audioRack());   // first entry creates the rack engine (PSRAM)
+        rackPage = 0; rackPicking = false;
+        rackPotsPickup();
     }
     if (newMode==MODE_MODULAR && audioReady) {
         modOscTable = 0; modOscBTable = 0; modOscAPos = 0.0f; modOscBPos = 0.3f;
@@ -5492,11 +5547,12 @@ void switchMode(AppMode newMode) {
         }
     }
     if (newMode==MODE_I303) {
-        t303Duration = 0.5f;
+        t303Duration = pots[5].value;   // SUSTAIN: the pot's own position from the start (i303ApplyLength() below)
         t303Decay = 30.0f * powf(100.0f, 0.5f);
         lp303[2] = pots[5].value;
         if (audioReady) {
             audioI303Init(t303Cutoff, t303EffReso(), t303EffEnvMod(), t303Decay, t303AmyWave(t303Wave));
+            i303ApplyLength();
             audioT303SetFilterType(kT303PatchFilterTypes[t303Patch]);
             audioT303SetDisto(t303Patch == T303_PATCH_DISTO, 16.0f, 1.0f);
             float curP2=pots[1].value;
@@ -5536,14 +5592,6 @@ void switchMode(AppMode newMode) {
             breakBrowsing = true;
             if (sdReady) sdListDir("/", isAudioFile);
         }
-    }
-    if (newMode==MODE_TRACKER) {
-        memset(trkPlayingNote, -1, sizeof(trkPlayingNote));
-        trkStep=0; trkLastStepMs=millis();
-        audioTrackerInit();  // initialize per-track AMY synth channels with current shapes
-        // Apply current shapes to each channel so they're immediately distinct
-        for (int t = 0; t < TRACKER_SYNTHS; t++)
-            audioSetShapeOnSynth((SynthShape)trkSynthShape[t], (uint8_t)(TRACKER_SYNTH_CH_BASE + t));
     }
 #if CONFIG_TINYUSB_MIDI_ENABLED
     if (newMode==MODE_MIDI) {
@@ -5687,17 +5735,6 @@ void switchMode(AppMode newMode) {
             eucliRebuildPattern(euPattern[l], euSteps[l], euPulses[l]);
         }
     }
-    if (newMode==MODE_CRUNCH) {
-        crunchPlaying = false; crunchPressedOnce = false; crunchStep = 0;
-        for (uint8_t t = 0; t < CRUNCH_TRACKS; t++) {
-            audioCrunchSetTrackInstrument(t, crunchTrackInstrument[t]);
-            audioCrunchSetTrackDecayMod(t, 1.0f);
-            crunchVuLevel[t] = 0; crunchLastNote[t] = -1;
-        }
-        crunchBrItem = crunchTrackInstrument[crunchSelectedTrack];
-        // Pot-pickup baselines (see MODE_NOOB's own comment above for why this is needed).
-        crunchLastP2 = pots[1].value; crunchLastP4 = pots[3].value; crunchLastP5 = pots[4].value;
-    }
     if (newMode==MODE_GEST) {
         // Pickup: don't apply pot values immediately — wait for the pot to actually move
         for(int _p=0;_p<4;_p++) lpGestPots[_p] = pots[3+_p].value;
@@ -5824,9 +5861,9 @@ static void dispatchMenuItem(MenuItem item) {
         case MENU_ABOUT:     switchMode(MODE_BATTERY);   break;
         case MENU_MOD2:      switchMode(MODE_MOD2);      break;
         case MENU_MODULAR:   switchMode(MODE_MODULAR);   break;
+        case MENU_RACK:      switchMode(MODE_RACK);      break;
         case MENU_GRANULAR2: switchMode(MODE_GRANULAR2);  break;
         case MENU_MIDI:      switchMode(MODE_MIDI);       break;
-        case MENU_TRACKER:   switchMode(MODE_TRACKER);    break;
         case MENU_DRUM2:     switchMode(MODE_DRUM2);       break;
         case MENU_SYSEQ:     switchMode(MODE_SYSEQ);       break;
         case MENU_303S:      switchMode(MODE_303S);         break;
@@ -5858,7 +5895,6 @@ static void dispatchMenuItem(MenuItem item) {
         case MENU_GROOVE:    switchMode(MODE_GROOVE);    break;
         case MENU_NOOB:      switchMode(MODE_NOOB);      break;
         case MENU_EUCLI:     switchMode(MODE_EUCLI);     break;
-        case MENU_CRUNCH:    switchMode(MODE_CRUNCH);    break;
         case MENU_AMBIENT:   switchMode(MODE_AMBIENT);   break;
         case MENU_NOOB2:     switchMode(MODE_NOOB2);     break;
         case MENU_OMNI2:     switchMode(MODE_OMNI2);     break;
@@ -5879,6 +5915,89 @@ void selectMenuItem() {
     MenuItem item = menuCatItem(menuCategory, idx);
     menuRecentPush(item);
     dispatchMenuItem(item);
+}
+
+// ---- Main menu navigation, one set of moves for every control that can drive it (the owner 2026-11-02:
+// "leave the user as much choice as possible"): joystick, B1-B4, the lit cross on the note keys, P2/P3.
+// Grid move like the joystick: dx = column, dy = row (down = +1); up from row 0 goes to the tab bar,
+// down from the tab bar enters the grid.
+static void menuMove(int dx, int dy) {
+    if (menuOnTabBar) {
+        if (dx < 0 && menuCategory > 0)                  { menuCategory--; menuRow = 0; menuCol = 0; }
+        if (dx > 0 && menuCategory < MENU_TAB_COUNT - 1) { menuCategory++; menuRow = 0; menuCol = 0; }
+        if (dy > 0 && menuCatSize(menuCategory) > 0)     { menuOnTabBar = false; menuRow = 0; menuCol = 0; }
+        return;
+    }
+    uint8_t catSize = menuCatSize(menuCategory);
+    uint8_t catRows = (catSize + MENU_COLS - 1) / MENU_COLS;
+    if (dy < 0) { if (menuRow > 0) menuRow--; else { menuOnTabBar = true; return; } }
+    else if (dy > 0 && menuRow < catRows - 1) menuRow++;
+    // The last row can be narrower than MENU_COLS: never leave the cursor on an empty cell.
+    uint8_t colsOnRow = (uint8_t)(catSize - menuRow * MENU_COLS);
+    if (colsOnRow > MENU_COLS) colsOnRow = MENU_COLS;
+    if (menuCol >= colsOnRow) menuCol = (uint8_t)(colsOnRow - 1);
+    if (dx < 0 && menuCol > 0)             menuCol--;
+    if (dx > 0 && menuCol + 1 < colsOnRow) menuCol++;
+}
+// Previous / next tab, wrapping (P2; B3/B4 on the tab bar). Stays in the grid when the new tab has items.
+static void menuTabStep(int d) {
+    menuCategory = (uint8_t)((menuCategory + MENU_TAB_COUNT + d) % MENU_TAB_COUNT);
+    menuRow = 0; menuCol = 0;
+    if (menuCatSize(menuCategory) == 0) menuOnTabBar = true;
+}
+// Previous / next mode of the tab in reading order, wrapping (P3; B3/B4 in the grid). Enters the grid.
+static void menuItemStep(int d) {
+    uint8_t catSize = menuCatSize(menuCategory);
+    if (catSize == 0) return;
+    if (menuOnTabBar) { menuOnTabBar = false; menuRow = 0; menuCol = 0; if (d > 0) return; }
+    int i = (menuRow * MENU_COLS + menuCol + catSize + d) % catSize;
+    menuRow = (uint8_t)(i / MENU_COLS); menuCol = (uint8_t)(i % MENU_COLS);
+}
+// B1 / the red key: back to the tab bar (never closes the menu: a mode is left by picking one).
+static void menuBack() { if (!menuOnTabBar) { menuOnTabBar = true; menuRow = 0; menuCol = 0; } }
+
+// The lit cross on the note keys while the menu is open (code row 0 = physical bottom, code col 7 = physical
+// left): the cross on the left, red (back, as B1) and green (enter / open, as B2) on the right.
+enum MenuKey : uint8_t { MK_NONE, MK_UP, MK_DOWN, MK_LEFT, MK_RIGHT, MK_BACK, MK_OK };
+static MenuKey menuKeyAt(uint8_t row, uint8_t col) {
+    if (row == 2 && col == 6) return MK_UP;
+    if (row == 0 && col == 6) return MK_DOWN;
+    if (row == 1 && col == 7) return MK_LEFT;
+    if (row == 1 && col == 5) return MK_RIGHT;
+    if (row == 1 && col == 1) return MK_BACK;
+    if (row == 1 && col == 0) return MK_OK;
+    return MK_NONE;
+}
+static void menuKeyEvent(uint8_t row, uint8_t col, bool down) {
+    if (!down || row >= KBD_NOTE_ROWS || col >= KBD_COLS) return;
+    switch (menuKeyAt(row, col)) {
+        case MK_UP:    menuMove(0, -1); break;
+        case MK_DOWN:  menuMove(0, 1);  break;
+        case MK_LEFT:  menuMove(-1, 0); break;
+        case MK_RIGHT: menuMove(1, 0);  break;
+        case MK_BACK:  menuBack();      break;
+        case MK_OK:    selectMenuItem(); break;
+        default: return;
+    }
+    if (menuOpen) drawScreen(true);
+}
+// P2 = tabs, P3 = modes of the tab: one step per ~1/12 turn (they are endless encoders, read as rawDelta).
+static void menuPotTick() {
+    static float acc[2] = {0.0f, 0.0f};
+    if (!menuOpen) { acc[0] = acc[1] = 0.0f; return; }
+    const float kStep = 0.08f;
+    bool moved = false;
+    for (int k = 0; k < 2; k++) {
+        acc[k] += pots[1 + k].rawDelta;
+        while (fabsf(acc[k]) >= kStep) {
+            int d = acc[k] > 0 ? 1 : -1;
+            acc[k] -= d * kStep;
+            if (k == 0) menuTabStep(d); else menuItemStep(d);
+            moved = true;
+        }
+        pots[1 + k].rawDelta = 0.0f;   // consumed: nothing downstream sees P2/P3 move while the menu is open
+    }
+    if (moved) drawScreen(true);
 }
 
 // ==================== MOD2 HELPERS ====================
@@ -6043,11 +6162,11 @@ static void t303ApplyWave(uint8_t prevWave) {
     if (!audioReady) return;
     if (t303IsSubOctWave(prevWave) && !t303IsSubOctWave(t303Wave)) audioSW2Deactivate();
     audioT303Wave(t303AmyWave(t303Wave));
-    audioT303Feedback(0.0f);
     float curP2 = pots[1].value;
     if (t303IsSubOctWave(t303Wave)) {
         audioSW2Init(t303Cutoff, t303Reso, t303Decay, 6, t303AmyWave(t303Wave));
         audioSW2SetBlend(curP2);
+        audioT303Wavefold(0.0f);   // P2 now drives the subs: drop the previous wave's fold
     } else if (t303Wave == T303_PINK_WAVE) {
         audioT303Wavefold(0.0f);
     } else {
@@ -6143,6 +6262,21 @@ void overlayFxPunchKeyRelease(uint8_t row, uint8_t col) {
     fxPunchRevert(opt);
 }
 
+void overlayKeyPress(uint8_t row, uint8_t col);
+// The key-event side of an open overlay (loop() and the test runner's "key"): bottom-row keys select
+// options, other rows close it. True when an overlay took the key.
+static bool overlayKeyEvent(uint8_t row, uint8_t col, bool pressed) {
+    if (s_overlay == OVERLAY_NONE) return false;
+    if (pressed) overlayKeyPress(row, col);
+    // OVERLAY_FX defers its action to release/long-press (see s_fxPressOpt) —
+    // every other overlay still acts entirely on press, so release is a no-op there.
+    else if (s_overlay == OVERLAY_FX) overlayFxKeyRelease(row, col);
+    // OVERLAY_FX_PUNCH is momentary — applied on press, reverted the instant the
+    // held key releases (see overlayFxPunchKeyRelease()).
+    else if (s_overlay == OVERLAY_FX_PUNCH) overlayFxPunchKeyRelease(row, col);
+    return true;
+}
+
 void overlayKeyPress(uint8_t row, uint8_t col) {
     if (s_overlayCloseAt) return;
 
@@ -6160,9 +6294,9 @@ void overlayKeyPress(uint8_t row, uint8_t col) {
         return;
     }
 
-    // INSTR/CRUNCH browser: note rows play normally (handled by handleNoteKeyAudio).
+    // INSTR browser: note rows play normally (handled by handleNoteKeyAudio).
     // BTN row closes the browser and applies the selected instrument.
-    if (s_overlay == OVERLAY_INSTR || s_overlay == OVERLAY_CRUNCH) {
+    if (s_overlay == OVERLAY_INSTR) {
         if (row >= KBD_NOTE_ROWS) { s_overlay = OVERLAY_NONE; s_overlayCloseAt = 0; return; }
         return;  // note rows: audio handled separately, no overlay selection logic
     }
@@ -6230,6 +6364,10 @@ void overlayKeyPress(uint8_t row, uint8_t col) {
                 s_fxPressOpt = opt;
                 s_fxPressStartMs = millis();
                 s_fxLongPressFired = false;
+            } else if (fxMenuHasOctave() && (opt == FX_COUNT || opt == FX_COUNT + 1)) {   // OCT- / OCT+, at once
+                noteMap.setOctave((int8_t)(noteMap.getOctave() + (opt == FX_COUNT ? -1 : 1)));
+                char ob[8]; snprintf(ob, sizeof(ob), "%+d", noteMap.getOctave());
+                potPopupShow("OCTAVE", ob);
             }
             return;  // FX overlay stays open for multi-toggle (no close timer)
         case OVERLAY_SCALE_ARP:
@@ -6249,10 +6387,7 @@ void overlayKeyPress(uint8_t row, uint8_t col) {
                 currentEnv = (EnvPreset)opt;
                 audioSetEnvelope(envTable[currentEnv]);
                 if (currentMode == MODE_I303 && audioReady)
-                    audioI303SetAmpEnv((float)envTable[currentEnv].atk,
-                                       envTable[currentEnv].sus,
-                                       (float)envTable[currentEnv].dec,
-                                       (float)envTable[currentEnv].rel);
+                    i303ApplyLength();   // the preset's attack; the note length stays SUSTAIN's (P6)
                 // Bug fix: MODE_AMBIENT was missing here — picking an envelope preset
                 // silently did nothing to the actual sound (only the dead SYNTH_CH
                 // audioSetEnvelope() above ever fired).
@@ -6422,7 +6557,7 @@ static OverlayType synthTemplatePresetOverlay(AppMode m) {
     switch (m) {
         case MODE_SYNTH:   return OVERLAY_INSTR;
         case MODE_POKEMON: return OVERLAY_PKMN;
-        case MODE_I303:    return OVERLAY_I303_WAVE;
+        // MODE_I303: B4 cycles the 303 patch (its own case below); the wave is on the joystick
         default:           return OVERLAY_NONE;
     }
 }
@@ -6459,6 +6594,161 @@ static void synthTemplateInitPresetBrowser(AppMode m) {
 }
 
 // ==================== BUTTON HANDLER ====================
+// ==================== SEQUENCER TRANSPORT ====================
+// The current mode's play / stop: B1 (short press) and the computer's MIDI Start / Stop share it.
+// -1: this mode has no transport.
+static int seqIsPlaying() {
+    switch (currentMode) {
+        case MODE_DRUM2: case MODE_303S: case MODE_303S2: case MODE_GEST: case MODE_SS2: case MODE_SYSEQ:
+            return drum2Playing ? 1 : 0;
+        case MODE_DRUMS2: return drumSPlaying[DRUMS_KIT_808] ? 1 : 0;
+        case MODE_DRUMS3: return drumSPlaying[DRUMS_KIT_909] ? 1 : 0;
+        case MODE_DR2:    return dr2Playing ? 1 : 0;
+        case MODE_GROOVE: return grvPlaying ? 1 : 0;
+        case MODE_EUCLI:  return euPlaying ? 1 : 0;
+        case MODE_BREAK:  return breakBrowsing ? -1 : (breakPlaying ? 1 : 0);
+        default:          return -1;
+    }
+}
+static void midiClockOutRestart();
+// `local`: B1 (GrvEP is the master: tell the computer, MIDI Start / Stop), not the computer's own Start / Stop.
+static void seqTransportToggle(bool local) {
+    switch (currentMode) {
+        case MODE_DRUM2:
+            // ANIM view (SD browse) removed along with drum2View — B1 is now
+            // unconditionally play/stop, same as DRUMS2/DRUMS3.
+            drum2Playing = !drum2Playing;
+            if (drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); s303s2Step=0; s303s2LastMs=millis(); }
+            else {
+                drum2RecArmed=false;
+                for(uint8_t i=0;i<syseqActiveCnt;i++) audioNoteOff(syseqActive[i]); syseqActiveCnt=0; syseqActiveIsFull=false;
+                memset(drum2DblPendingAt,0,sizeof(drum2DblPendingAt));
+                if (s303CurNote) { audioT303NoteOff(s303CurNote); s303CurNote=0; }
+                if (s303s2CurNote) { audioT303NoteOff(s303s2CurNote); s303s2CurNote=0; }
+                t303SlideActive=false; audioT303PitchBend(1.0f); ss2CurSlot=0xFF;
+            }
+            break;
+        case MODE_DRUMS2:
+        case MODE_DRUMS3: {
+            uint8_t kit = (currentMode==MODE_DRUMS3) ? DRUMS_KIT_909 : DRUMS_KIT_808;
+            drumSPlaying[kit] = !drumSPlaying[kit];
+            if (drumSPlaying[kit]) { drumSStep[kit]=0; drumSLastStepMs[kit]=millis(); }
+            else { drumSRecArmed[kit]=false; memset(drumSDblPendingAt[kit],0,sizeof(drumSDblPendingAt[kit])); audioDrumSynthAllOff(kit); }
+            break;
+        }
+        case MODE_DR2: {
+            // B1 double-click: ensure playing + arm quantized live-record (any
+            // pad/note hit while playing gets written into the nearest beat.step.
+            // micro slot, see dr2RecordNearestSlot()). B1 single-click while armed
+            // just disarms recording, keeping playback going; otherwise it's the
+            // normal play/stop toggle. Same 350ms double-click window as B3/B4.
+            static uint32_t _dr2B1Last = 0;
+            uint32_t _now = millis();
+            bool isDbl = (_now - _dr2B1Last) < 350;
+            _dr2B1Last = isDbl ? 0 : _now;
+            if (isDbl) {
+                if (!dr2Playing) {
+                    dr2Playing = true;
+                    dr2PlayBeat = dr2PlayStep = dr2PlayMicro = 0;
+                    dr2LastMicroMs = millis();
+                }
+                dr2RecArmed = true;
+            } else if (dr2RecArmed) {
+                dr2RecArmed = false;
+            } else {
+                dr2Playing = !dr2Playing;
+                if (dr2Playing) {
+                    dr2PlayBeat = dr2PlayStep = dr2PlayMicro = 0;
+                    dr2LastMicroMs = millis();
+                } else {
+                    dr2RecArmed = false;
+                    memset(dr2DblPendingAt, 0, sizeof(dr2DblPendingAt));
+                }
+            }
+            break;
+        }
+        case MODE_GROOVE:
+            grvPlaying = !grvPlaying;
+            if (grvPlaying) {
+                grvLastStepMs = millis();
+            } else {
+                if (grvSynthNoteOffAt) { audioNoteOff(grvSynthPlayedNote); grvSynthNoteOffAt = 0; }
+                if (grvT303NoteOffAt || grvT303CurNote) {
+                    if (grvT303CurNote) audioT303NoteOff(grvT303CurNote);
+                    grvT303NoteOffAt = 0; grvT303CurNote = 0;
+                }
+                grvSlideActive = false; audioT303PitchBend(1.0f);
+                memset(grvDblPendingAt, 0, sizeof(grvDblPendingAt));
+            }
+            break;
+        case MODE_EUCLI: {
+            euPlaying = !euPlaying;
+            uint32_t nowEu = millis();
+            for (uint8_t l = 0; l < EUCLI_LANES; l++) euLastStepMs[l] = nowEu;
+            break;
+        }
+        case MODE_303S:
+            drum2Playing = !drum2Playing;
+            if (drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); }
+            else {
+                if (s303CurNote) { audioT303NoteOff(s303CurNote); s303CurNote=0; }
+                audioT303PitchBend(1.0f); t303SlideActive=false;
+                memset(drum2DblPendingAt,0,sizeof(drum2DblPendingAt));
+            }
+            break;
+        case MODE_303S2:
+            drum2Playing = !drum2Playing;
+            if (drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); s303s2Step=0; s303s2LastMs=millis(); }
+            else { if (s303s2CurNote) { audioT303NoteOff(s303s2CurNote); s303s2CurNote=0; }
+                   for(uint8_t i=0;i<syseqActiveCnt;i++) audioNoteOff(syseqActive[i]); syseqActiveCnt=0; syseqActiveIsFull=false;
+                   if(s303CurNote){audioT303NoteOff(s303CurNote);s303CurNote=0;} t303SlideActive=false; audioT303PitchBend(1.0f); ss2CurSlot=0xFF; }
+            break;
+        case MODE_BREAK:
+            if (!breakBrowsing) {
+                breakPlaying = !breakPlaying;
+                if (breakPlaying) { breakTrigCount = 0; breakLastTrigMs = millis(); }
+                else { breakSubDiv = 0; }
+            }
+            break;
+        case MODE_GEST:
+            drum2Playing = !drum2Playing;
+            if (drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); s303s2Step=0; s303s2LastMs=millis(); }
+            else { if(s303s2CurNote){audioT303NoteOff(s303s2CurNote);s303s2CurNote=0;}
+                   for(uint8_t i=0;i<syseqActiveCnt;i++) audioNoteOff(syseqActive[i]); syseqActiveCnt=0; syseqActiveIsFull=false;
+                   if(s303CurNote){audioT303NoteOff(s303CurNote);s303CurNote=0;} t303SlideActive=false; audioT303PitchBend(1.0f); ss2CurSlot=0xFF; }
+            break;
+        case MODE_SS2:
+            drum2Playing = !drum2Playing;
+            if (drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); ss2CurSlot=0xFF; }
+            else {
+                if (s303CurNote) { audioT303NoteOff(s303CurNote); s303CurNote=0; }
+                t303SlideActive=false; audioT303PitchBend(1.0f);
+                ss2CurSlot=0xFF; memset(drum2DblPendingAt,0,sizeof(drum2DblPendingAt));
+            }
+            break;
+        case MODE_SYSEQ:
+            drum2Playing = !drum2Playing;
+            if (drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); }
+            else {
+                for(uint8_t i=0;i<syseqActiveCnt;i++) audioNoteOff(syseqActive[i]); syseqActiveCnt=0; syseqActiveIsFull=false;
+                memset(drum2DblPendingAt,0,sizeof(drum2DblPendingAt));
+                if (s303CurNote) { audioT303NoteOff(s303CurNote); s303CurNote=0; }
+                t303SlideActive=false; audioT303PitchBend(1.0f); ss2CurSlot=0xFF;
+            }
+            break;
+        default: break;
+    }
+    const int playing = seqIsPlaying();
+    if (local && playing >= 0 && !extClockActive()) {
+        if (playing) midiClockOutRestart();   // the first clock tick goes out with the Start
+        midiRealtime(playing ? 0xFA : 0xFC);
+    }
+}
+static void seqSetPlaying(bool play) {
+    const int p = seqIsPlaying();
+    if (p >= 0 && (p != 0) != play) seqTransportToggle(false);
+}
+
 void handleButton(uint8_t rawBtn, bool pressed) {
     uint8_t btn = 3 - rawBtn;  // raw3=btn0(left), raw0=btn3(right)
     Serial.printf("BTN raw=%d mapped=%d %s\n", rawBtn, btn, pressed?"DN":"UP");
@@ -6592,8 +6882,9 @@ void handleButton(uint8_t rawBtn, bool pressed) {
             }
             if (!btn1Handled && (millis()-btn1PressTime<600)) {
                 if (menuOpen) {
-                    if (!menuOnTabBar) { menuOnTabBar = true; menuRow = 0; menuCol = 0; }
-                    else { menuOpen = false; }
+                    // Back to the tab bar; already there, nothing: closing dropped the owner into the mode
+                    // underneath (SYNTH at boot) without picking it, 2026-11-02. A mode is left by choosing one.
+                    menuBack();
                 }
                 else switch(currentMode) {
                     case MODE_SYNTH:
@@ -6636,9 +6927,11 @@ void handleButton(uint8_t rawBtn, bool pressed) {
                         if (midiPotSel >= 0) {
                             midiPotSel = -1;  // exit pot config mode
                         } else {
-                            midiAllNotesOff(midiChannel);
-                            midiChannel = (midiChannel % 16) + 1;  // 1→2→...→16→1
-                            midiLastPB = -999.f; midiPitchBend((double)0.0, midiChannel);
+                            // Play / Stop on the computer: MMC, which FL Studio's generic controller takes (the
+                            // channel moved to the config screen, B0 long press).
+                            midiHostPlaying = !midiHostPlaying;
+                            midiMMC(midiHostPlaying ? MMC_PLAY : MMC_STOP);
+                            potPopupShow("DAW", midiHostPlaying ? "PLAY" : "STOP");
                         }
 #endif
                         break;
@@ -6647,173 +6940,15 @@ void handleButton(uint8_t rawBtn, bool pressed) {
                         if (sdPath == "/") { audioAllNotesOff(); menuOpen=true; menuRow=0; menuCol=0; menuOnTabBar=true; }
                         else { int ls=sdPath.lastIndexOf('/',sdPath.length()-2); sdListDir(ls<=0?"/":sdPath.substring(0,ls+1)); }
                         break;
-                    case MODE_TRACKER:
-                        trkPlaying = !trkPlaying;
-                        if (trkPlaying) {
-                            trkStep=0; trkLastStepMs=millis();
-                            // Play step 0 immediately so the first beat lands on the downbeat.
-                            // (The advance loop increments before playing, so without this step 0
-                            // would only play after a full 32-step cycle.)
-                            for(int t=0;t<TRACKER_TRACKS;t++){
-                                float vel=(trkNotes[t][0][0]>=0)?trkVel[t][0]/127.0f:0.7f;
-                                if(vel<0.05f) vel=0.7f;
-                                if(t<TRACKER_SYNTHS){
-                                    for(int ci=0;ci<TRK_CHORD_SIZE;ci++){
-                                        if(trkNotes[t][0][ci]<0) break;
-                                        audioTrackerNoteOn((uint8_t)t,(uint8_t)trkNotes[t][0][ci],vel);
-                                        trkPlayingNote[t][ci]=trkNotes[t][0][ci];
-                                    }
-                                } else if(t==TRACKER_DRUM_TRK){
-                                    if(trkNotes[t][0][0]>=0) audioPlayDrumPad((uint8_t)trkNotes[t][0][0],vel);
-                                } else {
-                                    if(trkNotes[t][0][0]>=0){ uint8_t k=(uint8_t)(t-TRACKER_SAMP_BASE); audioPlayKey(k,vel); }
-                                }
-                            }
-                        } else {
-                            // Stop: send note-off for every tracked note
-                            for(int t=0;t<TRACKER_TRACKS;t++){
-                                if(t<TRACKER_SYNTHS){
-                                    for(int ci=0;ci<TRK_CHORD_SIZE;ci++){
-                                        if(trkPlayingNote[t][ci]>=0){
-                                            audioTrackerNoteOff((uint8_t)t,(uint8_t)trkPlayingNote[t][ci]);
-                                            trkPlayingNote[t][ci]=-1;
-                                        }
-                                    }
-                                } else { trkPlayingNote[t][0]=-1; }
-                            }
-                        }
-                        break;
                     case MODE_GRANULAR2: {
                         OverlayType old = s_overlay; s_overlay = OVERLAY_NONE; s_overlayCloseAt = 0;
                         if (old != OVERLAY_FX) s_overlay = OVERLAY_FX;
                         break;
                     }
-                    case MODE_DRUM2:
-                        // ANIM view (SD browse) removed along with drum2View — B1 is now
-                        // unconditionally play/stop, same as DRUMS2/DRUMS3.
-                        drum2Playing = !drum2Playing;
-                        if (drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); s303s2Step=0; s303s2LastMs=millis(); }
-                        else {
-                            drum2RecArmed=false;
-                            for(uint8_t i=0;i<syseqActiveCnt;i++) audioNoteOff(syseqActive[i]); syseqActiveCnt=0; syseqActiveIsFull=false;
-                            memset(drum2DblPendingAt,0,sizeof(drum2DblPendingAt));
-                            if (s303CurNote) { audioT303NoteOff(s303CurNote); s303CurNote=0; }
-                            if (s303s2CurNote) { audioT303NoteOff(s303s2CurNote); s303s2CurNote=0; }
-                            t303SlideActive=false; audioT303PitchBend(1.0f); ss2CurSlot=0xFF;
-                        }
-                        break;
-                    case MODE_DRUMS2:
-                    case MODE_DRUMS3: {
-                        uint8_t kit = (currentMode==MODE_DRUMS3) ? DRUMS_KIT_909 : DRUMS_KIT_808;
-                        drumSPlaying[kit] = !drumSPlaying[kit];
-                        if (drumSPlaying[kit]) { drumSStep[kit]=0; drumSLastStepMs[kit]=millis(); }
-                        else { drumSRecArmed[kit]=false; memset(drumSDblPendingAt[kit],0,sizeof(drumSDblPendingAt[kit])); audioDrumSynthAllOff(kit); }
-                        break;
-                    }
-                    case MODE_DR2: {
-                        // B1 double-click: ensure playing + arm quantized live-record (any
-                        // pad/note hit while playing gets written into the nearest beat.step.
-                        // micro slot, see dr2RecordNearestSlot()). B1 single-click while armed
-                        // just disarms recording, keeping playback going; otherwise it's the
-                        // normal play/stop toggle. Same 350ms double-click window as B3/B4.
-                        static uint32_t _dr2B1Last = 0;
-                        uint32_t _now = millis();
-                        bool isDbl = (_now - _dr2B1Last) < 350;
-                        _dr2B1Last = isDbl ? 0 : _now;
-                        if (isDbl) {
-                            if (!dr2Playing) {
-                                dr2Playing = true;
-                                dr2PlayBeat = dr2PlayStep = dr2PlayMicro = 0;
-                                dr2LastMicroMs = millis();
-                            }
-                            dr2RecArmed = true;
-                        } else if (dr2RecArmed) {
-                            dr2RecArmed = false;
-                        } else {
-                            dr2Playing = !dr2Playing;
-                            if (dr2Playing) {
-                                dr2PlayBeat = dr2PlayStep = dr2PlayMicro = 0;
-                                dr2LastMicroMs = millis();
-                            } else {
-                                dr2RecArmed = false;
-                                memset(dr2DblPendingAt, 0, sizeof(dr2DblPendingAt));
-                            }
-                        }
-                        break;
-                    }
-                    case MODE_GROOVE:
-                        grvPlaying = !grvPlaying;
-                        if (grvPlaying) {
-                            grvLastStepMs = millis();
-                        } else {
-                            if (grvSynthNoteOffAt) { audioNoteOff(grvSynthPlayedNote); grvSynthNoteOffAt = 0; }
-                            if (grvT303NoteOffAt || grvT303CurNote) {
-                                if (grvT303CurNote) audioT303NoteOff(grvT303CurNote);
-                                grvT303NoteOffAt = 0; grvT303CurNote = 0;
-                            }
-                            grvSlideActive = false; audioT303PitchBend(1.0f);
-                            memset(grvDblPendingAt, 0, sizeof(grvDblPendingAt));
-                        }
-                        break;
-                    case MODE_EUCLI: {
-                        euPlaying = !euPlaying;
-                        uint32_t nowEu = millis();
-                        for (uint8_t l = 0; l < EUCLI_LANES; l++) euLastStepMs[l] = nowEu;
-                        break;
-                    }
-                    case MODE_CRUNCH: {
-                        crunchPlaying = !crunchPlaying;
-                        if (!crunchPlaying) audioCrunchAllNotesOff();
-                        break;
-                    }
-                    case MODE_303S:
-                        drum2Playing = !drum2Playing;
-                        if (drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); }
-                        else {
-                            if (s303CurNote) { audioT303NoteOff(s303CurNote); s303CurNote=0; }
-                            audioT303PitchBend(1.0f); t303SlideActive=false;
-                            memset(drum2DblPendingAt,0,sizeof(drum2DblPendingAt));
-                        }
-                        break;
-                    case MODE_303S2:
-                        drum2Playing = !drum2Playing;
-                        if (drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); s303s2Step=0; s303s2LastMs=millis(); }
-                        else { if (s303s2CurNote) { audioT303NoteOff(s303s2CurNote); s303s2CurNote=0; }
-                               for(uint8_t i=0;i<syseqActiveCnt;i++) audioNoteOff(syseqActive[i]); syseqActiveCnt=0; syseqActiveIsFull=false;
-                               if(s303CurNote){audioT303NoteOff(s303CurNote);s303CurNote=0;} t303SlideActive=false; audioT303PitchBend(1.0f); ss2CurSlot=0xFF; }
-                        break;
-                    case MODE_BREAK:
-                        if (!breakBrowsing) {
-                            breakPlaying = !breakPlaying;
-                            if (breakPlaying) { breakTrigCount = 0; breakLastTrigMs = millis(); }
-                            else { breakSubDiv = 0; }
-                        }
-                        break;
-                    case MODE_GEST:
-                        drum2Playing = !drum2Playing;
-                        if (drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); s303s2Step=0; s303s2LastMs=millis(); }
-                        else { if(s303s2CurNote){audioT303NoteOff(s303s2CurNote);s303s2CurNote=0;}
-                               for(uint8_t i=0;i<syseqActiveCnt;i++) audioNoteOff(syseqActive[i]); syseqActiveCnt=0; syseqActiveIsFull=false;
-                               if(s303CurNote){audioT303NoteOff(s303CurNote);s303CurNote=0;} t303SlideActive=false; audioT303PitchBend(1.0f); ss2CurSlot=0xFF; }
-                        break;
-                    case MODE_SS2:
-                        drum2Playing = !drum2Playing;
-                        if (drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); ss2CurSlot=0xFF; }
-                        else {
-                            if (s303CurNote) { audioT303NoteOff(s303CurNote); s303CurNote=0; }
-                            t303SlideActive=false; audioT303PitchBend(1.0f);
-                            ss2CurSlot=0xFF; memset(drum2DblPendingAt,0,sizeof(drum2DblPendingAt));
-                        }
-                        break;
-                    case MODE_SYSEQ:
-                        drum2Playing = !drum2Playing;
-                        if (drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); }
-                        else {
-                            for(uint8_t i=0;i<syseqActiveCnt;i++) audioNoteOff(syseqActive[i]); syseqActiveCnt=0; syseqActiveIsFull=false;
-                            memset(drum2DblPendingAt,0,sizeof(drum2DblPendingAt));
-                            if (s303CurNote) { audioT303NoteOff(s303CurNote); s303CurNote=0; }
-                            t303SlideActive=false; audioT303PitchBend(1.0f); ss2CurSlot=0xFF;
-                        }
+                    case MODE_DRUM2: case MODE_DRUMS2: case MODE_DRUMS3: case MODE_DR2: case MODE_GROOVE:
+                    case MODE_EUCLI: case MODE_303S: case MODE_303S2: case MODE_BREAK: case MODE_GEST:
+                    case MODE_SS2: case MODE_SYSEQ:
+                        seqTransportToggle(true);
                         break;
                     case MODE_LIFE:
                         // Pause/resume the automaton tick — held notes and the current grid
@@ -6853,6 +6988,19 @@ void handleButton(uint8_t rawBtn, bool pressed) {
         }
         return;
     }
+    // The menu without the joystick (the owner 2026-11-02): B1 (above) goes back to the tab bar, B2 enters the tab /
+    // opens the selected mode, B3 / B4 step left / right (the tab on the bar, the item in the grid, wrapping). They
+    // must never fall through to the mode still running underneath (SYNTH at boot: the scale/arp overlay...).
+    if (menuOpen) {
+        if (!pressed) return;
+        if (btn == 1) selectMenuItem();
+        else if (btn == 2 || btn == 3) {
+            int d = (btn == 3) ? 1 : -1;
+            if (menuOnTabBar) menuTabStep(d); else menuItemStep(d);
+        }
+        if (menuOpen) drawScreen(true);
+        return;
+    }
     if (!pressed && !(currentMode==MODE_SAMPLE&&(samplePlayMode==1||samplePlayMode==2)) && currentMode!=MODE_MIDI) return;
 
     // B2 (btn==1): scale/arp overlay — template default for all synth-like modes
@@ -6889,28 +7037,6 @@ void handleButton(uint8_t rawBtn, bool pressed) {
                 audioStoneSetLoopMode(stoneLoopMode);
             }
             if (btn==3) noteMap.nextOctave();
-            break;
-        case MODE_CRUNCH:
-            // B3 intentionally unbound — most of MothOS's own command set (instrument/
-            // octave/track/mute/envelope/pattern select-clear, etc.) lives on the key grid
-            // itself (crunchDispatchCommand(), a literal port of Tracker::SetCommand).
-            // B2/P4-P7 DO use GrvEP's usual FX-overlay convention though (per the user's
-            // own request) — CRUNCH's key-grid 'A'/'D' commands (lowpass/retrig/wobble/
-            // echo/etc.) have no GrvEP DSP behind them, so the shared FX bus is the real
-            // way to shape CRUNCH's sound, same as every other mode.
-            if (btn==1) {
-                OverlayType old = s_overlay; s_overlay = OVERLAY_NONE; s_overlayCloseAt = 0;
-                if (old != OVERLAY_FX) s_overlay = OVERLAY_FX;
-            }
-            // B4 stays bound to OVERLAY_CRUNCH as a browsing convenience for the 12
-            // instrument slots (same list the key grid's 'I' command reaches).
-            if (btn==3) {
-                OverlayType old = s_overlay; s_overlay = OVERLAY_NONE; s_overlayCloseAt = 0;
-                if (old != OVERLAY_CRUNCH) {
-                    s_overlay = OVERLAY_CRUNCH;
-                    crunchBrItem = crunchTrackInstrument[crunchSelectedTrack];
-                }
-            }
             break;
         case MODE_DJ:
             if (btn==3) {
@@ -7147,6 +7273,7 @@ void handleButton(uint8_t rawBtn, bool pressed) {
             break;
         case MODE_I303:
             if (btn==2) { OverlayType old=s_overlay; s_overlay=OVERLAY_NONE; s_overlayCloseAt=0; if(old!=OVERLAY_ENV) s_overlay=OVERLAY_ENV; }
+            if (btn==3) { t303CyclePatch(); potPopupShow("PATCH", kT303PatchNames[t303Patch]); }   // as 303S's B3
             break;
         case MODE_303S2:
             if (btn==1) { OverlayType old2=s_overlay; s_overlay=OVERLAY_NONE; s_overlayCloseAt=0; if(old2!=OVERLAY_FX) s_overlay=OVERLAY_FX; }
@@ -7333,6 +7460,23 @@ void handleButton(uint8_t rawBtn, bool pressed) {
             if (btn==2) { OverlayType old=s_overlay; s_overlay=OVERLAY_NONE; s_overlayCloseAt=0; if(old!=OVERLAY_PRESETS) s_overlay=OVERLAY_PRESETS; }
             if (btn==3) noteMap.nextOctave();
             break;
+        case MODE_RACK: {
+            rack_t *r = audioRack();
+            if (!r) break;
+            if (btn==1 && !rackPicking) { rackPage = (uint8_t)((rackPage + 1) % rackPageCount(r)); rackPotsPickup(); }
+            if (btn==2) {
+                if (!rackPicking) { rackPicking = true; rackPickFam = 0; rackPickItem = 0; }   // always opens on SOURCE
+                else { rackPicking = false; rackInsertPicked(); }
+            }
+            if (btn==3) {
+                if (rackPicking) rackPicking = false;
+                else {
+                    int sl = rackSelSlot(r);
+                    if (sl != RACK_NONE && rack_delete(r, sl)) { rackClampCursor(r); rackPage = 0; rackNormalizeParaEnv(r); audioRackApply(); rackPotsPickup(); }
+                }
+            }
+            break;
+        }
         case MODE_MODULAR:
             // B4 octave was dead code (`btn==4` can never fire — handleButton()'s
             // `btn=3-rawBtn` only ever produces 0-3, the exact same pre-existing bug
@@ -7434,26 +7578,19 @@ void handleButton(uint8_t rawBtn, bool pressed) {
                 }
             }
             break;
-        case MODE_TRACKER:
-            // B1 (btn==0 short press) = Play/Pause — handled in the btn==0 block above
-            // B2: Rec toggle
-            if (btn==1) trkRec = !trkRec;
-            // B3: Cycle octave -2→-1→0→+1→+2→-2
-            if (btn==2) trkOctave = (trkOctave >= 2) ? -2 : trkOctave + 1;
-            // B4: Clear current track
-            if (btn==3) {
-                memset(trkNotes[trkInstr], -1, sizeof(trkNotes[trkInstr]));
-                memset(trkVel  [trkInstr],  0, sizeof(trkVel  [trkInstr]));
-                memset(trkPlayingNote[trkInstr], -1, sizeof(trkPlayingNote[trkInstr]));
-            }
-            break;
         case MODE_MIDI:
 #if CONFIG_TINYUSB_MIDI_ENABLED
             if (midiPotSel >= 0) {
                 // Config mode: 8 rows (0-6=pot CC, 7=layout)
-                if (btn==2 && !pressed) midiPotSel = (int8_t)((midiPotSel + 7) % 8);  // prev
-                if (btn==3 && !pressed) midiPotSel = (int8_t)((midiPotSel + 1) % 8);  // next
-                if (midiPotSel < 7) {
+                if (btn==2 && !pressed) midiPotSel = (int8_t)((midiPotSel + 8) % 9);  // prev
+                if (btn==3 && !pressed) midiPotSel = (int8_t)((midiPotSel + 1) % 9);  // next
+                if (midiPotSel == 8) {
+                    if (btn==1 && !pressed) {   // the output channel, 1..16
+                        midiAllNotesOff(midiChannel);
+                        midiChannel = (midiChannel % 16) + 1;
+                        midiLastPB = -999.f; midiPitchBend((double)0.0, midiChannel);
+                    }
+                } else if (midiPotSel < 7) {
                     if (btn==1 && !pressed) {
                         uint8_t cc = midiPotCC[midiPotSel];
                         midiPotCC[midiPotSel] = (cc == 0) ? 127 : cc - 1;
@@ -7473,7 +7610,6 @@ void handleButton(uint8_t rawBtn, bool pressed) {
                 if (btn==1) midiCC(64, pressed ? 127 : 0, midiChannel);
                 if (btn==2 && !pressed && midiOctave>0) { midiOctave--; midiAllNotesOff(midiChannel); }
                 if (btn==3 && !pressed && midiOctave<9) { midiOctave++; midiAllNotesOff(midiChannel); }
-                if (btn==4 && pressed) { midiAllNotesOff(midiChannel); }
             }
 #endif
             break;
@@ -7588,6 +7724,9 @@ void readPots() {
         float pMax = (i == 0) ? 2.0f : 1.0f;  // pot0 = volume, goes to 200%
         float d = pots[i].accum*0.01f;
         pots[i].rawDelta = d;  // unclamped — see EncPot's comment
+        // P2/P3 navigate the main menu (menuPotTick() consumes rawDelta): their value, which the mode
+        // underneath reads, stays put.
+        if (menuOpen && (i == 1 || i == 2)) { pots[i].accum = 0; continue; }
         pots[i].value=constrain(pots[i].value+d,0.0f,pMax);
         pots[i].accum=0;
     }
@@ -7955,7 +8094,10 @@ void drawScreen(bool blockWait) {
             int x = gc * gcw, y = gr * gch;
             oled.setClipWindow(x, y, x + gcw - 1, y + gch - 1);
             oled.drawFrame(x, y, gcw, gch);  // grid line separating every label, not just active ones
-            if (i < (int)FX_COUNT) {
+            if (i >= (int)FX_COUNT && i < (int)FX_COUNT + 2 && fxMenuHasOctave()) {
+                oled.setFont(u8g2_font_4x6_tf);
+                oled.drawStr(x + 2, y + gch - 3, i == (int)FX_COUNT ? "OCT-" : "OCT+");
+            } else if (i < (int)FX_COUNT) {
                 bool active = fxList[i].active;
                 if (active) { oled.drawBox(x + 1, y + 1, gcw - 2, gch - 2); oled.setDrawColor(0); }
                 oled.setFont(u8g2_font_4x6_tf);
@@ -7981,7 +8123,10 @@ void drawScreen(bool blockWait) {
             snprintf(hdr, sizeof(hdr), "*%s", fxdn);
             oled.drawStr(2, panelY + 9, hdr);
         }
-        oled.drawStr(0, 127, "keys=on/off hold=LFO B2=close");
+        if (fxMenuHasOctave()) {
+            char ob[40]; snprintf(ob, sizeof(ob), "keys=on/off hold=LFO  Oct:%+d", noteMap.getOctave());
+            oled.drawStr(0, 127, ob);
+        } else oled.drawStr(0, 127, "keys=on/off hold=LFO B2=close");
         drawPotPopup();
         drawVolPopup();
         if (s_displayTaskHandle) xTaskNotifyGive(s_displayTaskHandle);
@@ -8031,27 +8176,6 @@ void drawScreen(bool blockWait) {
         return;
     }
 
-    // CRUNCH instrument browser: flat list of the 12 instrument SLOTS (DRUM bank, SFX
-    // bank, 10 melodic), same shape as OVERLAY_I303_WAVE above (live-applied on joystick Y
-    // nav, see loop()).
-    if (s_overlay == OVERLAY_CRUNCH) {
-        oled.setFont(u8g2_font_6x10_tf);
-        const uint8_t rowH = 10;
-        char hdr[20]; snprintf(hdr, sizeof(hdr), "Track %u instr:", crunchSelectedTrack + 1);
-        oled.drawStr(1, 9, hdr);
-        oled.drawHLine(0, 10, 128);
-        for (uint8_t i = 0; i < CRUNCH_INSTR_SLOTS; i++) {
-            int y = (int)i * rowH + 11;
-            bool sel = (i == crunchBrItem);
-            bool cur = (i == crunchTrackInstrument[crunchSelectedTrack]);
-            if (sel) { oled.drawBox(0, y, 128, rowH-1); oled.setDrawColor(0); }
-            else if (cur) { oled.drawFrame(0, y, 128, rowH-1); }
-            oled.drawStr(4, y + rowH - 2, audioCrunchSlotName(i));
-            if (sel) oled.setDrawColor(1);
-        }
-        if (s_displayTaskHandle) xTaskNotifyGive(s_displayTaskHandle);
-        return;
-    }
 
     // PKMN browser: left = types, right = Pokémon of selected type
     if (s_overlay == OVERLAY_PKMN) {
@@ -8432,7 +8556,7 @@ void drawScreen(bool blockWait) {
         oled.drawHLine(0,TH,128);
         // ---- Items grid ----
         // 3 cols × 5 rows (was 3×4) — same column width as the original layout (plenty
-        // of room for long labels like AMBIENT/GRANU/CRUNCH), just one more row of
+        // of room for long labels like AMBIENT/GRANU), just one more row of
         // shorter cells to fit more items per screen. 5x7 (not the denser 4x6) since the
         // column width here has headroom for it.
         oled.setFont(u8g2_font_5x7_tf);
@@ -8906,22 +9030,9 @@ void drawScreen(bool blockWait) {
                     // timeline reading either direction.
                     float t = audioDJGetChunkProgressFrac();
                     float chronoFrac = audioDJGetReverse() ? (1.0f - t) : t;
-                    // Mapped to the middle 20%-80% of the frame (not edge-to-edge): the
-                    // waveform picture swaps to the next chunk exactly when progress hits
-                    // 1.0, so confining the cursor's travel to 20-80% means it never
-                    // visibly reaches either edge before that swap — avoiding the "runs
-                    // the whole portion, THEN the next one appears" feel the user reported.
-                    // Exception: the chunk that actually touches the true start/end of the
-                    // whole track gets that edge of the range extended all the way to 0%/100%
-                    // — the user wants the cursor to visibly reach the ends of the track, not
-                    // just of whichever chunk happens to be showing. This only affects the
-                    // one or two chunks per whole-track pass that genuinely touch an edge —
-                    // every ordinary mid-track chunk still uses the same squeezed 20%-80% for
-                    // every chunk (an earlier version special-cased just the first chunk this
-                    // way and it read as "chaotic" — apply it only where it's really true).
-                    float lo = audioDJChunkTouchesStart() ? 0.0f : 0.2f;
-                    float hi = audioDJChunkTouchesEnd()   ? 1.0f : 0.8f;
-                    int px = (int)(127.f * (lo + (hi - lo) * chronoFrac));
+                    // The deck holds the whole track (one "chunk" touching both ends), so
+                    // the cursor runs edge to edge.
+                    int px = (int)(127.f * chronoFrac);
                     oled.drawVLine(px, 19, 29);
                 } else if (!djBrowsing) {
                     // Still decoding the first chunk (bounded to ~DJ_CHUNK_SECONDS now,
@@ -9696,114 +9807,6 @@ void drawScreen(bool blockWait) {
                 }
                 break;
             }
-            // ---- CRUNCH — MothOS-style 4-track live-record tracker ----
-            // Adapted from ScreenManager::UpdateMainScreen (MothSynths/MothOS): per-track
-            // VU-meter bars with peak-decay, note name under each, big bold step readout
-            // ("READY" before the first captured note, else "NN/32"), pattern readout.
-            case MODE_CRUNCH: {
-                // Legend screen: shown while a shift key (M/N/O/P) is armed, exactly like
-                // MothOS's own UpdateInstructionsScreen — replaces the whole screen with a
-                // 4x4 grid naming what each physical key now does. Rows top-to-bottom match
-                // the physical layout: shift row's own meaning, then I-L/E-H/A-D.
-                bool anyArmed = false; uint8_t armedIdx = 0;
-                for (uint8_t i = 0; i < 4; i++) if (crunchFnc[i]) { anyArmed = true; armedIdx = i; break; }
-                if (anyArmed) {
-                    static const char* kLegend[4][4][4] = {
-                        { {"OCT0","OCT1","OCT2","OCT3"}, {"INS8","INS9","IN10","IN11"},
-                          {"INS4","INS5","INS6","INS7"}, {"DRUM","SFX", "INS2","INS3"} },
-                        { {"MUTE","VOL","ODRV","SOLO"}, {"ENV1","ENV2","ENV3","LOOP"},
-                          {"ECHO","CHRD","WOOS","PTCH"}, {"NOFX","LOWP","RTRG","WOBB"} },
-                        { {"TRK1","TRK2","TRK3","TRK4"}, {"CLT1","CLT2","CLT3","CLT4"},
-                          {"PAT1","PAT2","PAT3","PAT4"}, {"CLP", "CLP", "CLP", "CLP" } },
-                        { {"LEN0","LEN1","LEN2","PLAY"}, {"BPM1","BPM2","BPM3","BPM4"},
-                          {"CPAT","PPAT","PALL","SAMP"}, {"XLEN","XLEN","HVOL","SONG"} },
-                    };
-                    oled.setFont(u8g2_font_6x10_tf);
-                    const int cellW = 32, cellH = 32, textX = 4, textY = 19;
-                    for (int gy = 0; gy < 4; gy++) for (int gx = 0; gx < 4; gx++) {
-                        oled.drawRFrame(gx * cellW, gy * cellH, cellW - 1, cellH - 1, 3);
-                        oled.drawStr(gx * cellW + textX, gy * cellH + textY, kLegend[armedIdx][gy][gx]);
-                    }
-                    if (s_displayTaskHandle) xTaskNotifyGive(s_displayTaskHandle);
-                    return;
-                }
-
-                // Main screen — ported from the user's own MothOS_GroovePadBox fork
-                // (ScreenManager::UpdateMainScreen, already adapted there for a 128x128
-                // panel): left column = context (instrument/track/octave/status), right
-                // column = a big step readout + pattern number + a blinking beat marker,
-                // bottom = one row per track with a VU meter.
-                const int splitX = 50, topBottomSplitY = 62;
-                oled.drawFrame(0, 0, 128, 128);
-                oled.drawLine(0, topBottomSplitY, 127, topBottomSplitY);
-                oled.drawLine(splitX, 0, splitX, topBottomSplitY);
-
-                oled.setFont(u8g2_font_6x13_tf);
-                oled.drawStr(4, 12, audioCrunchSlotName(crunchTrackInstrument[crunchSelectedTrack]));
-                snprintf(buf, sizeof(buf), "T%u", crunchSelectedTrack + 1);
-                oled.drawStr(4, 27, buf);
-                snprintf(buf, sizeof(buf), "O%d", crunchTrackOctave[crunchSelectedTrack]);
-                oled.drawStr(4, 41, buf);
-                if (crunchTrackMute[crunchSelectedTrack]) oled.drawStr(4, 55, "MUTE");
-                else if (crunchSolo == (int8_t)crunchSelectedTrack) oled.drawStr(4, 55, "SOLO");
-                else if (crunchSongMode) oled.drawStr(4, 55, "SONG");
-
-                if (!crunchPressedOnce) {
-                    snprintf(buf, sizeof(buf), "00/%02u", (unsigned)CRUNCH_STEPS);
-                } else {
-                    snprintf(buf, sizeof(buf), "%02u/%02u", crunchStep, (unsigned)CRUNCH_STEPS);
-                }
-                oled.setFont(u8g2_font_logisoso20_tf);
-                oled.drawStr(splitX + 2, 31, buf);
-                oled.setFont(u8g2_font_6x13_tf);
-                snprintf(buf, sizeof(buf), "P%u", crunchPattern + 1);
-                oled.drawStr(splitX + 2, 48, buf);
-                oled.setFont(u8g2_font_5x7_tf);
-                snprintf(buf, sizeof(buf), "%d BPM", bpm);  // P3 already drives this globally, see main.cpp:3129
-                oled.drawStr(splitX + 2, 59, buf);
-                {
-                    bool anyPeak = false;
-                    for (uint8_t t = 0; t < CRUNCH_TRACKS; t++) if (crunchVuLevel[t] >= 22) anyPeak = true;
-                    if (anyPeak) { oled.drawDisc(121, 10, 3); oled.setDrawColor(0); oled.drawDisc(121, 10, 1); oled.setDrawColor(1); }
-                }
-
-                static const char* kNoteNames[12] = {"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
-                const int rowH = 16;
-                for (uint8_t t = 0; t < CRUNCH_TRACKS; t++) {
-                    if (crunchVuLevel[t] > 0) crunchVuLevel[t]--;  // decay once per redraw (MothOS's own shape)
-                    int x0 = 2, y0 = 66 + t * rowH;
-                    bool selected = (crunchSelectedTrack == t);
-                    if (selected) { oled.drawBox(x0, y0, 124, rowH - 1); oled.setDrawColor(0); }
-                    else oled.drawFrame(x0, y0, 124, rowH - 1);
-
-                    oled.setFont(u8g2_font_6x13_tf);
-                    snprintf(buf, sizeof(buf), "T%u", t + 1);
-                    oled.drawStr(x0 + 4, y0 + 12, buf);
-
-                    oled.setFont(u8g2_font_5x7_tf);
-                    if (crunchLastNote[t] >= 0) {
-                        if (audioCrunchSlotIsBank(crunchTrackInstrument[t])) {
-                            // Bank slot: crunchLastNote[t] picked WHICH drum/sfx, not a pitch.
-                            strncpy(buf, audioDrumPadLabel(audioCrunchResolveSampleIndex(crunchTrackInstrument[t], (uint8_t)crunchLastNote[t])), sizeof(buf)-1);
-                            buf[sizeof(buf)-1] = '\0';
-                        } else {
-                            snprintf(buf, sizeof(buf), "%s%+d", kNoteNames[crunchLastNote[t] % 12], crunchTrackOctave[t]);
-                        }
-                        oled.drawStr(x0 + 24, y0 + 12, buf);
-                    } else {
-                        oled.drawStr(x0 + 24, y0 + 12, "--");
-                    }
-                    if (crunchPressedOnce && crunchNote[crunchPattern][t][crunchStep] > 0) oled.drawDisc(x0 + 52, y0 + 8, 2);
-                    if (crunchTrackMute[t]) oled.drawStr(x0 + 58, y0 + 12, "M");
-
-                    int meterWidth = crunchVuLevel[t] * 3; if (meterWidth > 60) meterWidth = 60;
-                    oled.drawFrame(x0 + 68, y0 + 4, 54, 8);
-                    if (meterWidth > 0) oled.drawBox(x0 + 69, y0 + 5, meterWidth, 6);
-
-                    if (selected) oled.setDrawColor(1);
-                }
-                break;
-            }
             // ---- SYSEQ — 16-step polyphonic synth sequencer ----
             case MODE_SYSEQ: {
                 // Active FX string (FILT shows type: LPF/LaF/HPF/BPF)
@@ -10293,6 +10296,53 @@ void drawScreen(bool blockWait) {
             // AMY's internal PCM wavetable bytes, which this UI layer has no cheap access
             // to) — enough to see how the morph pot visibly deforms the wave, which is the
             // actual goal (understanding the *shape* of the interaction, not exact samples).
+            case MODE_RACK: {
+                oled.setFont(u8g2_font_4x6_tf);
+                oled.drawStr(0,6,"RACK");
+                rack_t *r = audioRack();
+                if (!r) { oled.drawStr(0,30,"RACK: moteur absent (PSRAM)"); break; }
+                snprintf(buf,sizeof(buf),"%dv Oct:%+d",synth_config_voices(&r->cfg),noteMap.getOctave());
+                oled.drawStr(84,6,buf);
+                oled.drawHLine(0,9,128);
+                drawBtnRow(MODE_RACK, 17);
+                static const char* kRackRowName[RACK_ROWS] = {"1","2","M"};
+                for (int row = 0; row < RACK_ROWS; row++) {
+                    int sl[RACK_MAX]; int n = rackRowSlots(r, row, sl);
+                    int y = 20 + row * 10;
+                    oled.drawStr(0, y + 7, kRackRowName[row]);
+                    int scroll = (row == rackRow) ? rackScroll : 0;
+                    for (int c = 0; c < 4; c++) {
+                        int idx = scroll + c;
+                        if (idx > n) break;
+                        int x = 6 + c * 30;
+                        char cell[12];
+                        if (idx == n) snprintf(cell, sizeof(cell), "+");
+                        else snprintf(cell, sizeof(cell), "%s%d%s", rack_type_code((module_type_t)r->slot[sl[idx]].type),
+                                      rack_instance(r, sl[idx]), rack_slot_is_mod(r, sl[idx]) ? "~" : "");
+                        bool sel = (row == rackRow && idx == rackCol);
+                        if (sel) { oled.drawBox(x, y, 28, 9); oled.setDrawColor(0); }
+                        else oled.drawFrame(x, y, 28, 9);
+                        oled.drawStr(x + 2, y + 7, cell);
+                        oled.setDrawColor(1);
+                    }
+                }
+                int sel = rackSelSlot(r);
+                if (rackPicking) {
+                    rackDrawMenu(r);
+                } else if (sel != RACK_NONE) {
+                    module_type_t t = (module_type_t)r->slot[sel].type;
+                    snprintf(buf, sizeof(buf), "%s %d  p%d/%d", rack_type_name(t), rack_instance(r, sel), rackPage + 1, rackPageCount(r));
+                    oled.drawStr(0, 56, buf);
+                    for (int p = 0; p < 4; p++) {
+                        int i = rackPage * 4 + p;
+                        if (i >= rack_mparam_count(t)) break;
+                        char v[12]; rack_mparam_format(&r->slot[sel], i, v, sizeof(v));
+                        oled.drawStr(p * 32, 63, v);
+                    }
+                    rackDrawModule(r, sel);
+                } else oled.drawStr(0, 56, "B3: ajouter un module ici");
+                break;
+            }
             case MODE_MODULAR: {
                 static const char* kModWtNames[] = {"111","BRAIDS01","PPGWA00","SIN2SAW","VIRAL"};
                 static const char* kFocusNames[] = {"OscA","OscB","Filt","Env","LFO"};
@@ -10565,7 +10615,7 @@ void drawScreen(bool blockWait) {
             // ---- I303 — polyphonic TB-303 ----
             case MODE_I303: {
                 oled.setFont(u8g2_font_5x7_tf);
-                snprintf(buf,sizeof(buf),"I303  Wv:%-4s Oct:%+d", t303WaveName(t303Wave), t303Oct);
+                snprintf(buf,sizeof(buf),"I303  %-4s %s Oct:%+d", t303WaveName(t303Wave), kT303PatchNames[t303Patch], t303Oct);
                 oled.drawStr(0,7,buf); oled.drawHLine(0,9,128);
                 // B1-B4 row. Frees room by also dropping two pieces of now-redundant
                 // text: the small-font Cut/Res/Mod/Dur duplicate of the big-font
@@ -10762,48 +10812,6 @@ void drawScreen(bool blockWait) {
                 }
                 break;
             }
-            // ---- TRACKER ----
-            case MODE_TRACKER: {
-                oled.setFont(u8g2_font_4x6_tf);
-                const char* shapeLabel = (trkInstr < TRACKER_SYNTHS) ? shapeNames[trkSynthShape[trkInstr]] : "---";
-                snprintf(buf,sizeof(buf),"TRK %dBPM %s T:%s[%s]",
-                         bpm, trkPlaying?"[PLAY]":"[STOP]", kTrkInstrNames[trkInstr], shapeLabel);
-                oled.drawStr(0,7,buf); oled.drawHLine(0,9,128);
-                // REC indicator: inverted box when active
-                if (trkRec) {
-                    oled.setDrawColor(1);
-                    oled.drawBox(96,0,32,8);
-                    oled.setDrawColor(0);
-                    oled.drawStr(98,7,"[REC]");
-                    oled.setDrawColor(1);
-                } else {
-                    oled.drawStr(98,7,"[   ]");
-                }
-                // Step grid: 32 steps × 4px each = 128px, for selected track
-                for (int s=0; s<TRACKER_STEPS; s++) {
-                    int x = s * 4;
-                    int noteCount = 0;
-                    for (int ci=0;ci<TRK_CHORD_SIZE;ci++) if(trkNotes[trkInstr][s][ci]>=0) noteCount++;
-                    bool cur = trkPlaying && (s == trkStep);
-                    if (cur)              oled.drawBox(x, 10, 3, 10);
-                    else if (noteCount>1) { oled.drawBox(x, 11, 3, 8); }  // chord: filled+extra dot
-                    else if (noteCount>0) oled.drawFrame(x, 11, 3, 8);
-                    else                  oled.drawPixel(x+1, 15);
-                }
-                // All tracks overview (tiny: 1 row per track, 32px wide = 1px/step)
-                for (int t=0; t<TRACKER_TRACKS; t++) {
-                    int y = 83 - t * 4;
-                    for (int s=0; s<TRACKER_STEPS; s++) {
-                        if (trkNotes[t][s][0] >= 0) oled.drawPixel(s * 4 + s/8, y);
-                    }
-                    if (t == trkInstr) oled.drawStr(100, y+3, kTrkInstrNames[t]);
-                }
-                snprintf(buf,sizeof(buf),"Ply Rec Oct%+d Clr  [2x=shape]", trkOctave);
-                oled.drawStr(0,118,buf);
-                snprintf(buf, sizeof(buf), "L4=instr(2x=snd)  R4=note", trkOctave);
-                oled.drawStr(0,109,buf);
-                break;
-            }
             // ---- MIDI ----
             case MODE_MIDI: {
                 // CC name helper (common names, fall back to number)
@@ -10845,7 +10853,14 @@ void drawScreen(bool blockWait) {
                       if (7 == midiPotSel) oled.setDrawColor(0);
                       oled.drawStr(2, y, buf);
                       if (7 == midiPotSel) oled.setDrawColor(1); }
-                    oled.drawStr(0,118,"B0=OK  B2=^ B3=v  B1/B4=Change");
+                    // Row 8: output channel
+                    { int y = 18 + 8 * 10;
+                      if (8 == midiPotSel) oled.drawBox(0, y-7, 128, 9);
+                      snprintf(buf, sizeof(buf), "Canal  [%d]", (int)midiChannel);
+                      if (8 == midiPotSel) oled.setDrawColor(0);
+                      oled.drawStr(2, y, buf);
+                      if (8 == midiPotSel) oled.setDrawColor(1); }
+                    oled.drawStr(0,118,"B0=OK  B2=^ B3=v  B1=Change");
                 } else {
                     // Normal MIDI play mode
                     // ── Header: channel, octave, note range ──
@@ -10899,7 +10914,7 @@ void drawScreen(bool blockWait) {
                     // ── Footer ──
                     oled.drawStr(0, 101, "JY=PitchBend  JX=Mod");
                     oled.drawHLine(0, 105, 128);
-                    oled.drawStr(0, 114, "B0=Ch B1=Sus B2/3=Oct B4=Off");
+                    oled.drawStr(0, 114, midiHostPlaying ? "B0=Stop B1=Sus B2/3=Oct" : "B0=Play B1=Sus B2/3=Oct");
                     oled.drawStr(0, 123, "[HoldB0=PotConfig]");
                 }
                 break;
@@ -11888,6 +11903,18 @@ static void updateLedsAndShow()
             else      leds[li] = CHSV(hue, 220, keyState[r][c] ? 255 : 140);
         }
     }
+    // Main menu: the keypad cross (arrows cyan, red = back, green = enter / open, see menuKeyAt()), brighter held.
+    if (menuOpen) {
+        for (int r=0;r<KBD_NOTE_ROWS;r++) for (int c=0;c<KBD_COLS;c++) {
+            MenuKey k = menuKeyAt((uint8_t)r, (uint8_t)c);
+            if (k == MK_NONE) continue;
+            int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
+            int li=(idx>=0&&idx<NUM_LEDS+4)?crdToIdx(idx,0):-1;
+            if (li<0||li>=NUM_LEDS) continue;
+            uint8_t v = keyState[r][c] ? 255 : 120;
+            leds[li] = (k == MK_BACK) ? CHSV(0, 255, v) : (k == MK_OK) ? CHSV(96, 255, v) : CHSV(128, 200, v);
+        }
+    }
     // Skip the mode's own LED scheme while the overlay legend above is showing — otherwise
     // the mode's switch(currentMode) case below (currentMode doesn't change when an overlay
     // opens) would immediately overwrite it.
@@ -12338,29 +12365,6 @@ static void updateLedsAndShow()
                     int li = (idx >= 0 && idx < NUM_LEDS + 4) ? crdToIdx(idx, 0) : -1;
                     if (li < 0 || li >= NUM_LEDS) continue;
                     if (!gran2[si].computed && !keyState[r][c]) leds[li] = CHSV(35, 200, 15);
-                }
-                break;
-            }
-            case MODE_TRACKER: {
-                // Left 4×4 (cols 0-3): instrument selector
-                for(int r=0;r<KBD_NOTE_ROWS;r++) for(int c=0;c<4;c++){
-                    uint8_t instrIdx = (uint8_t)(r*4 + c);  // matches key handler: trkInstr=row*4+col
-                    if(instrIdx >= TRACKER_TRACKS) continue;
-                    int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c;
-                    int idx=gr*KBD_COLS+gc, li=crdToIdx(idx,0);
-                    if(li<0||li>=NUM_LEDS) continue;
-                    bool sel = (instrIdx == trkInstr);
-                    uint8_t hue = (instrIdx < TRACKER_SYNTHS) ? (uint8_t)(instrIdx*18)
-                                : (instrIdx == TRACKER_DRUM_TRK) ? 0
-                                : (uint8_t)(140 + (instrIdx-TRACKER_SAMP_BASE)*14);
-                    leds[li] = sel ? CHSV(35,255,255) : CHSV(hue,200,60);
-                }
-                // Right 4×4 (cols 4-7): note grid, flash current step
-                for(int r=0;r<KBD_NOTE_ROWS;r++) for(int c=4;c<KBD_COLS;c++){
-                    int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c;
-                    int idx=gr*KBD_COLS+gc, li=crdToIdx(idx,0);
-                    if(li<0||li>=NUM_LEDS) continue;
-                    leds[li] = keyState[r][c] ? CHSV(85,255,255) : CHSV(85,200,15);
                 }
                 break;
             }
@@ -12940,6 +12944,21 @@ static void updateLedsAndShow()
         }
     }
 
+    // MIDI IN: the keys that play the notes the computer holds, coloured by velocity (a rainbow, red at 0 % to
+    // violet at 100 %), over the mode's own lighting. A note the grid doesn't have (scale, octave) lights nothing.
+    if (!menuOpen && currentMode != MODE_MIDI) {
+        bool any = false;
+        for (int n = 0; n < 128 && !any; n++) any = midiInVel[n] != 0;
+        for (int r = 0; any && r < KBD_NOTE_ROWS; r++) for (int c = 0; c < KBD_COLS; c++) {
+            int note = noteMap.getMidiNote((uint8_t)r, (uint8_t)c);
+            if (currentMode == MODE_I303) note += t303Oct * 12;
+            if (note < 0 || note > 127 || !midiInVel[note]) continue;
+            int idx = (KBD_ROWS - 1 - r) * KBD_COLS + (KBD_COLS - 1 - c);
+            int li = crdToIdx(idx, 0);
+            if (li < 0 || li >= NUM_LEDS) continue;
+            leds[li] = CHSV((uint8_t)((uint32_t)midiInVel[note] * 213 / 127), 255, 255);
+        }
+    }
     FastLED.show();
 }
 
@@ -13033,15 +13052,15 @@ static inline void playDrum(uint8_t pi, float v, uint8_t pitch, float dec) {
 // (GEST picks a pattern slot and auto-saves the live one into it; DRUM2/303S/SS2's
 // SEQ view toggles a step) — for those, letting a key press through while adjusting
 // an FX silently mutates the sequence "underneath" the FX menu, which is exactly the
-// bug report this guards against. Modes not listed here (GEST, 303S2, SYSEQ, TRACKER,
+// bug report this guards against. Modes not listed here (GEST, 303S2, SYSEQ,
 // DR2 chief among them) have no view where pressing a note key is side-effect-free,
 // so they're excluded entirely rather than guessing a safe sub-state.
 static bool notePreviewSafeDuringFxOverlay() {
     switch (currentMode) {
         case MODE_SYNTH: case MODE_STONE: case MODE_OMNI: case MODE_SAMPLE:
         case MODE_I303:  case MODE_MOD2:  case MODE_MODULAR: case MODE_GRANULAR2:
-        case MODE_POKEMON: case MODE_CRUNCH: case MODE_AMBIENT: case MODE_OMNI2:
-        case MODE_FELU: case MODE_PRESETS:
+        case MODE_POKEMON: case MODE_AMBIENT: case MODE_OMNI2:
+        case MODE_FELU: case MODE_PRESETS: case MODE_RACK:
             return true;
         // MODE_DRUM2/DRUMS2/DRUMS3 are all sequencer-only now (no PAD/live-play view) —
         // key presses always edit steps, never preview; falls through to `default: return
@@ -13139,72 +13158,6 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
                 if (fxList[0].active) applyFxEffect(0);
             } else {
                 audioStoneNoteOff(note);
-            }
-            break;
-        }
-        case MODE_CRUNCH:{
-            // Literal port of MothOS's own InputManager: the 4x8 grid stands in for
-            // MothOS's 4x4 keypad (16 keys: 4 sticky shift keys M/N/O/P + 12 note/command
-            // keys A-L), using the SAME row/column mapping technique the user already
-            // validated in their own MothOS_GroovePadBox fork — physical top row (row==3)
-            // is the 4 shift keys, columns mirror in halves, rows 2/1/0 are the 12 note
-            // keys (I-L/E-H/A-D, val=row*4+colInLogical = 0-11). No key-release behavior —
-            // original MothOS has none either (fire-and-forget percussive triggers, no
-            // held-note sustain), so this ignores `pressed==false` entirely.
-            // col0 is the RIGHTMOST physical key in this codebase's convention (col7 is
-            // leftmost — see OMNI's own "col0(right)..col7(left)" comment), so a plain
-            // `col%4` would make the logical column DESCEND left-to-right while the
-            // on-screen legend/browser draw it ASCENDING — a visible mirror between the
-            // screen and the keys. `3-(col%4)` makes it ascend left-to-right on the keys
-            // too, matching the screen.
-            if (!pressed) break;
-            uint8_t colInLogical = (uint8_t)(3 - (col % 4));
-            bool anyArmed = false; uint8_t armedIdx = 0;
-            for (uint8_t i = 0; i < 4; i++) if (crunchFnc[i]) { anyArmed = true; armedIdx = i; break; }
-            if (row == 3) {
-                // Shift key (M,N,O,P = index 0-3). If another shift is already armed, this
-                // press is itself the argument (val 0-3) for that armed shift — mirrors
-                // InputManager::ProcessFunctionClick's own "consume, don't arm" branch.
-                if (anyArmed) {
-                    for (uint8_t i = 0; i < 4; i++) crunchFnc[i] = false;
-                    switch (armedIdx) {
-                        case 0: crunchDispatchCommand('O', colInLogical); break;
-                        case 1: crunchDispatchCommand('V', colInLogical); break;
-                        case 2: crunchDispatchCommand('T', colInLogical); break;
-                        case 3: crunchDispatchCommand(colInLogical == 3 ? 'P' : 'L', colInLogical); break;
-                    }
-                } else {
-                    for (uint8_t i = 0; i < 4; i++) crunchFnc[i] = false;
-                    crunchFnc[colInLogical] = true;
-                }
-            } else {
-                uint8_t val = (uint8_t)(row * 4 + colInLogical);  // 0-11
-                if (anyArmed) {
-                    for (uint8_t i = 0; i < 4; i++) crunchFnc[i] = false;
-                    switch (armedIdx) {
-                        case 0: crunchDispatchCommand('I', val); break;
-                        case 1:
-                            if (val < 4) crunchDispatchCommand('A', val);
-                            else if (val < 8) crunchDispatchCommand('D', (uint8_t)(val - 4));
-                            else crunchDispatchCommand('E', (uint8_t)(val - 8));
-                            break;
-                        case 2:
-                            if (val < 4) crunchDispatchCommand('#', val);
-                            else if (val < 8) crunchDispatchCommand('$', (uint8_t)(val - 4));
-                            else crunchDispatchCommand('^', (uint8_t)(val - 8));
-                            break;
-                        case 3:
-                            if (val < 4) crunchDispatchCommand(val < 2 ? 'X' : (val == 2 ? 'H' : 'C'), val);
-                            else if (val < 8) crunchDispatchCommand('*', (uint8_t)(val - 4));
-                            else crunchDispatchCommand('B', (uint8_t)(val - 8));
-                            break;
-                    }
-                } else {
-                    crunchDispatchCommand('N', val);
-                    // Same re-assert-on-trigger as STONE above: a retriggered oscillator
-                    // can carry stale filter state from whatever FILT last set on it.
-                    if (fxList[0].active) applyFxEffect(0);
-                }
             }
             break;
         }
@@ -13381,7 +13334,7 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
                          drum2Pitch[padIdx], drum2Decay[padIdx]);
                 drum2PadFlashMs[padIdx] = millis();
                 if (drum2RecArmed && drum2Playing) {
-                    unsigned long stepMs = 60000UL / (unsigned long)bpm / 4;
+                    unsigned long stepMs = (unsigned long)(60000.0f / bpmF()) / 4;
                     unsigned long elapsed = millis() - drum2LastStepMs;
                     uint8_t nearStep = (elapsed > stepMs / 2)
                                      ? (drum2Step + 1) % DR2_STEPS
@@ -13438,7 +13391,7 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
                 // same idiom as DRUM2's own PAD-view recording, driven here by the SEQ
                 // view's row-0 preview action (no separate PAD view to strike anymore).
                 if (drumSRecArmed[kit] && drumSPlaying[kit]) {
-                    unsigned long stepMs = 60000UL / (unsigned long)bpm / 4;
+                    unsigned long stepMs = (unsigned long)(60000.0f / bpmF()) / 4;
                     unsigned long elapsed = millis() - drumSLastStepMs[kit];
                     uint8_t nearStep = (elapsed > stepMs / 2)
                                      ? (drumSStep[kit] + 1) % DRUMS_STEPS
@@ -13613,7 +13566,7 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
             if (!pressed) break;
             uint8_t step = (uint8_t)((3 - row) * 8 + (KBD_COLS - 1 - col));
             uint8_t t = grvFocusTrack;
-            unsigned long stepMs = (unsigned long)fmaxf(10.0f, 60000.0f / bpm / 4.0f);
+            unsigned long stepMs = (unsigned long)fmaxf(10.0f, 60000.0f / bpmF() / 4.0f);
             if (t < 8) {  // drum track
                 if (grvOn[t][step]) {
                     if (grvAlt[t][step] == grvWriteAlt) { grvOn[t][step] = 0; grvAlt[t][step] = 0; }
@@ -13746,7 +13699,7 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
                     // Auto-record to current step when playing
                     if (drum2Playing) {
                         uint8_t nearStep = drum2Step;
-                        unsigned long stepMs = 60000UL / (unsigned long)bpm / 4;
+                        unsigned long stepMs = (unsigned long)(60000.0f / bpmF()) / 4;
                         if (millis() - drum2LastStepMs > stepMs / 2)
                             nearStep = (drum2Step + 1) % S303_STEPS;
                         s303Note[nearStep] = note + 1;
@@ -14005,6 +13958,12 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
             }
             break;
         }
+        case MODE_RACK: {
+            uint8_t note = noteMap.getMidiNote(row, col);
+            if (pressed) { activeNotes[row][col] = note; audioRackNoteOn(note, 0.85f); }
+            else if (activeNotes[row][col]) { audioRackNoteOff(activeNotes[row][col]); activeNotes[row][col] = 0; }
+            break;
+        }
         case MODE_MODULAR: {
             // Wavetable dual-osc synth (Section 5 rebuild) — plays on its own dedicated
             // MOD3_OSCA_CH/MOD3_OSCB_CH channels, not the generic SYNTH_CH audioNoteOn().
@@ -14117,74 +14076,6 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
             } else {
                 audioStopGranular2(keyOsc);
                 // keep gran2ActiveSample/Slice for pot control after release
-            }
-            break;
-        }
-        case MODE_TRACKER: {
-            if (col < 4) {
-                // Left 4×4: instrument selector; press again on selected synth track → cycle shape
-                if (pressed) {
-                    uint8_t instrIdx = (uint8_t)(row * 4 + col);
-                    if (instrIdx == trkInstr && instrIdx < TRACKER_SYNTHS) {
-                        trkSynthShape[instrIdx] = (trkSynthShape[instrIdx] + 1) % SHAPE_COUNT;
-                        // Apply new shape to the track's dedicated channel immediately
-                        audioSetShapeOnSynth((SynthShape)trkSynthShape[instrIdx],
-                                             (uint8_t)(TRACKER_SYNTH_CH_BASE + instrIdx));
-                    } else {
-                        trkInstr = instrIdx;
-                    }
-                }
-            } else {
-                // Right 4×4: note grid or drum pad
-                uint8_t midiNote = (uint8_t)constrain((int)kTrkNoteGrid[row][col - 4] + trkOctave * 12, 0, 127);
-                uint8_t drumPad  = (uint8_t)(row * 4 + (col - 4));  // pad 0-15 for drum track
-                if (pressed) {
-                    int8_t recVal = -1;
-                    if (trkInstr < TRACKER_SYNTHS) {
-                        // Audition on the track's own channel (not SYNTH_CH) to hear the track's shape
-                        audioTrackerNoteOn(trkInstr, midiNote, volume);
-                        recVal = (int8_t)midiNote;
-                    } else if (trkInstr == TRACKER_DRUM_TRK) {
-                        audioPlayDrumPad(drumPad, volume);
-                        recVal = (int8_t)drumPad;
-                    } else {
-                        uint8_t kidx = (uint8_t)(trkInstr - TRACKER_SAMP_BASE);
-                        if (audioKeyLoaded(kidx)) audioPlayKey(kidx, volume);
-                        recVal = 1;
-                    }
-                    if (trkRec) {
-                        uint8_t step = trkStep;
-                        if (trkPlaying) {
-                            uint32_t stepMs = 60000u / bpm / 4u;
-                            uint32_t dt = millis() - trkLastStepMs;
-                            step = (dt * 2 > stepMs) ? (uint8_t)((trkStep + 1) % TRACKER_STEPS) : trkStep;
-                        }
-                        // Chord recording: count other note-grid keys currently held.
-                        // First key of a gesture clears the step; additional simultaneous keys add to chord.
-                        int heldOthers = 0;
-                        for (int nr = 0; nr < KBD_ROWS; nr++)
-                            for (int nc = 4; nc < KBD_COLS; nc++)
-                                if ((nr != row || nc != col) && keyState[nr][nc]) heldOthers++;
-
-                        if (heldOthers == 0) {
-                            // Start fresh chord for this step
-                            for (int ci = 0; ci < TRK_CHORD_SIZE; ci++) trkNotes[trkInstr][step][ci] = -1;
-                            trkNotes[trkInstr][step][0] = recVal;
-                        } else {
-                            // Add to existing chord
-                            for (int ci = 0; ci < TRK_CHORD_SIZE; ci++) {
-                                if (trkNotes[trkInstr][step][ci] < 0) {
-                                    trkNotes[trkInstr][step][ci] = recVal;
-                                    break;
-                                }
-                            }
-                        }
-                        trkVel[trkInstr][step] = (uint8_t)(volume * 100);
-                    }
-                } else {
-                    if (trkInstr < TRACKER_SYNTHS) audioTrackerNoteOff(trkInstr, midiNote);
-                    else if (trkInstr >= TRACKER_SAMP_BASE) audioStopKey((uint8_t)(trkInstr - TRACKER_SAMP_BASE));
-                }
             }
             break;
         }
@@ -14508,6 +14399,124 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
     }
 }
 
+// ==================== MIDI IN (proposition 07) ====================
+// Notes from the computer (FL Studio...) over USB MIDI, on any channel, play the current mode's sound
+// directly with their own pitch and velocity (not through the 4x8 grid's scale): each mode's engine, as
+// its keys reach it in handleNoteKeyAudio(). MODE_MIDI keeps its LaunchPad-style LED protocol instead.
+// The test runner feeds the same parser ("midi" command, simtMidi()).
+enum MidiInRoute : uint8_t { MIR_NONE, MIR_SYNTH, MIR_I303, MIR_STONE, MIR_RACK, MIR_MOD };
+static uint8_t midiInHeld[128] = {};   // 0 = not held, else the MidiInRoute that started it + 1
+
+static MidiInRoute midiInRouteFor(AppMode m) {
+    switch (m) {
+        case MODE_MIDI:    return MIR_NONE;
+        case MODE_RACK:    return MIR_RACK;
+        case MODE_I303:    return MIR_I303;
+        case MODE_STONE:   return MIR_STONE;
+        case MODE_MODULAR: case MODE_AMBIENT: case MODE_NOOB2: case MODE_OMNI2: return MIR_MOD;
+        default:           return MIR_SYNTH;   // SYNTH_CH: SYNTH, OMNI, MOD2, FELU, PRESETS, PKMN... and the others' synth voice
+    }
+}
+
+// Sound only: never playNoteOn()/playI303On(), which also send the note back out over MIDI. Echoing the
+// computer's notes back to it looped through FL Studio (input and output on the same port) until it froze
+// (the owner, 2026-11-01: "je ne peux plus jouer de note ou lancer le play").
+static void midiInPlay(MidiInRoute rt, uint8_t note, float vel, bool on) {
+    switch (rt) {
+        case MIR_SYNTH: if (on) audioNoteOn(note, vel); else audioNoteOff(note); break;
+        case MIR_I303:  if (on) audioT303NoteOn(note, vel); else audioT303NoteOff(note); break;
+        case MIR_STONE: if (on) audioStoneNoteOn(note, vel); else audioStoneNoteOff(note); break;
+        case MIR_RACK:  if (on) audioRackNoteOn(note, vel); else audioRackNoteOff(note); break;
+        case MIR_MOD:
+            if (on) audioModularNoteOn(note, vel, currentMode == MODE_MODULAR ? MOD_OSCB_DETUNE_SEMIS : ambDetuneSemisB);
+            else audioModularNoteOff(note);
+            break;
+        default: break;
+    }
+}
+
+void midiInReleaseAll() {
+    for (int n = 0; n < 128; n++)
+        if (midiInHeld[n]) { midiInPlay((MidiInRoute)(midiInHeld[n] - 1), (uint8_t)n, 0.0f, false); midiInHeld[n] = 0; }
+    memset(midiInVel, 0, sizeof(midiInVel));
+}
+
+// One USB MIDI message (status, data 1, data 2).
+static void midiInMessage(uint8_t status, uint8_t d1, uint8_t d2) {
+    switch (status) {                       // real-time: the computer's clock and transport (MIDI CLOCK, top of the file)
+        case 0xF8: midiClockTick(); return;
+        case 0xFA:                                                            // Start: from the top of the pattern
+            g_clkTicks = 0;               // 16ths counted from here (g_ext16 itself only ever grows: "changed" is all the sequencers look at)
+            if (seqIsPlaying() == 1) seqSetPlaying(false);
+            seqSetPlaying(true);
+            return;
+        case 0xFB: seqSetPlaying(true); return;                               // Continue
+        case 0xFC: seqSetPlaying(false); return;                              // Stop
+        default: break;
+    }
+    if (!audioReady || d1 > 127) return;
+    const uint8_t type = status & 0xF0;
+    if (type == 0x90 && d2 > 0) {
+        MidiInRoute rt = midiInRouteFor(currentMode);
+        if (rt == MIR_NONE) return;
+        if (midiInHeld[d1]) midiInPlay((MidiInRoute)(midiInHeld[d1] - 1), d1, 0.0f, false);   // retriggered without a note-off
+        midiInPlay(rt, d1, (float)d2 / 127.0f, true);
+        midiInHeld[d1] = (uint8_t)(rt + 1);
+        midiInVel[d1] = d2;
+        if (s_ledSem) xSemaphoreGive(s_ledSem);
+    } else if (type == 0x80 || type == 0x90) {
+        if (midiInHeld[d1]) { midiInPlay((MidiInRoute)(midiInHeld[d1] - 1), d1, 0.0f, false); midiInHeld[d1] = 0; }
+        midiInVel[d1] = 0;
+        if (s_ledSem) xSemaphoreGive(s_ledSem);
+    } else if (type == 0xB0 && (d1 == 120 || d1 == 123)) {   // All Sound Off / All Notes Off (a DAW's stop)
+        midiInReleaseAll();
+    } else if (type == 0xE0 && midiInRouteFor(currentMode) == MIR_SYNTH) {   // pitch bend, +-2 semitones, on SYNTH_CH
+        const int v = ((int)d2 << 7 | d1) - 8192;
+        audioSetPitchBend(powf(2.0f, (float)v / 8192.0f * 2.0f / 12.0f));
+    }
+}
+
+// GrvEP's own clock out (24 per quarter at bpmF()), only while one of its sequencers plays (B1, between the
+// Start and Stop it sends) and no computer clock runs, from a fractional schedule so the rate does not
+// drift. It used to run all the time: a computer listening to GrvEP's port took the endless clock with no
+// Start for a master and FL Studio stopped playing notes (the owner, 2026-11-01).
+static double g_clkOutNextUs = 0.0;
+static bool   g_clkOutOn = false;
+static void midiClockOutRestart() { g_clkOutOn = false; }
+static void midiClockOutService() {
+    if (extClockActive() || seqIsPlaying() != 1) { g_clkOutOn = false; return; }
+    const uint32_t now = micros();
+    const double periodUs = 60000000.0 / (24.0 * (double)bpmF());
+    if (!g_clkOutOn) { g_clkOutNextUs = (double)now; g_clkOutOn = true; }
+    for (int n = 0; n < 4 && (int32_t)(now - (uint32_t)g_clkOutNextUs) >= 0; n++) {
+        midiRealtime(0xF8);
+        g_clkOutNextUs += periodUs;
+    }
+    if ((int32_t)(now - (uint32_t)g_clkOutNextUs) > (int32_t)(4.0 * periodUs)) g_clkOutNextUs = (double)now;   // after a stall
+}
+
+// Every loop() pass: the computer's MIDI (notes and its clock, whose ticks are timed here) and our clock out.
+static void midiService() {
+#if CONFIG_TINYUSB_MIDI_ENABLED
+    if (currentMode != MODE_MIDI) {
+        midiEventPacket_t pkt;
+        while (midiReadPacket(&pkt)) midiInMessage(pkt.byte1, pkt.byte2, pkt.byte3);
+    }
+#endif
+#if !(defined(ESP_PLATFORM) && !defined(SIMULATOR))
+    midiClockOutService();   // the board sends it from midiClockTask instead
+#endif
+}
+
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+// The board's clock out: loop() passes can take 60-70 ms (measured 2026-11-01: ticks went out in bursts,
+// gaps up to 76 ms), far too uneven for a computer following our clock. A 1 ms task on core 0 (loop() and
+// the audio share core 1) keeps the ticks within ~1 ms. midiRealtime() never blocks.
+static void midiClockTask(void *) {
+    for (;;) { midiClockOutService(); vTaskDelay(1); }
+}
+#endif
+
 static void audioHandlerTask(void*)
 {
     for (;;) {
@@ -14714,7 +14723,11 @@ void setup() {
 #endif
 
 #if CONFIG_TINYUSB_AUDIO_ENABLED
-    usbAudioCardBegin();  // must run before USB.begin() — see its own declaration's comment
+    usbAudioCardBegin();  // must run before USB.begin() — see its own declaration's comment (a no-op unless GRVEP_USB_AUDIO_CARD)
+    // The USB audio card (UAC1 microphone) is off by default since 2026-11-02: arduino-esp32's capture is
+    // broken next to USB MIDI (old_project/structure/PASSATION_USB_AUDIO.md, espressif/arduino-esp32#12518).
+    // The host saw an input that opened, then failed within half a second (arecord: I/O error), and FL
+    // Studio froze as soon as the board was plugged in. -DGRVEP_USB_AUDIO_CARD=1 brings it back (audio_engine.cpp).
 #endif
 
 #if CONFIG_TINYUSB_MIDI_ENABLED
@@ -14745,7 +14758,6 @@ void setup() {
     audioSetShape(currentShape);  // apply J:PNO default immediately
     audioSetEnvelope(envTable[currentEnv]);
     audioSetVolume(pots[0].value);
-    memset(trkNotes, -1, sizeof(trkNotes));  // init tracker to empty (static 0-init would trigger step-0 notes)
     initGestPresets();
     drumSInitState();
 
@@ -14753,8 +14765,10 @@ void setup() {
     // same state handleButton()'s long-press-B1 path sets when opening the menu.
     menuOpen = true; menuRow = 0; menuCol = 0; menuOnTabBar = true;
 
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+    xTaskCreatePinnedToCore(midiClockTask, "midiclk", 2048, nullptr, 5, nullptr, 0);
+#endif
     Serial.println("Ready");
-
 }
 
 // MODE_DJ "+" play modes: turns the held cue keys (djGateHeld) into deck play/pause. A newly
@@ -14790,6 +14804,7 @@ void loop() {
     // loop() doesn't spin flat out and starve the idle task.
     vTaskDelay(1);
 #endif
+    midiService();        // the computer's notes and clock, our clock out (MIDI CLOCK, top of the file)
     potPopupFrameTick();  // snapshot pots[] BEFORE readPots() refreshes them — see its own comment
     // Both ticks can trigger background SD reads (grain decode, .pcm16 cache building) —
     // must stay fully silent for the whole MODE_USB session, not just skipped once at entry
@@ -14882,31 +14897,14 @@ void loop() {
     uint8_t row,col; bool pressed;
     while(getNextKeyEvent(row,col,pressed)){
         if(noteMap.isMenuKey(row,col)){handleButton(noteMap.getMenuButton(row,col),pressed);continue;}
-        if(menuOpen||row>=KBD_NOTE_ROWS||col>=KBD_COLS||!audioReady) continue;
+        if(menuOpen){menuKeyEvent(row,col,pressed);continue;}
+        if(row>=KBD_NOTE_ROWS||col>=KBD_COLS||!audioReady) continue;
 
-        // Overlay intercept: bottom-row keys select options; other rows close overlay
-        if(s_overlay != OVERLAY_NONE){
-            if(pressed) overlayKeyPress(row,col);
-            // OVERLAY_FX defers its action to release/long-press (see s_fxPressOpt) —
-            // every other overlay still acts entirely on press, so release is a no-op there.
-            else if(s_overlay == OVERLAY_FX) overlayFxKeyRelease(row,col);
-            // OVERLAY_FX_PUNCH is momentary — applied on press, reverted the instant the
-            // held key releases (see overlayFxPunchKeyRelease()).
-            else if(s_overlay == OVERLAY_FX_PUNCH) overlayFxPunchKeyRelease(row,col);
-            continue;
-        }
+        if (overlayKeyEvent(row, col, pressed)) continue;
         // Note audio handled immediately by handleNoteKeyAudio() via kbdPollTask callback.
     }
-#ifdef SIMULATOR
-    // Also drain the audio event queue here in simulator builds (audioHandlerTask does run
-    // there too, as a pthread — whichever gets an event first plays it). On ESP32 this loop
-    // is never compiled.
-    {
-        KeyEvent _evt;
-        while (s_audioEventQueue && xQueueReceive(s_audioEventQueue, &_evt, 0))
-            handleNoteKeyAudio(_evt.row, _evt.col, _evt.pressed);
-    }
-#endif
+    // (The simulator used to drain the audio event queue here too, next to audioHandlerTask: two consumers
+    // of one queue, a race the test runner had to dodge. audioHandlerTask runs there as on the board.)
     if(btn1PressTime>0&&!btn1Handled&&(millis()-btn1PressTime>=600)){
         btn1Handled=true;
 #if CONFIG_TINYUSB_MIDI_ENABLED
@@ -14914,8 +14912,9 @@ void loop() {
             midiPotSel = (midiPotSel < 0) ? 0 : -1;  // toggle pot config mode
         } else {
 #endif
-            menuOpen = !menuOpen;
-            if(menuOpen){
+            // Opens the menu only (never closes it, same reason as B1's short press in handleButton).
+            if(!menuOpen){
+                menuOpen = true;
                 // Same fix as the joystick-click fallback below: drawScreen() checks
                 // s_overlay before menuOpen, so an overlay left open here would keep
                 // rendering over the menu forever.
@@ -15036,16 +15035,11 @@ void loop() {
             gestDrillReturn=true;
             switchMode(MODE_GEST);
             joyLongFired=true;
-        } else if (s_overlay == OVERLAY_INSTR || s_overlay == OVERLAY_CRUNCH) {
+        } else if (s_overlay == OVERLAY_INSTR) {
             s_overlay = OVERLAY_NONE; s_overlayCloseAt = 0;
             joyLongFired = true;
         } else if (menuOpen) {
             selectMenuItem();
-            joyLongFired = true;
-        } else if (currentMode==MODE_CRUNCH) {
-            // Natural pairing with "joystick X selects a track": clicking it mutes/
-            // unmutes whichever track is currently selected.
-            crunchTrackMute[crunchSelectedTrack] = !crunchTrackMute[crunchSelectedTrack];
             joyLongFired = true;
         } else if (currentMode==MODE_GRANULAR2 && sdReady) {
             if(sdCursor<sdFileCount){
@@ -15357,10 +15351,12 @@ void loop() {
     // scales every lane's velocity together (the overall "beat volume" knob).
     if ((currentMode==MODE_OMNI || currentMode==MODE_OMNI2) && omniRhythmPlaying && !menuOpen) {
         const OmniRhythmPattern &p = kOmniRhythms[omniRhythmType];
-        float base16th = fmaxf(10.0f, 60000.0f/(float)bpm/4.0f);
+        float base16th = fmaxf(10.0f, 60000.0f/bpmF()/4.0f);
         bool isOddStep = (omniRhythmStep % 2) == 1;
-        uint32_t stepMs = (uint32_t)(base16th * (1.0f + (isOddStep ? p.swing : -p.swing)));
-        if (millis() - omniRhythmLastStepMs >= stepMs) {
+        unsigned long stepMs = (unsigned long)(base16th * (1.0f + (isOddStep ? p.swing : -p.swing)));
+        static uint32_t omniSeen16 = 0;
+        unsigned long omniLast = omniRhythmLastStepMs;
+        if (seqStepDue(omniLast, stepMs, omniSeen16)) {
             omniRhythmLastStepMs = millis();
             const OmniDrumBank &bank = kOmniDrumBanks[omniDrumBank];
             uint16_t stepBit = (uint16_t)(1 << omniRhythmStep);
@@ -15411,10 +15407,9 @@ void loop() {
         float swing = fmaxf(jx, 0.0f) * 0.34f;
         bool prevEven = ((drum2Step & 1) == 0);
         float factor  = prevEven ? (1.0f + swing) : (1.0f - swing);
-        unsigned long waitMs = (unsigned long)fmaxf(10.0f, 60000.0f / bpm / 4.0f * factor);
-        if(millis() - drum2LastStepMs >= waitMs){
-            drum2LastStepMs += waitMs;
-            if(millis() - drum2LastStepMs > waitMs) drum2LastStepMs = millis(); // catch-up guard
+        unsigned long waitMs = (unsigned long)fmaxf(10.0f, 60000.0f / bpmF() / 4.0f * factor);
+        static uint32_t drum2Seen16 = 0;
+        if(seqStepDue(drum2LastStepMs, waitMs, drum2Seen16)){
             drum2Step = (drum2Step + 1) % DR2_STEPS;
             Serial.printf("S:%d\n", drum2Step);
             // LIVE mode: at bar start, advance each sequencer to next filled pattern
@@ -15553,30 +15548,18 @@ void loop() {
                         ss2Loaded[slot] = audioKeyLoaded(keyIdx);
                         if (!ss2Loaded[slot]) continue;
                         float ss2v = 0.7f * gestSeqVol[3];
-                        bool large = audioKeyIsLarge(keyIdx);
                         if (alt == 1) {  // REV: always cuts and restarts, like NRM
-                            if (large) audioPlayKeyStreamed(keyIdx, /*reverse=*/true, ss2v);
-                            else       audioPlayKeyRev(keyIdx, ss2v);
+                            audioPlayKeyRev(keyIdx, ss2v);
                             ss2LastPlayMs[slot] = millis();
                             ss2CurSlot = slot;
                         } else if (alt == 2) {  // FUL: no retrigger while sample running
-                            bool stillPlaying;
-                            if (large) {
-                                stillPlaying = audioKeyStreamStillPlaying(keyIdx);
-                            } else {
-                                uint32_t dur = audioKeyLengthMs(keyIdx);
-                                uint32_t ela = (uint32_t)(millis() - ss2LastPlayMs[slot]);
-                                stillPlaying = dur != 0 && ela < dur && ss2LastPlayMs[slot] != 0;
-                            }
-                            if (!stillPlaying) {
-                                if (large) audioPlayKeyStreamed(keyIdx, /*reverse=*/false, ss2v);
-                                else       audioPlayKey(keyIdx, ss2v);
+                            if (!audioKeyStreamStillPlaying(keyIdx)) {
+                                audioPlayKey(keyIdx, ss2v);
                                 ss2LastPlayMs[slot] = millis();
                             }
                             ss2CurSlot = slot;
                         } else {  // NRM
-                            if (large) audioPlayKeyStreamed(keyIdx, /*reverse=*/false, ss2v);
-                            else       audioPlayKey(keyIdx, ss2v);
+                            audioPlayKey(keyIdx, ss2v);
                             ss2LastPlayMs[slot] = millis();
                             ss2CurSlot = slot;
                         }
@@ -15675,10 +15658,9 @@ void loop() {
         // step/micro pulse 4x faster than the BPM you set (e.g. 40 sounded like
         // 160) — confirmed by the user across multiple reports before finding
         // the actual cause here, rather than in selection-mask density.
-        unsigned long microMs = (unsigned long)fmaxf(5.0f, 60000.0f / (float)bpm / 4.0f);
-        if (millis() - dr2LastMicroMs >= microMs) {
-            dr2LastMicroMs += microMs;
-            if (millis() - dr2LastMicroMs > microMs) dr2LastMicroMs = millis(); // catch-up guard
+        unsigned long microMs = (unsigned long)fmaxf(5.0f, 60000.0f / bpmF() / 4.0f);
+        static uint32_t dr2Seen16 = 0;
+        if (seqStepDue(dr2LastMicroMs, microMs, dr2Seen16)) {
             for (uint8_t pi = 0; pi < DRUM2_PADS; pi++) {
                 uint8_t v = dr2Vel[pi][dr2PlayBeat][dr2PlayStep][dr2PlayMicro];
                 if (v == 0) continue;
@@ -15776,14 +15758,26 @@ void loop() {
         if (breakBpmSync) {
             uint32_t sampleMs = audioGranular2SampleLenMs(BREAK_SAMPLE_IDX);
             trigMs = (sampleMs > 0) ? (uint32_t)fmaxf(20.0f, (float)sampleMs / 8.0f)
-                                     : (uint32_t)fmaxf(20.0f, 30000.0f / (float)bpm);
+                                     : (uint32_t)fmaxf(20.0f, 30000.0f / bpmF());
         } else {
-            trigMs = (uint32_t)fmaxf(20.0f, 30000.0f / (float)bpm);
+            trigMs = (uint32_t)fmaxf(20.0f, 30000.0f / bpmF());
         }
 
-        if (nowB - breakLastTrigMs >= trigMs) {
-            breakLastTrigMs += trigMs;
-            if (nowB - breakLastTrigMs > trigMs) breakLastTrigMs = nowB;  // catch-up guard
+        // Under the host's MIDI clock (and not following the sample's length): one trigger per host 8th.
+        static uint32_t breakSeen16 = 0;
+        bool breakDue;
+        if (extClockActive() && !breakBpmSync) {
+            breakDue = g_ext16 - breakSeen16 >= 2;
+            if (breakDue) { breakSeen16 = g_ext16; breakLastTrigMs = nowB; }
+        } else {
+            breakSeen16 = g_ext16;
+            breakDue = nowB - breakLastTrigMs >= trigMs;
+            if (breakDue) {
+                breakLastTrigMs += trigMs;
+                if (nowB - breakLastTrigMs > trigMs) breakLastTrigMs = nowB;  // catch-up guard
+            }
+        }
+        if (breakDue) {
 
             uint8_t beatPos = (uint8_t)(breakTrigCount % 8);
             breakTrigCount++;
@@ -15852,10 +15846,9 @@ void loop() {
     if (grvPlaying) {
         static bool grvEven = true;
         float factor = grvEven ? (1.0f + grvSwing) : (1.0f - grvSwing);
-        unsigned long stepMs = (unsigned long)fmaxf(10.0f, 60000.0f / bpm / 4.0f * factor);
-        if (millis() - grvLastStepMs >= stepMs) {
-            grvLastStepMs += stepMs;
-            if (millis() - grvLastStepMs > stepMs) grvLastStepMs = millis();  // catch-up guard
+        unsigned long stepMs = (unsigned long)fmaxf(10.0f, 60000.0f / bpmF() / 4.0f * factor);
+        static uint32_t grvSeen16 = 0;
+        if (seqStepDue(grvLastStepMs, stepMs, grvSeen16)) {
             grvEven = !grvEven;
             for (uint8_t t = 0; t < GRV_TRACKS; t++) {
                 uint8_t len = grvLen[t] ? grvLen[t] : 1;
@@ -15894,20 +15887,6 @@ void loop() {
         }
     }
 
-    // CRUNCH: joystick X cycles the selected/armed track — same arm/debounce idiom as
-    // GROOVE's own grvFocusTrack cycling above (same physical gesture, same code shape).
-    if (currentMode == MODE_CRUNCH && !menuOpen) {
-        static unsigned long crunchJxMs = 0;
-        static bool crunchJxArm = false;
-        float jx = cachedJoyX / 64.0f;
-        unsigned long now = millis();
-        bool jxH = (fabsf(jx) > 0.45f);
-        if (!jxH) crunchJxArm = false;
-        if (jxH && (!crunchJxArm || now - crunchJxMs >= 300)) {
-            crunchSelectedTrack = (uint8_t)((crunchSelectedTrack + (jx > 0 ? 1 : CRUNCH_TRACKS - 1)) % CRUNCH_TRACKS);
-            crunchJxMs = now; crunchJxArm = true;
-        }
-    }
 
     // EUCLI: joystick Y cycles which lane is the tuning focus (same role as pressing that
     // lane's settings button, minus the modifier cycling — lets you browse lanes without
@@ -15937,7 +15916,7 @@ void loop() {
     // ---- SAMPLE SEQUENCER ----
     if(seqPlaying){
         static unsigned long lastSeqStep=0;
-        unsigned long seqStepMs=60000/bpm/2; // 8th notes
+        unsigned long seqStepMs=(unsigned long)(60000.0f / bpmF())/2; // 8th notes
         if(millis()-lastSeqStep>=seqStepMs){
             lastSeqStep=millis();
             seqStep=(seqStep+1)%8;
@@ -15960,7 +15939,7 @@ void loop() {
     bool arpActive = (currentMode==MODE_SYNTH || currentMode==MODE_I303 || currentMode==MODE_SYSEQ || currentMode==MODE_AMBIENT) && arpMode!=0 && !menuOpen;
     if(arpActive){
         static unsigned long lastArp=0;
-        unsigned long ARP_MS = max(10UL, 60000UL / (unsigned long)bpm / 4); // 16th note
+        unsigned long ARP_MS = max(10UL, (unsigned long)(60000.0f / bpmF()) / 4); // 16th note
         if(arpNoteCount>0&&millis()-lastArp>=ARP_MS){
             lastArp=millis();
             uint8_t sorted[32]; uint8_t cnt=arpNoteCount;
@@ -16083,7 +16062,7 @@ void loop() {
             uint8_t arpMode  = expColSel[2];
             // X axis = arp BPM multiplier of global BPM: left=0.5×, center=1.0×, right=2.0×
             float arpMult = 0.5f + gridPosX * 1.5f;
-            uint32_t arpInterval = (uint32_t)(60000.0f / (float)bpm / arpMult);
+            uint32_t arpInterval = (uint32_t)(60000.0f / bpmF() / arpMult);
             arpInterval = constrain(arpInterval, 15u, 3000u);
             if (arpMode==0) {
                 // Continuous mode: rate-limit note changes to reduce AMY load — the
@@ -16264,7 +16243,7 @@ void loop() {
 
             // Base omega for orbit 0 (1 beat) in rad/tick at current BPM
             // 1 beat = 6000/BPM ticks → omega = 2π × BPM / 6000
-            float bpmOmega = 2.0f * (float)M_PI * (float)bpm / 6000.0f * exp3SpeedMul;
+            float bpmOmega = 2.0f * (float)M_PI * bpmF() / 6000.0f * exp3SpeedMul;
 
             uint32_t now3 = millis();
             for (int b=0;b<EXP3_MAX_BALLS;b++) {
@@ -16301,7 +16280,7 @@ void loop() {
 
         // ==================== LIFE (10ms tick) ====================
         if (currentMode==MODE_LIFE && !menuOpen && !lifePaused) {
-            uint32_t stepMs = (uint32_t)(60000.0f / (float)bpm * kDelaySubdiv[lifeTickDivIdx]);
+            uint32_t stepMs = (uint32_t)(60000.0f / bpmF() * kDelaySubdiv[lifeTickDivIdx]);
             stepMs = constrain(stepMs, 40UL, 2000UL);
             uint32_t nowL = millis();
             if (nowL - lifeLastStepMs >= stepMs) {
@@ -16419,7 +16398,7 @@ void loop() {
         // produces no note this tick. Monophonic on purpose — the point is auditioning one
         // texture/voice combination clearly, not building a dense pattern.
         if (currentMode==MODE_GEN && !menuOpen && !genPaused) {
-            uint32_t stepMs = (uint32_t)(60000.0f / (float)bpm * kDelaySubdiv[genTickDivIdx]);
+            uint32_t stepMs = (uint32_t)(60000.0f / bpmF() * kDelaySubdiv[genTickDivIdx]);
             stepMs = constrain(stepMs, 40UL, 2000UL);
             uint32_t nowG = millis();
             if (nowG - genLastStepMs >= stepMs) {
@@ -16467,7 +16446,7 @@ void loop() {
                 slot.gapMult = nooPendingGapMult;  // how irregular THIS event's own arrival was — see gapMult's own comment
                 nooHistoryPos = (uint8_t)((nooHistoryPos + 1) % 8);
 
-                float baseMs = constrain(60000.0f / (float)bpm * NOO_EVENT_BASE_SUBDIV, 40.0f, 2000.0f);
+                float baseMs = constrain(60000.0f / bpmF() * NOO_EVENT_BASE_SUBDIV, 40.0f, 2000.0f);
                 if (slot.active && audioReady) {
                     float gateFrac = 0.15f + 2.35f * nooRhythm;
                     uint32_t gateMs = (uint32_t)(baseMs * gateFrac);
@@ -16513,7 +16492,7 @@ void loop() {
                 slot.gapMult = noo2PendingGapMult;
                 noo2HistoryPos = (uint8_t)((noo2HistoryPos + 1) % 8);
 
-                float baseMs = constrain(60000.0f / (float)bpm * NOO_EVENT_BASE_SUBDIV, 40.0f, 2000.0f);
+                float baseMs = constrain(60000.0f / bpmF() * NOO_EVENT_BASE_SUBDIV, 40.0f, 2000.0f);
                 if (slot.active && audioReady) {
                     float gateFrac = 0.15f + 2.35f * noo2Rhythm;
                     uint32_t gateMs = (uint32_t)(baseMs * gateFrac);
@@ -16536,7 +16515,7 @@ void loop() {
         // running in the background) — simpler and avoids a surprising "still playing after
         // I left the mode" behavior for a mode this performance-oriented.
         if (currentMode==MODE_EUCLI) eucliTick();
-        if (currentMode==MODE_CRUNCH) crunchTick();
+        if (currentMode==MODE_RACK) audioRackTick();
         if (currentMode==MODE_DRUMS2) drumSTick(DRUMS_KIT_808);
         if (currentMode==MODE_DRUMS3) drumSTick(DRUMS_KIT_909);
 
@@ -16545,6 +16524,7 @@ void loop() {
 
         // Pot 0 = Volume: global in the main menu, the mode's own level elsewhere
         volPotTick();
+        menuPotTick();
 
         // Pot 1 (P2) = Pokémon selection in MODE_POKEMON
         if (currentMode == MODE_POKEMON) {
@@ -16798,7 +16778,7 @@ void loop() {
                         float smooth = pots[4].value;                          // P5: crossfade at the loop's seam
                         float rate = 0.5f * powf(4.0f, pots[5].value);         // P6: x0.5..x2 the deck speed, centre = x1
                         bool rev = pots[6].value >= 0.5f;                      // P7: forward / backward
-                        audioDJSetStutterParams(60.0f / fmaxf((float)bpm, 1.0f) * kDjStutBeats[div] / 4.0f, smooth, rate, rev);
+                        audioDJSetStutterParams(60.0f / bpmF() * kDjStutBeats[div] / 4.0f, smooth, rate, rev);
                         for (int p = 0; p < 4; p++) {
                             if (fabsf(pots[3+p].value - lpStut[p]) > 0.01f) {
                                 lpStut[p] = pots[3+p].value;
@@ -17068,11 +17048,17 @@ void loop() {
                         if (!coldStartI303) { snprintf(potBufI303,sizeof(potBufI303),"%.1f",t303Reso); potPopupShow("RESO",potBufI303); } }
                     if(fabsf(pots[4].value-lp303[1])>0.002f){ t303EnvMod=pots[4].value*10.0f;              lp303[1]=pots[4].value; chI303=true;
                         if (!coldStartI303) { snprintf(potBufI303,sizeof(potBufI303),"%.1f",t303EnvMod); potPopupShow("ENVMOD",potBufI303); } }
-                    if(fabsf(pots[5].value-lp303[2])>0.002f){ t303Duration=pots[5].value; lp303[2]=pots[5].value; audioT303SetSustain(1.0f); chI303=true;  // I303: sustain while held, Dur unused
-                        if (!coldStartI303) { snprintf(potBufI303,sizeof(potBufI303),"%.0f%%",pots[5].value*100.0f); potPopupShow("SUSTAIN",potBufI303); } }
+                    if(fabsf(pots[5].value-lp303[2])>0.002f){ t303Duration=pots[5].value; lp303[2]=pots[5].value; chI303=true;  // I303: the note length, i303ApplyLength()
+                        if (!coldStartI303) {
+                            const float p = t303Duration;
+                            if (p > 0.53f)      snprintf(potBufI303,sizeof(potBufI303),"+%.1fs",(10.0f+(p-0.53f)*(p-0.53f)/(0.47f*0.47f)*3000.0f)/1000.0f);
+                            else if (p < 0.47f) snprintf(potBufI303,sizeof(potBufI303),"%.2fs",40.0f*powf(1500.0f/40.0f,p/0.47f)/1000.0f);
+                            else                snprintf(potBufI303,sizeof(potBufI303),"TENU");
+                            potPopupShow("SUSTAIN",potBufI303);
+                        } }
                     if(fabsf(pots[6].value-lp303[3])>0.002f){ t303Cutoff=80.0f*powf(25.0f,pots[6].value); lp303[3]=pots[6].value; chI303=true;
                         if (!coldStartI303) { snprintf(potBufI303,sizeof(potBufI303),"%.0fHz",t303Cutoff); potPopupShow("CUTOFF",potBufI303); } }
-                    if(chI303 && audioReady) audioT303Params(t303Cutoff,t303EffReso(),t303EffEnvMod(),t303Decay);
+                    if(chI303 && audioReady) { audioT303Params(t303Cutoff,t303EffReso(),t303EffEnvMod(),t303Decay); i303ApplyLength(); }
                     break;
                 }
                 case MODE_SS2: {
@@ -17311,7 +17297,7 @@ void loop() {
                 }
                 case MODE_EUCLI: {
                     // FX overlay open: P4-P7 belong to the active FX's own params instead
-                    // of EUCLI's own pulse controls. Unlike DR2/DRUM2/GROOVE/CRUNCH above
+                    // of EUCLI's own pulse controls. Unlike DR2/DRUM2/GROOVE above
                     // (which keep P4-P7 on the FX for as long as ANY fx is active, even
                     // after the FX menu is closed), EUCLI gates this on the overlay
                     // actually being OPEN (s_overlay==OVERLAY_FX) — per the user's own
@@ -17388,39 +17374,6 @@ void loop() {
                         snprintf(lblEu,sizeof(lblEu),"LANE%d HITS",l+1);
                         snprintf(potBufEu,sizeof(potBufEu),"%u/%u",euPulses[l],euSteps[l]);
                         potPopupShow(lblEu,potBufEu);
-                    }
-                    break;
-                }
-                case MODE_CRUNCH: {
-                    // FX overlay open: P4-P7 belong to the active FX's own params — same
-                    // established pattern as EUCLI/DR2/DRUM2/GROOVE above (restored per the
-                    // user's request — CRUNCH's own key-grid FX-ish commands have no real
-                    // DSP behind them, so the shared FX bus is the actual way to shape its
-                    // sound). P2 (octave) stays always-on either way, since it's not an FX.
-                    uint8_t track = crunchSelectedTrack;
-                    static float lpCrunchFx[4] = {-1.f,-1.f,-1.f,-1.f};
-                    bool anyFxActive = false;
-                    for (int f=0;f<FX_COUNT;f++) if(fxList[f].active){anyFxActive=true;break;}
-                    if (fabsf(pots[1].value - crunchLastP2) > 0.01f) {
-                        crunchTrackOctave[track] = (int8_t)(roundf(pots[1].value * 4.0f) - 2.0f);
-                        crunchLastP2 = pots[1].value;
-                    }
-                    if (anyFxActive) {
-                        applyFxPots(fxSelected);
-                        break;
-                    }
-                    // P4: selected track's volume/velocity scale.
-                    if (fabsf(pots[3].value - crunchLastP4) > 0.006f) {
-                        crunchTrackVolume[track] = fmaxf(0.05f, pots[3].value);
-                        crunchLastP4 = pots[3].value;
-                        char potBufCr[20]; snprintf(potBufCr,sizeof(potBufCr),"%.0f%%",crunchTrackVolume[track]*100.0f); potPopupShow("VOL",potBufCr);
-                    }
-                    // P5: selected track's release-length modifier (0.25x .. 4x)
-                    if (fabsf(pots[4].value - crunchLastP5) > 0.003f) {
-                        float dm = 0.25f + pots[4].value * 3.75f;
-                        audioCrunchSetTrackDecayMod(track, dm);
-                        crunchLastP5 = pots[4].value;
-                        char potBufCr[20]; snprintf(potBufCr,sizeof(potBufCr),"%.2fx",dm); potPopupShow("DECAY",potBufCr);
                     }
                     break;
                 }
@@ -17584,6 +17537,48 @@ void loop() {
                     if (winChanged) {
                         audioStoneApplyWindow(stoneWin.start, stoneWin.end, stoneLoopMode);
                     }
+                    break;
+                }
+                case MODE_RACK: {
+                    if (s_overlay == OVERLAY_FX) {
+                        if (fxList[fxSelected].active) applyFxPots(fxSelected);
+                        rackPotsPickup();
+                        break;
+                    }
+                    rack_t *r = audioRack();
+                    int sl = r ? rackSelSlot(r) : RACK_NONE;
+                    if (sl == RACK_NONE) { rackPotsPickup(); break; }
+                    rack_slot_t *rs = &r->slot[sl];
+                    module_type_t t = (module_type_t)rs->type;
+                    bool changed = false;
+                    char vb[24];
+                    if (rack_can_target(t) && fabsf(pots[1].value - rackLp[0]) > 0.01f) {
+                        uint8_t ids[96], prm[96];
+                        int n = rackTargets(r, sl, ids, prm, 96);
+                        if (n > 0) {
+                            int k = (int)(pots[1].value * ((float)n - 0.001f));
+                            rs->tgt_id = ids[k]; rs->tgt_param = prm[k]; changed = true;
+                            int ts = rack_find(r, ids[k]);
+                            module_type_t tt = (module_type_t)r->slot[ts].type;
+                            snprintf(vb, sizeof(vb), "%s%d %s", rack_type_code(tt), rack_instance(r, ts), rack_param_name(tt, prm[k]));
+                            potPopupShow("TARGET", vb);
+                        }
+                        rackLp[0] = pots[1].value;
+                    }
+                    int np = rack_mparam_count(t);
+                    for (int p = 0; p < 4; p++) {
+                        int i = rackPage * 4 + p;
+                        if (i >= np) break;
+                        float v = pots[3 + p].value;
+                        bool moved = false;
+                        if (rack_mparam_is_continuous(t, i)) {
+                            if (fabsf(v - rackLp[1 + p]) > 0.004f) { moved = rack_mparam_set_norm(rs, i, v); rackLp[1 + p] = v; }
+                        } else if (fabsf(v - rackLp[1 + p]) > 0.06f) {   // a list (wave, type...): one step per 6% of travel
+                            moved = rack_mparam_adjust(rs, i, v > rackLp[1 + p] ? 1 : -1); rackLp[1 + p] = v;
+                        }
+                        if (moved) { changed = true; rack_mparam_format(rs, i, vb, sizeof(vb)); potPopupShow(rack_mparam_label(t, i), vb); }
+                    }
+                    if (changed) audioRackApply();
                     break;
                 }
                 case MODE_MODULAR: {
@@ -18187,7 +18182,7 @@ void loop() {
             float slideSemis = 0.0f;
             if(slideActive){
                 unsigned long elapsed = millis() - slideStartMs;
-                unsigned long slideMs = max(10UL, 60000UL / (unsigned long)bpm);
+                unsigned long slideMs = max(10UL, (unsigned long)(60000.0f / bpmF()));
                 if(elapsed >= slideMs){
                     // Glide complete — switch to target note
                     audioNoteOff(slideFromNote);
@@ -18251,7 +18246,7 @@ void loop() {
         // happened to also be looking at MODE_303S.
         if(t303SlideActive && audioReady){
             unsigned long elapsed = millis() - t303SlideMs;
-            unsigned long slideDur = max(30UL, 60000UL / (unsigned long)bpm / 4); // one 16th note
+            unsigned long slideDur = max(30UL, (unsigned long)(60000.0f / bpmF()) / 4); // one 16th note
             if(elapsed >= slideDur){
                 audioT303PitchBend(1.0f);
                 t303SlideActive = false;
@@ -18266,7 +18261,7 @@ void loop() {
         // can't be stomped by / stomp on 303S/303S2/DR2/I303's slide state.
         if (currentMode==MODE_GROOVE && grvSlideActive && audioReady) {
             unsigned long elapsed = millis() - grvSlideMs;
-            unsigned long slideDur = max(30UL, 60000UL / (unsigned long)bpm / 4); // one 16th note
+            unsigned long slideDur = max(30UL, (unsigned long)(60000.0f / bpmF()) / 4); // one 16th note
             if (elapsed >= slideDur) {
                 audioT303PitchBend(1.0f);
                 grvSlideActive = false;
@@ -18298,7 +18293,6 @@ void loop() {
                 if(audioReady){
                     if(t303IsSubOctWave(prevWave) && !t303IsSubOctWave(t303Wave)) audioSW2Deactivate();
                     audioT303Wave(t303AmyWave(t303Wave));
-                    audioT303Feedback(0.0f);
                     float curP2=pots[1].value;
                     if(t303IsSubOctWave(t303Wave)){
                         audioSW2Init(t303Cutoff, t303Reso, t303Decay, 6, t303AmyWave(t303Wave));
@@ -18349,7 +18343,6 @@ void loop() {
                 if(audioReady){
                     if(t303IsSubOctWave(prevWave) && !t303IsSubOctWave(t303Wave)) audioSW2Deactivate();
                     audioT303Wave(t303AmyWave(t303Wave));
-                    audioT303Feedback(0.0f);
                     float curP2=pots[1].value;
                     if(t303IsSubOctWave(t303Wave)){
                         audioSW2Init(t303Cutoff, t303Reso, t303Decay, 1, t303AmyWave(t303Wave));
@@ -18400,7 +18393,6 @@ void loop() {
                 if(audioReady){
                     if(t303IsSubOctWave(prevWave) && !t303IsSubOctWave(t303Wave)) audioSW2Deactivate();
                     audioT303Wave(t303AmyWave(t303Wave));
-                    audioT303Feedback(0.0f);
                     float curP2=pots[1].value;
                     if(t303IsSubOctWave(t303Wave)){
                         audioSW2Init(t303Cutoff, t303Reso, t303Decay, 1, t303AmyWave(t303Wave));
@@ -18448,7 +18440,7 @@ void loop() {
                 t303Wave=kT303S2Waves[ci2];
                 if(audioReady){
                     if(t303IsSubOctWave(prevWave2)&&!t303IsSubOctWave(t303Wave)) audioSW2Deactivate();
-                    audioT303Wave(t303AmyWave(t303Wave)); audioT303Feedback(0.0f);
+                    audioT303Wave(t303AmyWave(t303Wave));
                     float curP2b=pots[1].value;
                     if(t303IsSubOctWave(t303Wave)){ audioSW2Init(t303Cutoff,t303Reso,t303Decay,1,t303AmyWave(t303Wave)); audioSW2SetBlend(curP2b); }
                     else if(t303Wave==T303_PINK_WAVE){ audioT303Wavefold(0.0f); }
@@ -18760,6 +18752,37 @@ void loop() {
         // Filter/Env/LFO), JY modifies THAT element's parameter directly. Two of these
         // (filter resonance, LFO rate) had no live control at all before this — pots
         // were already full (P2/P4-P7), so the joystick is what makes them reachable.
+        // RACK: JX moves along the row, JY changes row (or, in the module list, picks the type).
+        if (currentMode == MODE_RACK && !menuOpen) {
+            static unsigned long rackNavMs = 0;
+            rack_t *r = audioRack();
+            float nx = constrain(cachedJoyX/64.0f,-1.0f,1.0f);
+            float ny = constrain(cachedJoyY/64.0f,-1.0f,1.0f);
+            if (r && millis() - rackNavMs >= 220) {
+                // cachedJoyY is negative when the stick is pushed up (the same reading the sim's "joy 0 1" gives)
+                if (rackPicking) {                                   // JX = family, JY = module (both wrap)
+                    const int nf = rackMenuFams(r);
+                    if (nx < -0.5f)      { rackPickFam = (uint8_t)((rackPickFam + nf - 1) % nf); rackPickItem = 0; rackNavMs = millis(); }
+                    else if (nx > 0.5f)  { rackPickFam = (uint8_t)((rackPickFam + 1) % nf); rackPickItem = 0; rackNavMs = millis(); }
+                    else {
+                        const int ni = rackMenuItems(r, rackPickFam);
+                        if (ni > 0 && ny < -0.5f)     { rackPickItem = (uint8_t)((rackPickItem + ni - 1) % ni); rackNavMs = millis(); }
+                        else if (ni > 0 && ny > 0.5f) { rackPickItem = (uint8_t)((rackPickItem + 1) % ni); rackNavMs = millis(); }
+                    }
+                } else {
+                    int8_t oc = rackCol, orow = rackRow;
+                    if (nx < -0.5f) rackCol--;
+                    else if (nx > 0.5f) rackCol++;
+                    else if (ny < -0.5f && rackRow > 0) rackRow--;
+                    else if (ny > 0.5f && rackRow < RACK_ROWS - 1) rackRow++;
+                    if (rackCol != oc || rackRow != orow) {
+                        rackNavMs = millis();
+                        if (rackRow != orow) rackScroll = 0;
+                        rackClampCursor(r); rackPage = 0; rackPotsPickup();
+                    }
+                }
+            }
+        }
         if (currentMode == MODE_MODULAR && !menuOpen) {
             static unsigned long lastModFocusNav = 0, lastModParamNav = 0;
             float nx = constrain(cachedJoyX/64.0f,-1.0f,1.0f);
@@ -18913,24 +18936,6 @@ void loop() {
             }
         }
 
-        // CRUNCH instrument browser (OVERLAY_CRUNCH): JY=item, live-apply like OVERLAY_INSTR
-        // — sets the currently-SELECTED track's instrument (crunchSelectedTrack), not a
-        // single global one, since each of the 4 tracks now has its own independent sample.
-        if (s_overlay == OVERLAY_CRUNCH) {
-            static unsigned long lastCrunchNav = 0;
-            if (millis() - lastCrunchNav >= 150) {
-                float ny = cachedJoyY / 64.0f;
-                bool moved = false;
-                if (ny < -0.3f && crunchBrItem > 0)                      { crunchBrItem--; moved = true; }
-                else if (ny > 0.3f && crunchBrItem+1 < CRUNCH_INSTR_SLOTS) { crunchBrItem++; moved = true; }
-                if (moved) {
-                    crunchTrackInstrument[crunchSelectedTrack] = crunchBrItem;
-                    audioCrunchSetTrackInstrument(crunchSelectedTrack, crunchBrItem);
-                    lastCrunchNav = millis();
-                    drawScreen(false);
-                }
-            }
-        }
 
         // Global pitch bend via JY — SYNTH / HYBRID (MODULAR/MOD2 handle it themselves)
         // This was the ONLY code path actually reaching the speaker: a second, separate
@@ -18978,44 +18983,10 @@ void loop() {
             }
         }
 
-        // ---- TRACKER: step advance + note playback ----
-        if(currentMode==MODE_TRACKER && trkPlaying && audioReady){
-            uint32_t stepMs = 60000UL / (uint32_t)bpm / 4;  // 16th note interval
-            if(millis() - trkLastStepMs >= stepMs){
-                trkLastStepMs += stepMs;
-                trkStep = (trkStep + 1) % TRACKER_STEPS;
-                for(int t=0; t<TRACKER_TRACKS; t++){
-                    float vel = (trkNotes[t][trkStep][0] >= 0) ? trkVel[t][trkStep] / 127.0f : 0.7f;
-                    if(vel < 0.05f) vel = 0.7f;
-                    if(t < TRACKER_SYNTHS){
-                        // Release previous chord notes on this track's dedicated AMY channel
-                        for(int ci=0;ci<TRK_CHORD_SIZE;ci++){
-                            if(trkPlayingNote[t][ci]>=0){
-                                audioTrackerNoteOff((uint8_t)t,(uint8_t)trkPlayingNote[t][ci]);
-                                trkPlayingNote[t][ci]=-1;
-                            }
-                        }
-                        if(trkNotes[t][trkStep][0]<0) continue;
-                        // Play all chord notes for this step on the track's own channel
-                        for(int ci=0;ci<TRK_CHORD_SIZE;ci++){
-                            if(trkNotes[t][trkStep][ci]<0) break;
-                            audioTrackerNoteOn((uint8_t)t,(uint8_t)trkNotes[t][trkStep][ci],vel);
-                            trkPlayingNote[t][ci]=trkNotes[t][trkStep][ci];
-                        }
-                    } else if(t == TRACKER_DRUM_TRK){
-                        if(trkNotes[t][trkStep][0]<0) continue;
-                        audioPlayDrumPad((uint8_t)trkNotes[t][trkStep][0], vel);
-                    } else {
-                        if(trkNotes[t][trkStep][0]<0) continue;
-                        audioPlayKey((uint8_t)(t - TRACKER_SAMP_BASE), vel);
-                    }
-                }
-            }
-        }
 
-        // ---- MIDI receive: host→LED (LaunchPad protocol) ----
+        // ---- MIDI receive in MODE_MIDI: host→LED (LaunchPad protocol) ----
 #if CONFIG_TINYUSB_MIDI_ENABLED
-        if(currentMode==MODE_MIDI && midiActive){
+        if(currentMode==MODE_MIDI && midiActive){   // (in other modes: midiService(), every loop() pass)
             midiEventPacket_t pkt;
             while(midiReadPacket(&pkt)){
                 uint8_t status = pkt.byte1 & 0xF0;
@@ -19032,37 +19003,17 @@ void loop() {
         }
 #endif
 
-        // Menu joystick navigation (tab bar + item grid)
+        // Menu joystick navigation (tab bar + item grid), the same moves as the keypad cross (menuMove()).
         if(menuOpen){
             static unsigned long lastNav=0;
             float nx=cachedJoyX/64.0f,ny=cachedJoyY/64.0f;
-            if(millis()-lastNav>=200){bool m=false;
-                if (menuOnTabBar) {
-                    // On tab bar: X switches tab, Y down enters items
-                    if(nx<-0.3f&&menuCategory>0){menuCategory--;menuRow=0;menuCol=0;m=true;}
-                    if(nx>0.3f&&menuCategory<MENU_TAB_COUNT-1){menuCategory++;menuRow=0;menuCol=0;m=true;}
-                    if(ny>0.3f&&menuCatSize(menuCategory)>0){menuOnTabBar=false;menuRow=0;menuCol=0;m=true;}
-                } else {
-                    // In items: X navigates columns, Y navigates rows (Y up at row 0 → tab bar)
-                    uint8_t catSize=menuCatSize(menuCategory);
-                    uint8_t catRows=(catSize+MENU_COLS-1)/MENU_COLS;
-                    if(ny<-0.3f){
-                        if(menuRow>0){menuRow--;m=true;}
-                        else{menuOnTabBar=true;m=true;}
-                    } else if(ny>0.3f&&menuRow<catRows-1){menuRow++;m=true;}
-                    if(!menuOnTabBar){
-                        // The category's item count isn't always a multiple of MENU_COLS, so
-                        // the last row (and, after this row change, whichever row the cursor
-                        // now sits on) can be narrower than MENU_COLS — cap how far right the
-                        // cursor can go so it never lands on an empty cell past the category's
-                        // real item count (previously it could, since column movement only
-                        // checked "< MENU_COLS" and not the row's actual populated width).
-                        uint8_t colsOnRow=(uint8_t)(catSize-menuRow*MENU_COLS);
-                        if(colsOnRow>MENU_COLS) colsOnRow=MENU_COLS;
-                        if(menuCol>=colsOnRow) menuCol=(uint8_t)(colsOnRow-1);
-                        if(nx<-0.3f&&menuCol>0){menuCol--;m=true;}
-                        if(nx>0.3f&&menuCol+1<colsOnRow){menuCol++;m=true;}
-                    }
+            if(millis()-lastNav>=200){
+                int dx=nx<-0.3f?-1:(nx>0.3f?1:0), dy=ny<-0.3f?-1:(ny>0.3f?1:0);
+                bool m=false;
+                if(dx||dy){
+                    uint8_t c=menuCategory,r=menuRow,k=menuCol; bool t=menuOnTabBar;
+                    menuMove(dx,dy);
+                    m=(c!=menuCategory||r!=menuRow||k!=menuCol||t!=menuOnTabBar);
                 }
                 if(m){ lastNav=millis(); drawScreen(true); }
             }
@@ -19096,9 +19047,6 @@ void loop() {
     if(millis()-lastPwr>=500){lastPwr=millis();
         if(!digitalRead(PWR_SENSE)){delay(50);if(!digitalRead(PWR_SENSE))digitalWrite(PWR_ON_EN,LOW);}
     }
-
-    // ---- STONE release fade (cheap no-op when no voice is releasing) ----
-    audioStoneFadeTick();
 
     // ---- PCM CACHE CLEANER (iterative, runs until done) ----
     if (pcmCleanRunning) {
@@ -19153,7 +19101,7 @@ void loop() {
 // handleButton(), the FX grid's toggle — so a test exercises the real code, not a copy.
 bool simtSetMode(const char* name) {
     static const struct { const char* n; AppMode m; } kAlias[] = {
-        {"303S2", MODE_303S2}, {"TRACKER", MODE_TRACKER}, {"X0X", MODE_DRUMS2},
+        {"303S2", MODE_303S2}, {"X0X", MODE_DRUMS2},
     };
     int found = -1;
     for (auto& a : kAlias) if (!strcasecmp(a.n, name)) found = a.m;
@@ -19170,6 +19118,9 @@ const char* simtModeName() { return currentMode == MODE_303S2 ? "303S2" : kVizMo
 // instead lets the simulator's two queue consumers (loop() and audioHandlerTask) race the
 // render, which dropped a note now and then; the hardware has only the one consumer.
 void simtKey(uint8_t row, uint8_t col, bool down) {
+    // The board's two paths for one key: audioHandlerTask plays it, loop()'s key events give it to an open overlay.
+    if (menuOpen) menuKeyEvent(row, col, down);
+    else if (audioReady) overlayKeyEvent(row, col, down);
     handleNoteKeyAudio(row, col, down);
     if (s_ledSem) xSemaphoreGive(s_ledSem);
 }
@@ -19224,6 +19175,20 @@ bool simtT303Wave(const char* name) {
     return false;
 }
 int  simtOverlay() { return (int)s_overlay; }
+int  simtMenuOpen() { return menuOpen ? 1 : 0; }
 void simtMenu(bool open) { menuOpen = open; menuOnTabBar = true; if (open) s_overlay = OVERLAY_NONE; }
+void simtMidi(uint8_t status, uint8_t d1, uint8_t d2) { midiInMessage(status, d1, d2); }
+float    simtBpm()      { return bpmF(); }
+int      simtPlaying()  { return seqIsPlaying(); }
+uint32_t simtSeqSteps() { return g_seqStepsTaken; }
+// The LED under key (row, col) as 0xRRGGBB (same index math as updateLedsAndShow()).
+uint32_t simtKeyLed(uint8_t r, uint8_t c) {
+    int li = crdToIdx((KBD_ROWS - 1 - r) * KBD_COLS + (KBD_COLS - 1 - c), 0);
+    if (li < 0 || li >= NUM_LEDS) return 0;
+    return ((uint32_t)leds[li].r << 16) | ((uint32_t)leds[li].g << 8) | leds[li].b;
+}
+int      simtRackNodes() { int n, e; audioRackGraphStats(&n, &e); return n; }
+int      simtRackEdges() { int n, e; audioRackGraphStats(&n, &e); return e; }
+void simtRedraw() { drawScreen(true); }   // the test runner draws before each OLED capture (no display task pacing it)
 void simtMenuTab(int tab) { simtMenu(true); if (tab >= 0 && tab < MENU_TAB_COUNT) menuCategory = tab; drawScreen(true); }
 #endif
