@@ -62,8 +62,6 @@ mode GRV
 expect mode == GRV
 mode EUCLI
 expect mode == EUCLI
-mode CRUNCH
-expect mode == CRUNCH
 mode LIGHT
 expect mode == LIGHT
 mode LPLY

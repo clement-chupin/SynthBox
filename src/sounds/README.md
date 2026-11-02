@@ -79,4 +79,4 @@ Les 32 pads sont organisés en 4 rangées × 8 colonnes (rangée 0 = bas, colonn
 
 1. Convertir le nouveau son en mono, 8-bit ou 16-bit signé, fréquence ~22050 Hz
 2. Remplacer les valeurs dans le tableau `.h` correspondant (ou utiliser `xxd -i`)
-3. Recompiler — le son est chargé au boot via `audioLoadDrumSamples()`
+3. Recompiler — le son est chargé au démarrage par `initPadsEngine()` (`src/audio_engine.cpp`)

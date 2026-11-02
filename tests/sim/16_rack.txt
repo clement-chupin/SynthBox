@@ -1,0 +1,125 @@
+# Mode RACK (le rack modulaire de la Ritual Machine, proposition 18) : le rack par défaut
+# (OC FL SA + LFO sur la coupure en ligne 1 ; delay et reverb : ceux du FX de GrvEP) sonne au niveau
+# des autres synthés, un accord ne sature pas, tout s'éteint ; P4 change l'onde de
+# l'oscillateur ; B3 insère un oscillateur sur la ligne 2 (la seconde branche s'ajoute) et
+# B4 le supprime ; l'octave se règle dans le menu FX (B1 : OCT- / OCT+). Écran de référence : golden/rack_*.pbm.
+
+mode RACK
+expect mode == RACK
+wait 300
+oled check golden/rack_default.pbm
+
+key 1 3 down
+measure
+wait 800
+show
+expect rms > 500
+expect rms < 4000
+key 1 3 up
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 800
+show
+expect clip == 0
+expect peak < 20000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 5000
+measure
+wait 300
+expect rms < 5
+
+# P4 = Wav de OC1 (une liste : un cran par 6 % de course) : de SawDn à une autre onde
+pot 4 0.9
+wait 300
+key 1 3 down
+measure
+wait 800
+show
+expect rms > 300
+key 1 3 up
+wait 5000
+
+# Ligne 2, cellule "+" : B3 ouvre le menu (famille SOURCE, OSC en premier), B3 ajoute. Le joystick répète
+# toutes les 220 ms tant qu'il est tenu : un pas = moins de 220 ms.
+joy 0 -1
+wait 150
+joy 0 0
+wait 300
+btn 3 press
+wait 100
+oled check golden/rack_picker.pbm
+btn 3 press
+wait 300
+oled check golden/rack_inserted.pbm
+key 1 3 down
+measure
+wait 800
+show
+expect clip == 0
+key 1 3 up
+wait 5000
+btn 4 press
+wait 300
+oled check golden/rack_default_after_delete.pbm
+
+# Deux modifications d'affilée sans jouer (supprimer LF1, puis OC1) : la note suivante doit
+# jouer le rack affiché, donc rien. Avant le 2026-11-01, le moteur du rack n'était rendu que
+# pendant une note, le nouveau graphe ne s'installait qu'à la note suivante et la seconde
+# modification attendait la première : on entendait l'oscillateur supprimé.
+joy 0 1
+wait 150
+joy 0 0
+wait 300
+joy 1 0
+wait 150
+joy 0 0
+wait 300
+joy 1 0
+wait 150
+joy 0 0
+wait 300
+joy 1 0
+wait 150
+joy 0 0
+wait 300
+btn 4 press
+wait 300
+joy -1 0
+wait 150
+joy 0 0
+wait 300
+joy -1 0
+wait 150
+joy 0 0
+wait 300
+joy -1 0
+wait 150
+joy 0 0
+wait 300
+btn 4 press
+wait 300
+oled check golden/rack_no_osc.pbm
+key 1 3 down
+measure
+wait 800
+show
+expect peak < 50
+key 1 3 up
+
+# Octave : le menu FX (B1) a OCT- / OCT+ dans ses deux cases libres (touches ligne 1 / ligne 0, colonne 4)
+keynote 1 3
+btn 1 press
+wait 200
+expect overlay == 1
+oled check golden/rack_fx_octave.pbm
+key 0 4 down
+wait 50
+key 0 4 up
+wait 100
+btn 1 press
+wait 200
+keynote 1 3

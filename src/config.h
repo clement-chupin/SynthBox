@@ -14,7 +14,6 @@ enum AppMode : uint8_t {
     MODE_MOD2,      // modular analog synth: algorithm browser + P4-P7 modulation
     MODE_GRANULAR2, // granular2: multi-sample (2 or 4), fwd+rev only, per-sample split control
     MODE_MIDI,      // USB MIDI device: keyboard → NoteOn/Off, host → LED feedback (LaunchPad)
-    MODE_TRACKER,   // 32-step quantized recorder: left 4×4 = instruments, right 4×4 = notes
     MODE_DRUM2,     // TR-808 style: 8 pads, per-pad pitch/decay/volume, sequencer, FX
     MODE_SYSEQ,     // 16-step polyphonic synth sequencer (up to 4 notes/step)
     MODE_303S,      // 16-step TB-303 step sequencer (note + accent + slide per step)
@@ -42,7 +41,6 @@ enum AppMode : uint8_t {
     MODE_GROOVE,    // unified step sequencer: 8 drum pads + synth + 303 on the full 4x8 grid
     MODE_NOOB,      // generative melody: density/rhythm/shape/variation pots, keys pick scale
     MODE_EUCLI,     // euclidean drum sequencer: 4 lanes, per-lane step count + pulse count, concentric-ring display
-    MODE_CRUNCH,    // CrunchE-inspired sample instrument: the 32-sample drum bank replayed pitched, across the keyboard
     MODE_AMBIENT,   // drone/pad synth inspired by Casual Machines' "Slide Synth Lab" — reuses MODE_MODULAR's
                     // dual-wavetable-osc engine (MOD3_OSCA_CH/MOD3_OSCB_CH) with ambient-tuned defaults
     MODE_NOOB2,     // NOOB's generative engine (density/rhythm/shape/variation), sounding through the
@@ -68,6 +66,8 @@ enum AppMode : uint8_t {
                     // (feluAlgoIdx/feluP[]/feluApplyP4P7()), just a curated starting-point layer on
                     // top. Melodic instruments only — drum diversity already covered by DRUM2/
                     // DRUMS2/DRUMS3, not duplicated here.
+    MODE_RACK,      // the RitualMachine's module rack (ritual/, proposition 18): rows 1, 2 and M of
+                    // sources / processors / modulators, compiled to its own engine instance
     MODE_COUNT
 };
 
@@ -77,7 +77,7 @@ enum MenuItem : uint8_t {
     MENU_SYNTH, MENU_OMNI, MENU_SAMPLE,
     MENU_LIGHT, MENU_LIGHTPLAY, MENU_SD,
     MENU_ABOUT, MENU_MOD2,
-    MENU_GRANULAR2, MENU_MIDI, MENU_TRACKER,
+    MENU_GRANULAR2, MENU_MIDI,
     MENU_DRUM2, MENU_SYSEQ, MENU_303S,
     MENU_SS2, MENU_ANIM, MENU_I303,
     MENU_VID,
@@ -101,7 +101,6 @@ enum MenuItem : uint8_t {
     MENU_GROOVE,
     MENU_NOOB,
     MENU_EUCLI,
-    MENU_CRUNCH,
     MENU_AMBIENT,
     MENU_NOOB2,
     MENU_OMNI2,
@@ -110,6 +109,7 @@ enum MenuItem : uint8_t {
     MENU_DRUMS2,
     MENU_DRUMS3,
     MENU_PRESETS,
+    MENU_RACK,
     MENU_ITEM_COUNT
 };
 // Two entries say "303S": MENU_303S (index 13) is the original step-sequencer mode, never
@@ -122,7 +122,7 @@ static const char* menuLabels[] = {
     "SYNTH","OMNI","SAMPL",
     "LIGHT","LPLY","DIAG",
     "BATT","MOD2",
-    "GRANU","MIDI","TRKR",
+    "GRANU","MIDI",
     "DRUMS","SYNS","303S",
     "SAMPS","ANIM","I303",
     "MEDIA","LANIM","EXP",
@@ -132,10 +132,11 @@ static const char* menuLabels[] = {
     "GEST2",
     "IMPRT","LIFE","SWRM",
     "GEN","DJ","GROOV",
-    "NOOB","EUCLI","CRNCH",
+    "NOOB","EUCLI",
     "AMBNT","NOOB2","OMNI2",
     "BREAK","FELU",
-    "X0X","DRUM3","PRSET"   // MENU_DRUMS2 = the merged 808/909 synth kit (P2 picks the kit); MENU_DRUMS3 no longer listed
+    "X0X","DRUM3","PRSET",
+    "RACK"   // MENU_DRUMS2 = the merged 808/909 synth kit (P2 picks the kit); MENU_DRUMS3 no longer listed
 };
 #define MENU_ROWS ((MENU_ITEM_COUNT + MENU_COLS - 1) / MENU_COLS)
 
@@ -260,7 +261,6 @@ enum {
     GRV_TRACKS
 };
 
-// ==================== TRACKER (removed — stub only) ====================
 // ==================== AUDIO ====================
 #define SYNTH_CH 1
 #define T303_CH  2
@@ -320,46 +320,6 @@ static const AmbientPresetDef kAmbientPresets[] = {
 #define SAMPLE_PRESET_BASE  200  // AMY presets 200-231 for key-assigned samples
 #define SAMPLE_OSC_BASE     182  // AMY oscillators 182-213 for key sample playback (above SYNTH_CH range 125-148 and GRANULAR 150-181)
 #define SAMPLE_KEY_COUNT     32  // 4×8 keys, each can hold one RAM-loaded sample
-
-// ==================== CRUNCH (MODE_CRUNCH) ====================
-// Ported instrument bank inspired by the sibling CrunchE_GroovePadBox project. Rather than
-// converting/duplicating CrunchE's own sample ROM, CRUNCH aliases GrvEP's EXISTING 32-slot
-// drum-pad sample bank (kDrumPads[]/audioLoadDrumSamples(), audio_engine.cpp) — confirmed
-// (src/sounds/README.md + directory listing) to be the same sample set CrunchE itself ships
-// (kick/snare/hihat/clap/crash/ride/bongo/sfx/bass/guitar/synth/pad). CRUNCH registers a
-// SECOND set of AMY presets pointing at those already-loaded PSRAM buffers (via
-// pcm_get_sample_ram_for_preset(DRUM_PRESET_BASE+i)+pcm_register_extern16 — see
-// audioLoadCrunchSamples()/kCrunchSamples[] in audio_engine.cpp), with CRUNCH-specific loop
-// points (5 melodic samples loop, the other 27 are one-shot) and real per-note pitch
-// (audioStoneNoteOn()'s round-robin-voice pattern, not amyPlayPcm()'s fixed-pitch-69). Zero
-// new sample data, zero flash/PSRAM cost beyond the preset table itself. Presets sit in the
-// genuinely-free 133-199 gap between DRUM_PRESET_BASE's end (132) and SAMPLE_PRESET_BASE's
-// start (200). Oscillators sit right after SAMPLE_OSC_BASE's own range (182-213) — 214-239
-// has no other user before STONE_OSC_BASE (240).
-#define CRUNCH_PRESET_BASE  133  // AMY presets 133-164 (32 slots, one per kDrumPads[] entry)
-#define CRUNCH_SAMPLE_COUNT  32
-// 5 real MothOS instrument samples (instrument1/2/3/7/10 from the user's own
-// MothOS_GroovePadBox fork, converted int32->int16_t), vendored directly (NOT aliased —
-// this audio content doesn't exist anywhere else in GrvEP) to fill out CRUNCH's melodic
-// instrument slots with genuine distinct timbres instead of repurposed drum one-shots.
-// ~194KB total flash — picked the 5 smallest of the original's 11 for safety margin.
-#define CRUNCH_INSTR_PRESET_BASE  165  // AMY presets 165-169 (133-199 is the free gap, see above)
-#define CRUNCH_INSTR_SAMPLE_COUNT  5
-// CRUNCH is a 4-track live-record tracker (MothOS-style — see structure/ plan history),
-// not a single played instrument: one fixed, monophonic oscillator per track (no
-// round-robin voice stealing needed, mirrors MothOS's own Voice[4] model).
-#define CRUNCH_OSC_BASE     214  // AMY oscillators 214-217
-#define CRUNCH_TRACKS         4
-#define CRUNCH_PATTERNS       4
-#define CRUNCH_STEPS         32
-// Instrument SLOTS (matches MothOS's own 'I' command range, 0-11): slot 0 = "DRUM" bank
-// (12 fixed drum hits — the 12 note keys select WHICH drum, at native pitch, not a pitch
-// shift of one sample), slot 1 = "SFX" bank (same idea, 12 fixed sfx hits), slots 2-11 =
-// 10 melodic instruments (the 12 note keys pitch the SAME sample chromatically). This is
-// the actual original structure (see Voice::ReadDrumWaveform/ReadSfxWaveform vs.
-// ReadWaveform in MothOS's own source) — the first CRUNCH build collapsed this into "one
-// pitched sample per track" for all 12 slots, which was wrong.
-#define CRUNCH_INSTR_SLOTS   12
 
 // ==================== STONE (sample tone) ====================
 // One SD sample, pitched across the keyboard like a normal synth voice: AMY reads the
@@ -540,15 +500,6 @@ static const AmbientPresetDef kAmbientPresets[] = {
 #define GRAN2_TAIL_BASE    341   // AMY presets 341-344 (1 per sample): full-reversed buffer for FUL-reverse mode
 #define SAMPLE_REV_PRESET_BASE 345  // AMY presets 345-360: reversed copies of SS2 slots (keyIdx 0-15)
 // OSCs: reuse GRANULAR_OSC_BASE (150-181), modes are mutually exclusive
-
-// ==================== TRACKER ====================
-#define TRACKER_STEPS    32   // 32 × 16th note steps (2 bars at 4/4)
-#define TRACKER_TRACKS   16   // 7 synth + 1 drum + 8 sample
-#define TRACKER_SYNTHS    7
-#define TRACKER_DRUM_TRK  7   // track index for drums
-#define TRACKER_SAMP_BASE 8   // sample tracks 8-15
-#define TRK_CHORD_SIZE    3   // max simultaneous notes per step (tonic+third+fifth)
-#define TRACKER_SYNTH_CH_BASE 3  // AMY synth channels 3-9, one per tracker synth track
 
 // ==================== BUTTON LABELS ====================
 // SEQ key base: use the last 8 slots of the SAMPLE key space (keyIdx 24-31) for 8 sequencer tracks
@@ -773,19 +724,18 @@ static const char* btnLabels[][4] = {
     {"FX","Env","Algo","Md"},        // MOD2       (7)
     {"","","",""},                   // GRANULAR2  (8)
     {"","","",""},                   // MIDI       (9)
-    {"","","",""},                   // TRACKER    (10)
-    {"FX","Ply","Rec","Seq"},        // DRUM2      (11)
-    {"FX","Ply","Env","Seq"},        // SYSEQ      (12)
-    {"FX","Ply","Opt","Seq"},        // 303S       (13)
-    {"Bck","FX","Map","Seq"},        // SS2        (14)
-    {"","","",""},                   // ANIM       (15)
-    {"FX","Wv","Sld","Oct"},         // I303       (16)
-    {"","","",""},                   // VID        (17)
-    {"","","",""},                   // LANIM      (18)
-    {"","","",""},                   // EXP        (19)
-    {"","","",""},                   // EXP2       (20)
-    {"","","",""},                   // EXP3       (21)
-    {"","","",""},                   // 303S2      (22)
-    {"","","",""},                   // POKEMON    (23)
-    {"OSC","Env","Flt","Oct"},       // MODULAR    (24)
+    {"FX","Ply","Rec","Seq"},        // DRUM2      (10)
+    {"FX","Ply","Env","Seq"},        // SYSEQ      (11)
+    {"FX","Ply","Opt","Seq"},        // 303S       (12)
+    {"Bck","FX","Map","Seq"},        // SS2        (13)
+    {"","","",""},                   // ANIM       (14)
+    {"FX","Wv","Sld","Oct"},         // I303       (15)
+    {"","","",""},                   // VID        (16)
+    {"","","",""},                   // LANIM      (17)
+    {"","","",""},                   // EXP        (18)
+    {"","","",""},                   // EXP2       (19)
+    {"","","",""},                   // EXP3       (20)
+    {"","","",""},                   // 303S2      (21)
+    {"","","",""},                   // POKEMON    (22)
+    {"OSC","Env","Flt","Oct"},       // MODULAR    (23)
 };

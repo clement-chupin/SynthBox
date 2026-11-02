@@ -39,6 +39,10 @@ public:
     bool set_voice_mode(VoiceMode mode, bool legato, int glide_ms);   // [CONTROL] posted like a note; glide_ms 0 = jump
     void gc();                                          // [CONTROL]
     bool switching() const { return pending_.load(std::memory_order_acquire) != nullptr; }   // a loaded plan waits for the audio thread
+    // GrvEP-fusion: commands posted and not yet taken by render(). GrvEP renders some engines only while they sound;
+    // one with commands waiting must be rendered too, or they pile up in the CMD_RING (32) and the next ones,
+    // a note-on among them, are dropped.
+    uint32_t commands_pending() const { return cmd_.size(); }
 
     bool note_on(int note, int velocity127 = 100);      // [CONTROL] false = the command queue was full
     bool note_off(int note);

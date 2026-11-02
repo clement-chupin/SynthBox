@@ -1,0 +1,47 @@
+# Horloge MIDI (proposition 07). L'ordinateur (FL Studio...) mène : Start lance le séquenceur du mode,
+# son tempo est suivi, et les séquenceurs en doubles croches avancent d'un pas tous les 6 tops reçus
+# (comptés, pas chronométrés : aucune dérive, même à un tempo qui ne tombe pas en millisecondes
+# entières) ; Stop l'arrête. Sans horloge de l'ordinateur, GrvEP envoie la sienne (24 tops par noire)
+# pendant que son séquenceur joue.
+
+mode X0X
+wait 300
+expect playing == 0
+midi 0xFA 0 0
+expect playing == 1
+midiclock 100 8
+wait 10
+expect bpm > 99.5
+expect bpm < 100.5
+expect steps == 32
+
+# 64 noires à 128 BPM (16th = 117,19 ms) : exactement 4 pas par noire
+midi 0xFA 0 0
+midiclock 128 64
+wait 10
+expect bpm > 127.5
+expect bpm < 128.5
+expect steps == 288
+midi 0xFC 0 0
+expect playing == 0
+
+# plus d'horloge reçue : GrvEP mène, mais n'envoie la sienne que pendant que son séquenceur joue (B1).
+# Avant, elle partait en permanence et FL Studio, qui la prenait pour une horloge maître, ne jouait plus.
+wait 500
+bpm 120
+measure
+wait 1000
+expect clkout == 0
+btn 1 press
+wait 50
+expect playing == 1
+measure
+wait 1000
+expect clkout >= 47
+expect clkout <= 49
+btn 1 press
+wait 50
+expect playing == 0
+measure
+wait 500
+expect clkout == 0

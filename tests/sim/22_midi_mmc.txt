@@ -1,0 +1,11 @@
+# Mode MIDI : B0 lance et arrête la lecture de l'ordinateur (MMC Play / Stop, ce que prend le
+# contrôleur générique de FL Studio) ; le canal est passé dans l'écran de config (B0 long).
+
+mode MIDI
+wait 300
+btn 1 press
+wait 100
+expect mmc == 2
+btn 1 press
+wait 100
+expect mmc == 1

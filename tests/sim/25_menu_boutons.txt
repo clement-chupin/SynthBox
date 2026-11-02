@@ -1,0 +1,52 @@
+# Menu principal ouvert : B2-B4 n'agissent jamais sur le mode resté dessous (SYNTH au démarrage : overlay gamme /
+# arpège...), et B1 ne le ferme pas (court : retour à la barre d'onglets, déjà dessus rien ; long : n'ouvre que).
+# Navigation sans joystick : B2 = entrer dans l'onglet / ouvrir le mode, B3 = gauche (-), B4 = droite (+).
+
+mode SYNTH
+wait 200
+menu open
+wait 100
+btn 3 press
+wait 100
+expect overlay == 0
+btn 4 press
+wait 100
+expect overlay == 0
+expect mode == SYNTH
+expect menu == 1
+btn 1 press
+wait 100
+expect menu == 1
+expect overlay == 0
+btn 1 down
+wait 800
+btn 1 up
+wait 100
+expect menu == 1
+expect overlay == 0
+
+# Onglet SYNTH (SYNTH, OMNI, MOD2, I303...) : B4 puis B3 sur la barre reviennent au même onglet,
+# B2 entre, B3 depuis le 1er élément boucle sur le dernier (RACK), B4 x4 -> I303, B2 l'ouvre.
+menu tab 1
+btn 4 press
+wait 50
+btn 3 press
+wait 50
+btn 2 press
+wait 50
+expect menu == 1
+btn 3 press
+wait 50
+btn 4 press
+wait 50
+btn 4 press
+wait 50
+btn 4 press
+wait 50
+btn 4 press
+wait 50
+btn 2 press
+wait 300
+expect menu == 0
+expect mode == I303
+expect overlay == 0
