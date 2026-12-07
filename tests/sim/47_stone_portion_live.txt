@@ -1,0 +1,82 @@
+# STONE : une note tenue pendant qu'on déplace la portion (l'owner, 2026-11-18 : « le son du mode stone lag à chaque
+# changement de portions [...] j'aimerais pouvoir jouer une note en même temps que je modifie les paramètres de portion »).
+# La tête de lecture qui sort de la nouvelle portion y saute par un fondu de 10 ms depuis l'ancienne position, qui
+# continue seule tant que la carte lit la nouvelle (avant : un fondu de 64 échantillons depuis une valeur figée, un
+# claquement, jump ~3800 ici, puis un trou le temps de la lecture). Les débuts des portions restent en mémoire même
+# pendant que la note sonne, et le détail du zoom attend que la vue s'immobilise (ses lectures passaient avant celles
+# de la note).
+# sdlatency : une lecture de 4 Ko attend 2,5 ms, comme la carte SD de la carte (sans elle, le simulateur lit tout de suite).
+# a0long.wav : 200 Hz + 50 Hz toutes les 5 s (jump ~80 sans aucune cassure).
+sdgen a0long.wav 60
+mode STONE
+pot 2 0.3
+pot 2 0.0
+sleep 3000
+realtime on
+wait 3000
+sdlatency 2000
+turn 7 -1
+wait 20
+turn 7 -0.73
+wait 400
+btn 1 press
+wait 300
+key 1 3 down
+wait 300
+measure
+wait 500
+show tenue
+expect underruns == 0
+# la portion poussée pendant que la note sonne
+turn 7 0.02
+wait 120
+turn 7 0.02
+wait 120
+turn 7 0.02
+wait 120
+turn 7 0.02
+wait 120
+turn 7 -0.05
+wait 120
+turn 7 -0.05
+wait 120
+turn 6 0.03
+wait 120
+turn 6 0.03
+wait 120
+turn 6 -0.03
+wait 120
+turn 7 0.02
+wait 300
+show poussee
+expect underruns == 0
+expect jump < 150
+# loin dans le fichier (la carte est lue : l'ancienne position joue seule en attendant)
+measure
+turn 6 0.3
+wait 300
+turn 6 -0.2
+wait 300
+turn 6 0.4
+wait 300
+show loin
+expect underruns == 0
+expect jump < 150
+expect rms > 2000
+key 1 3 up
+wait 200
+# relâchée puis rejouée aussitôt : le début de la dernière portion (gardé en mémoire pendant la note) sonne tout de suite
+key 1 3 down
+measure
+wait 4
+show relance
+expect rms > 400
+key 1 3 up
+wait 500
+key 1 3 down
+measure
+wait 4
+show relance2
+expect rms > 400
+key 1 3 up
+wait 200

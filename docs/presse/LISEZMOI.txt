@@ -1,0 +1,75 @@
+GRV·MINI — DOSSIER DE PRESSE
+Un instrument de musique électronique libre, à fabriquer, à jouer et à transformer.
+
+Contact : [Nom Prénom] · [e-mail] · [téléphone] · [site, Instagram]
+Code source : https://github.com/clement-chupin/SynthBox
+
+
+CONTENU
+-------
+
+01_communique/
+    GRV-MINI_communique.pdf     Communiqué de presse et fiche technique (2 pages A4).
+
+02_livret/
+    GRV-MINI_livret.pdf         Livret de présentation (8 pages A5) : le projet, l'instrument, les modes,
+                                l'open source, la fabrication, les propositions de résidence.
+    GRV-MINI_tutoriel.pdf       Prise en main rapide de l'instrument.
+
+03_photos/
+    01_prototype-32-touches.jpg            Le premier prototype (32 touches), dans l'herbe.
+    02_prototype-32-touches_montage.jpg    Montage : les touches lumineuses, l'écran, l'instrument.
+    03_rendu-3d_sevenist.png               Rendu 3D de l'instrument par sevenist (auteur du prototype matériel).
+
+04_logo/
+    logo.svg / .png                        Le logo (la grille de touches), sur fond clair.
+    logo_fond-sombre.svg / .png            Le même, pour un fond sombre.
+    logo_complet.svg / .png                Logo et nom, sur fond clair.
+    logo_complet_fond-sombre.svg / .png    Logo et nom, pour un fond sombre.
+    (PNG 2000 px de large, fond transparent ; SVG vectoriels, sans police à installer.)
+
+05_instrument/
+    GRV-MINI_plan.svg / .png               Dessin de l'instrument : touches, potards, encodeurs, écran, boutons.
+
+06_ecrans/
+    modes/                                 Les écrans des modes de jeu (768 × 960 px, l'écran réel agrandi 6 fois).
+    menus/                                 Le menu dans chacune des neuf navigations proposées : minimaliste,
+                                           standard (carte du monde), industriel, liste, carrousel, donjon,
+                                           plateforme, espace, plateau.
+
+07_videos/
+    00_GRV-MINI_bande-demo.mp4             Bande démo (environ 1 min 50) : trois modes, trois navigations.
+    modes/                                 FM1 (synthétiseur FM), 303S (basse acid), METAL (percussions métalliques).
+    navigations/                           Une vidéo par navigation du menu, et le thème « château ».
+    vignettes/                             Une image fixe de chaque vidéo.
+    Les vidéos sont des animations : l'écran, les lumières et le son sont ceux du vrai programme de
+    l'instrument, joué par son simulateur, sur un dessin de l'instrument.
+
+
+L'INSTRUMENT EN BREF
+--------------------
+
+Seize touches lumineuses et quatre touches de fonction, huit potards à LED, deux encodeurs, un joystick,
+un écran couleur, une entrée micro / ligne, des sorties casque, jack et haut-parleur, le MIDI par USB et
+par prise. Un processeur ESP32-S3 fabrique le son en temps réel, sans ordinateur.
+
+Plus de trente modes de jeu : boîtes à rythmes (DRUMS, METAL, MACHINE, TRIG, ALEA, EUCLI), synthétiseurs
+(FM1 / FM2, 303, RACK modulaire, SIREN), sons du monde (SAMPL, SLICER, STONE, GRANU, LOOP, DUO, DJ), seize
+effets combinables, et des modes génératifs (LIFE, SWARM, GEN).
+
+Le même programme tourne dans un simulateur : ordinateur (Linux, Windows), téléphone Android, navigateur.
+
+
+CRÉDITS ET DROITS
+-----------------
+
+Logiciel, interface et modes de jeu : [Nom].
+Moteur sonore et prototype matériel : sevenist (github.com/sevenist/SevenistSynth_RitualMachine).
+Projets libres repris, crédités dans les sources : Felucca (moteurs FM), Mutable Instruments (Émilie
+Gillet), SOPHIE (portage de Matt Estela).
+
+Les visuels de ce dossier sont libres d'utilisation pour la presse et la présentation du projet, avec
+la mention : © [Nom] / GRV·MINI. Rendu 3D : © sevenist.
+Licence : CC BY-NC-SA 4.0, avec deux permissions en plus : jouer, enseigner, se produire,
+même rémunéré ; vendre un produit qui reprend le projet si tout ce produit est open source
+(code et plans publiés). Texte complet : fichier LICENSE du dépôt.

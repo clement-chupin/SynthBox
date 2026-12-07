@@ -4,14 +4,12 @@
 
 // ==================== MODES ====================
 enum AppMode : uint8_t {
-    MODE_SYNTH = 0,
-    MODE_OMNI,
+    MODE_OMNI = 0,
     MODE_SAMPLE,
     MODE_LIGHT,
     MODE_LIGHTPLAY, // live light ripple mode
     MODE_BATTERY,
     MODE_SYSINFO,   // cyberpunk HUD — system info / visual test
-    MODE_MOD2,      // modular analog synth: algorithm browser + P4-P7 modulation
     MODE_GRANULAR2, // granular2: multi-sample (2 or 4), fwd+rev only, per-sample split control
     MODE_MIDI,      // USB MIDI device: keyboard → NoteOn/Off, host → LED feedback (LaunchPad)
     MODE_DRUM2,     // TR-808 style: 8 pads, per-pad pitch/decay/volume, sequencer, FX
@@ -26,8 +24,6 @@ enum AppMode : uint8_t {
     MODE_EXP2,      // polybounce: balls in rotating hexagon, bounces trigger notes
     MODE_EXP3,      // orbital: planets orbit star, passing trigger zone plays notes
     MODE_303S2,     // live 303 recorder: last 13 played notes loop at BPM
-    MODE_POKEMON,   // theremin-like pokemon mode: 25 pokemon, each with AMY synthesis timbre
-    MODE_MODULAR,   // 6-encoder modular: OSC/filter/env/LFO + joystick velocity
     MODE_GEST,      // sequencer manager: 4×8 pattern grid, volume pots, copy/paste, LOOP/LIVE
     MODE_PCMCLEAN,  // SD cache cleaner: recursively delete all .pcm/.pcm16 cache files
     MODE_USB,       // USB Mass Storage: exposes the SD card as a normal drive on the PC
@@ -41,8 +37,6 @@ enum AppMode : uint8_t {
     MODE_GROOVE,    // unified step sequencer: 8 drum pads + synth + 303 on the full 4x8 grid
     MODE_NOOB,      // generative melody: density/rhythm/shape/variation pots, keys pick scale
     MODE_EUCLI,     // euclidean drum sequencer: 4 lanes, per-lane step count + pulse count, concentric-ring display
-    MODE_AMBIENT,   // drone/pad synth inspired by Casual Machines' "Slide Synth Lab" — reuses MODE_MODULAR's
-                    // dual-wavetable-osc engine (MOD3_OSCA_CH/MOD3_OSCB_CH) with ambient-tuned defaults
     MODE_NOOB2,     // NOOB's generative engine (density/rhythm/shape/variation), sounding through the
                     // MODE_AMBIENT engine instead of SYNTH_CH — P2 picks an AmbientPresetDef instead of a SynthShape
     MODE_OMNI2,     // OMNI's chord-grid + strum strip, chord notes sounding through the MODE_AMBIENT engine —
@@ -51,32 +45,37 @@ enum AppMode : uint8_t {
                     // a MOVE/STAY generator plays it, the 4x8 grid is a live performance layer on top
                     // (column=slice, row=variant: normal/reverse/half-speed/stutter) — built on the
                     // GRANULAR2 engine (audioPlayGranular2 etc.), reuses its sample slot 0
-    MODE_FELU,      // Felucca-inspired synth: 9 of its 13 engines (ANALOG/WHEEL/TRIO/PHASE/FM6/LOFI/
-                    // VOICE/PHYS/NOISE) reimplemented as AMY SynthShape + P4-P7 macro knobs (MOD2's own
-                    // "shape + macros" pattern, not a literal fixed-point DSP port) — algorithm browser
-                    // (B3) + simple POLY play (B4=OCT)
-    MODE_DRUMS2,    // synthesized TR-808-style kit (8 pads, DRUM2's own template) — SINE/TRIANGLE/NOISE
-                    // + filter + EG0 amp/EG1 pitch envelopes, no PCM; replaces DRUM2's sample-based kit
-                    // for users who found it "a bit cheap"-sounding
-    MODE_DRUMS3,    // same template as MODE_DRUMS2, tuned for a TR-909-style character (brighter/
-                    // punchier: more pitch-sweep + click on the kick, higher-centered snare/hat filters)
-    MODE_PRESETS,   // curated patch bank across FELU's 9 engines (~45 named presets, 8 categories:
-                    // BASS/KEYS/ORGAN/PAD/LEAD/PLUCK/STAB/FX) — Sloop-style "browse by kind" instead
-                    // of FELU's own "pick an algo, dial 4 macros by hand"; same underlying engine
-                    // (feluAlgoIdx/feluP[]/feluApplyP4P7()), just a curated starting-point layer on
-                    // top. Melodic instruments only — drum diversity already covered by DRUM2/
-                    // DRUMS2/DRUMS3, not duplicated here.
     MODE_RACK,      // the RitualMachine's module rack (ritual/, proposition 18): rows 1, 2 and M of
                     // sources / processors / modulators, compiled to its own engine instance
+    MODE_FELUCA,    // "FM1": 128 instruments of the FM-1 custom firmwares (src/fm1_bank.inc: Felucca's engines, felucca/,
+                    // MIT, unchanged; Baud Girl's VA pack on GrvEP's VA engine src/baud_va.inc; GrvEP's own on both)
+                    // and a 16-step pattern (B2 play, B3 record)
+    MODE_ALEA,      // DRUMS with 8 pads of random SD samples (2026-11-21): row 0 plays, 1 a new random sample, 2 back,
+                    // 3 the 16 steps on 2 pages (keys 32-39 of the sampler, ALEA_KEY_BASE)
+    MODE_TRIBE,     // an Electribe-style rhythm machine on DRUMS's sounds (2026-11-21, propositions/19)
+    MODE_TRIG,      // Elektron-style trigs on DRUMS's sounds: p-locks, trig conditions, grooves (2026-11-21, propositions/20)
+    MODE_MASTER,    // the mixer: each sound source's gain (P2-P7), its level meter, mute on the keys (audioSetBusGain())
+    MODE_SIREN,     // a dub siren on 16 pads and 16 steps, its own delay and reverb (2026-11-27, src/modes/siren.inc)
+    MODE_PARAM,     // the general settings: default BPM / volume, quality profile, interface (2026-11-27, src/modes/param.inc)
+    MODE_INPUT,     // every control's name and state, live: a debug of the inputs (2026-11-30, src/modes/input.inc)
+    MODE_MICRO,     // the device's audio input: listen, record to the card, play the take on the keys (2026-11-30, src/modes/micro.inc)
+    MODE_LOOP,      // a bar of the output / input captured on the clock, 16 slices on a 16-step sequencer (2026-12-01, src/modes/loop.inc)
+    MODE_DUO,       // the two inputs as a two-channel DJ mixer, after the EP-136 K.O. Sidekick (2026-12-01, src/modes/duo.inc)
+    MODE_MACHINE,   // drums synthesized from scratch: analog / FM / physical models (2026-12-01, src/modes/machine.inc, src/machine_dsp.inc)
+    MODE_MOD,       // modulated FX on whatever plays: 16 recipes, LFOs on the master FX (2026-12-01, src/modes/mod.inc)
+    MODE_METAL,     // SOPHIE's metallic FM percussion on 16 pads and 16 steps (2026-12-01, src/modes/metal.inc, src/metal_sophie.inc)
+    MODE_NOISE,     // a coloured noise to test the screen: grain, palette, shape, speed (2026-12-03, src/modes/noise.inc)
+    MODE_SLICER,
+    MODE_LOAD,      // a project saved by REC (B1 + B3) loaded, its mode entered (2026-12-04, src/project.inc)    // a sample cut at its transients into 8 slices, forward and reversed on the keys (2026-12-04, src/modes/slicer.inc)
     MODE_COUNT
 };
 
 // ==================== MENU ====================
 #define MENU_COLS 3
 enum MenuItem : uint8_t {
-    MENU_SYNTH, MENU_OMNI, MENU_SAMPLE,
+    MENU_OMNI, MENU_SAMPLE,
     MENU_LIGHT, MENU_LIGHTPLAY, MENU_SD,
-    MENU_ABOUT, MENU_MOD2,
+    MENU_ABOUT,
     MENU_GRANULAR2, MENU_MIDI,
     MENU_DRUM2, MENU_SYSEQ, MENU_303S,
     MENU_SS2, MENU_ANIM, MENU_I303,
@@ -86,8 +85,6 @@ enum MenuItem : uint8_t {
     MENU_EXP2,
     MENU_EXP3,
     MENU_303S2,
-    MENU_POKEMON,
-    MENU_MODULAR,
     MENU_GEST,
     MENU_PCMCLEAN,
     MENU_USB,
@@ -101,15 +98,28 @@ enum MenuItem : uint8_t {
     MENU_GROOVE,
     MENU_NOOB,
     MENU_EUCLI,
-    MENU_AMBIENT,
     MENU_NOOB2,
     MENU_OMNI2,
     MENU_BREAK,
-    MENU_FELU,
-    MENU_DRUMS2,
-    MENU_DRUMS3,
-    MENU_PRESETS,
     MENU_RACK,
+    MENU_FELUCA,
+    MENU_MASTER,
+    MENU_ALEA,
+    MENU_TRIBE,
+    MENU_TRIG,
+    MENU_FM2,        // MODE_FELUCA on its second track (2026-11-27)
+    MENU_SIREN,
+    MENU_PARAM,
+    MENU_INPUT,
+    MENU_MICRO,
+    MENU_METAL,
+    MENU_LOOP,
+    MENU_DUO,
+    MENU_MACHINE,
+    MENU_MOD,
+    MENU_NOISE,
+    MENU_SLICER,
+    MENU_LOAD,
     MENU_ITEM_COUNT
 };
 // Two entries say "303S": MENU_303S (index 13) is the original step-sequencer mode, never
@@ -118,26 +128,28 @@ enum MenuItem : uint8_t {
 // (SEQNC tab), renamed from "303S2" to plain "303S" per the user's own request now that
 // it has absorbed the role (patches, held-modifier alterations, etc.) and "303S" unambiguously
 // means this one in practice.
-static const char* menuLabels[] = {
-    "SYNTH","OMNI","SAMPL",
+static const char* menuLabels[] = {   // in MenuItem's order
+    "OMNI","SAMPL",
     "LIGHT","LPLY","DIAG",
-    "BATT","MOD2",
+    "BATT",
     "GRANU","MIDI",
-    "DRUMS","SYNS","303S",
+    "DRUM2","SYNS","303S",
     "SAMPS","ANIM","I303",
     "MEDIA","LANIM","EXP",
     "EXP2","EXP3","303S",
-    "PKMN","SERUM","GEST",
+    "GEST",
     "PURGE","USB","STONE",
     "GEST2",
     "IMPRT","LIFE","SWRM",
     "GEN","DJ","GROOV",
     "NOOB","EUCLI",
-    "AMBNT","NOOB2","OMNI2",
-    "BREAK","FELU",
-    "X0X","DRUM3","PRSET",
-    "RACK"   // MENU_DRUMS2 = the merged 808/909 synth kit (P2 picks the kit); MENU_DRUMS3 no longer listed
+    "NOOB2","OMNI2",
+    "BREAK",
+    "RACK","FM1","MASTR",
+    "ALEA","DRUMS","TRIG",
+    "FM2","SIREN","PARAM","INPUT","MICRO","METAL","LOOP","DUO","MACHN","MOD","NOISE","SLICER","LOAD"
 };
+static_assert(sizeof(menuLabels) / sizeof(menuLabels[0]) == MENU_ITEM_COUNT, "menuLabels[] follows MenuItem");
 #define MENU_ROWS ((MENU_ITEM_COUNT + MENU_COLS - 1) / MENU_COLS)
 
 // ==================== SYNTH SHAPES ====================
@@ -320,6 +332,9 @@ static const AmbientPresetDef kAmbientPresets[] = {
 #define SAMPLE_PRESET_BASE  200  // AMY presets 200-231 for key-assigned samples
 #define SAMPLE_OSC_BASE     182  // AMY oscillators 182-213 for key sample playback (above SYNTH_CH range 125-148 and GRANULAR 150-181)
 #define SAMPLE_KEY_COUNT     32  // 4×8 keys, each can hold one RAM-loaded sample
+// The sampler has 8 more keys (32-39) that only ALEA uses: SAMPL / SAMPS / FM1's kits (which clear or borrow the 32)
+// leave them alone, and ALEA's kit plays in the background next to SAMPS's (2026-11-21).
+#define SAMPLE_KEY_TOTAL     40
 
 // ==================== STONE (sample tone) ====================
 // One SD sample, pitched across the keyboard like a normal synth voice: AMY reads the
@@ -493,6 +508,8 @@ static const AmbientPresetDef kAmbientPresets[] = {
 //   row 2-3 left (cols 0-3): sample 2 fwd/rev
 //   row 2-3 right (cols 4-7): sample 3 fwd/rev
 #define GRAN2_MAX_SAMPLES    4
+#define GRAN2_SLICER_IDX     4   // MODE_SLICER's own slot on GRANU's engine (2026-12-04: GRANU keeps its 4)
+#define GRAN2_ENGINE_SAMPLES 5
 #define GRAN2_MAX_SLICES     8
 #define GRAN2_SOURCE_BASE  273   // AMY presets 273-276 (4 source buffers, 16-bit PSRAM)
 #define GRAN2_FWD_BASE     277   // AMY presets 277-308 (4 samples × 8 slices, fwd)
@@ -506,11 +523,19 @@ static const AmbientPresetDef kAmbientPresets[] = {
 #define SEQ_KEY_BASE 24
 
 // ==================== SS2 ====================
-// SS2 reuses the first 16 SAMPLE key slots (keyIdx 0-15, presets 200-215, oscs 182-197).
+// SS2 (SAMPS) reuses the first 8 SAMPLE keys (keyIdx 0-7): 8 pads as DRUMS's (the owner, 2026-11-19), 16 steps.
 // SS2 and SAMPLE mode cannot both have samples loaded simultaneously,
 // but since they're separate modes, samples persist until the user reloads in the other mode.
-#define SS2_SLOTS    16
-#define SS2_KEY_BASE  0   // keyIdx 0-15
+#define SS2_SLOTS     8
+#define SS2_STEPS    16
+#define SS2_KEY_BASE  0   // keyIdx 0-7
+
+// ==================== ALEA ====================
+#define ALEA_PADS      8
+#define ALEA_STEPS    16
+#define ALEA_PATS      4
+#define ALEA_HIST      8     // the previous samples a pad can go back to
+#define ALEA_KEY_BASE 32    // keyIdx 32-39 (SAMPLE_KEY_TOTAL)
 
 // ==================== MOD2 — Modular Synthesizer Algorithms ====================
 // Each algorithm is a distinct synthesis topology with 4 exposed patch parameters (P4-P7).

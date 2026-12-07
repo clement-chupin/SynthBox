@@ -1,0 +1,22 @@
+# Un thème GrvEP (l'écran couleur de la carte à 20 touches). Copie ce dossier, renomme-le, change les couleurs et dessine fond.png,
+# puis : python3 tools/theme_build.py docs/themes/MONTHEME   (voir docs/themes/README.md)
+NAME=MODELE
+# la base : les menus et l'habillage sur lesquels ces couleurs et ce fond s'appliquent : MINIMALISTE (les pages de cases),
+# STANDARD (la carte du monde) ou INDUSTRIEL (le panneau de machine)
+BASE=MINIMALISTE
+# les 16 couleurs (RRGGBB) ; une ligne absente garde la couleur standard
+BLACK=000000
+WHITE=F2F2F2
+GREY=8C8C9C
+DARK=2E3146
+RED=FF3355
+ORANGE=FF8A1E
+YELLOW=FFE436
+LIME=A8F040
+GREEN=2ED26A
+TEAL=1FB8A6
+CYAN=44D8FF
+BLUE=3C74FF
+VIOLET=A866FF
+PINK=FF6EC4
+SAND=E8C878

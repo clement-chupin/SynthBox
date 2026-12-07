@@ -1,0 +1,133 @@
+# DJ à deux platines (le propriétaire, 2026-12-01 / 02 : « mixer deux sons ensemble, ainsi que de faire des transitions » ; « un simple
+# F dédié [...] F1 : play / pause, F2 : FX, F3 : file select, et F4 : rec » ; « un zoom et un défilement dynamique » ; « une pseudo
+# détection des tempo / bpm affin de plus facilement sync les 2 morceaux » ; « les encodeurs A et B servent à défiler les 2 pistes »).
+# Deux morceaux de kicks à 120 et 126 BPM : le tempo détecté, SYNC, le défilement par les encodeurs, le zoom, le crossfader.
+sdbeat dj/a120.wav 30 120
+sdbeat dj/b126.wav 30 126 100
+sleep 2000
+realtime on
+mode DJ
+wait 200
+expect mode == DJ
+djdir /dj
+wait 100
+expect djentries == 3
+expect djview == 0
+# F3 : les fichiers (« .. » en tête : 2026-12-04, « garder la case ../ ») ; l'encodeur B d'un cran, le poussoir A charge a120 dans A ;
+# F3 encore, l'encodeur B tourné d'un cran, le poussoir B charge b126 dans B
+hwfn 3 press
+wait 100
+expect djview == 1
+expect djcursor == 0
+enc B 1
+wait 100
+encpush A
+wait 100
+expect djview == 0
+hwfn 3 press
+wait 100
+enc B 1
+wait 100
+expect djcursor == 2
+encpush B
+wait 3000
+expect djloada == 1
+expect djloadb == 1
+expect djsel == 1
+# le tempo détecté (x 10)
+expect djbpma > 1190
+expect djbpma < 1210
+expect djbpmb > 1250
+expect djbpmb < 1270
+# A joue (le poussoir A), B à l'arrêt
+encpush A
+wait 300
+expect djplaya == 1
+expect djplayb == 0
+measure
+wait 500
+show a_seule
+expect rms > 300
+expect clip == 0
+# B aussi (le poussoir B), puis SYNC B (rangée 1, 4e touche) : B passe à 120
+encpush B
+wait 300
+expect djplayb == 1
+hwpad 0 3 press
+wait 200
+expect djbpmb > 1195
+expect djbpmb < 1205
+measure
+wait 500
+show a_et_b
+expect clip == 0
+# l'encodeur A fait défiler A (à l'arrêt, ramenée au début par la rangée 3 : un temps par cran, 500 ms à 120 BPM)
+encpush A
+wait 200
+expect djplaya == 0
+hwpad 2 2 press
+wait 200
+expect djposa < 50
+enc A 1
+wait 300
+enc A 1
+wait 300
+expect djposa > 950
+expect djposa < 1050
+# le zoom (joystick en bas : plus large)
+expect djzoom == 2
+joy 0 -1
+wait 150
+joy 0 0
+wait 100
+expect djzoom == 3
+# le crossfader au joystick (tenu à gauche : vers A) ; A en pause, B ne s'entend plus
+joy -1 0
+wait 1500
+joy 0 0
+wait 100
+expect djxf == 0
+measure
+wait 500
+show b_cache
+expect rms < 30
+# la 4e touche de la rangée 4 tenue : le crossfader à B, B revient
+hwpad 3 3 down
+wait 200
+measure
+wait 500
+show b_coupure
+expect rms > 300
+hwpad 3 3 up
+wait 200
+# B1 : la boucle de B (la platine choisie), un temps puis une mesure puis rien
+hwbtn B1 press
+wait 100
+expect djloopb == 1
+hwbtn B1 press
+wait 100
+expect djloopb == 2
+hwbtn B1 press
+wait 100
+expect djloopb == 0
+# l'enregistrement du mix (F4)
+hwfn 4 press
+wait 200
+expect djrec == 1
+wait 1000
+hwfn 4 press
+wait 200
+expect djrec == 0
+screen ppm /tmp/claude_dj.ppm
+# « .. » remonte : à la racine, plus de « .. », le curseur sur le dossier quitté
+djdir /dj
+hwfn 3 press
+wait 100
+expect djview == 1
+expect djcursor == 0
+encpush A
+wait 100
+expect djview == 1
+expect djentries > 0
+hwfn 3 press
+wait 100

@@ -1,0 +1,76 @@
+# TITRE CARROUSEL — le mode en grand
+# Vidéo de présentation d'une navigation du menu (tools/anim/grvanim.py video tools/anim/nav_carrousel.txt).
+mode FM1
+wait 300
+outboost 6
+hwbtn B2 press
+wait 200
+hwfn 1 press
+wait 300
+ui carousel
+wait 100
+film @FILM @FPS
+film note CARROUSEL : le choix en grand, ses voisins de chaque côté
+wait 700
+encpush A
+wait 1200
+film note Gauche / droite : le carrousel tourne
+joy 1 0
+wait 140
+joy 0 0
+wait 700
+joy 1 0
+wait 140
+joy 0 0
+wait 700
+joy 1 0
+wait 140
+joy 0 0
+wait 700
+film note Bas : on entre dans l'onglet
+joy 0 -1
+wait 140
+joy 0 0
+wait 700
+film note Les modes tournent, en boucle
+joy 1 0
+wait 140
+joy 0 0
+wait 700
+joy 1 0
+wait 140
+joy 0 0
+wait 700
+joy -1 0
+wait 140
+joy 0 0
+wait 700
+joy -1 0
+wait 140
+joy 0 0
+wait 700
+joy -1 0
+wait 140
+joy 0 0
+wait 700
+film note Haut : on revient
+joy 0 1
+wait 140
+joy 0 0
+wait 700
+joy -1 0
+wait 140
+joy 0 0
+wait 700
+joy 0 -1
+wait 140
+joy 0 0
+wait 700
+joy 1 0
+wait 140
+joy 0 0
+wait 700
+film note Encodeur B poussé : le mode s'ouvre
+encpush B
+wait 2200
+film stop

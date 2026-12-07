@@ -1,0 +1,100 @@
+# src/audio_engine.cpp
+
+src/audio_engine.cpp, lines 163-2907, 88 functions.
+
+> audio_engine.cpp — GrvEP-fusion facade over SevenistSynth_RitualMachine's graph-based engine (engine/core/engine.h), replacing the old AMY-backed implementation. Engine roles today: the main graph (SYNTH and friends), T303, "mod" (wavetable modes), one shared Pads instance (drums + SD sample streaming). Functions still empty are listed by tools/amy_report.py and scheduled in structure/MIGRATION_PLAN.md (goal: remove AMY). Do not add new engine slots/instances ad hoc outside that plan — each one has a real RAM/CPU cost.
+
+Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (24), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (14), [engine/dsp/svf.h](./engine_dsp_svf_h.md) (11), [simulator/hal/freertos/queue.h](./simulator_hal_freertos_queue_h.md) (6), [src/smp_import.cpp](./src_smp_import_cpp.md) (4), [engine/core/heap.cpp](./engine_core_heap_cpp.md) (4), [simulator/hal/freertos/task.h](./simulator_hal_freertos_task_h.md) (4), [src/metal_sophie.inc](./src_metal_sophie_inc.md) (4), [engine/modules/synth_modules.cpp](./engine_modules_synth_modules_cpp.md) (3), [engine/core/sequencer.cpp](./engine_core_sequencer_cpp.md) (2), [src/audio_out_esp32.cpp](./src_audio_out_esp32_cpp.md) (2), [simulator/audio_out_miniaudio.c](./simulator_audio_out_miniaudio_c.md) (2)
+
+Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (33), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (32), [src/audio_engine.cpp § THE RATE AT RUN TIME (ECO = 32 kHz, 2026-12-07)](./src_audio_engine_cpp_THE_RATE_AT_RUN_TIME_ECO_32_kHz_2026_12_07.md) (19), [src/main.cpp § MOD2 HELPERS](./src_main_cpp_MOD2_HELPERS.md) (18), [src/main.cpp § MODE_MASTER: the mixer](./src_main_cpp_MODE_MASTER_the_mixer.md) (17), [src/main.cpp § OVERLAY KEY HANDLER](./src_main_cpp_OVERLAY_KEY_HANDLER.md) (15), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (12), [src/hw_test.cpp](./src_hw_test_cpp.md) (8), [src/main.cpp § SEQUENCER TRANSPORT](./src_main_cpp_SEQUENCER_TRANSPORT.md) (6), [src/main.cpp § NOOB STATE (MODE_NOOB)](./src_main_cpp_NOOB_STATE_MODE_NOOB.md) (5), [src/main.cpp § MIDI IN (proposition 07)](./src_main_cpp_MIDI_IN_proposition_07.md) (5), [src/main.cpp § SETUP](./src_main_cpp_SETUP.md) (5)
+
+| Line | Function | Description | Calls (in the repo) |
+|---|---|---|---|
+| 163 | `bootErr(const char *what)` | The first part that failed at boot, for the screen (main.cpp's DIAG and its boot popup): the serial line alone left a silent board with no other sign (propos... |  |
+| 168 | `arenaInit()` |  | heap_caps_get_largest_free_block, heap_caps_malloc, init, smpStaticBytes |
+| 186 | `arenaEngine()` | A part's Engine object, in the arena too (lock held). | alloc, smpRefreshGains |
+| 273 | `buildMainGraph(GraphDesc &g)` |  |  |
+| 329 | `hzToPitchUnits(float hz)` | Hz -> this engine's pitch units (semitone*256, MIDI note * 256, A4=69*256 at 440Hz) — used wherever a facade function takes a plain Hz float (T303's cutoff) ... |  |
+| 365 | `t303Volume()` |  |  |
+| 373 | `buildT303Graph(GraphDesc &g, const Registry &reg)` |  | hzToPitchUnits, t303Volume |
+| 489 | `buildModularGraph(GraphDesc &g, const Registry &reg)` |  | hzToPitchUnits |
+| 552 | `buildKickGraph(GraphDesc &g, const Registry &reg)` |  |  |
+| 590 | `buildTomGraph(GraphDesc &g, const Registry &reg)` | Tom: same shape as the kick but a much smaller pitch drop and a resonant low-pass for a more "boingy" tonal character — reused for DRUM2's BNG and DRUMS2/3's... |  |
+| 626 | `buildSnareGraph(GraphDesc &g, const Registry &reg)` | Snare: a short tonal "pop" (tone) mixed with filtered noise (the "hiss"/"rattle") — each half has its own envelope, mixed post-VCA via Mix4 so one doesn't bl... |  |
+| 666 | `buildClapGraph(GraphDesc &g, const Registry &reg)` | Clap: filtered noise burst, brighter and shorter than the snare's noise half — a single burst (no flam/multi-hit detail, a known simplification). |  |
+| 700 | `buildHatGraph(GraphDesc &g, const Registry &reg, bool open)` | Hihat closed/open share this same shape (bright high-passed noise), only decay/release differ — built by one function parameterized on role, called twice. |  |
+| 725 | `buildHatClosedGraph(GraphDesc &g, const Registry &reg)` |  | buildHatGraph |
+| 726 | `buildHatOpenGraph(GraphDesc &g, const Registry &reg)` |  | buildHatGraph |
+| 732 | `buildZapGraph(GraphDesc &g, const Registry &reg)` | The FX drums (2026-11-25, the owner: "supprime 2 drums batterie afin d'avoir des drums FX à la place"): DRUM2's pads 2 (HHC, the same closed hat as CHH) and ... |  |
+| 764 | `buildSweepGraph(GraphDesc &g, const Registry &reg)` | Sweep: noise through a resonant low-pass falling ~5 octaves (8 kHz -> 260 Hz) in ~180 ms (a whoosh down), then its low rumble held (loop). |  |
+| 796 | `buildBlipGraph(GraphDesc &g, const Registry &reg)` | Blip (2026-11-25, the FX drums are 4): a pulse chirping UP two octaves to its note in ~40 ms, short. |  |
+| 827 | `buildRiseGraph(GraphDesc &g, const Registry &reg)` | Rise: noise swelling through a resonant low-pass that opens ~5 octaves (260 Hz -> 8 kHz) in ~200 ms (a riser), then its bright hiss held (loop). |  |
+| 867 | `scratchGraph()` | The graph being built (a GraphDesc is ~6KB). | arenaEngine, heap_caps_malloc, init, load, micros, pending, register_synth_modules, smpBigAlloc +3 |
+| 1158 | `buildPadsGraph(GraphDesc &g, const Registry &reg)` |  |  |
+| 1187 | `cookDrumSample(const char *path, bool (*build)(GraphDesc &, const Regist...)` | half: stored at 22.05 kHz (pairs averaged; | free, gc, heap_caps_free, heap_caps_malloc, note_on, render, shutdown, smp_build +1 |
+| 1268 | `sr44(int32_t f44)` | A frame count at 44.1 kHz in this image's frames (ECO's image runs at 32 kHz, src/eco_image.cpp) |  |
+| 1272 | `srPole(float p44)` | A one-pole's pole / coefficient given at 44.1 kHz, the same time constant at this image's rate |  |
+| 1273 | `srK(float k44)` |  | srPole |
+| 1298 | `cookAndLoadDrumSamples()` |  | cookDrumSample, load, pump, sr44 |
+| 1314 | `initPadsEngine()` |  | buildPadsGraph, err_name, heap_caps_get_free_size, heap_caps_get_largest_free_block, heap_caps_malloc, init, load, registerGrvModules +2 |
+| 1389 | `padsSetBlob(const void *data, size_t bytes)` | The engine's command queue is single-producer (engine/core/command_queue.h: "the UI / control thread posts"), but this facade is called from two tasks: loop(... | set_blob |
+| 1393 | `padsSetParam(int idx, int32_t v)` |  | set_param |
+| 1403 | `triggerPad(int pad, float vel)` | pad: 0..15 — 0..7 is DRUM2's own convention (KK1/SN1/HHC/CLP/BNG/OHH/CHH/RDE), 8..15 is DRUMS2/3's (BD/SD/LT/HT/RS/CP/CH/OH) — see setupPadBlobs()'s own tabl... | padsSetBlob |
+| 1462 | `sendDrumBlob(int padBlobIdx, int32_t tuneOffsetSemis, float decayMs, f...)` | The pad's blob for one hit: tune offset by (midiPitch - the pad's neutral pitch) and the decay above. | padsSetBlob |
+| 1490 | `triggerPadTuned(int padBlobIdx, float vel, int32_t tuneOffsetSemis, float...)` |  | sendDrumBlob, triggerPad |
+| 1497 | `setupPadBlobs()` |  | get, sendDrumBlob |
+| 1553 | `fxModulesInit()` |  | alloc, register_fx2_modules, register_fx_modules, register_synth_modules |
+| 1627 | `fxSinApprox(float ph)` | sin(2 pi ph), ph 0..1: a parabola pair, ~0.1 % off |  |
+| 1633 | `fxTanhR(float x)` | tanh's rational approximation (exact slope at 0) |  |
+| 1638 | `fxFloor(float x)` | The FX's per-sample helpers without a division or a libm call (the board's FX benchmark, GRVEP_FX_BENCH, 2026-11-17: a float division and floorf() a sample w... |  |
+| 1639 | `fxSin01(float x)` | fxSinApprox() for x already in 0..1 |  |
+| 1681 | `fxTanhT(float x)` |  |  |
+| 1700 | `driveCurve(uint8_t type, float x)` |  | fxFloor, fxTanhT |
+| 1766 | `fxStageOn(uint8_t st)` |  |  |
+| 1791 | `fxOrderPublish(const uint8_t *fxIdx, uint8_t count)` |  | load |
+| 1805 | `filtChunk(q15 *l, q15 *r, int n)` |  | svf_out_f, svf_tick_f |
+| 1836 | `applyMasterFx(int16_t *stereo, int frames)` |  | abs, driveCurve, filtChunk, fxFloor, fxSin01, fxSinApprox, fxStageOn, fxTanhT +3 |
+| 2114 | `applyOutputGate(int16_t *stereo, int frames)` | The master volume at OFF silences the output itself (2026-11-30, the owner: "si je règle le volume du master sur off, le synthé continue à faire du son"): th... | load |
+| 2126 | `applyMasterLimiter(int16_t *stereo, int frames)` |  | svf_out_f |
+| 2172 | `punchReadInterp(float pos, int ch)` |  |  |
+| 2181 | `punchApplyReq(const PunchReq& q)` | The audio task's side of a request (applyPunch(), at a block's start). |  |
+| 2211 | `applyPunchCrush(int16_t *stereo, int frames)` |  |  |
+| 2233 | `applyPunchLoop(int16_t *stereo, int frames)` |  | load, punchApplyReq, punchReadInterp |
+| 2289 | `applyPunch(int16_t *stereo, int frames)` | The crusher after the looper (2026-11-26, the owner: "je n'arrive pas à activer Loop 1/8 en même temps que bitcrush"): before it, a held loop replaced the cr... | applyPunchCrush, applyPunchLoop, filtChunk |
+| 2303 | `setSvfCutoffRes(SvfCoefF *coef, float cutoffHz, float resonance)` |  |  |
+| 2317 | `audioSetFxOrder(const uint8_t *fxIdx, uint8_t count)` |  | fxOrderPublish, usbAudioCardTick |
+| 2337 | `audioTestMute(bool on)` |  |  |
+| 2338 | `audioTestMuted()` |  | load |
+| 2339 | `audioTestMeasure()` |  |  |
+| 2340 | `audioTestStatsGet(AudioTestStats* out)` |  | taskENTER_CRITICAL, taskEXIT_CRITICAL |
+| 2345 | `audioTestTap(int16_t *stereo, int frames)` |  | load, taskENTER_CRITICAL, taskEXIT_CRITICAL |
+| 2384 | `prNow()` |  |  |
+| 2386 | `prNow()` |  |  |
+| 2391 | `audioProfTake(char *o, int n)` | "in 12 main 80 ..." in us per call of 64 frames (the budget 1451) |  |
+| 2397 | `audioOutRender(int16_t *stereo, int frames)` |  | audioEngineRenderBlock, audioTestTap, load, prNow, usbAudioCardTick |
+| 2416 | `audioLoad()` | The output's once-a-second statistics (the ESP32 one measures; | load |
+| 2422 | `reportPost(int i, const char *fmt, ...)` | The report's lines are written here, on the audio task, and printed by loop() (audioReportFlush()): a Serial.printf on the audio task blocked it ~15 ms at 11... | load |
+| 2427 | `audioReportFlush()` |  | load |
+| 2432 | `audioSideLoad()` |  | load, sideStart |
+| 2434 | `audioOutReport(const audio_out_stats_t *s)` |  | audioFeVoiceCap, audioSideLoadTake, load, reportPost |
+| 2463 | `audioOutStart()` |  | audio_out_set_report, audio_out_start, sideStart |
+| 2476 | `audioFxBenchRun(int blocks, uint32_t *avgUs, uint32_t *worstUs)` | The FX benchmark (build flag GRVEP_FX_BENCH, main.cpp's fxBenchRun()): applyMasterFx() timed alone on a synthetic signal (a three-saw chord at about -12 dBFS... | applyMasterFx, micros |
+| 2495 | `audioFxBenchStartOutput()` |  | audioOutStart |
+| 2500 | `psramMark(const char *stage)` | The PSRAM left after a stage of the start (and the largest block, what a big heap can still get): the memory map the engine-management work starts from (the ... | feHostInit, heap_caps_get_free_size, heap_caps_get_largest_free_block, rackInit |
+| 2512 | `audioBootError()` |  | audioRateCoeffs, metalAlloc, metalSetHalfRate, metalSetVoices, punchAlloc, recAlloc, sirenAlloc |
+| 2521 | `audioInit()` |  | arenaEngine, arenaInit, audioOutStart, audioRateCoeffs, bootErr, buildMainGraph, cookAndLoadDrumSamples, feHostInit +15 |
+| 2603 | `oscxShapeVoiceCap(SynthShape s)` |  |  |
+| 2609 | `audioAllNotesOff()` |  | all_notes_off, audioStrumAllOff |
+| 2615 | `audioNoteOn(uint8_t note, float velocity)` |  | note_off, note_on, oscxShapeVoiceCap |
+| 2635 | `audioNoteOff(uint8_t note)` |  | note_off |
+| 2646 | `audioSetEnvelope(const EnvParams &env)` |  | set_param |
+| 2655 | `audioSetT303Volume(float vol)` |  | set_param, t303Volume |
+| 2660 | `audioSetVolume(float vol)` |  | set_param, setupPadBlobs, smpRefreshGains, t303Volume |
+| 2717 | `audioSetShape(SynthShape shape)` |  | set_param |
+| 2748 | `audioGetShapeDefaults(SynthShape shape, float *cutoffHz, float *resonance, floa...)` | Inverse of this file's own hzToPitchUnits()/resoQ conventions, and the two hardcoded OSCX_TIMBRE literals audioSetShape() uses for SAW_FM/SUPERSAW above (200... |  |
+| 2767 | `audioSetPitchBend(float ratio)` |  | set_param |
+| 2810 | `polyBlep(float t, float dt)` |  |  |
+| 2816 | `strumTick()` | One sample of every sounding strum voice, summed (mono). | polyBlep |
+| 2842 | `strumSync()` | Called once per audio block, before the per-sample loop: picks up new plucks / all-off. | load |
+| 2855 | `audioStrumPluck(uint8_t voice, uint8_t midiNote, float vel, uint8_t wave)` |  |  |
+| 2864 | `audioStrumAllOff()` |  |  |

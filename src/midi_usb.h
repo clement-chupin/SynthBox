@@ -21,6 +21,14 @@ void midiRealtime(uint8_t status);
 #define MMC_RECORD 0x06
 void midiMMC(uint8_t cmd);
 
+// HWV2's MIDI jacks (a UART: IN on GPIO 38; OUT's pin unknown): started in setup(), polled by midiService() (one whole message each
+// true: status, data 1, data 2; a real-time byte alone), counted for the bridge (midiDinStats()). Empty elsewhere.
+void midiDinBegin();
+bool midiDinRead(uint8_t* st, uint8_t* d1, uint8_t* d2);
+void midiDinStats(uint32_t* msgs, uint32_t* dropped);
+// Every message sent, counted, and the last one (status << 16 | d1 << 8 | d2): the tests
+void midiOutStats(uint32_t* n, uint32_t* last);
+
 // Pad 0-7 → GM drum note, channel 10 (noteOn + immediate noteOff)
 void midiDrum(uint8_t pad, uint8_t vel);
 

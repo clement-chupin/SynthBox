@@ -1,0 +1,63 @@
+# L'automation en 303S (le propriétaire, 2026-12-04 : « je veux que le bouton rec d'automation fonctionne aussi en 303D » : 303S) :
+# PLAY tenu + K4 (CUTOFF) = une boucle d'une mesure, rejouée sur la coupure de la 303.
+mode 303S2
+wait 300
+# la CUTOFF part à 2000 Hz (tout en haut) : le potard l'attrape en y arrivant, puis la mène
+knob K4 1.0
+wait 300
+knob K4 0.5
+wait 300
+expect autonorm4 >= 450
+expect autonorm4 <= 550
+hwbtn PLAY down
+wait 100
+knob K4 0.7
+wait 400
+knob K4 0.9
+wait 400
+knob K4 0.6
+wait 400
+knob K4 0.3
+wait 400
+knob K4 0.1
+wait 300
+hwbtn PLAY up
+wait 100
+expect autolanes == 1
+expect autokind == 1
+wait 500
+expect autonorm4 > 600
+wait 500
+expect autonorm4 > 750
+wait 500
+expect autonorm4 < 450
+wait 500
+expect autonorm4 < 200
+# en fond, depuis un autre mode : la courbe continue
+mode FM1
+wait 1200
+mode 303S2
+show autonorm4
+hwbtn PLAY press
+wait 100
+hwbtn PLAY press
+wait 300
+expect autolanes == 0
+# la longueur : le temps tenu, arrondi au temps supérieur (le propriétaire, 2026-12-04 : « si j'enregistre sur 8.1 temps [...] simplement
+# 9 temps ») : à 100 BPM un temps = 0,6 s ; PLAY tenu ~3,2 s = 5,3 temps -> 6 (avant : 2 mesures, 8 temps)
+bpm 100
+# (RESO à 1,5 = 0,25 de sa course : le potard l'attrape en la croisant)
+knob K1 0.0
+wait 300
+hwbtn PLAY down
+wait 100
+knob K1 0.6
+wait 1000
+knob K1 0.8
+wait 1000
+knob K1 0.4
+wait 1000
+hwbtn PLAY up
+wait 100
+expect autolanes == 1
+expect autobeats == 6

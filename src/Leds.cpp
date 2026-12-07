@@ -1,8 +1,17 @@
 #include "Leds.h"
+#ifdef GRVEP_HWV2
+#include "board_hwv2.h"
+#endif
 
 void setup_leds()
 {
+#ifdef GRVEP_HWV2
+    // The chain is GRB, but main.cpp's colours were tuned on the first board, whose strip shows code green as red and code red as blue
+    // (main.cpp's kShownRed / kShownBlue): BGR here shows them the same way on this one. (leds[NUM_LEDS], the hidden slot, is not sent.)
+    FastLED.addLeds<WS2812B, LED_DATA_PIN, BGR>(leds, NUM_LEDS);
+#else
     FastLED.addLeds<SK6812, LED_DATA_PIN, BGR>(leds, NUM_LEDS);
+#endif
     FastLED.setBrightness(BRIGHTNESS);
     FastLED.clear(true);
     Serial.printf("Driving %d LEDs on GPIO %d\n\r", NUM_LEDS, LED_DATA_PIN);
@@ -38,6 +47,7 @@ void test_leds()
     FastLED.show();
 }
 
+#ifndef GRVEP_HWV2   // (HWV2: src/hwv2/leds_hwv2.cpp, shared with the simulator)
 int crdToIdx(int x, int y)
 {
 #ifdef OOPSIE_LED_FLAG
@@ -61,3 +71,4 @@ int crdToIdx(int x, int y)
 #endif
     return table[x];
 }
+#endif  // !GRVEP_HWV2

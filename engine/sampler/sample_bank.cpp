@@ -6,6 +6,13 @@ namespace sc {
 
 namespace {
 constexpr int64_t kFar = 1ll << 50;
+// GrvEP-fusion (2026-11-23): a block is read only when its playhead reaches it within this horizon (output samples). The
+// lookahead walk asks ~325 ms ahead; read at once, most of it was thrown away by the pads restarted at every step (ALEA's
+// 8 pads sequenced), and on the board's SPI card each 4 KB read burns ~7.6 ms of CPU: the loader took a third of a core.
+#ifndef ENGINE_READ_HORIZON_MS
+#define ENGINE_READ_HORIZON_MS 200
+#endif
+#define kReadHorizon (static_cast<int64_t>(ENGINE_READ_HORIZON_MS) * kSampleRate / 1000)   // GrvEP-fusion: the run-time rate
 
 // Moves along the playback path by `delta` frames (>= 0), following the loop rules. `wrapped` is set when the
 // path jumped (loop wrap) or turned around (ping-pong) during the step.
@@ -60,6 +67,10 @@ void SampleBank::shutdown() {
 void SampleBank::free_heads(SampleSlot &s) {
     for (int i = 0; i < s.n_heads; i++) { mem_.bulk->free(s.head[i].data); s.head[i].data = nullptr; }
     s.n_heads = 0;
+    __atomic_store_n(&s.n_marks, 0, __ATOMIC_RELEASE);                               // GrvEP-fusion: the runtime marks
+    for (int i = 0; i < s.mark_count; i++) { mem_.bulk->free(s.mark[i].data); s.mark[i].data = nullptr; }
+    s.mark_count = s.mark_issue = s.mark_pending = s.mark_base = 0;
+    s.mark_extra = false;
     if (s.hdr_tmp) { mem_.fast->free(s.hdr_tmp); s.hdr_tmp = nullptr; }
     if (s.onsets) { mem_.bulk->free(s.onsets); s.onsets = nullptr; }
     s.n_onsets = -1;
@@ -70,7 +81,7 @@ int SampleBank::alloc_job() {
     return -1;
 }
 
-int SampleBank::load(const char *name, int head_ms) {
+int SampleBank::load(const char *name, int head_ms, uint32_t spare, uint32_t whole_max) {
     int id = -1;
     for (int i = 0; i < kMaxSamples; i++) if (slot_[i].state == SLOT_FREE) { id = i; break; }
     if (id < 0) return -1;
@@ -82,6 +93,9 @@ int SampleBank::load(const char *name, int head_ms) {
     if (!s.hdr_tmp) { dev_->forget(s.file); return -1; }
     s.state = SLOT_HEADER;
     s.head_ms = static_cast<uint32_t>(head_ms);             // converted to blocks when the header is known
+    s.spare = spare;                                        // GrvEP-fusion
+    s.whole_max = whole_max;                                // GrvEP-fusion
+    s.epoch = ++epoch_next_;                                // GrvEP-fusion
     s.next_issue = 0;
     return id;
 }
@@ -98,12 +112,131 @@ bool SampleBank::can_unload(int id) const {
     const SampleSlot &s = slot_[id];
     if (s.state == SLOT_FREE) return true;
     if (s.state == SLOT_HEADER || s.state == SLOT_HEADS || s.pending > 0 || id == scan_slot_) return false;
+    if (s.mark_pending > 0) return false;                                            // GrvEP-fusion: a runtime mark's read in flight
     for (const Job &j : jobs_)
-        if ((j.kind == J_HEADER || j.kind == J_HEAD || j.kind == J_SCAN) && j.slot == id) return false;
+        if ((j.kind == J_HEADER || j.kind == J_HEAD || j.kind == J_SCAN || j.kind == J_MARK) && j.slot == id) return false;
     for (const Stream *st : streams_) {
         StreamSnap sn;
         if (st && (!st->snapshot(sn) || sn.sample == id)) return false;     // (a stream that changed while it was read: ask again later)
     }
+    return true;
+}
+
+static constexpr size_t kHeadReserve = 48 * 1024;   // GrvEP-fusion (see the J_HEADER case; also the runtime marks)
+static constexpr size_t kTailSpare = 64 * 1024;
+static constexpr size_t kWholeSpare = 24 * 1024;    // GrvEP-fusion: a sample held whole (whole_max) leaves this more: the next
+                                                    // samples' start heads come first (ALEA's pads after SAMPL's 32 keys)     // GrvEP-fusion: the end heads leave this more for the start heads
+
+/* ---------------- runtime marks (GrvEP-fusion) ---------------- */
+
+bool SampleBank::sample_idle(int id) const {
+    for (const Stream *st : streams_) {
+        StreamSnap sn;
+        if (st && (!st->snapshot(sn) || sn.sample == id)) return false;
+    }
+    return true;
+}
+
+bool SampleBank::set_marks(int id, const uint32_t *frames, int n) {
+    if (id < 0 || id >= kMaxSamples) return true;
+    SampleSlot &s = slot_[id];
+    if (s.state == SLOT_FREE || s.state == SLOT_FAILED) return true;
+    if (s.state != SLOT_READY) return false;                                         // its heads first
+    if (s.resident) return true;
+    const uint32_t nblocks = s.h.blocks();
+    // the wanted heads: blocks [b-1, b+2) around each frame (a forward start reads b on, a backward one b down), merged, minus
+    // what the load's heads already hold
+    uint32_t lo[kSmpMaxSlices], cnt[kSmpMaxSlices];
+    int nw = 0;
+    if (n > kSmpMaxSlices) n = kSmpMaxSlices;
+    for (int i = 0; i < n; i++) {
+        const uint32_t b = frames[i] / kSmpBlockFrames;
+        uint32_t a = b > 0 ? b - 1 : 0, e = b + 2 < nblocks ? b + 2 : nblocks;
+        bool covered = false;
+        for (int h = 0; h < s.n_heads && !covered; h++) {
+            const uint32_t hl = s.head[h].start_frame / kSmpBlockFrames, he = hl + s.head[h].frames / kSmpBlockFrames;
+            if (a >= hl && e <= he) covered = true;
+            else if (a >= hl && a < he) a = he;                                       // (trimmed by a head that holds its start)
+            else if (e > hl && e <= he) e = hl;
+        }
+        if (covered || a >= e) continue;
+        int k = 0;                                                                    // sorted insert, merging overlaps
+        while (k < nw && lo[k] + cnt[k] < a) k++;
+        if (k < nw && lo[k] <= e) {
+            const uint32_t na = a < lo[k] ? a : lo[k], ne = e > lo[k] + cnt[k] ? e : lo[k] + cnt[k];
+            lo[k] = na; cnt[k] = ne - na;
+            while (k + 1 < nw && lo[k + 1] <= lo[k] + cnt[k]) {                      // it may now reach the next one
+                const uint32_t e2 = lo[k + 1] + cnt[k + 1];
+                if (e2 > lo[k] + cnt[k]) cnt[k] = e2 - lo[k];
+                for (int j = k + 1; j + 1 < nw; j++) { lo[j] = lo[j + 1]; cnt[j] = cnt[j + 1]; }
+                nw--;
+            }
+        } else {
+            for (int j = nw; j > k; j--) { lo[j] = lo[j - 1]; cnt[j] = cnt[j - 1]; }
+            lo[k] = a; cnt[k] = e - a; nw++;
+        }
+    }
+    bool same = nw == s.n_mark_want;                                                 // the set asked last time (all of it held, or what fitted)
+    for (int i = 0; i < nw && same; i++) same = s.want_lo[i] == lo[i] && s.want_cnt[i] == cnt[i];
+    if (same && !s.mark_extra) return true;
+    if (s.mark_pending > 0) return false;                                            // the reads of the last set still run
+    if (s.mark_count > 0 && !sample_idle(id)) {
+        // The sample plays (a STONE note held while its window moves): the new marks are added after the published ones,
+        // which a voice may be reading; the whole set is compacted once the sample rests (this returns false meanwhile, so
+        // the caller asks again). Before, the set changed only at rest: a window moved under a held note started from the card.
+        if (same) {                                                                  // (marks hidden by a compaction's first pass
+            __atomic_store_n(&s.n_marks, s.mark_count, __ATOMIC_RELEASE);            // that a new note interrupted: shown again)
+            return false;
+        }
+        const int base = s.mark_count;
+        for (int i = 0; i < nw && s.mark_count < kSmpMaxSlices; i++) {
+            bool held = false;                                                       // already held by a published mark
+            for (int h = 0; h < base && !held; h++) {
+                const uint32_t ml = s.mark[h].start_frame / kSmpBlockFrames, me = ml + s.mark[h].frames / kSmpBlockFrames;
+                held = lo[i] >= ml && lo[i] + cnt[i] <= me;
+            }
+            if (held) continue;
+            const size_t bytes = static_cast<size_t>(cnt[i]) * kSmpBlockBytes;
+            if (mem_.bulk->largest_free() < bytes + kHeadReserve) break;
+            q15 *d = static_cast<q15 *>(mem_.bulk->alloc(bytes));
+            if (!d) break;
+            Head &m = s.mark[s.mark_count++];
+            m.start_frame = lo[i] * kSmpBlockFrames; m.frames = cnt[i] * kSmpBlockFrames; m.data = d;
+        }
+        s.mark_extra = true;
+        s.mark_failed = false;
+        s.n_mark_want = nw;
+        for (int i = 0; i < nw; i++) { s.want_lo[i] = lo[i]; s.want_cnt[i] = cnt[i]; }
+        s.mark_base = base;
+        s.mark_issue = base;
+        s.mark_pending = s.mark_count - base;
+        return false;
+    }
+    if (s.mark_count > 0) {
+        // Two passes: hide the marks from new voices, then free them once no stream plays the sample (a voice that started on
+        // them within the same pass keeps its stream, so the set stays until it ends). (A set grown while the sample played,
+        // above, is read again whole here: the wanted marks in their order, as far as the memory goes.)
+        if (!sample_idle(id)) return false;
+        if (__atomic_load_n(&s.n_marks, __ATOMIC_ACQUIRE) > 0) { __atomic_store_n(&s.n_marks, 0, __ATOMIC_RELEASE); return false; }
+        for (int i = 0; i < s.mark_count; i++) { mem_.bulk->free(s.mark[i].data); s.mark[i].data = nullptr; }
+        s.mark_count = 0;
+    }
+    s.mark_failed = false;
+    s.mark_extra = false;                                                            // GrvEP-fusion (see above)
+    s.mark_base = 0;
+    s.n_mark_want = nw;
+    for (int i = 0; i < nw; i++) { s.want_lo[i] = lo[i]; s.want_cnt[i] = cnt[i]; }
+    for (int i = 0; i < nw; i++) {
+        const size_t bytes = static_cast<size_t>(cnt[i]) * kSmpBlockBytes;
+        if (mem_.bulk->largest_free() < bytes + kHeadReserve) break;                 // the rest stays streamed
+        q15 *d = static_cast<q15 *>(mem_.bulk->alloc(bytes));
+        if (!d) break;
+        Head &m = s.mark[s.mark_count++];
+        m.start_frame = lo[i] * kSmpBlockFrames; m.frames = cnt[i] * kSmpBlockFrames; m.data = d;
+    }
+    // (marks the memory could not hold stay streamed until the set changes)
+    s.mark_issue = 0;
+    s.mark_pending = s.mark_count;
     return true;
 }
 
@@ -138,6 +271,7 @@ void SampleBank::remove_stream(Stream *s) {
 
 /* ---------------- loader ---------------- */
 
+
 void SampleBank::finish_slot_heads(SampleSlot &s) {
     if (s.hdr_tmp) { mem_.fast->free(s.hdr_tmp); s.hdr_tmp = nullptr; }
     s.state = SLOT_READY;
@@ -162,6 +296,12 @@ void SampleBank::complete(const IoDone &d) {
         uint32_t main_blocks = s.resident ? nblocks : static_cast<uint32_t>(blocks_for(head_ms));
         if (main_blocks < 1) main_blocks = 1;
         if (main_blocks >= nblocks) { main_blocks = nblocks; s.resident = true; }
+        // GrvEP-fusion: a short sample asked whole when it fits (ALEA, 2026-11-22: 8 pads hit by the sequencer streamed past
+        // their 90 ms heads, more card reads than the card gives: 30-40 underruns a second, clicks, the UI starved)
+        if (!s.resident && s.whole_max && static_cast<size_t>(nblocks) * kSmpBlockBytes <= s.whole_max
+            && mem_.bulk->largest_free() >= static_cast<size_t>(nblocks) * kSmpBlockBytes + kHeadReserve + kWholeSpare) {
+            main_blocks = nblocks; s.resident = true;
+        }
         s.n_heads = 0;
         auto add_head = [&](uint32_t first_block, uint32_t count) {
             if (first_block >= nblocks) return;
@@ -169,6 +309,10 @@ void SampleBank::complete(const IoDone &d) {
             Head &hd = s.head[s.n_heads];
             hd.start_frame = first_block * kSmpBlockFrames;
             hd.frames = count * kSmpBlockFrames;
+            // GrvEP-fusion: a streamed sample's heads leave kHeadReserve of the heap free (the next loads' header buffers,
+            // the scan): a folder loading on the keys filled the Pads heap with heads and the next load() found no 4 KB.
+            // Past it the sample streams from its start (below). A resident sample takes what there is.
+            if (!s.resident && mem_.bulk->largest_free() < static_cast<size_t>(count) * kSmpBlockBytes + kHeadReserve + s.spare) return;
             hd.data = static_cast<q15 *>(mem_.bulk->alloc(static_cast<size_t>(count) * kSmpBlockBytes));
             if (hd.data) s.n_heads++;
         };
@@ -176,9 +320,21 @@ void SampleBank::complete(const IoDone &d) {
         if (!s.resident) {
             const uint32_t sl_blocks = static_cast<uint32_t>(blocks_for(head_ms / 3 + 1)) + 1;
             for (int i = 0; i < h.slice_count; i++) add_head(h.slice[i] / kSmpBlockFrames, sl_blocks);
-            if (nblocks > sl_blocks) add_head(nblocks - sl_blocks, sl_blocks);
+            // GrvEP-fusion: the end's head (a reverse start) only while the memory is plentiful: the start heads of more
+            // samples fit (SAMPS, 2026-11-19: 7 samples had theirs, the 8th lost its attack); a reverse start without it waits
+            // one card read (the Sampler's start wait).
+            if (nblocks > sl_blocks && mem_.bulk->largest_free() >= static_cast<size_t>(sl_blocks) * kSmpBlockBytes + kHeadReserve + kTailSpare + s.spare)
+                add_head(nblocks - sl_blocks, sl_blocks);
         }
-        if (s.n_heads == 0) { s.state = SLOT_FAILED; break; }
+        // GrvEP-fusion: no memory left for a streamed sample's heads -> it streams from its very start (a note starts one
+        // card read late, as a window far into a long file already does) instead of failing: a folder of 32 samples on
+        // the 32 keys loaded 6 on the board, the Pads heap holding ~180 KB once the voices' rings and the drums are in.
+        // A resident sample (head_ms 0) still needs its memory.
+        if (s.n_heads == 0) {
+            if (s.resident) { s.state = SLOT_FAILED; break; }
+            finish_slot_heads(s);
+            break;
+        }
         s.pending = s.n_heads;
         s.next_issue = 0;
         s.state = SLOT_HEADS;
@@ -189,6 +345,21 @@ void SampleBank::complete(const IoDone &d) {
         if (s.state != SLOT_HEADS) break;
         if (!d.ok) { s.state = SLOT_FAILED; break; }
         if (--s.pending == 0) finish_slot_heads(s);
+        break;
+    }
+    case J_MARK: {                                                                   // GrvEP-fusion: a runtime mark
+        SampleSlot &s = slot_[j.slot];
+        if (s.mark_pending <= 0) break;
+        if (!d.ok) s.mark_failed = true;
+        if (--s.mark_pending == 0) {
+            if (s.mark_failed) {                                                     // one read failed: none of the set (asked again later)
+                for (int i = s.mark_base; i < s.mark_count; i++) { mem_.bulk->free(s.mark[i].data); s.mark[i].data = nullptr; }
+                s.mark_count = s.mark_base;                                          // (GrvEP-fusion: the published ones stay)
+                s.n_mark_want = -1;
+            } else {
+                __atomic_store_n(&s.n_marks, s.mark_count, __ATOMIC_RELEASE);
+            }
+        }
         break;
     }
     case J_SCAN:
@@ -224,6 +395,18 @@ void SampleBank::issue_admin(uint64_t now_us) {
             jobs_[jid] = Job{J_HEADER, static_cast<int16_t>(i), 0, 0, 0, 0, 0, 0};
             jobs_in_flight_++;
             s.next_issue = 1;
+        } else if (s.state == SLOT_READY && s.mark_issue < s.mark_count) {         // GrvEP-fusion: a runtime mark's reads
+            while (s.mark_issue < s.mark_count) {
+                const int jid = alloc_job();
+                if (jid < 0 || jobs_in_flight_ >= kQueueDepth + 2) return;
+                const Head &hd = s.mark[s.mark_issue];
+                IoRead r{s.file, (hd.start_frame / kSmpBlockFrames + 1) * kSmpBlockBytes, hd.frames / kSmpBlockFrames * kSmpBlockBytes, hd.data, static_cast<uint32_t>(jid)};
+                r.pinned = true;
+                if (!dev_->submit(r, now_us)) return;
+                jobs_[jid] = Job{J_MARK, static_cast<int16_t>(i), 0, 0, static_cast<int16_t>(s.mark_issue), 0, 0, 0};
+                jobs_in_flight_++;
+                s.mark_issue++;
+            }
         } else if (s.state == SLOT_HEADS) {
             while (s.next_issue < s.n_heads) {
                 const int jid = alloc_job();
@@ -253,6 +436,10 @@ int SampleBank::desired_blocks(const StreamSnap &sn, int64_t blk[], int64_t unti
     const int64_t rate = sn.rate_q16 > 64 ? sn.rate_q16 : 64;
     const int64_t cur = f / kSmpBlockFrames, off = f % kSmpBlockFrames;
     add(cur, 0);
+    if (sn.aux) {                                                                    // GrvEP-fusion: a jump's old playhead
+        const int64_t ab = static_cast<int64_t>(sn.aux - 1) / kSmpBlockFrames;      // (forward, a few blocks: its crossfade)
+        add(ab, 0); add(ab - 1, 0); add(ab + 1, 0); add(ab + 2, (static_cast<int64_t>(kSmpBlockFrames) << 17) / rate);
+    }
     if (dir > 0 && off < 4) add(cur - 1, 0);                                         // the interpolator looks 1 frame back (forward) or ahead (reverse)
     if (dir < 0 && off > static_cast<int64_t>(kSmpBlockFrames) - 4) add(cur + 1, 0);
     // walk the path in half-block steps so that no block it touches is skipped; remember where it wrapped
@@ -265,6 +452,12 @@ int SampleBank::desired_blocks(const StreamSnap &sn, int64_t blk[], int64_t unti
         if (wrapped) {                                                               // both ends of the loop are about to be needed
             add(static_cast<int64_t>(sn.loop.start) / kSmpBlockFrames, u);
             add((static_cast<int64_t>(sn.loop.end) - 1) / kSmpBlockFrames, u);
+            // GrvEP-fusion: and the frames just outside it, the loop crossfade's fade-in material (Pre: before the start
+            // playing forward, past the end playing backwards; a fade is shorter than a block, but may straddle two)
+            if (sn.loop.start > 0) add((static_cast<int64_t>(sn.loop.start) - 1) / kSmpBlockFrames, u);
+            add((static_cast<int64_t>(sn.loop.start) - static_cast<int64_t>(kSmpBlockFrames)) / kSmpBlockFrames, u);   // (< 0: skipped)
+            add(static_cast<int64_t>(sn.loop.end) / kSmpBlockFrames, u);
+            add((static_cast<int64_t>(sn.loop.end) + kSmpBlockFrames - 1) / kSmpBlockFrames, u);
         }
     }
     return n;
@@ -283,7 +476,7 @@ void SampleBank::issue_streams(uint64_t now_us) {
             if (!st->snapshot(sn) || sn.sample < 0 || sn.sample >= kMaxSamples) continue;
             const SampleSlot &sl = slot_[sn.sample];
             if (sl.state != SLOT_READY || sl.resident) continue;
-            int64_t blk[kRingBlocks + 4], until[kRingBlocks + 4];
+            int64_t blk[kRingBlocks + 12], until[kRingBlocks + 12];   // GrvEP-fusion: +12 (was +4), the loop crossfade's 4 blocks, a jump's 4
             const int n = desired_blocks(sn, blk, until);
             const int64_t nblocks = sl.h.blocks();
             // the ring's tags, read once: each is a 64-bit atomic (a locked library call on the ESP32), and the matching below looks at every
@@ -292,10 +485,14 @@ void SampleBank::issue_streams(uint64_t now_us) {
             for (int s = 0; s < kRingBlocks; s++) tag[s] = st->slot_tag(s);
             for (int i = 0; i < n; i++) {
                 const int64_t b = blk[i];
-                if (b >= nblocks) continue;
+                if (b >= nblocks || until[i] > kReadHorizon) continue;    // GrvEP-fusion: the read horizon (above)
                 bool in_head = false;                                                 // heads are block aligned
                 for (int h = 0; h < sl.n_heads && !in_head; h++) {
                     const int64_t lo = sl.head[h].start_frame / kSmpBlockFrames, cnt = sl.head[h].frames / kSmpBlockFrames;
+                    in_head = b >= lo && b < lo + cnt;
+                }
+                for (int h = 0; h < sl.n_marks && !in_head; h++) {                    // GrvEP-fusion: the runtime marks (filled ones)
+                    const int64_t lo = sl.mark[h].start_frame / kSmpBlockFrames, cnt = sl.mark[h].frames / kSmpBlockFrames;
                     in_head = b >= lo && b < lo + cnt;
                 }
                 if (in_head) continue;

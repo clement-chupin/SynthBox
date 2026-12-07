@@ -31,9 +31,26 @@ public:
             uint8_t clock=U8X8_PIN_NONE, uint8_t data=U8X8_PIN_NONE)
     {
         (void)reset; (void)clock; (void)data;
+#ifdef GRVEP_HWV2
+        // HWV2's 128 x 160 screen (src/hwv2/display_hwv2.cpp's u8g2 setup): the same 1-bit frame, 20 tile rows
+        static uint8_t frame[128 * 20];
+        u8g2_SetupDisplay(&u8g2, hwv2DisplayCb, u8x8_cad_empty, u8x8_byte_null, u8x8_gpio_delay_null);
+        u8g2_SetupBuffer(&u8g2, frame, 20, u8g2_ll_hvline_vertical_top_lsb, rot);
+#else
         u8g2_Setup_sh1107_i2c_128x128_f(&u8g2, rot,
             u8x8_byte_null, u8x8_gpio_delay_null);
+#endif
     }
+#ifdef GRVEP_HWV2
+    static uint8_t hwv2DisplayCb(u8x8_t* u8x8, uint8_t msg, uint8_t, void*) {
+        static const u8x8_display_info_t info = {
+            0, 1, 0, 0, 0, 0,  0, 0, 15000000, 0,  0, 0, 0,
+            /* tile_width = */ 16, /* tile_height = */ 20, 0, 0, /* pixel_width = */ 128, /* pixel_height = */ 160
+        };
+        if (msg == U8X8_MSG_DISPLAY_SETUP_MEMORY) u8x8_d_helper_display_setup_memory(u8x8, &info);
+        return 1;
+    }
+#endif
 
     bool begin() {
         u8g2_InitDisplay(&u8g2);

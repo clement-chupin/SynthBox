@@ -51,6 +51,7 @@ extern const int16_t* lookup_table_signed_table[];
 extern const uint32_t* lookup_table_hr_table[];
 
 extern const int16_t* waveform_table[];
+void braids_set_rate(int sr);   // GrvEP-fusion: 32000 or 44100 (resources_sr.cpp)
 
 extern const int16_t* waveshaper_table[];
 
@@ -58,11 +59,11 @@ extern const uint8_t* wt_table[];
 
 extern const uint16_t* char_table[];
 
-extern const uint16_t lut_resonator_coefficient[];
-extern const uint16_t lut_resonator_scale[];
-extern const uint16_t lut_svf_cutoff[];
-extern const uint16_t lut_svf_damp[];
-extern const uint16_t lut_svf_scale[];
+extern const uint16_t* lut_resonator_coefficient;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const uint16_t* lut_resonator_scale;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const uint16_t* lut_svf_cutoff;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const uint16_t* lut_svf_damp;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const uint16_t* lut_svf_scale;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
 extern const uint16_t lut_granular_envelope[];
 extern const uint16_t lut_granular_envelope_rate[];
 extern const uint16_t lut_bowing_envelope[];
@@ -74,27 +75,27 @@ extern const uint16_t lut_vco_detune[];
 extern const uint16_t lut_bell[];
 extern const uint16_t lut_env_expo[];
 extern const int16_t lut_blowing_jet[];
-extern const uint32_t lut_oscillator_increments[];
-extern const uint32_t lut_oscillator_delays[];
+extern const uint32_t* lut_oscillator_increments;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const uint32_t* lut_oscillator_delays;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
 extern const uint32_t lut_env_portamento_increments[];
 extern const int16_t wav_formant_sine[];
 extern const int16_t wav_formant_square[];
 extern const int16_t wav_sine[];
-extern const int16_t wav_bandlimited_comb_0[];
-extern const int16_t wav_bandlimited_comb_1[];
-extern const int16_t wav_bandlimited_comb_2[];
-extern const int16_t wav_bandlimited_comb_3[];
-extern const int16_t wav_bandlimited_comb_4[];
-extern const int16_t wav_bandlimited_comb_5[];
-extern const int16_t wav_bandlimited_comb_6[];
-extern const int16_t wav_bandlimited_comb_7[];
-extern const int16_t wav_bandlimited_comb_8[];
-extern const int16_t wav_bandlimited_comb_9[];
-extern const int16_t wav_bandlimited_comb_10[];
-extern const int16_t wav_bandlimited_comb_11[];
-extern const int16_t wav_bandlimited_comb_12[];
-extern const int16_t wav_bandlimited_comb_13[];
-extern const int16_t wav_bandlimited_comb_14[];
+extern const int16_t* wav_bandlimited_comb_0;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const int16_t* wav_bandlimited_comb_1;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const int16_t* wav_bandlimited_comb_2;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const int16_t* wav_bandlimited_comb_3;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const int16_t* wav_bandlimited_comb_4;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const int16_t* wav_bandlimited_comb_5;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const int16_t* wav_bandlimited_comb_6;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const int16_t* wav_bandlimited_comb_7;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const int16_t* wav_bandlimited_comb_8;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const int16_t* wav_bandlimited_comb_9;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const int16_t* wav_bandlimited_comb_10;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const int16_t* wav_bandlimited_comb_11;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const int16_t* wav_bandlimited_comb_12;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const int16_t* wav_bandlimited_comb_13;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
+extern const int16_t* wav_bandlimited_comb_14;   // GrvEP-fusion: the run-time rate's (resources_sr.cpp)
 extern const int16_t ws_moderate_overdrive[];
 extern const int16_t ws_violent_overdrive[];
 extern const int16_t ws_sine_fold[];

@@ -1,0 +1,5 @@
+# La forme « Déjà vu » des LFO des effets (2026-11-21, d'après les firmwares custom du Digitone II, Digiwerk) : une boucle
+# de 8 valeurs au hasard rejouée dans l'ordre, chacune retirée 1 fois sur 8 : la plupart reviennent un tour plus tard
+# (la boucle s'entend), pas toutes (elle dérive).
+expect djvurepeat > 40
+expect djvurepeat < 56

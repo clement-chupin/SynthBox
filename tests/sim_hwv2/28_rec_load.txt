@@ -1,0 +1,159 @@
+# REC (B1 + B3 ensemble) et LOAD (le propriétaire, 2026-12-04 : « une fonctionnalité REC dans tous les modes [...] l'audio, la config
+# actuelle, un screenshot de l'écran » + « un mode LOAD qui vient charger une config, et qui nous place dans le dernier mode
+# sélectionné ») : FM1, un instrument, un potard, des notes ; REC : la config, l'écran, l'audio ; puis tout changé ; LOAD le rend.
+mode FM1
+wait 300
+fm1inst 12
+wait 100
+expect fm1instno == 12
+# K1 tourné : la valeur propre de l'instrument change
+knob K1 0.0
+wait 100
+knob K1 0.9
+wait 100
+knob K1 0.95
+wait 100
+expect pjknob1 > -100000
+# des notes dans le pattern (REC à l'arrêt : pas à pas)
+expect fm1notes == 0
+hwfn 2 press
+wait 100
+hwpad 3 0 press
+wait 100
+hwpad 3 1 press
+wait 100
+hwfn 2 press
+wait 100
+expect fm1notes >= 2
+# REC : B1 + B3 ensemble ouvre le panneau, sans l'action de B1 / B3 (les patterns de FM1)
+expect fm1pat == 1
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+expect pjopen == 1
+expect fm1pat == 1
+# B2 : la config
+hwbtn B2 press
+wait 100
+expect pjcfg == 1
+expect pjnum == 1
+screen ppm /tmp/claude_rec_panel.ppm
+# B1 : l'audio ; une touche ferme le panneau (sans jouer), l'enregistrement continue ; B1 + B3 puis B1 : arrêté
+hwbtn B1 press
+wait 100
+expect pjrec == 1
+hwpad 2 0 down
+wait 1000
+hwpad 2 0 up
+wait 200
+expect pjopen == 0
+expect pjrec == 1
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+expect pjopen == 1
+hwbtn B1 press
+wait 200
+expect pjrec == 0
+expect pjaudio > 90
+# B3 : l'écran (le panneau se ferme, l'image suivante est écrite)
+hwbtn B3 press
+wait 400
+expect pjopen == 0
+expect pjshot == 1
+# une touche ferme le panneau sans jouer
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+expect pjopen == 1
+hwpad 0 0 press
+wait 100
+expect pjopen == 0
+# B1 seul agit encore (80 ms plus tard) : le pattern précédent
+hwbtn B1 press
+wait 200
+expect fm1pat != 1
+hwbtn B2 press
+wait 100
+expect fm1pat == 1
+# tout changé : un autre instrument, le pattern effacé, un autre mode
+fm1inst 30
+wait 100
+expect fm1instno == 30
+hwbtn B3 press
+wait 200
+hwbtn B3 press
+wait 200
+expect fm1notes == 0
+mode METAL
+wait 300
+# LOAD : le projet listé, chargé (encodeur B poussé), FM1 rendu tel quel
+mode LOAD
+wait 300
+expect pjcount == 1
+encpush B
+wait 500
+expect mode == FM1
+expect fm1instno == 12
+expect fm1notes >= 2
+expect pjknob1 > -100000
+# la 4e option du panneau (2026-12-05) : charger sans passer par LOAD. Dans METAL : B1 + B3, B tourné ouvre la liste, B poussé charge
+mode METAL
+wait 300
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+expect pjopen == 1
+enc B 1
+wait 100
+expect pjopen == 1
+encpush B
+wait 500
+expect pjopen == 0
+expect mode == FM1
+expect fm1instno == 12
+# F4 ouvre aussi la liste, F4 encore : retour au panneau, une touche le ferme
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+hwfn 4 press
+wait 100
+expect pjopen == 1
+hwfn 4 press
+wait 100
+expect pjopen == 1
+hwpad 0 0 press
+wait 100
+expect pjopen == 0
+# le joystick = l'encodeur B (2026-12-05, « une redondance pour la navigation entre l'encodeur B et le joystick ») : Y ouvre la liste
+mode METAL
+wait 300
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+joy 0 -1
+wait 200
+joy 0 0
+wait 100
+expect pjopen == 1
+encpush B
+wait 500
+expect mode == FM1

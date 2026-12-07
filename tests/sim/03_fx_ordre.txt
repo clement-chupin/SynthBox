@@ -1,10 +1,11 @@
+# (Jouées dans LPLY : ses touches jouent le moteur principal et les formes de SYNTH ; SYNS joue FM1 depuis le 2026-11-13.)
 # La chaîne FX suit l'ordre d'activation (synth > 1er FX > 2e FX > sortie).
 # Test décisif : on ferme le filtre pendant la queue d'écho.
 #  - DELAY puis FILT : les échos traversent le filtre -> queue sombre ;
 #  - FILT puis DELAY : les échos déjà dans le delay ne repassent pas par le filtre -> brillante.
 # Mesuré le 2026-10-31 : bright ~0.018 contre ~0.062.
 
-mode SYNTH
+mode LPLY
 shape SAW
 
 # --- DELAY puis FILT ---

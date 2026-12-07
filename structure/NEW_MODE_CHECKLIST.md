@@ -49,13 +49,13 @@ Dans l'ordre où ils apparaissent dans `main.cpp`/`config.h` :
    P4-P7 (`for(int _p=0;_p<4;_p++) lpX[_p]=pots[3+_p].value;` si le mode a ses propres
    trackers statiques), reset de l'état transitoire, **`potPopupReset()` est déjà appelé
    globalement, pas besoin de le refaire ici**.
-7. **`kIsSeq[MODE_COUNT]`** (tableau positionnel dans `switchMode()`) — ajouter une entrée
-   à la **même position relative** que dans l'enum `AppMode`. Un tableau `bool` trop court
-   se complète silencieusement à `false` (pas d'erreur de compilation) — bug difficile à
-   repérer.
-8. **`kVizMode[MODE_COUNT]`** (tableau positionnel, juste après) — même chose, mais un
-   tableau `const char*` trop court plante (`printf("%s", nullptr)`) plutôt que de se
-   compléter silencieusement.
+7. **`kModes[]`** (`src/modes/mode_table.inc`, depuis le 2026-11-24) — une ligne `MODE_ONLY(MODE_X, "NOM", flags)`
+   à la position du mode dans l'enum `AppMode` (`MF_SEQ` pour un séquenceur : sa sortie garde le filtre). Un oubli ou
+   une ligne mal placée ne compile pas (`static_assert`). Elle remplace `kIsSeq[]` et `kVizMode[]`.
+8. **Ou mieux, le mode dans son propre fichier** `src/modes/x.inc` (modèle : `life.inc`) : son état et ses hooks
+   (`enter`, `exit`, `play`, `button`, `key`, `pots`, `tick`, `draw`, `leds`, `labels`) nommés dans sa ligne de
+   `kModes[]`, le fichier inclus à la fin de `main.cpp`. Les points 6, 9-11 et les cases de `drawScreen()`,
+   `updateLedsAndShow()`, `handleNoteKeyAudio()` et des potards deviennent alors ses fonctions.
 9. **`ctrlLabelsFor()`** — un `case MODE_X:` qui retourne les 9 labels (P2, P4-P7, B1-B4).
    **C'est la seule source de vérité pour les labels affichés par `drawBtnRow()` et par le
    popup de potards** — voir piège « texte redondant » ci-dessous.
@@ -88,7 +88,7 @@ Un mode non validé par l'utilisateur doit être **retiré intégralement**, pas
 désactivé dans le menu : `grep -n "MODE_X\|MENU_X"` dans `main.cpp` et `config.h` doit ne
 plus rien renvoyer une fois fini. Points **positionnels** à ne pas oublier dans l'autre
 sens (ce sont ceux qui cassent silencieusement si on les oublie) :
-- `kIsSeq[]` / `kVizMode[]` / `menuLabels[]` perdent une entrée **et l'enum raccourcit
+- `kModes[]` / `menuLabels[]` perdent une entrée **et l'enum raccourcit
   d'une position** — les entrées placées *après* le mode retiré ne bougent pas de nom mais
   leur index change ; vérifier qu'aucun code ne codait en dur un index numérique à la
   place du nom d'enum.
@@ -102,9 +102,8 @@ sens (ce sont ceux qui cassent silencieusement si on les oublie) :
   doublon que le chantier B1-B4 (voir `HANDOFF.md`) a éliminé partout ailleurs ; ne pas le
   réintroduire dans un mode neuf. Si un contrôle n'est pas un bouton (axe joystick, par
   exemple), le documenter en texte est légitime (`"JY=parcourir"` dans MODE_DJ/MODE_BREAK).
-- **Tableaux positionnels `kIsSeq`/`kVizMode`** (voir CLAUDE.md, section « Recurring bug
-  classes ») — toujours ajouter l'entrée à la bonne position, jamais juste à la fin si le
-  nouveau mode n'est pas le dernier de l'enum.
+- **`kModes[]` suit l'enum `AppMode`** — ajouter la ligne à la bonne position, jamais juste à la fin si le nouveau
+  mode n'est pas le dernier de l'enum (la compilation le refuse désormais).
 - **Ordre de déclaration en C++.** Un bloc d'état placé tôt dans `main.cpp` (pour être visible
   des helpers définis juste après) ne peut pas appeler des fonctions définies plus loin dans
   le fichier (`sdListDir`, `ctrlLabelsFor`, etc.) — soit le bloc d'état est purement des

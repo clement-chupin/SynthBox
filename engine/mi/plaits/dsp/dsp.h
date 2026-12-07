@@ -34,7 +34,7 @@
 
 namespace plaits {
   
-static const float kSampleRate = static_cast<float>(ENGINE_SR);   // SevenSynth: our rate (VENDOR.md)
+extern float kSampleRate;   // SevenSynth: our rate (VENDOR.md); GrvEP-fusion: set at run time (set_sample_rate(), resources.cpp)
 
 // There is no proper PLL for I2S, only a divider on the system clock to derive
 // the bit clock.
@@ -45,8 +45,9 @@ static const float kSampleRate = static_cast<float>(ENGINE_SR);   // SevenSynth:
 //
 // That's only 4.6 cts of error, but we care!
 
-static const float kCorrectedSampleRate = kSampleRate;   // SevenSynth: no clock correction (VENDOR.md)
-const float a0 = (440.0f / 8.0f) / kCorrectedSampleRate;
+#define kCorrectedSampleRate kSampleRate   // SevenSynth: no clock correction (VENDOR.md); GrvEP-fusion: the run-time rate
+extern float a0;   // GrvEP-fusion: (440 / 8) / the rate, set with it
+void set_sample_rate(float sr);   // GrvEP-fusion
 
 const size_t kMaxBlockSize = 24;
 const size_t kBlockSize = 12;

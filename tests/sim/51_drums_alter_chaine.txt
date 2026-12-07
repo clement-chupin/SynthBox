@@ -1,0 +1,68 @@
+# DRUMS (l'owner, 2026-11-20 : « on ne comprend pas très bien quelle altération est sélectionnée. Je voudrais afficher en
+# gros un pop-up en fonction de l'altération sélectionnée et également qu'on puisse l'entendre », et « un mode de lecture
+# qui permet de jouer les patterns les uns après les autres »). La 2e rangée arme l'altération du pad (50% -> RND -> DBL),
+# l'affiche en grand et joue le pad avec elle ; B4 tenu + JY haut = CHAINE (le pattern rempli suivant à chaque mesure).
+seq16   # (les séquenceurs à 16 pas : leur défaut avant le 2026-12-03, ce test a été écrit pour eux)
+bpm 120
+mode DRUM2
+wait 300
+# la 2e rangée, pad 1 (KK1) : 1er appui = 50%, 2e = RND (joué : on l'entend), 3e = DBL (deux frappes)
+tap 1 7
+wait 600
+measure
+tap 1 7
+wait 400
+show ecoute_rnd
+expect peak > 300
+expect clip == 0
+wait 600
+measure
+tap 1 7
+wait 600
+show ecoute_dbl
+expect peak > 2000
+wait 100
+oled check golden/drums_alt_dbl.pbm
+wait 1200
+# la rangée du bas revient à la pose normale (popup NRM)
+tap 0 7
+wait 150
+oled check golden/drums_alt_nrm.pbm
+wait 1200
+# CHAINE : B4 tenu + JY haut, puis lecture : 1 (vide, ignoré) -> 2 -> 3 -> 4 -> 5 -> 2 ...
+expect drumpat == 1
+btn 4 down
+joy 0 1
+wait 50
+joy 0 0
+btn 4 up
+wait 100
+oled check golden/drums_chaine.pbm
+wait 1200
+btn 1 press
+wait 200
+# une mesure à 120 BPM = 2 s ; le pattern 1 vide, le suivant rempli dès la première mesure
+wait 2000
+expect drumpat == 2
+wait 2000
+expect drumpat == 3
+wait 2000
+expect drumpat == 4
+wait 2000
+expect drumpat == 5
+measure
+wait 1500
+expect peak > 2000
+expect clip == 0
+wait 500
+expect drumpat == 2
+# CHAINE off : le pattern reste
+btn 4 down
+joy 0 1
+wait 50
+joy 0 0
+btn 4 up
+wait 4000
+expect drumpat == 2
+btn 1 press
+wait 300

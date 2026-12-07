@@ -1,0 +1,46 @@
+# SAMPLE (MICRO) : « retirer tous les samples assignés en maintenant appuyé B3, avec confirmation » (le propriétaire, 2026-12-07).
+# B3 tenu 0,5 s : « RETIRER TOUT ? » ; B3 : confirmé (les touches vidées, les fichiers restent sur la carte) ; une autre touche : annulé.
+realtime on
+mode MICRO
+wait 300
+micin 440 0.1
+hwfn 2 press
+wait 50
+hwpad 0 0 press 600
+wait 200
+hwpad 0 1 press 600
+wait 200
+hwpad 0 2 press 600
+wait 300
+micin 440 0
+hwfn 2 press
+wait 500
+expect micfilled == 3
+# un appui court : la suppression d'une touche demandée (comme avant)
+hwbtn B3 press
+wait 100
+expect micdelask == 1
+hwpad 3 3 press
+wait 100
+expect micdelask == 0
+expect micfilled == 3
+# B3 tenu : tout retirer, annulé par une touche
+hwbtn B3 down
+wait 700
+expect micdelask == 2
+hwbtn B3 up
+wait 100
+expect micdelask == 2
+hwpad 3 3 press
+wait 100
+expect micdelask == 0
+expect micfilled == 3
+# tenu, puis confirmé
+hwbtn B3 down
+wait 700
+hwbtn B3 up
+wait 100
+hwbtn B3 press
+wait 300
+expect micdelask == 0
+expect micfilled == 0

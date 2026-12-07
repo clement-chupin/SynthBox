@@ -1,0 +1,49 @@
+# TITRE PLATEAU — le jeu de l'oie et le métro
+# Vidéo de présentation d'une navigation du menu (tools/anim/grvanim.py video tools/anim/nav_plateau.txt).
+mode FM1
+wait 300
+outboost 6
+hwbtn B2 press
+wait 200
+hwfn 1 press
+wait 300
+ui board
+wait 100
+film @FILM @FPS
+film note PLATEAU : un jeu de l'oie, une case par onglet
+wait 700
+encpush A
+wait 1200
+film note Droite / bas : le pion avance d'une case
+joy 1 0
+wait 140
+joy 0 0
+wait 1200
+joy 1 0
+wait 140
+joy 0 0
+wait 1200
+joy -1 0
+wait 140
+joy 0 0
+wait 1200
+film note Encodeur B poussé : une ligne de métro, ses stations sont les modes
+encpush B
+wait 1400
+film note Gauche / droite : la rame va à la station
+joy 1 0
+wait 140
+joy 0 0
+wait 1000
+joy 1 0
+wait 140
+joy 0 0
+wait 1000
+joy 1 0
+wait 140
+joy 0 0
+wait 1000
+film note Encodeur B poussé : le mode s'ouvre
+encpush B
+wait 2200
+film stop

@@ -1,0 +1,46 @@
+# SLICER : l'entrée enregistrée au lieu d'un sample (le propriétaire, 2026-12-05 : « dans le mode SLICER, j'aimerais pouvoir choisir
+# d'enregistré une entrée audio au lieu de choisir un sample »). La 1re ligne de la liste des fichiers : ENREGISTRER L'ENTREE.
+sdbeat sl/k8.wav 4 120 100
+sleep 2000
+realtime on
+mode SLICER
+wait 200
+expect slbrowse == 1
+expect slrecline == 0
+# au-dessus du premier fichier : la ligne d'enregistrement ; plus bas : les fichiers ; plus haut : rien
+slicerenc -1
+expect slrecline == 1
+slicerenc -3
+expect slrecline == 1
+slicerenc 1
+expect slrecline == 0
+expect slcursor == 0
+slicerenc -1
+# poussé : l'entrée s'enregistre (une prise faible, -26 dB)
+micin 440 0.05
+slicerpush
+wait 100
+expect slrec == 1
+expect slbrowse == 0
+wait 1500
+# une touche l'arrête : la prise est chargée et découpée
+hwpad 0 0 press
+wait 100
+expect slrec == 0
+wait 2500
+expect slstate == 3
+expect sllen > 1400
+expect sllen < 1800
+# relevée à -1 dBFS à la lecture
+expect slboost > 1500
+micin 440 0
+wait 200
+measure
+hwpad 0 0 press
+wait 200
+expect rms > 2000
+expect clip == 0
+# un fichier chargé ensuite n'est pas relevé
+slicer /sl/k8.wav
+wait 3000
+expect slboost == 100

@@ -40,8 +40,23 @@ struct SampleSlot {
     int n_heads = 0;
     bool resident = false;          // the whole sample is in head[0]
     uint32_t head_ms = 0;           // requested head length (0 = resident)
+    uint32_t spare = 0;             // GrvEP-fusion: bytes its heads leave free beyond kHeadReserve (load()'s 3rd argument)
+    uint32_t whole_max = 0;         // GrvEP-fusion: held whole (resident) when it is at most this big and memory allows
     int next_issue = 0, pending = 0;
     uint8_t *hdr_tmp = nullptr;
+    // GrvEP-fusion: runtime marks (SampleBank::set_marks()): heads read at frames chosen while the sample is in use (a window, a
+    // slice edge), so a start there does not wait for a card read. n_marks is what the audio thread reads (__atomic acquire):
+    // only marks [0, n_marks) are filled; mark_count are allocated (reads in flight while mark_count > n_marks).
+    Head mark[kSmpMaxSlices];
+    int n_marks = 0, mark_count = 0, mark_issue = 0, mark_pending = 0;
+    bool mark_failed = false;                    // a read of the set failed
+    // GrvEP-fusion: a set changed while the sample plays is added after the published marks [0, mark_base), which stay
+    // until it rests (a voice may read them); mark_extra: such marks are held, compacted to the wanted set at rest
+    int mark_base = 0;
+    bool mark_extra = false;
+    uint32_t want_lo[kSmpMaxSlices] = {}, want_cnt[kSmpMaxSlices] = {};   // the set asked (blocks), held or not
+    int n_mark_want = -1;
+    uint32_t epoch = 0;             // GrvEP-fusion: which load this is (a Stream keeps its blocks across notes of one load)
 };
 
 struct Zone {
@@ -60,7 +75,7 @@ struct SamplerStats {
 
 class SampleBank {
 public:
-    static constexpr int kMaxSamples = 64;   // GrvEP-fusion: 32 upstream; GrvEP needs 7 drums + 32 sample keys + DJ + preview
+    static constexpr int kMaxSamples = 64;   // GrvEP-fusion: 32 upstream; GrvEP needs 7 drums + 40 sample keys (32 + ALEA's 8) + DJ + preview
     static constexpr int kMaxStreams = 32;
     static constexpr int kMaxJobs = 64;
     static constexpr int kMaxInstruments = 8;
@@ -71,7 +86,10 @@ public:
     void shutdown();
 
     // --- control time ---
-    int load(const char *name, int head_ms = 150);          // slot id or -1; the heads arrive through pump()
+    int load(const char *name, int head_ms = 150, uint32_t spare = 0, uint32_t whole_max = 0);   // slot id or -1; the heads arrive through pump()
+    // (GrvEP-fusion: spare = more of the heap its heads leave free, for samples loaded later: ALEA's pads keep theirs
+    // whatever the 32 sample keys took first; whole_max: a sample up to that size is held whole when the heap keeps
+    // kHeadReserve + kWholeSpare free besides (the next samples' start heads first): ALEA's one-shots, hit by the sequencer, never read the card)
     // The onset scan (the pads' transient chop): pump() reads the whole sample, one block at a time when the streams leave room (a resident
     // one from memory), and keeps its kMaxOnsets strongest attacks. scan() asks for it (once per slot); onsets() copies the result sorted by
     // frame and returns how many, or -1 while it is not done (a failed sample: 0).
@@ -80,6 +98,11 @@ public:
     // The zero crossing (a sign change between two frames) nearest to `frame` (dir 0), or the first one after (+1) / before (-1) it, within
     // 2048 frames, in the sample's data held in memory (its heads; a resident sample: all of it). -1 when there is none there.
     int64_t zero_near(int id, uint32_t frame, int dir) const;
+    // GrvEP-fusion: the runtime marks of a ready, streamed sample (up to kSmpMaxSlices frames; a mark keeps the blocks around the frame,
+    // for a start there playing forward or backwards). Loader task only, like load(). Marks already in the heads are dropped, and
+    // marks the Pads heap cannot hold (kHeadReserve kept free) stay streamed. Changing a set that is in memory waits until no
+    // stream plays the sample: false = not applied yet, call again later; true = done (or nothing to do).
+    bool set_marks(int id, const uint32_t *frames, int n);
     bool ready(int id) const { return id >= 0 && id < kMaxSamples && slot_[id].state == SLOT_READY; }
     bool failed(int id) const { return id >= 0 && id < kMaxSamples && slot_[id].state == SLOT_FAILED; }
     const SampleSlot *slot(int id) const { return id >= 0 && id < kMaxSamples ? &slot_[id] : nullptr; }
@@ -101,7 +124,8 @@ public:
     Memory &memory() { return mem_; }
 
 private:
-    enum JobKind : uint8_t { J_FREE, J_HEADER, J_HEAD, J_BLOCK, J_SCAN };
+    enum JobKind : uint8_t { J_FREE, J_HEADER, J_HEAD, J_BLOCK, J_SCAN, J_MARK };   // GrvEP-fusion: J_MARK
+    bool sample_idle(int id) const;                                                  // GrvEP-fusion: no stream plays it
     struct Job { JobKind kind = J_FREE; int16_t slot = 0, stream = 0, ring_slot = 0, head = 0; uint32_t gen = 0, blk = 0; int sample = 0; };
     struct Instrument { Zone zone[kMaxZones]; int n = 0; bool used = false; };
 
@@ -133,6 +157,7 @@ private:
     Stream *streams_[kMaxStreams] = {};
     Job jobs_[kMaxJobs];
     int jobs_in_flight_ = 0;
+    uint32_t epoch_next_ = 0;       // GrvEP-fusion: SampleSlot::epoch
     Instrument inst_[kMaxInstruments];
 };
 

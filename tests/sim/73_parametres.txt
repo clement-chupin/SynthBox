@@ -1,0 +1,188 @@
+# 73 — PARAM, les paramètres généraux, et l'interface JEU (2026-11-27, le propriétaire : « un mode paramètre permettant de
+# régler des paramètres généraux comme le BPM par défaut, le volume par défaut, la qualité audio par défaut, l'interface
+# graphique par défaut [...] plus visuelle, avec des logos, des animations, et une méthode de navigation entre les menus
+# comme un jeu vidéo »). JY / P2 la carte, JX / P4 sa valeur, B2 applique le BPM / le volume tout de suite, B4 la valeur
+# d'usine ; enregistré dans la mémoire flash 0,8 s après le dernier changement, relu au démarrage (« settings reload »).
+# Simulateur seulement : sur la carte, ce test écrirait les réglages du propriétaire.
+# au démarrage, le BPM par défaut tient (P3 le mettait à 40 au 1er passage, 2026-11-27)
+wait 200
+expect bpm == 100
+mode PARAM
+wait 100
+expect mode == PARAM
+expect parsel == 1
+expect parbpm == 100
+expect parvol == 100
+expect parqual == 1
+expect parui == 0
+# BPM : un pas à droite, puis tenu (x5 après une seconde)
+joy 1 0
+wait 100
+joy 0 0
+wait 50
+expect parbpm == 101
+joy 1 0
+wait 1600
+joy 0 0
+wait 50
+show bpm_tenu
+expect parbpm > 110
+# P4 : un huitième de tour en arrière = -15 BPM
+turn 4 -0.125
+wait 50
+show bpm_p4
+# le BPM d'usine (B4), puis 110 au joystick : 10 pas
+btn 4 press
+wait 100
+expect parbpm == 100
+# VOLUME : 2 pas à gauche = 90 %
+joy 0 -1
+wait 100
+joy 0 0
+wait 50
+expect parsel == 2
+joy -1 0
+wait 100
+joy 0 0
+wait 50
+joy -1 0
+wait 100
+joy 0 0
+wait 50
+expect parvol == 90
+# B2 l'applique tout de suite
+btn 2 press
+wait 100
+hwv1only expect pargvol == 90
+# QUALITE : HAUTE ; INTERFACE : JEU
+joy 0 -1
+wait 100
+joy 0 0
+wait 50
+joy 1 0
+wait 100
+joy 0 0
+wait 50
+expect parqual == 2
+joy 0 -1
+wait 100
+joy 0 0
+wait 50
+joy 1 0
+wait 100
+joy 0 0
+wait 50
+expect parui == 1
+# LUMINOSITE (2026-11-30, « la luminosité générale à la fois de l'écran et des LED ») : 100 % -> 80 %, tout de suite
+expect parbright == 100
+joy 0 -1
+wait 100
+joy 0 0
+wait 50
+expect parsel == 5
+joy -1 0
+wait 100
+joy 0 0
+wait 50
+joy -1 0
+wait 100
+joy 0 0
+wait 50
+expect parbright == 80
+expect parsave == 1
+wait 1000
+expect parsave == 0
+wait 600
+oled check golden/param_ecran.pbm
+# relu comme au démarrage : tout est gardé, le volume appliqué
+settings reload
+expect parvol == 90
+expect parqual == 2
+expect parui == 1
+expect parbright == 80
+hwv1only expect pargvol == 90
+expect bpm == 100
+
+# ---- l'interface JEU : la carte du monde (le pays de départ : SYNTHE, aucun mode récent dans un test)
+menu open
+wait 600
+expect menu == 1
+expect menutab == 1
+expect menuitem == 0
+oled check golden/jeu_carte.pbm
+# à droite : la maison (au centre), encore à droite : SAMPLES ; en bas : SEQUENCES ; à gauche : la maison
+joy 1 0
+wait 100
+joy 0 0
+wait 250
+expect menutab == 0
+joy 1 0
+wait 100
+joy 0 0
+wait 250
+expect menutab == 2
+joy 0 -1
+wait 100
+joy 0 0
+wait 250
+expect menutab == 4
+# le clic entre dans le pays : son village, la 1re maison
+click
+wait 600
+expect menuitem == 1
+expect menu == 1
+oled check golden/jeu_village.pbm
+# deux maisons à droite, une en bas : la 6e (SS2 ... dans SEQNC : TRIBE DR2 303S2 / FM1 FM2 SS2 ...)
+joy 1 0
+wait 100
+joy 0 0
+wait 250
+joy 1 0
+wait 100
+joy 0 0
+wait 250
+joy 0 -1
+wait 100
+joy 0 0
+wait 250
+expect menuitem == 6
+# en haut deux fois : la 1re rangée, puis la carte
+joy 0 1
+wait 100
+joy 0 0
+wait 250
+joy 0 1
+wait 100
+joy 0 0
+wait 250
+expect menuitem == 0
+expect menutab == 4
+# entrer, la 9e maison (SIREN), l'ouvrir
+click
+wait 300
+joy 0 -1
+wait 100
+joy 0 0
+wait 250
+joy 0 -1
+wait 100
+joy 0 0
+wait 250
+joy 1 0
+wait 100
+joy 0 0
+wait 250
+joy 1 0
+wait 100
+joy 0 0
+wait 250
+expect menuitem == 9
+click
+wait 300
+expect mode == SIREN
+expect menu == 0
+# l'interface classique revient (pas enregistrée)
+ui classic
+menu open
+wait 300
+oled check golden/menu_classique_apres_jeu.pbm

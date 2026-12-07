@@ -1,0 +1,39 @@
+# 303S : le son à l'entrée du mode suit P2, comme la forme d'onde dessinée. Avant le 2026-11-16, l'entrée
+# forçait P2 à 0 côté son alors que l'écran dessinait l'onde à la valeur du potard (le propriétaire : "la forme
+# d'onde affichée n'est pas la même que la forme d'onde entendue") ; le dessin (t303FillWaveform) suit aussi
+# maintenant les formules du moteur (pli en sinus, NAP 2-20 %, PWM de SQ2).
+# SAW à P2 = 1, on sort (DRUMS) et on revient : le pli est toujours là (brillance de P2 = 1, pas de P2 = 0).
+
+mode 303S2
+wait 300
+t303wave SAW
+pot 2 0
+wait 300
+key 1 4 down
+wait 50
+measure
+wait 300
+show saw_p0
+key 1 4 up
+wait 600
+pot 2 1
+wait 300
+key 1 4 down
+wait 50
+measure
+wait 300
+show saw_p1
+key 1 4 up
+wait 600
+mode DRUM2
+wait 300
+mode 303S2
+wait 300
+key 1 4 down
+wait 50
+measure
+wait 300
+show saw_p1_reentree
+expect bright > 0.058
+expect clip == 0
+key 1 4 up

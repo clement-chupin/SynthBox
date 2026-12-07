@@ -1,0 +1,99 @@
+# DUO (le propriétaire, 2026-12-01 : « un mode s'inspirant du teenage engineering ep 136 affin d'utiliser le synthé comme un mixeur
+# audio de 2 pistes différentes ») : les deux entrées = deux voies (A l'entrée 1, B l'entrée 2), kills EQ, filtre DJ, volume,
+# crossfader (encodeur A), coupes momentanées (rangée 4, joystick). Le simulateur envoie le même signal aux deux entrées.
+mode DUO
+wait 200
+expect mode == DUO
+expect duoon == 1
+expect duoxf == 50
+micin 440 0.3
+wait 100
+measure
+wait 300
+show centre
+expect rms > 3000
+expect clip == 0
+# le crossfader tout à A (la rangée 3) : une seule voie, à pleine puissance (cos 0 = 1 contre 0,707 x 2 au centre)
+hwpad 2 0 press
+wait 100
+expect duoxf == 0
+measure
+wait 300
+show a_seul
+expect rms > 2000
+# XF>B tenu (rangée 4, 4e touche, comme DJ) : momentané ; relâché, le crossfader revient à A
+hwpad 3 3 down
+wait 100
+expect duomom == 1
+hwpad 3 3 up
+wait 100
+expect duomom == 0
+# CUT A tenu (rangée 4, 1re touche) : plus rien (le crossfader est à A)
+hwpad 3 0 down
+wait 100
+measure
+wait 300
+expect rms < 50
+hwpad 3 0 up
+wait 100
+# les encodeurs : le gain de A, de B (3 dB le cran) (poussés : la pause en différé, test 17)
+enc A 2
+wait 100
+expect duogaina == 18
+enc B -2
+wait 100
+expect duogainb == 6
+# le joystick tenu à droite : le crossfader glisse vers B (comme DJ), puis le revoilà à A par la rangée 3
+joy 1 0
+wait 600
+joy 0 0
+wait 100
+expect duoxf > 30
+hwpad 2 0 press
+wait 100
+expect duoxf == 0
+# K3 : le filtre de A (le propriétaire, 2026-12-02 : « les LP/HP de K3-K4 ne fonctionnent pas » : le filtre divergeait, le mix muet)
+knob K3 0.5
+wait 50
+knob K3 0.1
+wait 100
+expect duofilta < 20
+measure
+wait 300
+show lp
+expect rms > 1000
+expect clip == 0
+knob K3 0.95
+wait 100
+expect duofilta > 80
+measure
+wait 300
+show hp
+# (un 440 Hz sous un passe-haut à ~2,3 kHz : -28 dB, mais pas le silence)
+expect rms > 50
+expect rms < 1000
+expect clip == 0
+# la 4e touche de la rangée 3 : les deux filtres à OFF
+hwpad 2 3 press
+wait 100
+expect duofilta == 50
+measure
+wait 300
+expect rms > 2000
+# le zoom (joystick en bas)
+joy 0 -1
+wait 150
+joy 0 0
+wait 100
+expect duozoom == 3
+# F1 : le mixeur coupé
+hwfn 1 press
+wait 100
+expect duoon == 0
+measure
+wait 300
+expect rms < 50
+hwfn 1 press
+wait 100
+screen check golden/duo.pbm
+micin 440 0

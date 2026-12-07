@@ -1,0 +1,86 @@
+# GAMME (le propriétaire, 2026-12-07 : « pour tous les modes où je joue des notes, j'aimerais pouvoir choisir un scaling pour mon
+# clavier, accessible dans un menu en double cliquant sur FX »). FM1 : FX tapé deux fois ouvre le panneau, A la gamme, B la ligne, FX le
+# ferme ; dans une gamme les 16 touches sont 16 degrés à la suite (une rangée continue celle du dessous, sur plusieurs octaves), la
+# tonique déplace tout, aucune touche allumée pour la gamme (2026-12-07 : « je ne veux pas de touches allumées ou redondantes »).
+mode FM1
+wait 300
+fm1inst 9
+wait 100
+expect scale == 0
+expect padnote30 == 36
+expect padnote31 == 37
+expect padnote20 == 41
+expect padnote03 == 54
+# un tap : la grille FX ; un second dans les 350 ms : la gamme (la grille refermée)
+hwfn 3 press
+wait 100
+expect overlay == 1
+hwfn 3 press
+wait 100
+expect scaleopen == 1
+expect overlay == 0
+# majeur : do ré mi fa, la rangée du dessus sol (le 5e degré), la dernière touche le 16e degré (ré, deux octaves plus haut)
+enc A 1
+wait 50
+expect scale == 1
+expect padnote30 == 36
+expect padnote31 == 38
+expect padnote33 == 41
+expect padnote20 == 43
+expect padnote03 == 62
+# penta mineure (5 notes) : do mib fa sol, sib, puis do une octave plus haut (la 16e touche : do, 3 octaves) ; puis retour en majeur
+enc A 2
+wait 50
+expect scale == 3
+expect padnote33 == 43
+expect padnote20 == 46
+expect padnote21 == 48
+expect padnote03 == 72
+enc A -2
+wait 50
+expect scale == 1
+# la tonique en ré
+enc B 1
+enc A 2
+wait 50
+expect scaleline == 1
+expect scaleroot == 2
+expect padnote30 == 38
+# FX le ferme (sans ouvrir la grille) ; aucune touche allumée
+hwfn 3 press
+wait 100
+expect scaleopen == 0
+expect overlay == 0
+keyled 0 7 off
+keyled 1 7 off
+# une note jouée dans la gamme
+measure
+hwpad 3 1 down
+wait 300
+expect rms > 100
+hwpad 3 1 up
+wait 500
+# plus tard, un tap seul : la grille FX
+hwfn 3 press
+wait 100
+expect overlay == 1
+wait 500
+hwfn 3 press
+wait 600
+expect overlay == 0
+# remis en chromatique, do (enregistré dans les réglages)
+hwfn 3 press
+wait 100
+hwfn 3 press
+wait 100
+expect scaleopen == 1
+enc B -1
+enc A -1
+enc B 1
+enc A -2
+wait 50
+expect scale == 0
+expect scaleroot == 0
+encpush A
+wait 1000
+expect scaleopen == 0

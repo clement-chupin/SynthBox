@@ -11,6 +11,9 @@
 #include "engine/dsp/util.h"
 #include "engine/modules/builtin.h"
 #include "engine/sampler/sample_bank.h"
+#define kJumpXfade (kSampleRate / 100)   /* GrvEP-fusion: the run-time rate */
+#define kJumpWait (kSampleRate / 10)
+#define kStartWait (kSampleRate / 10)                                          // GrvEP-fusion: a start held for its data (the run-time rate)
 
 namespace sc {
 namespace {
@@ -46,6 +49,46 @@ public:
         tune_ = tune;
         reverse_ = reverse;
     }
+    // GrvEP-fusion addition: a new trim window [fstart, fend) on a sounding voice, looped over when `region` (MODE_STONE's
+    // start / end / loop changed while a note is held). Forward plays only. A playhead left outside the new window jumps to
+    // its start through a 10 ms crossfade from the old position, which plays on alone while the new one's data is read
+    // (the owner, 2026-11-18: "le son du mode stone lag à chaque changement de portions"; the jump used to fade in 64
+    // samples from a frozen value: a click, then a gap while the card was read). A window changed during that crossfade
+    // is applied at its end (jpend_).
+    void set_window(int32_t fstart, int32_t fend, bool region) {
+        fstart_ = fstart; fend_ = fend; region_ = region; lstart_ = -1;
+        if (!active_ || dir_ < 0 || rev_stop_ || frames_ < 2) return;
+        if (jn_ > 0 && jwait_ == 0) { jpend_ = true; return; }                  // GrvEP-fusion: after this crossfade
+        apply_window();
+    }
+    // GrvEP-fusion: the window in fstart_ / fend_ / region_ applied to the sounding voice (see set_window()).
+    void apply_window() {
+        jpend_ = false;
+        const int32_t fstart = fstart_, fend = fend_;
+        const bool region = region_;
+        const uint32_t start = fstart > 0 ? (static_cast<uint32_t>(fstart) < frames_ - 1 ? static_cast<uint32_t>(fstart) : frames_ - 2) : 0;
+        uint32_t end = fend > 0 && static_cast<uint32_t>(fend) < frames_ ? static_cast<uint32_t>(fend) : frames_;
+        if (end < start + 2) end = start + 2;
+        loop_ = LoopInfo{};
+        stop_frame_ = 0;
+        lxf_ = 0;
+        if (region) { loop_.start = start; loop_.end = end; loop_.mode = SMP_LOOP_FWD; calc_xfade(); }   // GrvEP-fusion: its crossfade
+        else if (end < frames_) stop_frame_ = end;
+        const int64_t pos = pos_ >> 32;
+        // (a playhead left inside the new loop's crossfade would cross into its middle: a click; it jumps too)
+        if (pos < start || pos >= static_cast<int64_t>(end - (region ? lxf_ : 0))) {
+            if (jn_ == 0) jpos_ = pos_;                                          // the old head (still sounding while the data waits)
+            jn_ = jlen_ = kJumpXfade;
+            jwait_ = kJumpWait;
+            pos_ = static_cast<int64_t>(start) << 32;
+            xf_ = 32767;
+        }
+        stream_.set_aux(jn_ > 0, static_cast<uint32_t>(jpos_ >> 32));       // (before the generation changes: read with it)
+        stream_.restart_keep(static_cast<uint32_t>(pos_ >> 32), loop_);
+        gen_ = stream_.generation();
+        cache_lo_ = cache_hi_ = 0;
+        cache_ptr_ = nullptr;
+    }
     bool init(Memory &m) override {
         bank_ = m.bank;
         if (!bank_) return true;                                           // no sampler service: the module stays silent
@@ -61,6 +104,12 @@ public:
         if (ring_heap_) ring_heap_->free(ring_);
     }
     void reset() override { want_start_ = true; retry_ = 0; active_ = false; held_ = 0; xf_ = 32767; underrun_ = false; if (bank_ && ring_) stream_.stop(); }
+    // GrvEP-fusion: the ring still holds blocks of this sample's current load (Pads prefers such a voice: no card read again)
+    bool keeps(int slot) const {
+        const SampleSlot *sl = bank_ && ring_ ? bank_->slot(slot) : nullptr;
+        return sl && sl->state == SLOT_READY && stream_.keeps(slot, sl->epoch);
+    }
+    int kept_slot() const { return ring_ ? stream_.kept_sample() : -1; }   // GrvEP-fusion: the sample the ring holds blocks of
     void set_param(int idx, int32_t v) override {
         switch (idx) {
             case SMPR_SAMPLE: sample_ = v; break;
@@ -89,11 +138,14 @@ public:
         }
         if (!active_) { block_clear(p.out[0], n); return; }
         miss_blk_ = -1;                                                     // a block missing in the last call may have arrived since
+        jlo_ = jhi_ = 0; jptr_ = nullptr;                                   // GrvEP-fusion: the old head's block is no longer wanted:
+                                                                            // looked up again each call (the loader may reuse its slot)
 
         const q15 *cv = p.in[0], *mt = p.mod[SMPR_TUNE];
         const bool varying = mt || cv[0] != cv[n - 1];
         int64_t rate = rate_for(cv[0], mt ? mt[0] : 0);
         if (!varying && (fast_block(n, rate, p.out[0]) || starved_block(n, rate, p.out[0]))) {
+            stream_.set_aux(false, 0);                                      // (GrvEP-fusion: no jump crossfade on these paths)
             stream_.update(static_cast<uint32_t>(pos_ >> 32), dir_, static_cast<int32_t>(rate >> 16));
             return;
         }
@@ -118,6 +170,38 @@ public:
                     const int32_t s2 = value_at(q);
                     const uint32_t ph = static_cast<uint32_t>(((pos_ - fs) / lxf_) >> 2);         // 0 .. a quarter turn over the fade
                     s = static_cast<int32_t>((static_cast<int64_t>(s) * sine(ph + 0x40000000u) + static_cast<int64_t>(s2) * sine(ph)) >> 15);
+                }
+            } else if (lxf_ && dir_ < 0) {                                          // GrvEP-fusion: the same crossfade, playing backwards
+                const int64_t fe = static_cast<int64_t>(loop_.start + lxf_) << 32;
+                if (pos_ < fe) {
+                    const int64_t q = pos_ + (static_cast<int64_t>(loop_.end - loop_.start) << 32);
+                    const int32_t s2 = value_at(q);
+                    const uint32_t ph = static_cast<uint32_t>(((fe - pos_) / lxf_) >> 2);
+                    s = static_cast<int32_t>((static_cast<int64_t>(s) * sine(ph + 0x40000000u) + static_cast<int64_t>(s2) * sine(ph)) >> 15);
+                }
+            }
+            if (swait_ > 0) {                                                       // GrvEP-fusion: a start whose data is not there
+                if (!ok) { swait_--; p.out[0][i] = 0; continue; }                   // yet (no head left in the memory) waits for it at
+                swait_ = 0;                                                         // the start, kStartWait at most, instead of running
+            }                                                                       // on silent: the attack was lost (SAMPS, 2026-11-19)
+            if (jn_ > 0) {                                                          // GrvEP-fusion: a window jump's crossfade (set_window())
+                bool jok = true;
+                const int32_t so = jvalue(jpos_, jok);
+                jpos_ += rate;
+                if (!ok && jok && jwait_ > 0) {                                     // the new position's data on its way: the old
+                    jwait_--;                                                       // head alone, the new one waits at its start
+                    held_ = so;
+                    p.out[0][i] = mul15(sat16(so), gain_eff_);
+                    continue;
+                }
+                jwait_ = 0;
+                if (ok && jok) {
+                    const uint32_t ph = static_cast<uint32_t>((static_cast<uint64_t>(jlen_ - jn_) << 30) / jlen_);   // 0 .. a quarter turn
+                    s = static_cast<int32_t>((static_cast<int64_t>(s) * sine(ph) + static_cast<int64_t>(so) * sine(ph + 0x40000000u)) >> 15);
+                    if (--jn_ == 0 && jpend_) apply_window();
+                } else {
+                    jn_ = 0;                                                        // one of the two missing: as an underrun
+                    if (jpend_) apply_window();
                 }
             }
             // Underrun: the output keeps the value it had and decays by 1/64 per sample (a half-interpolated value would
@@ -149,6 +233,7 @@ public:
                 return;
             }
         }
+        stream_.set_aux(jn_ > 0, static_cast<uint32_t>(jpos_ >> 32));       // GrvEP-fusion: the jump's old head keeps its blocks
         stream_.update(static_cast<uint32_t>(pos_ >> 32), dir_, static_cast<int32_t>(rate >> 16));
     }
 
@@ -159,6 +244,11 @@ private:
         if (lo >= cache_lo_ && hi < cache_hi_) { first = cache_lo_; return cache_ptr_; }
         for (int h = 0; h < sl_->n_heads; h++) {
             const Head &hd = sl_->head[h];
+            const int64_t end = static_cast<int64_t>(hd.start_frame) + hd.frames;
+            if (lo >= hd.start_frame && hi < end) { cache_ptr_ = hd.data; cache_lo_ = hd.start_frame; cache_hi_ = end; first = cache_lo_; return cache_ptr_; }
+        }
+        for (int h = 0, nm = __atomic_load_n(&sl_->n_marks, __ATOMIC_ACQUIRE); h < nm; h++) {      // GrvEP-fusion: runtime marks
+            const Head &hd = sl_->mark[h];
             const int64_t end = static_cast<int64_t>(hd.start_frame) + hd.frames;
             if (lo >= hd.start_frame && hi < end) { cache_ptr_ = hd.data; cache_lo_ = hd.start_frame; cache_hi_ = end; first = cache_lo_; return cache_ptr_; }
         }
@@ -179,7 +269,7 @@ private:
         (void)n; (void)rate; (void)out;
         return false;
 #endif
-        if (dir_ < 0 || underrun_ || xf_ < 32767) return false;
+        if (dir_ < 0 || underrun_ || xf_ < 32767 || jn_ > 0) return false;     // (GrvEP-fusion: jn_, the jump crossfade)
         const int64_t pos_end = pos_ + rate * n;                                    // where the block ends: the general loop wraps / stops there
         const int64_t limit = static_cast<int64_t>(loop_.active() ? loop_.end - lxf_ : frames_) << 32;    // (the crossfade runs in the general loop)
         if (pos_end >= limit || (stop_frame_ && (pos_end >> 32) >= stop_frame_)) return false;
@@ -218,7 +308,7 @@ private:
         (void)n; (void)rate; (void)out;
         return false;
 #endif
-        if (dir_ < 0) return false;
+        if (dir_ < 0 || jn_ > 0 || swait_ > 0) return false;                   // (GrvEP-fusion: jn_, the jump crossfade; swait_)
         const int64_t pos_end = pos_ + rate * n;
         const int64_t limit = static_cast<int64_t>(loop_.active() ? loop_.end - lxf_ : frames_) << 32;    // (the crossfade runs in the general loop)
         if (pos_end >= limit || (stop_frame_ && (pos_end >> 32) >= stop_frame_)) return false;
@@ -246,6 +336,25 @@ private:
         const int32_t x = static_cast<int32_t>(oct_q16 < -(1 << 21) ? -(1 << 21) : (oct_q16 > (1 << 21) ? (1 << 21) : oct_q16));
         const uint32_t ratio_q28 = exp2_scale(base_q28_, x);                                         // source frames per output sample
         return static_cast<int64_t>(ratio_q28) << 4;                                                 // Q32
+    }
+
+    // The loop crossfade's length (lxf_) for the loop in loop_ and the direction in dir_. GrvEP-fusion: factored out of begin() so
+    // set_window() recomputes it (a window moved live kept the old loop's fade, or none), and extended to reversed playback, whose
+    // fade-in material is past the loop end (Pre) or the loop's last x frames (Post).
+    void calc_xfade() {
+        lxf_ = 0;
+        if (xfade_ <= 0 || loop_.mode != SMP_LOOP_FWD || !loop_.active()) return;
+        uint32_t x = static_cast<uint32_t>(xfade_);
+        const uint32_t len = loop_.end - loop_.start;
+        if (x > len / 2) x = len / 2;
+        if (dir_ > 0) {
+            if (xpost_) loop_.start += x;                                            // the first x frames of the loop are the fade-in
+            else if (x > loop_.start) x = loop_.start;                               // Pre: only what exists before the loop start
+        } else {
+            if (xpost_) loop_.end -= x;
+            else if (loop_.end + x > frames_) x = frames_ > loop_.end ? frames_ - loop_.end : 0;
+        }
+        lxf_ = x;
     }
 
     bool begin(const VoiceState *v) {
@@ -297,16 +406,8 @@ private:
             else if (end < frames_) stop_frame_ = end;
         }
         if (start >= frames_) return true;
-        lxf_ = 0;
-        if (xfade_ > 0 && loop_.mode == SMP_LOOP_FWD && loop_.active()) {
-            uint32_t x = static_cast<uint32_t>(xfade_);
-            const uint32_t len = loop_.end - loop_.start;
-            if (x > len / 2) x = len / 2;
-            if (xpost_) loop_.start += x;                                            // the first x frames of the loop are the fade-in
-            else if (x > loop_.start) x = loop_.start;                               // Pre: only what exists before the loop start
-            lxf_ = x;
-        }
         dir_ = reverse_ ? -1 : 1;
+        calc_xfade();                                                                // GrvEP-fusion: after dir_ (a reversed loop fades too)
         // GrvEP-fusion: a reverse start with a trim start (fstart > 0) plays backwards from there (MODE_DJ reversing mid-track)
         // instead of always from the last frame.
         const bool rev_from = reverse_ && fstart_ > 0;
@@ -322,9 +423,12 @@ private:
         cache_ptr_ = nullptr;
         held_ = 0;
         xf_ = 32767;
+        jn_ = jwait_ = 0; jpend_ = false;                                            // GrvEP-fusion: no jump crossfade
+        swait_ = kStartWait;                                                         // GrvEP-fusion: the start waits for its data
         underrun_ = false;
         active_ = true;
-        stream_.start(slot, frames_, static_cast<uint32_t>(pos_ >> 32), dir_, static_cast<int32_t>(rate_for(0, 0) >> 16) , loop_);
+        stream_.start(slot, frames_, static_cast<uint32_t>(pos_ >> 32), dir_, static_cast<int32_t>(rate_for(0, 0) >> 16) , loop_,
+                      sl->epoch);                                                    // GrvEP-fusion: the ring's blocks kept
         gen_ = stream_.generation();
         return true;
     }
@@ -340,6 +444,22 @@ private:
         return hermite15(y0, y1, y2, y3, frac);
     }
 
+    // GrvEP-fusion: value_at() for the jump crossfade's old head, through its own cache (the two heads alternate sample by
+    // sample: one shared cache would search the heads and the ring at every fetch). ok: false when a frame was missing.
+    int32_t jvalue(int64_t pos, bool &ok) {
+        std::swap(cache_lo_, jlo_); std::swap(cache_hi_, jhi_); std::swap(cache_ptr_, jptr_);
+        const int64_t f = pos >> 32;
+        const uint32_t frac = static_cast<uint32_t>((pos >> 16) & 0xFFFF);
+        q15 y0 = 0, y1 = 0, y2 = 0, y3 = 0;
+        const int64_t miss = miss_blk_;
+        miss_blk_ = -1;
+        ok = fetch(f, y1) & fetch(f + 1, y2);
+        if (hermite_) ok &= fetch(f - 1, y0) & fetch(f + 2, y3);
+        miss_blk_ = miss;
+        std::swap(cache_lo_, jlo_); std::swap(cache_hi_, jhi_); std::swap(cache_ptr_, jptr_);
+        return hermite_ ? hermite15(y0, y1, y2, y3, frac) : lerp15(y1, y2, frac);
+    }
+
     // One source frame; out-of-range frames read as silence. false = the data has not arrived (underrun).
     // A ring block found missing is not searched again in the same process() call (miss_blk_): the search reads every slot's 64-bit atomic
     // tag, a locked library call on the ESP32, and a starved voice did it 4 times per sample (182k cycles per block for one voice at 8x pitch,
@@ -349,6 +469,14 @@ private:
         if (f >= cache_lo_ && f < cache_hi_) { out = cache_ptr_[f - cache_lo_]; return true; }
         for (int h = 0; h < sl_->n_heads; h++) {
             const Head &hd = sl_->head[h];
+            if (f >= hd.start_frame && f < static_cast<int64_t>(hd.start_frame) + hd.frames) {
+                cache_ptr_ = hd.data; cache_lo_ = hd.start_frame; cache_hi_ = static_cast<int64_t>(hd.start_frame) + hd.frames;
+                out = cache_ptr_[f - cache_lo_];
+                return true;
+            }
+        }
+        for (int h = 0, nm = __atomic_load_n(&sl_->n_marks, __ATOMIC_ACQUIRE); h < nm; h++) {      // GrvEP-fusion: runtime marks
+            const Head &hd = sl_->mark[h];
             if (f >= hd.start_frame && f < static_cast<int64_t>(hd.start_frame) + hd.frames) {
                 cache_ptr_ = hd.data; cache_lo_ = hd.start_frame; cache_hi_ = static_cast<int64_t>(hd.start_frame) + hd.frames;
                 out = cache_ptr_[f - cache_lo_];
@@ -382,6 +510,13 @@ private:
     int32_t sample_ = -1, inst_ = -1, tune_ = 0, root_ = -1, start_ = 0, slice_ = -1, slice_mode_ = 0;
     int32_t loop_param_ = -1, fstart_ = -1, fend_ = 0, lstart_ = -1, xfade_ = 0;
     uint32_t lxf_ = 0;                          // the loop crossfade of this start, in frames (0: none)
+    // GrvEP-fusion: a window jump's crossfade (set_window()): the old head at jpos_ (its own cache jlo_ / jhi_ / jptr_),
+    // jn_ of its jlen_ samples left, jwait_ samples it may still play alone while the new position's data is read
+    int64_t jpos_ = 0, jlo_ = 0, jhi_ = 0;
+    const q15 *jptr_ = nullptr;
+    int32_t jn_ = 0, jlen_ = 1, jwait_ = 0;
+    int32_t swait_ = 0;
+    bool jpend_ = false;
     bool xpost_ = false;
     q15 gain_ = kUnity, gain_eff_ = kUnity;
     bool reverse_ = false, hermite_ = true, track_ = true, region_ = false;
@@ -485,6 +620,7 @@ private:
 /* ------------------------------------------------------------------ Pads */
 
 std::atomic<uint64_t> g_pads_playing{0};
+std::atomic<bool> g_pads_busy{false};   // GrvEP-fusion: pads_busy()
 std::atomic<int32_t> g_pads_pos[kPadCount];                                  // frame + 1 of each pad's sound, 0 = none
 
 class Pads : public Module {
@@ -542,7 +678,13 @@ public:
         if (b.pad >= kPadCount) return;
         pads_[b.pad] = b;
         if (b.slot < 0) { for (Voice &x : voice_) if (x.pad == b.pad) cut(x); want_[b.pad] = 0; }    // the sample was taken away
-        else if (Voice *x = sounding(b.pad)) x->smp->set_live(b.tune, b.reverse != 0);                  // GrvEP-fusion: live tune / direction
+        else if (Voice *x = sounding(b.pad)) {
+            x->smp->set_live(b.tune, b.reverse != 0);                                                   // GrvEP-fusion: live tune / direction
+            if (b.live_window) {                                                                        // GrvEP-fusion: live window
+                x->smp->set_loop_extra(-1, b.xfade, b.xpost != 0);                                      // (and its loop crossfade)
+                x->smp->set_window(b.start, b.end, b.loop == 1);
+            }
+        }
     }
     void process(const ProcessCtx &ctx, const Ports &p) override {
         const int n = ctx.frames;
@@ -566,7 +708,7 @@ public:
                 for (int i = 0; i < n; i++) {
                     float lp, bp, hp;
                     svf_tick_f(c, v.svf, buf[i] * (1.0f / 32768.0f), lp, bp, hp);
-                    buf[i] = svf_out_f(lp);
+                    buf[i] = svf_out_f(b.filter == 2 ? hp : lp);   // GrvEP-fusion: filter 2 = high-pass (MODE_DJ's decks)
                 }
             }
             // level / pan / mute: a ramp over the block to the pad's current gains; the envelope: fade-in after a trimmed start, fade-out after a stop
@@ -584,8 +726,8 @@ public:
                 if (env < 0) env = 0;
                 int32_t x = (static_cast<int32_t>(buf[i]) * env) >> 15;
                 if (v.dk < 1.0f) { x = static_cast<int32_t>(static_cast<float>(x) * v.dg); v.dg *= v.dk; }
-                acc_l[i] += (x * gl) >> 15;
-                acc_r[i] += (x * gr) >> 15;
+                acc_l[i] += ((x * gl) >> 15) << b.boost;   // GrvEP-fusion: PadBlob::boost
+                acc_r[i] += ((x * gr) >> 15) << b.boost;
             }
             v.gl = tl; v.gr = tr; v.env = env;
             if (env == 0 && v.env_step < 0) { free_voice(v); continue; }        // faded out
@@ -606,6 +748,12 @@ public:
             for (int i = 0; i < n; i++) { ol[i] = sat16(acc[2 * bus][i]); orr[i] = sat16(acc[2 * bus + 1][i]); }
         }
         g_pads_playing.store(playing, std::memory_order_relaxed);
+        {   // GrvEP-fusion: busy = a voice in use (fading out too) or a start waiting for its beat: the host skips the silent engine
+            bool busy = false;
+            for (const Voice &v : voice_) if (v.pad >= 0) { busy = true; break; }
+            if (!busy) for (uint8_t w : want_) if (w) { busy = true; break; }
+            g_pads_busy.store(busy, std::memory_order_relaxed);
+        }
     }
 
 private:
@@ -676,8 +824,18 @@ private:
         }
         if (b.choke)
             for (Voice &v : voice_) if (v.pad >= 0 && v.pad != pad && !v.stopping && pads_[v.pad].choke == b.choke) cut(v);
+        // GrvEP-fusion: a free voice whose ring holds this sound first (no card read again); else one whose ring holds no
+        // sound a pad plays now (that pad's next hit finds it), else any free one
+        auto useful = [&](const Voice &x) {
+            const int ks = x.smp->kept_slot();
+            if (ks < 0) return false;
+            for (const Voice &y : voice_) if (y.pad >= 0 && pads_[y.pad].slot == ks) return true;
+            return false;
+        };
         Voice *v = nullptr;
-        for (Voice &x : voice_) if (x.pad < 0) { v = &x; break; }
+        for (Voice &x : voice_) if (x.pad < 0 && x.smp->keeps(b.slot)) { v = &x; break; }
+        if (!v) for (Voice &x : voice_) if (x.pad < 0 && !useful(x)) { v = &x; break; }
+        if (!v) for (Voice &x : voice_) if (x.pad < 0) { v = &x; break; }
         if (!v)                                                                  // all busy: the quietest fading voice, else the oldest
             for (Voice &x : voice_) {
                 if (!v) { v = &x; continue; }
@@ -725,6 +883,7 @@ ModuleType type_of() { T *probe = new T(); const ModuleInfo *i = &probe->info();
 }  // namespace
 
 uint64_t pads_playing() { return g_pads_playing.load(std::memory_order_relaxed); }
+bool pads_busy() { return g_pads_busy.load(std::memory_order_relaxed); }   // GrvEP-fusion
 int32_t pads_position(int pad) { return pad >= 0 && pad < kPadCount ? g_pads_pos[pad].load(std::memory_order_relaxed) - 1 : -1; }
 
 void register_sampler_modules(Registry &r) {

@@ -1,0 +1,200 @@
+# TITRE 303S — la basse acide
+# La vidéo de présentation de 303S (tools/anim/grvanim.py video tools/anim/303s.txt -> docs/videos/303s.mp4).
+mode 303S2   # (the menu's 303S: MODE_303S2)
+wait 400
+outboost 6
+film @FILM @FPS
+film note Une TB-303 et son séquenceur de 16 pas
+wait 500
+film note F1 : lecture — une touche jouée s'écrit sur le pas
+hwfn 1 press
+wait 200
+hwpad 3 0 press 90
+wait 250
+hwpad 3 0 press 90
+wait 250
+hwpad 2 0 press 90
+wait 250
+hwpad 3 2 press 90
+wait 250
+hwpad 3 0 press 90
+wait 250
+hwpad 2 1 press 90
+wait 250
+hwpad 3 0 press 90
+wait 250
+hwpad 2 2 press 90
+wait 1400
+film note K4 : la coupure du filtre
+knob K4 0.500
+wait 90
+knob K4 0.400
+wait 90
+knob K4 0.300
+wait 90
+knob K4 0.200
+wait 90
+knob K4 0.100
+wait 90
+knob K4 0.000
+wait 90
+wait 200
+knob K4 0.000
+wait 120
+knob K4 0.070
+wait 120
+knob K4 0.140
+wait 120
+knob K4 0.210
+wait 120
+knob K4 0.280
+wait 120
+knob K4 0.350
+wait 120
+knob K4 0.420
+wait 120
+knob K4 0.490
+wait 120
+knob K4 0.560
+wait 120
+knob K4 0.630
+wait 120
+knob K4 0.700
+wait 120
+wait 400
+film note K1 : la résonance — K2 : l'enveloppe du filtre
+knob K1 0.500
+wait 90
+knob K1 0.400
+wait 90
+knob K1 0.300
+wait 90
+knob K1 0.200
+wait 90
+knob K1 0.100
+wait 90
+wait 100
+knob K1 0.100
+wait 110
+knob K1 0.194
+wait 110
+knob K1 0.287
+wait 110
+knob K1 0.381
+wait 110
+knob K1 0.475
+wait 110
+knob K1 0.569
+wait 110
+knob K1 0.662
+wait 110
+knob K1 0.756
+wait 110
+knob K1 0.850
+wait 110
+wait 300
+knob K2 0.000
+wait 110
+knob K2 0.100
+wait 110
+knob K2 0.200
+wait 110
+knob K2 0.300
+wait 110
+knob K2 0.400
+wait 110
+knob K2 0.500
+wait 110
+knob K2 0.600
+wait 110
+knob K2 0.700
+wait 110
+knob K2 0.800
+wait 110
+wait 300
+film note K3 : la durée de l'enveloppe
+knob K3 0.500
+wait 90
+knob K3 0.400
+wait 90
+knob K3 0.300
+wait 90
+knob K3 0.200
+wait 90
+knob K3 0.100
+wait 90
+knob K3 0.000
+wait 90
+wait 300
+knob K3 0.000
+wait 110
+knob K3 0.083
+wait 110
+knob K3 0.167
+wait 110
+knob K3 0.250
+wait 110
+knob K3 0.333
+wait 110
+knob K3 0.417
+wait 110
+knob K3 0.500
+wait 110
+wait 400
+film note Le joystick : bend et filtre en direct
+joy 0 -0.4
+wait 150
+joy 0 -1
+wait 600
+joy 0.6 -1
+wait 300
+joy 0 -0.5
+wait 200
+joy 0 0
+wait 600
+film note R3 : le delay — R1 : le filtre DJ
+knob R3 0.000
+wait 100
+knob R3 0.075
+wait 100
+knob R3 0.150
+wait 100
+knob R3 0.225
+wait 100
+knob R3 0.300
+wait 100
+knob R3 0.375
+wait 100
+knob R3 0.450
+wait 100
+wait 1200
+knob R1 0.500
+wait 120
+knob R1 0.458
+wait 120
+knob R1 0.417
+wait 120
+knob R1 0.375
+wait 120
+knob R1 0.333
+wait 120
+knob R1 0.292
+wait 120
+knob R1 0.250
+wait 120
+wait 1200
+knob R1 0.250
+wait 100
+knob R1 0.312
+wait 100
+knob R1 0.375
+wait 100
+knob R1 0.438
+wait 100
+knob R1 0.500
+wait 100
+wait 800
+film note F1 : arrêt
+hwfn 1 press
+wait 1500
+film stop

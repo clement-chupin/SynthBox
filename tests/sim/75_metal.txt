@@ -1,0 +1,148 @@
+# 75 — METAL (2026-12-01, « fais METAL ») : les percussions métalliques FM de SOPHIE (Sophie for Schwung de Matt Estela, MIT,
+# src/metal_sophie.inc), 16 pads (rangées 0-1), rangées 2-3 les 16 pas du pad choisi, 8 motifs sur l'horloge commune, P2 la page
+# (SON FM GRAIN FILTRE RING), P4-P7 ses valeurs. Sur le bus DRUMS ; son kick au niveau de celui de DRUMS.
+seq16   # (les séquenceurs à 16 pas : leur défaut avant le 2026-12-03, ce test a été écrit pour eux)
+bpm 120
+mode DRUMS
+wait 200
+measure
+tap 0 7 30
+wait 400
+show drums_kick
+mode METAL
+wait 200
+expect mode == METAL
+expect metalpat == 1
+expect metalvoices == 0
+# le pad 1 (KICK) : au niveau du kick de DRUMS
+measure
+tap 0 7 30
+wait 400
+show kick
+expect metalpad == 1
+expect metalmodel == 6
+expect rms > 1700
+expect rms < 3200
+expect clip == 0
+# chaque pad sonne et s'éteint ; le crash dure
+measure
+tap 1 2 30
+wait 1500
+show crash
+expect metalpad == 14
+expect rms > 800
+expect clip == 0
+wait 3000
+expect metalvoices == 0
+# tous les pads d'un coup : 6 voix au plus, pas de saturation
+measure
+tap 0 7 10
+tap 0 6 10
+tap 0 5 10
+tap 0 4 10
+tap 0 3 10
+tap 0 2 10
+tap 0 1 10
+tap 0 0 10
+tap 1 2 10
+tap 1 0 10
+wait 50
+expect metalvoices > 2
+wait 300
+show tous
+expect clip == 0
+wait 3000
+# le motif 2 (B4) en lecture : la grosse caisse, le charleston
+btn 4 press
+wait 100
+expect metalpat == 2
+btn 1 press
+wait 200
+measure
+wait 2000
+show motif2
+expect rms > 500
+expect clip == 0
+btn 1 press
+wait 2000
+# un pas posé sur le pad 3 (SNARE)
+tap 0 5
+wait 100
+expect metalpad == 3
+expect metalsteps == 2
+tap 3 0
+expect metalsteps == 3
+# la page FM (P2 un cran) ; le modèle change par la page SON (K4 = P7 ; K3 = le niveau du pad)
+turn 2 0.13
+wait 100
+expect metalpage == 1
+turn 2 -0.13
+wait 100
+expect metalpage == 0
+turn 7 0.17
+wait 100
+expect metalmodel == 5
+oled check golden/metal_ecran.pbm
+# la page RING au maximum : des résonances, sans saturer
+turn 2 0.5
+wait 100
+expect metalpage == 4
+turn 5 1
+turn 6 1
+turn 4 0.1
+wait 100
+measure
+tap 0 5 30
+wait 800
+show ring
+expect rms > 300
+expect clip == 0
+# un pad rejoué reprend sa voix (le propriétaire, 2026-12-02 : « un kick avec un gros delay [...] 4 fois de suite, ça fait un gros
+# grésillement » : 4 voix de kick, la carte à 1,08 de charge) : quatre kicks de suite = une voix
+tap 0 7 30
+wait 60
+tap 0 7 30
+wait 60
+tap 0 7 30
+wait 60
+tap 0 7 30
+wait 60
+expect metalvoices == 1
+# un pas tenu + P4-P6 : sa hauteur, sa durée, son niveau à lui (le propriétaire, 2026-12-02 : « comme pour le mode DRUMS, je veux
+# qu'on puisse individuellement changer les paramètres des drums placées ») ; le kick (pad 1) choisi
+tap 0 7 30
+wait 100
+key 3 7 down
+wait 30
+expect metalsteps > 0
+turn 4 0.25
+turn 6 -0.6
+wait 40
+key 3 7 up
+wait 30
+expect metallocks == 1
+expect metalstep1pitch == 12
+expect metalstep1lvl < 30
+# joué : ce pas-là sort plus doucement
+btn 1 press
+wait 400
+measure
+wait 120
+show pas_regle
+btn 1 press
+wait 300
+# pressé / relâché sans réglage : il s'éteint
+key 3 7 down
+wait 30
+key 3 7 up
+wait 30
+expect metallocks == 0
+# remis : il redevient une drum globale (ses réglages partis avec lui ; le propriétaire, 2026-12-07)
+key 3 7 down
+wait 30
+key 3 7 up
+wait 30
+expect metalsteps > 0
+expect metallocks == 0
+expect metalstep1pitch == 0
+expect metalstep1lvl == 85

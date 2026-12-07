@@ -414,7 +414,7 @@ public:
         return i;
     }
     bool init(Memory &m) override {
-        sc_ = (static_cast<int64_t>(kTankSR) << 16) / kRefRate;                       // Q16 sample-rate scale
+        sc_ = (static_cast<int64_t>(tank_sr()) << 16) / kRefRate;                       // Q16 sample-rate scale
         auto len = [&](int ref, int64_t f_q16) { return static_cast<int>(((static_cast<int64_t>(ref) * sc_ >> 16) * f_q16) >> 16); };
         const int64_t big = kSizeMax;
         bool ok = true;
@@ -428,15 +428,15 @@ public:
         ok &= apr2_.init(*m.fast, len(2656, 65536));
         ok &= dl1_.init(*m.fast, len(4453, big)) && dl2_.init(*m.fast, len(3720, big));
         ok &= dr1_.init(*m.fast, len(4217, big)) && dr2_.init(*m.fast, len(3163, big));
-        ok &= pre_.init(*m.bulk, kTankSR / 5 + 4);                                    // 200 ms
+        ok &= pre_.init(*m.bulk, tank_sr() / 5 + 4);                                    // 200 ms
         apl1_.set_gain(22938);
         apr1_.set_gain(22938);                                                            // decay diffusion 1 = 0.7
         update_decay();
         recompute_taps(true);
-        dcl_.set_corner(8.0f, kTankSR);
-        dcr_.set_corner(8.0f, kTankSR);
-        dco_l_.set_corner(8.0f, kTankSR);
-        dco_r_.set_corner(8.0f, kTankSR);
+        dcl_.set_corner(8.0f, tank_sr());
+        dcr_.set_corner(8.0f, tank_sr());
+        dco_l_.set_corner(8.0f, tank_sr());
+        dco_r_.set_corner(8.0f, tank_sr());
         inc1_ = hz_to_inc(0.9f) * kDecim;                                                 // phase per tank step
         inc2_ = hz_to_inc(1.1f) * kDecim;
         return ok;
@@ -459,7 +459,7 @@ public:
     }
     void set_param(int idx, int32_t v) override {
         switch (idx) {
-            case RVB_PREDELAY: pre_samples_ = v * kTankSR / 1000; break;
+            case RVB_PREDELAY: pre_samples_ = v * tank_sr() / 1000; break;
             case RVB_DECAY: decay_ = static_cast<q15>(v); update_decay(); break;
             case RVB_DAMP: damp_ = cutoff_coef(v); break;
             case RVB_BANDWIDTH: bw_coef_ = cutoff_coef(v); break;
@@ -577,14 +577,14 @@ private:
         SEC_MARK(4);                                                                  // output taps + DC blockers
     }
     static constexpr int kDecim = ENGINE_REVERB_HALF ? 2 : 1;                       // tank steps run at kSampleRate / kDecim
-    static constexpr int kTankSR = kSampleRate / kDecim;
+    static int tank_sr() { return kSampleRate / kDecim; }                       // GrvEP-fusion: the run-time rate
     static constexpr int kRefRate = 29761;                        // Dattorro's reference sample rate
     static constexpr int kPos = 14;                               // 4 tank lengths + 10 output taps, all size-scaled
     uint32_t pos(int k) const { return static_cast<uint32_t>(off_[k]); }
     static constexpr int64_t kSizeMax = 81920;                    // 1.25 in Q16
     q31 cutoff_coef(int32_t pitch) const {
         const double fc = 440.0 * std::exp2((pitch - 69.0 * kSemi) / (12.0 * kSemi));
-        return q31_from_float(1.0 - std::exp(-2.0 * 3.14159265358979 * fc / kTankSR));
+        return q31_from_float(1.0 - std::exp(-2.0 * 3.14159265358979 * fc / tank_sr()));
     }
     static q31 lp(q31 state, q15 y, q31 coef) { return state + shl_sat(mulh((to31(y) >> 1) - (state >> 1), coef), 2); }
     void update_decay() {
@@ -618,7 +618,7 @@ private:
     uint32_t ph1_ = 0, ph2_ = 0, inc1_ = 0, inc2_ = 0;
     q31 bw_ = 0, dampl_ = 0, dampr_ = 0, damp_ = 0, bw_coef_ = 0;
     q15 el_ = 0, er_ = 0, decay_ = 26000, mod_ = 12000, mix_ = 12000;
-    int pre_samples_ = 20 * kTankSR / 1000;
+    int pre_samples_ = 20 * tank_sr() / 1000;
     q15 dh_[5] = {}, ylh_[3] = {}, yrh_[3] = {};                  // half-rate tank: decimator history, interpolator histories
     bool idle_ = false;
 };

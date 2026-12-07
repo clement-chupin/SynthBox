@@ -1,0 +1,91 @@
+# TRIG (l'owner, 2026-11-21 : « intéresse-toi aux firmwares custom créés pour le Digitone 2 [...] fais-le dans un mode
+# dédié ») : les trigs à la Elektron sur les 8 sons de DRUMS. Un pas tenu + P7 = sa condition (ici 1:2 : une boucle sur
+# deux), + P6 = un lock de niveau (le pas seul, pas la partie) ; P2 = le groove (SW66 : les 16es impairs ~42 ms plus tard
+# à 120 BPM).
+seq16   # (les séquenceurs à 16 pas : leur défaut avant le 2026-12-03, ce test a été écrit pour eux)
+bpm 120
+mode TRIG
+wait 200
+expect trigpat == 1
+btn 1 press
+wait 300
+measure
+wait 2000
+show motif1
+expect peak > 2000
+expect clip == 0
+btn 1 press
+wait 500
+# B4 tenu + la 5e partie : le motif 5, vide ; la grosse caisse au pas 1
+btn 4 down
+tap 0 3
+btn 4 up
+wait 100
+expect trigpat == 5
+tap 0 7
+wait 100
+expect trigsteps == 0
+tap 3 7
+expect trigsteps == 1
+# le pas 1 tenu + P7 : la condition 1:2 ; relâché, le pas reste (il a été réglé)
+key 3 7 down
+wait 50
+turn 7 0.22 200
+wait 100
+key 3 7 up
+wait 50
+expect trigcond == 5
+expect trigsteps == 1
+# 4 mesures : la grosse caisse aux boucles 2 et 4 seulement (la 1re mesure, partielle, est la boucle 0)
+btn 1 press
+wait 8200
+show cond_1_2
+expect trighits == 2
+btn 1 press
+wait 300
+# le groove SW66, la grosse caisse aussi au pas 2 (un 16e impair)
+turn 2 0.28 200
+wait 100
+tap 3 6
+key 3 7 down
+wait 50
+turn 7 -0.4 200
+wait 100
+key 3 7 up
+wait 50
+expect trigcond == 0
+btn 1 press
+wait 1500
+show groove
+expect trigoff > 35
+expect trigoff < 48
+btn 1 press
+wait 300
+# le pas 2 éteint (pressé, relâché sans réglage) ; le pas 1 tenu + P6 tout en bas : un lock de niveau à 0, muet
+tap 3 6
+expect trigsteps == 1
+key 3 7 down
+wait 50
+turn 6 -1 300
+wait 100
+key 3 7 up
+btn 1 press
+wait 300
+measure
+wait 2500
+show lock_muet
+expect peak < 50
+btn 1 press
+wait 300
+# la partie elle-même joue toujours fort
+measure
+tap 0 7
+wait 300
+show partie
+expect peak > 2000
+# un pas tenu : ses locks à l'écran
+key 3 7 down
+wait 1300
+oled check golden/trig.pbm
+key 3 7 up
+wait 100

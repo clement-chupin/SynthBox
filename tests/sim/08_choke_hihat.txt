@@ -1,33 +1,19 @@
 # Choke hi-hat : un CH coupe l'OH qui sonne encore. Le moteur le fait nativement (groupes
 # de choke des pads, kPadSetup dans audio_engine.cpp) ; l'ancien choke passait par AMY.
-# Ligne 0 de X0X / DRUMS : colonne 0 = OH (X0X), 1 = CH.
+# Ligne 0 de DRUMS : colonne 4 = OH, 5 = CH (depuis le 2026-11-25 : KK1 SN1 CHH OHH puis les 4 FX ; X0X, qui avait le
+# même test, a été retiré le 2026-11-13).
 # Mesuré le 2026-11-01 : queue de l'OH seul RMS ~23-30, coupée à 0 par le CH.
 
-mode X0X
-tap 0 0 30
+mode DRUM2
+tap 0 4 30
 wait 170
 measure
 wait 400
 expect rms > 10
 wait 1500
-tap 0 0 30
+tap 0 4 30
 wait 20
-tap 0 1 30
-wait 120
-measure
-wait 400
-expect rms < 3
-
-mode DRUMS
-tap 0 2 30
-wait 170
-measure
-wait 400
-expect rms > 10
-wait 1500
-tap 0 2 30
-wait 20
-tap 0 1 30
+tap 0 5 30
 wait 120
 measure
 wait 400

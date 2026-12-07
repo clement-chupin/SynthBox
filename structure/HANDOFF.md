@@ -820,9 +820,8 @@ AY. **3e cible : simulateur web (WebAssembly/Emscripten), `web/` + `docs/`** —
 - `drawScreen()` teste `s_overlay` **avant** `menuOpen` : tout code qui ouvre le menu doit remettre
   `s_overlay = OVERLAY_NONE`.
 - Menu : ajouter un mode = l'inscrire dans un onglet `kMenuCat*[]` (tailles automatiques,
-  voir SOFTWARE.md « Menu »). Autres tableaux positionnels par `AppMode` : `kIsSeq[MODE_COUNT]`,
-  `kVizMode[MODE_COUNT]` (un `bool[]` trop court se complète de zéros en silence ; un
-  `const char*[]` trop court plante).
+  voir SOFTWARE.md « Menu »). Chaque mode a sa ligne dans `kModes[]`
+  (`src/modes/mode_table.inc`, nom, drapeaux, hooks ; vérifiée à la compilation), qui a remplacé `kIsSeq[]` / `kVizMode[]`.
 - Édition des paramètres FX au potard : **toujours relative** via `fxPotDeltaApply()` (rawDelta) — ne
   jamais remapper `pots[i].value` (intégrale démarrant à 0) directement sur un paramètre. Un nouveau
   mode qui édite les FX doit boucler `for p<4` sur ce helper puis appeler `applyFxEffect(fxSelected)`.

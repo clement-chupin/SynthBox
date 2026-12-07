@@ -1,0 +1,82 @@
+# Un pas réglé puis réappuyé (le propriétaire, 2026-12-05 : « quand je modifie un élément spécifique dans DRUMS ou METAL, si je
+# réappuie sur le bouton, ça reset la modification et le potard ») : un potard tourné pendant l'appui, même pas encore accroché, ou
+# un appui de plus de 0,4 s le gardent ; un appui bref sans rien toucher l'éteint toujours.
+mode METAL
+wait 200
+# le pas 1 réglé : K1 = sa hauteur
+hwpad 0 0 down
+wait 50
+knob K1 0.5
+wait 50
+knob K1 0.7
+wait 50
+knob K1 0.8
+wait 50
+hwpad 0 0 up
+wait 50
+expect metalsteps == 1
+expect metalstep1pitch == 14
+# le pas 2 réglé ailleurs : K1 laissé à 0.55
+hwpad 0 1 down
+wait 50
+knob K1 0.6
+wait 50
+knob K1 0.55
+wait 50
+hwpad 0 1 up
+wait 50
+expect metalsteps == 2
+# le pas 1 réappuyé, K1 tourné sans atteindre sa valeur (0.8) : il reste
+hwpad 0 0 down
+wait 50
+knob K1 0.6
+wait 50
+knob K1 0.65
+wait 50
+hwpad 0 0 up
+wait 50
+expect metalsteps == 2
+expect metalstep1pitch == 14
+# réappuyé et tenu 0,6 s pour voir ses valeurs : il reste
+hwpad 0 0 down
+wait 600
+hwpad 0 0 up
+wait 50
+expect metalsteps == 2
+# un appui bref sans rien toucher : il s'éteint
+hwpad 0 0 down
+wait 60
+hwpad 0 0 up
+wait 50
+expect metalsteps == 1
+# DRUMS : pareil (son pattern d'usine a ses 8 pas allumés)
+mode DRUMS
+wait 200
+hwpad 0 0 down
+wait 50
+knob K1 0.2
+wait 50
+knob K1 0.1
+wait 50
+hwpad 0 0 up
+wait 50
+expect tribesteps == 8
+hwpad 0 0 down
+wait 50
+knob K1 0.15
+wait 50
+knob K1 0.2
+wait 50
+hwpad 0 0 up
+wait 50
+expect tribesteps == 8
+hwpad 0 0 down
+wait 600
+hwpad 0 0 up
+wait 50
+expect tribesteps == 8
+hwpad 0 0 down
+wait 60
+hwpad 0 0 up
+wait 50
+expect tribesteps == 7

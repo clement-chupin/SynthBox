@@ -18,6 +18,9 @@ typedef void (*audio_render_fn)(int16_t *out, int frames);
 bool audio_out_start(audio_render_fn render, int sample_rate);
 // Stops it: `render` is not called any more when this returns.
 void audio_out_stop(void);
+// GrvEP-fusion: the output clocked at another rate (ECO 32 kHz <-> 44.1 kHz), the render function kept; applied by the output's own
+// task between two blocks (no-op when not started)
+void audio_out_set_rate(int sample_rate);
 
 // Dev: what the output measured since the last report. A board that measures (the first prototype built with HWV1_DEBUG_AUDIO) calls
 // `report` about once a second, on the audio thread, when the serial port has room for a few lines: the app prints what it wants to

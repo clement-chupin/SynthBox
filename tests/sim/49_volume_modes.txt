@@ -1,0 +1,55 @@
+# Le volume d'un séquenceur suit sa piste, pas le mode affiché (l'owner, 2026-11-19 : « des problèmes de gestion de
+# volume quand je quitte et rentre dans divers séquenceurs »). P1 réglait un niveau propre au mode appliqué à toute la
+# sortie : la batterie baissée dans DRUMS revenait fort dans FM1, et baisser FM1 baissait aussi la batterie qui jouait
+# derrière. P1 règle maintenant, dans un mode qui a sa piste au mixeur, le gain de cette piste (celui de MASTER).
+bpm 120
+mode DRUM2
+drumstep 0 0
+drumstep 0 4
+drumstep 0 8
+drumstep 0 12
+btn 1 press
+wait 500
+measure
+wait 2000
+show drums_0
+expect rms > 1200
+# DRUMS : P1 baisse la batterie de 12 dB (un quart)
+turn 1 -0.5
+wait 300
+measure
+wait 2000
+show drums_m12
+expect rms > 300
+expect rms < 680
+# dans FM1, la batterie qui joue derrière garde son niveau ...
+mode FM1
+wait 300
+measure
+wait 2000
+show fm1_drums
+expect rms > 300
+expect rms < 680
+# ... et P1 dans FM1 ne la touche pas
+turn 1 -0.5
+wait 300
+measure
+wait 2000
+show fm1_p1
+expect rms > 300
+expect rms < 680
+# de retour dans DRUMS : toujours -12 dB
+mode DRUM2
+wait 300
+measure
+wait 2000
+show drums_retour
+expect rms > 300
+expect rms < 680
+# remis à 0 dB pour la suite (les gains restent dans la mémoire flash du simulateur)
+turn 1 0.5
+mode FM1
+turn 1 0.5
+wait 300
+btn 1 press
+wait 300

@@ -1,0 +1,68 @@
+# 68 — Les potards sont relatifs (2026-11-24, le propriétaire : « si je règle le pitch du kick à -5 et qu'après je
+# sélectionne le clap, quand je modifie le pitch du clap, ça s'initialise à -5 alors que le clap était à 0 »). Les
+# potards sont des encodeurs sans fin : leur position (pots[].value) est une seule intégrale partagée par toutes les pads ;
+# un tour déplace la valeur de la pad choisie depuis la sienne. DRUMS : P4 pitch, P5 decay, P6 volume, rangée 0 = la pad.
+
+mode DRUM2
+wait 300
+# le kick (colonne 7) : pitch 36 d'usine, descendu de 5
+tap 0 7
+wait 50
+expect drumpad == 0
+expect drumpadpitch == 36
+turn 4 -0.04
+wait 50
+expect drumpadpitch == 31
+turn 6 -0.3
+wait 50
+expect drumpadvol < -10
+# la pad de la colonne 4 (OHH depuis le 2026-11-25, pitch d'usine 92) : un cran du potard la bouge depuis le sien
+tap 0 4
+wait 50
+expect drumpad == 3
+expect drumpadpitch == 92
+turn 4 0.01
+wait 50
+expect drumpadpitch == 93
+expect drumpadvol > -1
+expect drumpadvol < 1
+turn 6 0.01
+wait 50
+expect drumpadvol > -0.1
+expect drumpadvol < 2
+# decay : depuis celui de la pad, pas depuis la position du potard
+turn 5 0.02
+wait 50
+expect drumpaddecay > 0
+# retour au kick : ses valeurs sont restées les siennes
+tap 0 7
+wait 50
+expect drumpadpitch == 31
+expect drumpadvol < -10
+
+# ---- TRIBE : le kick à -5, puis le clap ; la fenêtre des potards montre tout de suite les valeurs du clap (son cadran
+# aussi, pas la position du potard), et un cran du clap part de son 0 (le reste du kick ne passe pas au clap). Sur la
+# carte, le bruit des capteurs peut ajouter un cran : des fourchettes.
+mode TRIBE
+tribe16   # (les motifs à 16 pas : le défaut avant le 2026-12-03, ce test a été écrit pour eux)
+wait 300
+tap 0 7
+wait 50
+turn 4 -0.1
+wait 50
+expect tribepitch <= -4
+expect tribepitch >= -5
+tap 0 4
+wait 50
+expect tribepitch == 0
+turn 7 0.006
+wait 50
+oled check golden/potards_clap.pbm
+turn 4 0.03
+wait 50
+expect tribepitch >= 1
+expect tribepitch <= 2
+tap 0 7
+wait 50
+expect tribepitch <= -4
+expect tribepitch >= -5

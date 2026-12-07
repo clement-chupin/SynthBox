@@ -1,0 +1,34 @@
+# Le poussoir de l'encodeur B choisit dans les navigateurs de fichiers (le propriétaire, 2026-12-01 : « je veux que le clic encodeur B dans
+# les navigateurs de fichiers permette de sélectionner les dossiers / fichiers »). SAMPS est un mode à motifs : B poussé y ouvrait la
+# suppression du motif (« SUPPRIMER PAT X »), plus dans sa vue FICHIERS.
+sdgen nav/sous/a.wav 1
+mode SAMPS
+wait 200
+sdcd /nav/
+wait 100
+expect sdpathlen == 5
+# le curseur sur « sous » (après « .. » et la ligne ENREGISTRER L'ENTREE), B poussé : on y entre, sans popup
+joy 0 -1
+wait 120
+joy 0 0
+wait 100
+joy 0 -1
+wait 120
+joy 0 0
+wait 100
+encpush B
+wait 300
+expect clearask == 0
+expect sdpathlen == 10
+# SAMPL (pas de motifs) : pareil (son chemin sans « / » final)
+mode SAMPL
+wait 200
+sdcd /nav/
+wait 100
+joy 0 -1
+wait 120
+joy 0 0
+wait 100
+encpush B
+wait 300
+expect sdpathlen == 9

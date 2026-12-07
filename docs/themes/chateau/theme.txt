@@ -1,0 +1,15 @@
+# CHATEAU : un exemple de thème complet (couleurs, organisation des menus, navigation, sprites).
+# Construire : python3 tools/theme_build.py docs/themes/chateau  -> build/themes/CHATEAU/ à copier sur la carte dans /THEMES/CHATEAU/
+NAME=CHATEAU
+NAV=DONJON
+COLONNES=4
+# les onglets : NOM:MODE,MODE,... (les noms des modes tels qu'à l'écran) ; l'onglet des récents reste le premier
+ONGLET=RYTHMES:DRUMS,METAL,MACHN,TRIG,ALEA,SIREN,EUCLI
+ONGLET=SYNTHES:FM1,FM2,303S,I303,RACK,OMNI
+ONGLET=SONS:SAMPL,STONE,GRANU,SLICER,DJ,MICRO,LOOP,DUO
+ONGLET=ATELIER:MASTR,MOD,PARAM,LOAD,INPUT,NOISE
+# les couleurs : des pierres froides, des torches chaudes
+DARK=24222E
+GREY=6E6A78
+SAND=D8B878
+ORANGE=E07A28

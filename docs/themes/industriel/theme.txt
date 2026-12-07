@@ -1,0 +1,18 @@
+# INDUSTRIEL (2026-12-01, le propriétaire : « un mode graphique industriel, inspiré de behringer, korg, tb 303 ») : un panneau
+# gris acier brossé, l'orange des machines Behringer, le crème des sérigraphies, des vis.
+NAME=INDUSTRIEL
+BLACK=141414
+WHITE=ECE8DC
+GREY=9A9A96
+DARK=2C2C2A
+RED=E0301E
+ORANGE=FF6A00
+YELLOW=FFC400
+LIME=B5CF3A
+GREEN=5FA84F
+TEAL=3F8A80
+CYAN=8FB8C8
+BLUE=4A6A9A
+VIOLET=8A78B0
+PINK=E07A90
+SAND=C9A86A

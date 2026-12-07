@@ -1,0 +1,100 @@
+# 69 — DRUMS / TRIBE (2026-11-25, le propriétaire : « supprime 2 drums batterie afin d'avoir des drums FX à la place »,
+# puis « place les FX à la fin des drums, j'en veux 4 : 4 drums et 4 FX ; pour le joystick, JX = pitch, JY = tempo »).
+# Les 8 sons : KK1 SN1 CHH OHH, puis ZAP (un laser qui plonge), SWP (un souffle qui descend), BLP (un bip qui monte), RIS
+# (un souffle qui monte). Colonne 7 = le 1er : ZAP colonne 3, SWP 2, BLP 1, RIS 0. Le joystick seul joue la partie
+# choisie en rafale : JX sa hauteur (+-12 demi-tons), JY la cadence au tempo (bas 1/4, 1/8, centre 1/16, haut 1/16
+# triolet, 1/32). Sur la carte, les commandes arrivent plus lentement : le joystick reste poussé un peu plus, des bornes
+# hautes larges.
+
+seq16   # (les séquenceurs à 16 pas : leur défaut avant le 2026-12-03, ce test a été écrit pour eux)
+bpm 120
+mode DRUM2
+wait 300
+oled check golden/drums_fx_pads.pbm
+# ---- les quatre drums FX sonnent, sans saturer ; la grosse caisse pour comparer
+measure
+tap 0 7 10
+wait 400
+show kick
+wait 300
+measure
+tap 0 3 10
+wait 400
+show zap
+expect rms > 300
+expect clip == 0
+expect peak < 26000
+wait 500
+measure
+tap 0 2 10
+wait 500
+show sweep
+expect rms > 300
+expect clip == 0
+expect peak < 26000
+wait 800
+measure
+tap 0 1 10
+wait 200
+show blip
+expect rms > 300
+expect clip == 0
+expect peak < 26000
+wait 500
+measure
+tap 0 0 10
+wait 500
+show rise
+expect rms > 300
+expect clip == 0
+expect peak < 26000
+wait 800
+
+# ---- DRUMS : le joystick seul = rafale de la pad choisie (RIS) ; à 120 BPM, centre = 1/16 (125 ms) : ~8 coups par seconde
+measure
+joy 0.5 0
+wait 1000
+expect drumjoyhits >= 8
+expect drumjoyhits <= 11
+expect drumjoysemi == 5
+expect drumjoydiv == 4
+joy 0 0
+wait 300
+# JY en haut : 1/32 (16 coups par seconde) ; sur la grosse caisse
+tap 0 7
+joy 0 1
+wait 1000
+expect drumjoydiv == 8
+expect drumjoyhits >= 24
+expect drumjoyhits <= 31
+expect clip == 0
+joy 0 0
+wait 300
+# JY en bas : 1/4 (2 coups par seconde)
+joy 0 -1
+wait 1000
+expect drumjoydiv == 1
+expect drumjoyhits >= 26
+expect drumjoyhits <= 38
+joy 0 0
+wait 300
+# un bouton tenu : pas de rafale (B4 + joystick navigue)
+btn 4 down
+joy -1 0
+wait 500
+expect drumjoyhits <= 38
+joy 0 0
+btn 4 up
+wait 300
+
+# ---- TRIBE : la même rafale sur la partie choisie (ZAP), JX à gauche = plus grave
+mode TRIBE
+wait 300
+tap 0 3
+wait 50
+joy -1 0
+wait 500
+expect drumjoysemi == -12
+expect drumjoyhits >= 29
+joy 0 0
+wait 300

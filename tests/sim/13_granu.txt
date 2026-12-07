@@ -48,7 +48,7 @@ key 2 4 up
 wait 300
 
 # Mode LOP (B2) : la tranche (250 ms) boucle tant que la touche est tenue, puis silence
-btn 2 press
+btn 1 press
 key 2 7 down
 wait 600
 measure

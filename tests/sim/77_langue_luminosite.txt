@@ -1,0 +1,46 @@
+# 77 — la langue et les trois luminosités (2026-12-01, le propriétaire : « un paramètre de langue, avec actuellement uniquement FR et
+# EN » ; « diviser en 3 paramètres le paramètre de luminosité (écran, led touches, led potards) »). PARAM : 8 cartes, la liste
+# défile ; la langue EN traduit l'affichage (grvTr() : les expressions, puis mot à mot). Simulateur seulement (les réglages).
+mode PARAM
+wait 200
+expect parlang == 0
+# P2 (un cran = 1/8 de tour) jusqu'à la carte LED TOUCHES (6e)
+turn 2 0.63
+wait 100
+expect parsel == 6
+joy -1 0
+wait 100
+joy 0 0
+wait 50
+expect parkeys == 90
+expect parpots == 100
+# la carte LED POTARDS, puis LANGUE : EN
+turn 2 0.13
+wait 100
+expect parsel == 7
+joy -1 0
+wait 100
+joy 0 0
+wait 50
+expect parpots == 90
+turn 2 0.13
+wait 100
+expect parsel == 8
+joy 1 0
+wait 100
+joy 0 0
+wait 50
+expect parlang == 1
+oled check golden/param_en.pbm
+# le menu en anglais
+menu open
+wait 300
+oled check golden/menu_en.pbm
+menu close
+wait 100
+mode PARAM
+wait 100
+# B4 : le réglage d'usine (FR)
+btn 4 press
+wait 100
+expect parlang == 0

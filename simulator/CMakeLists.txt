@@ -42,20 +42,34 @@ set(GRVEP_SOURCES
     ${ROOT}/src/main.cpp
     ${ROOT}/src/audio_engine.cpp
     ${ROOT}/src/smp_import.cpp
+    ${ROOT}/src/felucca_host_32k.c   # the same at 32 kHz (ECO)
+    ${ROOT}/src/felucca_host.c   # FELUCA / BAUD: the Felucca-Engines (felucca/) and the VA engine, one C unit
     ${ROOT}/src/NoteMap.cpp
     # Replaced: keyboard.cpp, mux.cpp, oled.cpp, Leds.cpp, midi_usb.cpp
 )
 
+# ---- HWV2 (the friend's GRV-mini, structure/HWV2_PLAN.md phase 1b): ./build.sh hwv2 builds the simulator as that board, in build_hwv2/.
+# The board's own mapping (src/hwv2/hwv2_map.cpp, leds_hwv2.cpp) replaces the first board's keyboard / window / LED table. ----
+option(GRVEP_HWV2 "Build the simulator as the HWV2 board (GRV-mini)" OFF)
+if(GRVEP_HWV2)
+    list(APPEND GRVEP_SOURCES ${ROOT}/src/hwv2/hwv2_map.cpp ${ROOT}/src/hwv2/leds_hwv2.cpp ${ROOT}/src/hwv2/color_hwv2.cpp)
+    set(SIM_KEYBOARD ${CMAKE_SOURCE_DIR}/sim_hwv2.cpp)
+    set(SIM_WINDOW   ${CMAKE_SOURCE_DIR}/sim_window_hwv2.cpp)
+else()
+    set(SIM_KEYBOARD ${CMAKE_SOURCE_DIR}/sim_keyboard.cpp)
+    set(SIM_WINDOW   ${CMAKE_SOURCE_DIR}/sim_window.cpp)
+endif()
+
 # ---- Simulator replacement sources ----
 set(SIM_SOURCES
     ${CMAKE_SOURCE_DIR}/sim_main.cpp
-    ${CMAKE_SOURCE_DIR}/sim_keyboard.cpp
+    ${SIM_KEYBOARD}
     ${CMAKE_SOURCE_DIR}/sim_mux.cpp
     ${CMAKE_SOURCE_DIR}/sim_oled.cpp
     ${CMAKE_SOURCE_DIR}/sim_leds.cpp
     ${CMAKE_SOURCE_DIR}/sim_midi.cpp
     ${CMAKE_SOURCE_DIR}/sim_state.cpp
-    ${CMAKE_SOURCE_DIR}/sim_window.cpp
+    ${SIM_WINDOW}
     ${CMAKE_SOURCE_DIR}/sim_mp3dec.cpp
     ${CMAKE_SOURCE_DIR}/sim_spectrogram.cpp
     ${CMAKE_SOURCE_DIR}/sim_eq.cpp
@@ -101,7 +115,8 @@ target_include_directories(grvep_sim PRIVATE
 target_compile_definitions(grvep_sim PRIVATE
     SIMULATOR=1
     OOPSIE_LED_FLAG=1
-    # Vendored engine (framework/engine/dsp/config.h): 44.1kHz, same as the board.
+    $<$<BOOL:${GRVEP_HWV2}>:GRVEP_HWV2=1>
+    # Vendored engine (framework/engine/dsp/config.h): 44.1kHz at most, same as the board (ECO runs it at 32 kHz, set at run time)
     ENGINE_SR=44100
     # Same engine build as the board (platformio.ini): mono delay/reverb, half-rate reverb tank and the
     # 32-entry command ring, so the simulator sounds, fills its heaps and drops commands like the ESP32.

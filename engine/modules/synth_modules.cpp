@@ -340,7 +340,7 @@ public:
         // Knob moves: a one-pole glide of about 20 ms at any block size (a knob turns in detents; at 6 ms the steps were audible), with 8 fraction
         // bits so a slow approach does not stall. The coefficients follow it across the block (prev -> cut_s_), not in one step per block.
         const int32_t prev = cut_s_;
-        cut_q_ += ((cutoff_ << 8) - cut_q_) / kCutGlideDiv;
+        cut_q_ += ((cutoff_ << 8) - cut_q_) / cut_glide_div();
         cut_s_ = cut_q_ >> 8;
         if (cut_s_ - cutoff_ < 2 && cutoff_ - cut_s_ < 2) { cut_s_ = cutoff_; cut_q_ = cutoff_ << 8; }
         if (algo_ != FLTA_SVF) { process_lite(ctx, p, prev); return; }
@@ -465,7 +465,7 @@ private:
             kf_[s] = 1.0f / qs;                                     // 1/Q
         }
     }
-    static constexpr int kCutGlideDiv = kControlRate / 50 > 1 ? kControlRate / 50 : 1;     // blocks in 20 ms: the knob glide's time constant
+    static int cut_glide_div() { return kControlRate / 50 > 1 ? kControlRate / 50 : 1; }   // blocks in 20 ms: the knob glide's time constant (GrvEP-fusion: run-time rate)
     int32_t mode_ = FLTM_LP, n_ = 2, cutoff_ = 96 * kSemi, cut_s_ = 96 * kSemi, cut_q_ = 96 * kSemi << 8, cmod_ = 60 * kSemi, res_ = 0;
     float kf_[4] = {};
     SvfStateF st_[4];

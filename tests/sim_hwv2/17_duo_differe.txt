@@ -1,0 +1,134 @@
+# DUO, la pause en différé (le propriétaire, 2026-12-02 : « quand on met pause, sur le synthé, ça enregistre la ligne en amont. Ce qui
+# permet après de jouer ce qui a été entré en pause [...] synchroniser deux instruments a posteriori ») et le punch FX (F2 tenu).
+# Le simulateur envoie le même signal aux deux entrées ; le crossfader tout à A : on n'entend que A. La carte : temps réel.
+realtime on
+mode DUO
+wait 300
+# (les fichiers tampons, 30 s par voie, s'écrivent en fond à la première entrée : prêts en quelques secondes la première fois)
+wait 6000
+expect duoready == 1
+hwpad 2 0 press
+wait 100
+expect duoxf == 0
+micin 220 0.3
+wait 200
+measure
+wait 300
+show direct
+expect rms > 2000
+# le poussoir A : PAUSE, A se tait et s'enregistre
+encpush A
+wait 100
+expect duotsa == 1
+measure
+wait 300
+show pause
+expect rms < 50
+wait 1700
+# l'écran : le curseur (rouge) reste au point de pause, l'audio enregistré apparaît à sa droite (le tampon)
+screen check golden/duo_pause.pbm
+# encore : A rejoue ce qui est entré pendant la pause, 2 s derrière
+encpush A
+wait 300
+expect duotsa == 2
+expect duodelaya > 2000
+expect duodelaya < 2500
+# l'entrée se tait : A joue encore 2 s de l'enregistrement
+micin 220 0
+wait 100
+measure
+wait 1000
+show differe
+expect rms > 2000
+expect clip == 0
+wait 1500
+measure
+wait 500
+show rattrape
+expect rms < 50
+# l'encodeur A : vers l'avant (rapide : 100 ms le cran), le retard diminue ; la rangée 2 : A -1 s, il augmente d'une seconde
+micin 220 0.3
+wait 200
+enc A 4
+wait 200
+expect duodelaya > 1700
+expect duodelaya < 2000
+hwpad 1 0 press
+wait 300
+expect duodelaya > 2700
+expect duodelaya < 3000
+# DIRECT A (rangée 1, 3e touche) tapé : en direct, l'enregistrement continue (le propriétaire, 2026-12-02 : « un mode activable ou
+# non, de manière à pouvoir se synchro en temps réel, puis refaire A -1s »)
+hwpad 0 2 press
+wait 200
+expect duotsa == 3
+expect duodelaya == 0
+measure
+wait 300
+show direct_rec
+expect rms > 2000
+# encore : de nouveau en différé, au même retard
+hwpad 0 2 press
+wait 300
+expect duotsa == 2
+expect duodelaya > 2600
+expect duodelaya < 3100
+# en direct, puis A -1 s : 1 s derrière l'entrée
+hwpad 0 2 press
+wait 200
+expect duotsa == 3
+hwpad 1 0 press
+wait 300
+expect duotsa == 2
+expect duodelaya > 800
+expect duodelaya < 1200
+# DIRECT tenu : l'enregistrement s'arrête, le direct simple
+hwpad 0 2 press 800
+wait 200
+expect duotsa == 0
+measure
+wait 300
+show retour_direct
+expect rms > 2000
+expect duogaps == 0
+# F2 tenu : la grille de punch FX (le propriétaire : « pouvoir accéder aux FX punch dans le mode duo ») ; la touche ne fait rien d'autre.
+# LOOP 1/4 (en haut à gauche) : les voies se mettent en pause et s'enregistrent ; relâché, elles reprennent là où on en était (le
+# propriétaire : « si on fait un LOOP 1/8, je veux reprendre la lecture là où on en était »)
+hwfn 2 down
+wait 100
+expect overlay == 16
+hwpad 0 0 down
+wait 100
+expect duotsa == 1
+expect duotsb == 1
+wait 900
+hwpad 0 0 up
+wait 100
+hwfn 2 up
+wait 200
+expect overlay == 0
+expect duotsa == 2
+expect duotsb == 2
+expect duodelaya > 900
+expect duodelaya < 1300
+expect duogaps == 0
+# B1-B3 (le propriétaire : « B1-3 sont inutilisés dans DUO, on pourrait améliorer l'ergonomie ») : B1 les deux voies en pause / en
+# lecture ensemble, B2 les deux en DIRECT, B3 le crossfader de l'autre côté
+hwbtn B1 press
+wait 200
+expect duotsa == 1
+expect duotsb == 1
+hwbtn B1 press
+wait 200
+expect duotsa == 2
+expect duotsb == 2
+hwbtn B2 press
+wait 200
+expect duotsa == 3
+expect duotsb == 3
+hwbtn B3 press
+wait 100
+expect duoxf == 100
+hwbtn B3 press
+wait 100
+expect duoxf == 0

@@ -1,0 +1,47 @@
+# Le volume P1 d'un mode 303 ne règle que la 303 (audioSetT303Volume()) : les drums qui jouent avec elle (même
+# séquenceur que DRUMS / GEST) gardent leur niveau (l'owner, 2026-11-02 : « quand je règle le volume de la 303S, ça
+# règle aussi le volume des drums »).
+# (40 BPM : la mesure de la 303 seule, plus bas, tombe entre deux kicks ; le test tournait à 40 sans le dire, le BPM du
+# démarrage étant écrasé par P3 jusqu'au 2026-11-27)
+bpm 40
+mode DRUM2
+# les séquenceurs démarrent sur leur pattern d'usine : B4 tenu l'efface, puis seulement 4 kicks
+btn 4 down
+wait 700
+btn 4 up
+drumstep 0 0
+drumstep 0 4
+drumstep 0 8
+drumstep 0 12
+btn 1 press
+wait 200
+measure
+wait 2000
+expect peak > 7000
+expect playing == 1
+
+# Dans 303S, les drums continuent au même niveau...
+mode 303S2
+btn 4 down
+wait 700
+btn 4 up
+wait 100
+measure
+wait 2000
+expect peak > 7000
+
+# ... et baisser P1 n'y touche pas
+turn 1 -1.5
+wait 50
+measure
+wait 2000
+expect peak > 7000
+
+# la 303 elle-même est baissée
+key 1 3 down
+measure
+wait 300
+expect peak < 500
+key 1 3 up
+wait 300
+btn 1 press

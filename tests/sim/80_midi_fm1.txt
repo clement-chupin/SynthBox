@@ -1,0 +1,48 @@
+# MIDI en FM1 et en mode MIDI (le propriétaire, 2026-12-04 : « FM1 entrée : joué les notes du synthé ; MIDI entrée : coloré les touches
+# concerné ; FM1 et MIDI sortie : envoyé les notes/potards/joystick joué » ; l'USB et, sur HWV2, les prises jack).
+mode FM1
+wait 300
+# l'entrée : une note reçue joue l'instrument de FM1
+measure
+midi 0x90 60 110
+wait 300
+expect rms > 300
+midi 0x80 60 0
+wait 300
+# la sortie : une touche envoie sa note (canal 1 : 0x90), relâchée son note-off (0x80) ; midilast = statut x 65536 + d1 x 256 + d2
+key 1 3 down
+wait 50
+expect midilast >= 9437184
+expect midilast < 9502720
+key 1 3 up
+wait 50
+expect midilast >= 8388608
+expect midilast < 8454144
+# un potard (P4 : CC 74)
+pot 4 0.2
+pot 4 0.7
+expect midilast >= 11553280
+expect midilast < 11553536
+# le joystick, une touche tenue (sans touche, il navigue dans les patterns) : X = pitch bend (0xE0), Y = CC 1
+key 1 3 down
+wait 50
+joy 0.8 0
+wait 100
+expect midilast >= 14680064
+expect midilast < 14745600
+joy 0 -0.8
+wait 100
+expect midilast >= 11534592
+expect midilast < 11534848
+joy 0 0
+wait 100
+key 1 3 up
+wait 50
+# MODE_MIDI : la note reçue allume la touche qui l'envoie (la grille, octave 4 : ligne 1, colonne 3 = 65)
+mode MIDI
+wait 300
+midi 0x90 65 127
+keyled 1 3 on
+keyled 1 4 off
+midi 0x80 65 0
+keyled 1 3 off

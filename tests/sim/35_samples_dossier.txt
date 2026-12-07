@@ -1,0 +1,56 @@
+# SAMPL : un dossier de 32 samples assigné d'un coup (B3 automap) se charge en entier, chaque touche joue le sien
+# (l'owner, 2026-11-13 : « certains se chargent, d'autres non ... prennent un petit peu de temps à se charger »).
+# Le tas des pads du simulateur a la taille de la carte (768 KB).
+sdgen sample/BIG/s01.wav 0.6
+sdgen sample/BIG/s02.wav 0.6
+sdgen sample/BIG/s03.wav 0.6
+sdgen sample/BIG/s04.wav 0.6
+sdgen sample/BIG/s05.wav 0.6
+sdgen sample/BIG/s06.wav 0.6
+sdgen sample/BIG/s07.wav 0.6
+sdgen sample/BIG/s08.wav 0.6
+sdgen sample/BIG/s09.wav 0.6
+sdgen sample/BIG/s10.wav 0.6
+sdgen sample/BIG/s11.wav 0.6
+sdgen sample/BIG/s12.wav 0.6
+sdgen sample/BIG/s13.wav 0.6
+sdgen sample/BIG/s14.wav 0.6
+sdgen sample/BIG/s15.wav 0.6
+sdgen sample/BIG/s16.wav 0.6
+sdgen sample/BIG/s17.wav 0.6
+sdgen sample/BIG/s18.wav 0.6
+sdgen sample/BIG/s19.wav 0.6
+sdgen sample/BIG/s20.wav 0.6
+sdgen sample/BIG/s21.wav 0.6
+sdgen sample/BIG/s22.wav 0.6
+sdgen sample/BIG/s23.wav 0.6
+sdgen sample/BIG/s24.wav 0.6
+sdgen sample/BIG/s25.wav 0.6
+sdgen sample/BIG/s26.wav 0.6
+sdgen sample/BIG/s27.wav 0.6
+sdgen sample/BIG/s28.wav 0.6
+sdgen sample/BIG/s29.wav 0.6
+sdgen sample/BIG/s30.wav 0.6
+sdgen sample/BIG/s31.wav 0.6
+sdgen sample/BIG/s32.wav 0.6
+realtime on
+mode SAMPL
+sdcd /sample/BIG/
+wait 100
+btn 2 press
+sleep 6000
+wait 200
+expect keysempty == 0
+# la première et la dernière touche jouent
+key 3 7 down
+measure
+wait 300
+expect rms > 300
+key 3 7 up
+wait 800
+key 0 4 down
+measure
+wait 300
+expect rms > 300
+key 0 4 up
+wait 800

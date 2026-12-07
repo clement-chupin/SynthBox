@@ -1,0 +1,48 @@
+# Les thèmes (le propriétaire, 2026-12-01 : « quand je parle de thème, je parle aussi bien des couleurs, des sprites, et du graphisme que
+# de l'organisation des menus [...] un thème minimaliste, un thème standard et un thème industriel ») : PARAM > THEME (4e carte) =
+# MINIMALISTE (les menus en pages de cases, comme à l'origine), STANDARD (la carte du monde), INDUSTRIEL (src/skin_indus.inc : un panneau
+# de machine, son menu, son en-tête, son bandeau, ses plaques), puis les thèmes de la carte SD (/THEMES, leur BASE : docs/themes/).
+mode PARAM
+wait 200
+expect parui == 0
+turn 2 0.38
+wait 100
+expect parsel == 4
+joy 1 0
+wait 100
+joy 0 0
+wait 300
+expect parui == 1
+screen check golden/theme_param_standard.pbm
+joy 1 0
+wait 100
+joy 0 0
+wait 50
+expect parui == 2
+expect partheme == 2
+menu open
+wait 300
+screen check golden/indus_menu.pbm
+menu tab 4
+wait 100
+click
+wait 300
+screen check golden/indus_menu_modes.pbm
+menu close
+wait 100
+mode DRUMS
+tribe16   # (les motifs à 16 pas : le défaut avant le 2026-12-03, ce test a été écrit pour eux)
+wait 2500
+screen check golden/indus_drums.pbm
+# B4 : MINIMALISTE, les pages de cases comme avant
+mode PARAM
+wait 200
+expect parsel == 4
+btn 4 press
+wait 100
+expect parui == 0
+expect partheme == 0
+menu open
+wait 300
+screen check golden/menu_minimaliste.pbm
+menu close

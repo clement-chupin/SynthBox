@@ -1,0 +1,67 @@
+# MICRO comme un sampler (le propriétaire, 2026-12-01) : une prise est jouable dès qu'elle s'arrête (son .smp écrit pendant
+# l'enregistrement, son niveau remonté à la lecture), les encodeurs A / B règlent le début / la fin (la vue zoome sur la portion),
+# B1 = le mode de lecture, B2 = REC, B3 = supprimer (confirmé par B3, annulé par une autre touche).
+realtime on
+mode MICRO
+wait 300
+micin 440 0.05
+# F2 : REC armé, la touche 1 (en haut à gauche) enregistre tant qu'elle est tenue (B2 = le jeu depuis 2026-12-06)
+hwfn 2 press
+wait 50
+expect micarm == 1
+hwpad 0 0 down
+wait 1500
+hwpad 0 0 up
+micin 440 0
+# la prise joue tout de suite : 60 ms après l'arrêt
+wait 60
+expect micready == 1
+hwpad 0 0 down
+wait 30
+measure
+wait 300
+show prise_immediate
+# (jouée comme elle a été écoutée, sans relevé de niveau depuis le 2026-12-07)
+expect rms > 150
+expect clip == 0
+hwpad 0 0 up
+expect micboost == 100
+# l'encodeur A avance le début, B recule la fin ; vite : 8 fois plus
+expect micstart == 0
+expect miclen == 1000
+enc A 3
+wait 100
+expect micstart > 0
+enc B -3
+wait 100
+expect miclen < 900
+screen check golden/micro_zoom.pbm
+# B1 : 1 FOIS / LOOP, B2 : NORMAL / REVERSE (2026-12-06 ; mode : bit 1 la boucle, bit 0 l'arrière)
+hwbtn B1 press
+wait 50
+expect micmode == 2
+hwbtn B2 press
+wait 50
+expect micmode == 3
+hwbtn B1 press
+wait 50
+expect micmode == 1
+hwbtn B2 press
+hwbtn B1 press
+wait 50
+expect micmode == 2
+# B3 : supprimer ? une touche annule (sans jouer)
+hwbtn B3 press
+wait 50
+expect micdelask == 1
+hwpad 1 1 press
+wait 50
+expect micdelask == 0
+expect micfilled == 1
+# B3 deux fois : supprimé
+hwbtn B3 press
+wait 50
+hwbtn B3 press
+wait 50
+expect micdelask == 0
+expect micfilled == 0

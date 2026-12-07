@@ -1,0 +1,161 @@
+# 65 — FX Punch : plusieurs punchs à la fois (2026-11-24, « combiner plusieurs FX punch en même temps »).
+# Les boucles se combinent : LOOP 1/8 + REVERSE = la boucle à l'envers, + HALFSPD = à demi-vitesse, un STUTTER tenu par-dessus
+# raccourcit la boucle depuis son début et la relâcher la rend ; sans boucle, REVERSE / HALFSPD lisent le son en direct.
+# Deux punchs sur le même filtre (LP / HP SWEEP) : le dernier pressé joue, l'autre revient à son relâchement.
+# La grille : colonnes 4-7, case = (3 - rangée) + (7 - colonne) x 4 (LOOP1/8 2 7, REVERSE 2 6, HALFSPD 0 6, STUTTER 3 6,
+# TAPESTOP 1 6, LP SWEEP 3 5, HP SWEEP 2 5).
+
+bpm 120
+mode DRUM2
+wait 300
+drumstep 0 0
+drumstep 0 4
+drumstep 0 8
+drumstep 0 12
+drumstep 2 2
+drumstep 2 6
+drumstep 2 10
+drumstep 2 14
+btn 1 press
+wait 1500
+expect punchmode == 0
+
+btn 3 down
+wait 50
+expect overlay == 16
+key 2 7 down
+wait 50
+expect punchmode == 1
+expect punchloopms > 245
+expect punchloopms < 255
+expect punchrate == 1
+measure
+wait 600
+show loop18
+expect rms > 100
+expect clip == 0
+
+key 2 6 down
+wait 50
+expect punchmode == 1
+expect punchrate == -1
+measure
+wait 600
+show loop18_reverse
+expect rms > 100
+expect clip == 0
+
+key 0 6 down
+wait 50
+expect punchrate == -0.5
+expect punchloopms > 245
+measure
+wait 600
+show loop18_reverse_demi
+expect rms > 100
+expect clip == 0
+
+key 3 6 down
+wait 50
+expect punchloopms > 55
+expect punchloopms < 65
+expect punchrate == -0.5
+key 3 6 up
+wait 50
+expect punchloopms > 245
+
+key 2 7 up
+wait 50
+expect punchmode == 2
+expect punchrate == -0.5
+measure
+wait 400
+show reverse_demi_direct
+expect rms > 50
+expect clip == 0
+key 2 6 up
+wait 50
+expect punchrate == 0.5
+key 0 6 up
+wait 50
+expect punchmode == 0
+
+# TAPESTOP sur une boucle : elle ralentit jusqu'au silence
+key 2 7 down
+key 1 6 down
+wait 1600
+expect punchmode == 1
+expect punchrate == 0
+key 1 6 up
+wait 50
+expect punchrate == 1
+key 2 7 up
+wait 50
+expect punchmode == 0
+
+# LOOP 1/8 + BITCRUSH (2026-11-26, « je n'arrive pas à activer Loop 1/8 en même temps que bitcrush ») : la boucle sort
+# écrasée à 8 bits (le crusher passait avant la boucle, qui rejouait le son d'avant) ; BITCRUSH est la case 0 5
+key 2 7 down
+wait 50
+key 0 5 down
+wait 50
+expect punchmode == 1
+measure
+wait 500
+show loop18_crush
+expect rms > 100
+expect fine < 1
+expect clip == 0
+key 0 5 up
+wait 50
+measure
+wait 300
+expect fine > 50
+key 2 7 up
+wait 50
+expect punchmode == 0
+
+# deux filtres : HP par-dessus LP, puis LP revient
+key 3 5 down
+wait 50
+expect filttype == 0
+key 2 5 down
+wait 50
+expect filttype == 1
+key 2 5 up
+wait 50
+expect filttype == 0
+key 3 5 up
+wait 50
+btn 3 up
+wait 100
+expect filttype == -1
+measure
+wait 500
+show retour
+expect rms > 100
+expect clip == 0
+# LOOP 1/4 + LP SWEEP (2026-11-30, « loop 1/4 + LP/HP sweep ne fonctionne pas ») : le filtre passe après la boucle, qui rejoue ce
+# qui précédait le sweep ; sans ça le sweep ne changeait rien
+btn 3 down
+wait 50
+key 3 7 down
+wait 50
+measure
+wait 400
+show boucle
+expect rms > 1500
+expect bright > 0.1
+key 3 5 down
+measure
+wait 400
+show boucle_sweep
+expect bright < 0.06
+expect clip == 0
+key 3 5 up
+key 3 7 up
+wait 50
+btn 3 up
+wait 100
+btn 1 press
+wait 500

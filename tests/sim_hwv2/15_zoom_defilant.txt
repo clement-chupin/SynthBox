@@ -1,0 +1,88 @@
+# Le zoom défilant (le propriétaire, 2026-12-02 : « fais le zoom défilant dans STONE et MICRO aussi ») : le joystick en haut / en bas
+# zoome (x2 .. x16), la vue suit la tête de lecture tant que le son joue, la tête dessinée.
+sdgen zoom/s.wav 20
+sleep 2000
+realtime on
+# ---- STONE : le fichier par l'encodeur B, une note tenue, le zoom
+mode STONE
+wait 300
+sdcd /zoom/
+wait 100
+# le poussoir B ouvre la liste, B la parcourt, poussé encore il charge (et rend les encodeurs à la position / au zoom)
+expect stonelist == 0
+encpush B
+wait 100
+expect stonelist == 1
+# (2 crans : "..", puis ENREGISTRER L'ENTREE, puis le fichier)
+enc B 2
+wait 100
+encpush B
+wait 3000
+expect stonelist == 0
+expect stonestart == 0
+expect stonelen == 1000
+# l'encodeur B : le zoom (la portion raccourcie autour de son centre), l'encodeur A : la position (un pixel de la vue par cran)
+# (8 crans d'un coup : tourné vite, x4 : 4 octaves, 1/16)
+enc B 8
+wait 300
+expect stonelen > 60
+expect stonelen < 66
+expect stonestart > 465
+expect stonestart < 472
+# un cran : 1/8 d'octave plus large
+enc B -1
+wait 300
+expect stonelen > 66
+expect stonelen < 72
+enc A -10
+wait 300
+expect stonestart < 400
+expect stonezoom == 0
+expect stoneplay == -1
+joy 0 1
+wait 150
+joy 0 0
+wait 100
+joy 0 1
+wait 150
+joy 0 0
+wait 100
+expect stonezoom == 2
+hwpad 0 0 down
+wait 1000
+expect stoneplay >= 0
+screen ppm /tmp/claude_stonezoom.ppm
+hwpad 0 0 up
+wait 300
+joy 0 -1
+wait 150
+joy 0 0
+wait 100
+expect stonezoom == 1
+# ---- MICRO : une prise, le zoom, la tête de lecture
+mode MICRO
+wait 300
+micin 440 0.05
+hwfn 2 press
+wait 50
+hwpad 0 0 down
+wait 1500
+hwpad 0 0 up
+micin 440 0
+wait 200
+expect miczoom == 0
+joy 0 1
+wait 150
+joy 0 0
+wait 100
+joy 0 1
+wait 150
+joy 0 0
+wait 100
+expect miczoom == 2
+hwpad 0 0 down
+wait 400
+expect micplay > 0
+screen ppm /tmp/claude_miczoom.ppm
+hwpad 0 0 up
+wait 100

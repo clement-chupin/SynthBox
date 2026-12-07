@@ -44,7 +44,8 @@ enum PadMode : uint8_t { PADM_ONESHOT, PADM_GATE, PADM_TOGGLE };
 struct PadBlob {
     uint8_t pad = 0;                            // 0..kPadCount-1
     uint8_t bus = 0;                            // where it sounds: 0 Dry, 1 FXA, 2 FXB, 3 FXC
-    uint8_t mode = PADM_ONESHOT, loop = 0, choke = 0, mute = 0, filter = 0;   // loop: 0 off, 1 start..end, 2 the file's loop points
+    uint8_t mode = PADM_ONESHOT, loop = 0, choke = 0, mute = 0, filter = 0;   // loop: 0 off, 1 start..end, 2 the file's loop points;
+                                                                              // filter 1 low-pass, 2 high-pass (GrvEP-fusion)
     uint8_t grid = 0;                           // start on the grid: 0 off (the push), else its unit in beats (1, 2, 4 .. 32)
     uint8_t sync = 0;                           // 1: the loop start lands on the grid (the pad starts `preroll` samples before it)
     int32_t preroll = 0;                        // output samples from the start to the loop start (at the pad's tune)
@@ -67,6 +68,12 @@ struct PadBlob {
     // GrvEP-fusion addition: > 0 = an exponential decay from the start, -60 dB after this many output samples, when the voice is
     // freed — the drum modes' Decay (their samples loop a sustained body, this gives the length). 0 = none.
     int32_t decay = 0;
+    // GrvEP-fusion addition: 1 = re-sent to a sounding pad, `start`, `end` and `loop` (0 / 1) apply live too (Sampler::set_window(),
+    // MODE_STONE's window moved while a note is held).
+    uint8_t live_window = 0;
+    // GrvEP-fusion addition: the voice's output x 2^boost (0..6) after its level: a quiet take raised at playback, not in its file
+    // (MODE_MICRO / MODE_LOOP's takes are playable the moment they stop recording, 2026-12-01).
+    uint8_t boost = 0;
 };
 // A push from the pads' sequencer (engine/core/sequencer.h PadSeqEvent, by set_blob: its size tells it from a PadBlob): the pad starts
 // at once whatever its grid setting says, at (level + 1) / 16 of its level; a Toggle pad starts too (it is not switched off by the
@@ -74,6 +81,7 @@ struct PadBlob {
 // [any thread] the pads sounding now, bit i = pad i (published by the Pads module once per block; 0 when there is none), and where a pad's
 // sound is in its file (frames; -1 when it does not sound).
 uint64_t pads_playing();
+bool pads_busy();   // GrvEP-fusion: a voice in use (fading out too) or a start waiting for its beat (the host skips a silent render)
 int32_t pads_position(int pad);
 
 void register_sampler_modules(Registry &reg);

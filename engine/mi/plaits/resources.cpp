@@ -10546,3 +10546,11 @@ const int16_t* const wavetables_table[] = {
 
 
 }  // namespace plaits
+
+// GrvEP-fusion: the rate set at run time (engine/dsp/config.cpp's sc::set_sample_rate())
+#include "engine/mi/plaits/dsp/dsp.h"
+namespace plaits {
+float kSampleRate = static_cast<float>(ENGINE_SR);
+float a0 = (440.0f / 8.0f) / static_cast<float>(ENGINE_SR);
+void set_sample_rate(float sr) { kSampleRate = sr; a0 = (440.0f / 8.0f) / sr; }
+}  // namespace plaits

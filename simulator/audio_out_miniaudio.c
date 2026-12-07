@@ -74,5 +74,13 @@ void audio_out_stop(void) {
     s_started = 0;
 }
 
+/* GrvEP-fusion: the rate changed at run time (ECO, 32 kHz): the device opened again at it */
+void audio_out_set_rate(int sample_rate) {
+    if (!s_started) return;
+    audio_render_fn r = s_render;
+    audio_out_stop();
+    audio_out_start(r, sample_rate);
+}
+
 // No per-block statistics on these targets (the desktop has the headroom; see the ESP32 one).
 void audio_out_set_report(audio_report_fn report) { (void)report; }

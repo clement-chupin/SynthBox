@@ -1,0 +1,71 @@
+# TITRE LISTE — de grandes lignes
+# Vidéo de présentation d'une navigation du menu (tools/anim/grvanim.py video tools/anim/nav_liste.txt).
+mode FM1
+wait 300
+outboost 6
+hwbtn B2 press
+wait 200
+hwfn 1 press
+wait 300
+ui list
+wait 100
+film @FILM @FPS
+film note LISTE : une colonne de grandes lignes
+wait 700
+encpush A
+wait 1200
+film note Haut / bas : les onglets
+joy 0 -1
+wait 140
+joy 0 0
+wait 700
+joy 0 -1
+wait 140
+joy 0 0
+wait 700
+joy 0 -1
+wait 140
+joy 0 0
+wait 700
+joy 0 1
+wait 140
+joy 0 0
+wait 700
+film note Droite : on entre — haut / bas : les modes
+joy 1 0
+wait 140
+joy 0 0
+wait 700
+joy 0 -1
+wait 140
+joy 0 0
+wait 700
+joy 0 -1
+wait 140
+joy 0 0
+wait 700
+joy 0 -1
+wait 140
+joy 0 0
+wait 700
+film note Gauche : on revient
+joy -1 0
+wait 140
+joy 0 0
+wait 700
+joy 0 -1
+wait 140
+joy 0 0
+wait 700
+joy 1 0
+wait 140
+joy 0 0
+wait 700
+joy 0 -1
+wait 140
+joy 0 0
+wait 700
+film note Encodeur B poussé : le mode s'ouvre
+encpush B
+wait 2200
+film stop

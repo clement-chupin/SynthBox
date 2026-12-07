@@ -41,6 +41,8 @@ set(GRVEP_SOURCES
     "${GRVEP_ROOT}/src/main.cpp"
     "${GRVEP_ROOT}/src/audio_engine.cpp"
     "${GRVEP_ROOT}/src/smp_import.cpp"
+    "${GRVEP_ROOT}/src/felucca_host_32k.c"
+    "${GRVEP_ROOT}/src/felucca_host.c"
     "${GRVEP_ROOT}/src/NoteMap.cpp"
 )
 

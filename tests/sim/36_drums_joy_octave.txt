@@ -1,0 +1,121 @@
+# DRUMS : le volume d'un pad monte au-dessus de 0 dB (+8 dB à fond) ; le joystick comme dans FM1 (JX : pattern,
+# JY bas : effacer après « OK / ANNULER ») ; FM1 : l'octave (B4) transpose une séquence déjà enregistrée
+# (l'owner, 2026-11-13).
+seq16   # (les séquenceurs à 16 pas : leur défaut avant le 2026-12-03, ce test a été écrit pour eux)
+bpm 120
+mode DRUM2
+drumstep 0 0
+drumstep 0 8
+btn 1 press
+wait 100
+# 0 dB (5/6 de la course) puis +8 dB (à fond) : plus fort (mesuré 1011 -> 2415 RMS, +7,6 dB). Les potards sont relatifs
+# (2026-11-24) : tout en bas (OFF) puis 5/6 de tour
+turn 6 -2
+wait 50
+turn 6 0.8333
+wait 50
+measure
+wait 2000
+expect rms > 700
+expect rms < 2100
+turn 6 0.2
+wait 50
+measure
+wait 2000
+expect rms > 1900
+expect clip == 0
+# JX droite : pattern 2 d'usine ; JX gauche : retour au 1 (les deux kicks)
+btn 4 down
+joy 1 0
+wait 50
+joy 0 0
+btn 4 up
+wait 100
+expect playing == 1
+btn 4 down
+joy -1 0
+wait 50
+joy 0 0
+btn 4 up
+# JY bas : la fenêtre ; ANNULER d'abord (le clic garde le pattern)
+btn 4 down
+joy 0 -1
+wait 50
+joy 0 0
+btn 4 up
+oled check golden/drums_clear_ask.pbm
+click
+wait 50
+measure
+wait 2000
+expect peak > 3000
+# JY bas, JX gauche = OK, clic : effacé, silence
+btn 4 down
+joy 0 -1
+wait 50
+joy 0 0
+btn 4 up
+joy -1 0
+wait 50
+joy 0 0
+click
+wait 300
+measure
+wait 2000
+expect peak < 300
+btn 1 press
+wait 500
+
+# FM1 : 16 pas enregistrés pas à pas à l'octave 0 (SINE SUB, la même touche), puis B4 (octave suivante) : la séquence
+# joue une octave plus haut (la fréquence double)
+mode FM1
+fm1inst 7
+wait 50
+btn 2 press
+tap 1 3 30
+wait 20
+tap 1 3 30
+wait 20
+tap 1 3 30
+wait 20
+tap 1 3 30
+wait 20
+tap 1 3 30
+wait 20
+tap 1 3 30
+wait 20
+tap 1 3 30
+wait 20
+tap 1 3 30
+wait 20
+tap 1 3 30
+wait 20
+tap 1 3 30
+wait 20
+tap 1 3 30
+wait 20
+tap 1 3 30
+wait 20
+tap 1 3 30
+wait 20
+tap 1 3 30
+wait 20
+tap 1 3 30
+wait 20
+tap 1 3 30
+wait 20
+btn 2 press
+btn 1 press
+wait 300
+measure
+wait 1500
+expect hz > 165
+expect hz < 190
+btn 4 press
+wait 300
+measure
+wait 1500
+expect hz > 330
+expect hz < 370
+btn 1 press
+wait 1000

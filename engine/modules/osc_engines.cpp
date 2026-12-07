@@ -48,7 +48,8 @@ struct Tabs {
         for (int k = 1; k <= kHarm; k++) lg[k] = static_cast<int32_t>(std::lround(std::log2(static_cast<double>(k)) * 65536.0));
     }
 };
-const Tabs &tabs() { static const Tabs t; return t; }
+// GrvEP-fusion: one set per rate (the decays depend on it; the rate is set at run time)
+const Tabs &tabs() { static Tabs *t[2] = {}; const int i = kSampleRate == kMaxSampleRate ? 0 : 1; if (!t[i]) t[i] = new Tabs; return *t[i]; }
 
 class OscEngines : public Module {
 public:

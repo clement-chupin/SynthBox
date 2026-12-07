@@ -1,0 +1,34 @@
+# HWV2 : les modes mélodiques jouent en quartes (le propriétaire, 2026-11-29). La touche en bas
+# à gauche = la note la plus grave ; vers la droite, un demi-ton ; une rangée plus haut, une quarte (5 demi-tons), comme les cordes d'une
+# basse : 19 notes sur une seule page (pas de touches d'octave : le propriétaire, 2026-11-30).
+mode LPLY
+wait 200
+shape SAW
+# en bas à gauche = la note 0 de NoteMap (la touche virtuelle 0, 7)
+hwpad 3 0 down
+measure
+wait 300
+gridkey 0 7 on
+expect rms > 50
+hwpad 3 0 up
+# un pas à droite : la note 1 (0, 6 ... la touche virtuelle 1, 7)
+hwpad 3 1 down
+gridkey 1 7 on
+hwpad 3 1 up
+# une rangée plus haut : la note 5 (une quarte), la touche virtuelle 1, 6
+hwpad 2 0 down
+gridkey 1 6 on
+hwpad 2 0 up
+# en haut à droite : la note 18, la touche virtuelle 2, 3
+hwpad 0 3 down
+gridkey 2 3 on
+hwpad 0 3 up
+expect held == 0
+wait 800
+screen check golden/lply_notes.pbm
+# FM1 (un synthé) joue aussi en quartes ; ses kits restent sur deux pages
+mode FM1
+wait 300
+hwpad 2 0 down
+gridkey 1 6 on
+hwpad 2 0 up

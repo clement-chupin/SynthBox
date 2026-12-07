@@ -1,0 +1,143 @@
+# Un long sample dans STONE et GRANU, navigué comme dans DJ (sampleWinEdit()) : la fenêtre se règle en temps,
+# relativement à sa propre taille (P4 début, P5 fin, P6 position, P7 taille, x16 par tour), le joystick X la fait
+# voyager vite (jusqu'à 12 s par seconde), jamais moins de 10 ms. Avant : des % du fichier entier, et une tranche
+# d'au moins 1 % (1,8 s d'un morceau de 3 minutes).
+# a0long.wav (sdgen) : 60 s, 200 Hz + 50 Hz toutes les 5 s, en tête de la carte (STONE : P2 à 0 ; GRANU : S0).
+# La touche 1 3 joue MIDI 53 dans STONE (x0,397 de la hauteur du fichier) ; dans GRANU, 2 7 = S0 tranche 0, telle quelle.
+# (HWV2 : sans la ligne ENREGISTRER L'ENTREE des navigateurs, ce test choisit ses fichiers par leur place)
+recline 0
+
+sdgen a0long.wav 60
+
+# ---- STONE ----
+mode STONE
+pot 2 0.3
+pot 2 0.0
+sleep 3000
+realtime on
+wait 300
+expect winstart == 0
+expect winlen > 59.9
+
+# P7 : 60 s / 2^(4 x 1,73) = 0,5 s, autour du centre (30 s)
+turn 7 -1
+wait 20
+turn 7 -0.73
+wait 50
+expect winlen > 0.45
+expect winlen < 0.55
+expect winstart > 29.6
+expect winstart < 29.9
+# 29,75 s : 450 Hz -> 178,6 Hz
+key 1 3 down
+wait 30
+measure
+wait 150
+expect hz > 175
+expect hz < 182
+key 1 3 up
+wait 100
+
+# Joystick X à fond pendant 1 s : ~10 s plus loin (39,7 s : 550 Hz -> 218 Hz)
+joy 1 0
+wait 1000
+joy 0 0
+wait 50
+expect winstart > 38.5
+expect winstart < 41
+key 1 3 down
+wait 30
+measure
+wait 150
+expect hz > 214
+expect hz < 222
+key 1 3 up
+wait 100
+
+# P6 tourné lentement (un quart de tour en 1 s) : une fenêtre (4 fenêtres par tour) ; P4 : 1/10 de tour = 1/5 de
+# fenêtre ; P7 vers le bas s'arrête à 10 ms
+turn 6 0.25 1000
+wait 50
+turn 4 0.1
+wait 50
+expect winlen > 0.35
+expect winlen < 0.42
+turn 7 -2
+wait 20
+turn 7 -2
+wait 50
+expect winlen > 0.0099
+expect winlen < 0.0101
+# (le détail du zoom est lu une fois la vue immobile 150 ms)
+wait 300
+oled check golden/stone_long_zoom.pbm
+
+# En direct : une note tenue en boucle (B3) suit la fenêtre sans être rejouée, et P6 tourné vite voyage loin même
+# zoomé (jusqu'à un demi-fichier par tour)
+btn 1 press
+turn 7 1
+wait 50
+key 1 3 down
+wait 100
+measure
+wait 150
+# 40,4 s : 600 Hz -> 238 Hz
+expect hz > 234
+expect hz < 242
+expect winstart > 40
+expect winstart < 41
+# un demi-tour d'un coup : un quart du fichier (15 s), et la note tenue l'entend (55,4 s : 750 Hz -> 298 Hz)
+turn 6 0.5
+wait 50
+expect winstart > 54.5
+expect winstart < 56.5
+measure
+wait 150
+expect hz > 293
+expect hz < 303
+key 1 3 up
+wait 100
+btn 1 press
+
+# ---- GRANU ---- (le "sleep" sous "realtime on" n'a plus de rattrapage à faire, voir le lanceur)
+mode GRANU
+btn 4 press
+sleep 3000
+wait 300
+# Tranche 0 : 0-15 s, 200 Hz
+key 2 7 down
+wait 30
+measure
+wait 150
+expect hz > 197
+expect hz < 203
+key 2 7 up
+wait 100
+expect winstart == 0
+expect winlen > 14.9
+
+# P7 : 15 s -> 0,23 s autour de 7,5 s, puis le joystick à mi-course (un quart de la vitesse) 1,5 s : ~3,6 s plus loin
+turn 7 -1
+wait 20
+turn 7 -0.5
+wait 50
+expect winlen > 0.2
+expect winlen < 0.26
+joy 0.56 0
+wait 1500
+joy 0 0
+wait 50
+expect winstart > 10.3
+expect winstart < 11.8
+# ~11 s : 300 Hz, mesuré dans la tranche de 0,23 s une fois ses blocs arrivés : loin du début du fichier, une tranche
+# démarre après une lecture de la carte (~40 ms ici ; seuls le début du fichier et ses repères sont préchargés)
+key 2 7 down
+wait 60
+measure
+wait 100
+expect hz > 292
+expect hz < 308
+key 2 7 up
+# (le détail du zoom : lu une fois la vue immobile 150 ms, un bloc par passe tant qu'un sample sonne)
+wait 300
+oled check golden/granu_long_zoom.pbm

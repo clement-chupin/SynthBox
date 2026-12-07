@@ -1,0 +1,100 @@
+# Une portion de sample bouclée, loin dans un long fichier (l'owner, 2026-11-18 : « la répétition de la lecture d'une
+# portion de sample produit parfois des à-coups et/ou des pauses »).
+# - Le retour de boucle passe par un fondu de 10 ms (STONE LOOP, GRANU LOP, à l'endroit et à l'envers) : sans lui, la
+#   fin de la fenêtre sautait au début, un claquement à chaque tour (jump ~500 sur ce son, ~2 entre deux échantillons).
+# - Le début d'une fenêtre ou d'une tranche reste en mémoire (SampleBank::set_marks()) : une note qui démarre loin dans
+#   le fichier sonne tout de suite, au lieu d'attendre une lecture de la carte (20-40 ms sur la carte, à chaque relance).
+# a0long.wav (sdgen) : 60 s, 200 Hz + 50 Hz toutes les 5 s, en rampe sur chaque tranche de 5 s.
+# (HWV2 : sans la ligne ENREGISTRER L'ENTREE des navigateurs, ce test choisit ses fichiers par leur place)
+recline 0
+
+sdgen a0long.wav 60
+
+# ---- STONE : fenêtre de 0,5 s vers 29,75 s, LOOP ----
+mode STONE
+pot 2 0.3
+pot 2 0.0
+sleep 3000
+realtime on
+wait 300
+turn 7 -1
+wait 20
+turn 7 -0.73
+wait 50
+expect winstart > 29.6
+# (les repères sont posés 150 ms après le dernier réglage, puis lus sur la carte)
+btn 1 press
+wait 300
+# démarre tout de suite (les 4 premières ms sonnent déjà)
+key 1 3 down
+measure
+wait 4
+show debut
+expect rms > 400
+# plusieurs tours de boucle (0,5 s jouée x0,4 : un tour en ~1,25 s), sans cassure
+measure
+wait 2600
+show boucle
+# (~80 : la fenêtre enjambe les 30 s, où le son du fichier change ; le retour de boucle sans fondu : ~500)
+expect jump < 150
+expect rms > 2000
+key 1 3 up
+wait 300
+# Le zoom affine l'image hors écran (l'owner, 2026-11-18 : « qu'on ne voie pas le défilement de l'augmentation de
+# qualité ») : la vue est lue avec une marge d'une demi-vue de chaque côté, et l'image ne change qu'une fois complète ;
+# une fenêtre poussée un peu reste couverte : dès le premier écran après la poussée (40 ms : le potard lu, l'écran
+# redessiné), il est celui de 300 ms après (la fenêtre du potard reste 700 ms)
+turn 6 0.05
+wait 40
+oled check golden/zoom_pousse.pbm
+wait 260
+oled check golden/zoom_pousse.pbm
+
+# ---- GRANU : LOP sur une tranche de 0,23 s vers 11 s ----
+mode GRANU
+btn 4 press
+sleep 3000
+wait 300
+# la tranche 0 devient la tranche active
+key 2 7 down
+wait 50
+key 2 7 up
+wait 100
+turn 7 -1
+wait 20
+turn 7 -0.5
+wait 50
+joy 0.56 0
+wait 1500
+joy 0 0
+wait 100
+expect winstart > 10
+btn 1 press
+wait 300
+# à l'endroit
+key 2 7 down
+measure
+wait 4
+show g_debut
+expect rms > 400
+measure
+wait 1200
+show g_boucle
+expect jump < 60
+key 2 7 up
+wait 200
+# à l'envers
+key 3 7 down
+measure
+wait 4
+show g_rev_debut
+expect rms > 400
+measure
+wait 1200
+show g_rev_boucle
+expect jump < 60
+key 3 7 up
+wait 300
+measure
+wait 100
+expect rms < 15

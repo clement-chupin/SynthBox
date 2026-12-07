@@ -1,0 +1,41 @@
+# EUCLI (l'owner, 2026-11-13 : « dans GROOV, je n'aime pas le mode groove, j'aime bien le mode eucli, garde que le
+# mode eucli ») : seul au menu, il joue sur le séquenceur de GROOVE (sa grille n'est plus au menu). Ses anneaux
+# écrivent les pistes de batterie (pas = longueur de la piste, impulsions + rotation = les coups) : les anneaux par
+# défaut sonnent dès Play, P4 change la densité de l'anneau 1, B1 arrête.
+bpm 120
+mode EUCLI
+expect mode == EUCLI
+oled check golden/eucli_screen.pbm
+btn 1 press
+wait 100
+expect playing == 1
+measure
+wait 2000
+expect peak > 3000
+expect clip == 0
+# P4 : l'anneau 1 (le kick) à zéro coup -> le RMS baisse (mesuré 1560 -> 1102)
+measure
+wait 2000
+expect rms > 1300
+turn 4 -1
+wait 50
+measure
+wait 2000
+expect rms < 1300
+# arrêt : silence
+btn 1 press
+wait 1500
+measure
+wait 500
+expect rms < 50
+# rentrer depuis un autre mode : à l'arrêt, et ça rejoue
+mode DRUM2
+mode EUCLI
+expect playing == 0
+btn 1 press
+wait 100
+measure
+wait 2000
+expect peak > 1000
+btn 1 press
+wait 500

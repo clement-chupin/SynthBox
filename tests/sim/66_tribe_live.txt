@@ -1,0 +1,134 @@
+# 66 — TRIBE, 2026-11-24 (propositions 19 / 20) : le pas tenu + P4-P6 (p-lock, D3), l'annulation (E13), les effets de
+# séquence (E10) et l'aide à l'écran selon ce qui est tenu. Touches : rangée 3 = pas 1-8, rangée 2 = pas 9-16, colonne 7 = le
+# premier ; rangée 1 = muet (B2 tenu : REV PING RND X2 /2 IMPR PAIR OFF, colonne 7 = REV) ; rangée 0 = les parties.
+# Motif 1 d'usine : la grosse caisse (KK, colonne 7) sur les pas 1, 5, 9, 13 ; 10 pas allumés en tout (caisse claire, charley).
+
+bpm 120
+mode TRIBE
+tribe16   # (les motifs à 16 pas : le défaut avant le 2026-12-03, ce test a été écrit pour eux)
+wait 300
+tap 0 7
+wait 100
+oled check golden/tribe_aide.pbm
+expect tribesteps == 10
+
+# ---- un pas vide tenu s'allume ; P4 tourné = son pitch à lui ; relâché, il reste
+key 3 6 down
+wait 50
+expect tribeheld == 2
+expect tribesteps == 11
+oled check golden/tribe_aide_pas.pbm
+turn 4 0.2
+wait 50
+expect tribemot == 1
+key 3 6 up
+wait 50
+expect tribeheld == 0
+expect tribesteps == 11
+expect tribemot == 1
+# un pas allumé tenu puis relâché sans tourner s'éteint
+tap 3 7
+wait 50
+expect tribesteps == 10
+# un pas allumé tenu + P6 : il garde son niveau et reste
+key 3 3 down
+wait 50
+turn 6 -0.3
+wait 100
+key 3 3 up
+wait 50
+expect tribesteps == 10
+expect tribemot == 2
+
+# ---- annuler : B2 tenu + joystick gauche (le dernier geste : le niveau du pas 5), encore = rétablir ; REC ne s'arme pas
+wait 2000
+btn 2 down
+wait 50
+oled check golden/tribe_aide_b2.pbm
+joy -1 0
+wait 100
+joy 0 0
+wait 50
+btn 2 up
+wait 50
+expect tribemot == 1
+expect triberec == 0
+btn 2 down
+joy -1 0
+wait 100
+joy 0 0
+btn 2 up
+wait 50
+expect tribemot == 2
+expect triberec == 0
+
+# ---- B4 tenu : l'aide change
+wait 2000
+btn 4 down
+wait 50
+oled check golden/tribe_aide_b4.pbm
+btn 4 up
+wait 50
+expect tribepat == 2
+btn 4 down
+tap 0 7
+btn 4 up
+wait 50
+expect tribepat == 1
+
+# ---- effets de séquence, en lecture
+btn 1 press
+wait 1500
+expect tribesubrate > 7.5
+expect tribesubrate < 8.5
+expect tribedelta == 1
+measure
+wait 500
+expect peak > 2000
+expect clip == 0
+# REV
+btn 2 down
+tap 1 7
+btn 2 up
+wait 50
+expect triberec == 0
+wait 600
+expect tribedelta == 15
+# X2 par-dessus (la direction garde REV)
+btn 2 down
+tap 1 4
+btn 2 up
+wait 1200
+expect tribesubrate > 15
+expect tribedelta == 15
+# /2 remplace X2
+btn 2 down
+tap 1 3
+btn 2 up
+wait 2500
+expect tribesubrate > 3.5
+expect tribesubrate < 4.5
+# OFF, puis IMPAIR : les pas 1, 3, 5... (deux par deux)
+btn 2 down
+tap 1 0
+tap 1 2
+btn 2 up
+wait 800
+expect tribesubrate > 7.5
+expect tribedelta == 2
+measure
+wait 500
+expect peak > 2000
+expect clip == 0
+# l'écran à l'arrêt (en lecture, la tête de lecture dépend du temps réel sur la carte)
+btn 1 press
+wait 300
+oled check golden/tribe_sfx.pbm
+btn 1 press
+btn 2 down
+tap 1 0
+btn 2 up
+wait 600
+expect tribedelta == 1
+btn 1 press
+wait 500

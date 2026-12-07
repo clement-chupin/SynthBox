@@ -52,12 +52,12 @@ public:
             return;
         }
         for (int i = 0; i < ctx.frames; i++) {                          // 5 ms linear ramp towards the target
-            g_ = g_ < target ? (g_ + kStep > target ? target : g_ + kStep) : (g_ - kStep < target ? target : g_ - kStep);
+            g_ = g_ < target ? (g_ + step() > target ? target : g_ + step()) : (g_ - step() < target ? target : g_ - step());
             out[i] = static_cast<q15>((in[i] * g_) >> 15);
         }
     }
 private:
-    static constexpr int32_t kStep = kUnity / (kSampleRate / 200) + 1;   // 0 -> 1 in about 5 ms
+    static int32_t step() { return kUnity / (kSampleRate / 200) + 1; }   // 0 -> 1 in about 5 ms (GrvEP-fusion: the run-time rate)
     int32_t g_ = 0;
     bool muted_ = false;
 };

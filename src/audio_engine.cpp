@@ -30,17 +30,59 @@
 #include "engine/modules/motion_seq.h"
 #include "engine/modules/mi_osc.h"
 #include "core/rack.h"
+#include "grv_pitch_shift.h"   // GrvEP's pitch shifter: the Pads' bus C (MICRO's keys, 2026-12-05)
 #include "core/synth_params.h"
 #include "platform/engine/rack_graph.h"
 #include "smp_import.h"
+#include "felucca_host.h"
+// FM1 / FM2 at the rate set at run time (ECO = 32 kHz): src/felucca_host_32k.c is the same host built with Felucca's 32 kHz
+// tables (fe32_*); the calls that act on a part go to the host of the rate (g_fe32, set by audioSampleRateApply()). The names,
+// counts and the bank's own values are the same in both: read from the 44.1 kHz one.
+extern "C" {
+void fe32_init(void);
+void fe32_part(int p);
+void fe32_load_inst_hold(int i, int hold);
+void fe32_knob_set(int k, int v);
+void fe32_note_on(uint8_t note, uint8_t vel);
+void fe32_note_off(uint8_t note);
+void fe32_all_off(void);
+void fe32_set_joy(int bend16, int cut);
+uint32_t fe32_active_mask(void);
+void fe32_render_begin(void);
+int fe32_render_voices(int32_t *out, uint32_t mask, uint32_t *stopped);
+void fe32_render_stopped(uint32_t stopped);
+int fe32_render_end(int32_t *out);
+int fe32_voices_active(void);
+int fe32_voice_cap(void);
+void fe32_set_voice_cap(int n);
+int fe32_voice_cap_of(int part);
+}
+bool g_fe32 = false;   // the 32 kHz host plays (the rate is 32000)
+#define fe_part(p) (g_fe32 ? fe32_part(p) : fe_part(p))
+#define fe_load_inst_hold(i, hold) (g_fe32 ? fe32_load_inst_hold(i, hold) : fe_load_inst_hold(i, hold))
+#define fe_knob_set(k, v) (g_fe32 ? fe32_knob_set(k, v) : fe_knob_set(k, v))
+#define fe_note_on(note, vel) (g_fe32 ? fe32_note_on(note, vel) : fe_note_on(note, vel))
+#define fe_note_off(note) (g_fe32 ? fe32_note_off(note) : fe_note_off(note))
+#define fe_all_off() (g_fe32 ? fe32_all_off() : fe_all_off())
+#define fe_set_joy(bend16, cut) (g_fe32 ? fe32_set_joy(bend16, cut) : fe_set_joy(bend16, cut))
+#define fe_active_mask() (g_fe32 ? fe32_active_mask() : fe_active_mask())
+#define fe_render_begin() (g_fe32 ? fe32_render_begin() : fe_render_begin())
+#define fe_render_voices(out, mask, stopped) (g_fe32 ? fe32_render_voices(out, mask, stopped) : fe_render_voices(out, mask, stopped))
+#define fe_render_stopped(stopped) (g_fe32 ? fe32_render_stopped(stopped) : fe_render_stopped(stopped))
+#define fe_render_end(out) (g_fe32 ? fe32_render_end(out) : fe_render_end(out))
+#define fe_voices_active() (g_fe32 ? fe32_voices_active() : fe_voices_active())
+#define fe_voice_cap() (g_fe32 ? fe32_voice_cap() : fe_voice_cap())
+#define fe_set_voice_cap(n) (g_fe32 ? fe32_set_voice_cap(n) : fe_set_voice_cap(n))
+#define fe_voice_cap_of(part) (g_fe32 ? fe32_voice_cap_of(part) : fe_voice_cap_of(part))
 
-#include <SD.h>
+#include "grv_sd.h"
 
 #include <cstring>
 #include <cstdint>
 #include <cstdlib>
 #include <cmath>
 #include <new>
+#include <cstdarg>
 #include <mutex>
 #include <atomic>
 
@@ -65,6 +107,7 @@ using namespace sc;
 
 bool audioReady = false;
 
+bool g_sdFdReads = true;   // HWV2: the streams' card reads through an internal buffer (SdFileStorage::fdOf()); the board bridge's sdfd 0: the old File reads
 namespace {
 
 // Was 8 (matching AMY-era NUM_SYNTH_VOICES) until measured on real ESP32-S3 hardware:
@@ -83,15 +126,67 @@ constexpr int kMainVoices = 6;
 
 enum MainNode : int { N_NOTE = 1, N_OSC, N_OSCX, N_FILTER, N_ENV, N_VCA, N_VOICE_OUT, N_BUS, N_MASTER };
 
-Heap g_fastHeap;
+// ---- The shared memory: one PSRAM heap for the master FX and the four parts (structure/ENGINE_PLAN.md) ----
+// The four graph engines (main, T303, mod, RACK) and the master FX modules all allocate from this one heap, carved
+// once at boot from what the Pads heap and the punch history leave (minus kArenaKeep for what initializes after
+// audioInit()). It replaced one fixed heap per engine: on the board (2026-11-13, 2 MB of PSRAM) they reserved
+// 240 + 512 KB for 37 + 32 + 31 + 314 KB used, and RACK, created last, found no block left ("moteur absent").
+// Nothing is allocated from the PSRAM after boot any more: a graph that does not fit fails its load() with the
+// heap's figures on the serial port, the others keep sounding.
+// The Heap is not thread-safe: every init() / load() / gc() of a part holds g_arenaMtx; the audio thread only
+// tries it (its gc() then waits for the next block), on a bare flag: a FreeRTOS mutex taken every block cost ~15 us.
 #ifdef GRVEP_FUSION_USE_PSRAM
+constexpr size_t kArenaKeep = 96 * 1024;   // the sample streaming workers (33 KB measured), the automap's paths, RACK's preset backup...
+#else
+constexpr size_t kArenaSim = 880 * 1024;   // the simulator has no PSRAM to measure: the board's arena (879 KB, 2026-11-13), so what doesn't fit there doesn't fit in the tests
+#endif
+Heap g_arena;
+struct ArenaLock {
+    std::mutex ctl;                           // between the control threads
+    std::atomic<bool> busy{false};            // the arena itself: the audio thread holds it only for a gc(), microseconds
+    void lock() {
+        ctl.lock();
+        bool f = false;
+        while (!busy.compare_exchange_weak(f, true, std::memory_order_acquire)) f = false;
+    }
+    void unlock() { busy.store(false, std::memory_order_release); ctl.unlock(); }
+    bool tryAudio() { bool f = false; return busy.compare_exchange_strong(f, true, std::memory_order_acquire); }
+    void unlockAudio() { busy.store(false, std::memory_order_release); }
+};
+ArenaLock g_arenaMtx;
 Engine *g_mainEnginePtr = nullptr;
 #define g_mainEngine (*g_mainEnginePtr)
+
+// The first part that failed at boot, for the screen (main.cpp's DIAG and its boot popup): the serial line alone left
+// a silent board with no other sign (proposition 06).
+static char g_bootErr[40] = "";
+static void bootErr(const char *what) {
+    Serial.printf("[BOOT] FAILED: %s\n", what);
+    if (!g_bootErr[0]) snprintf(g_bootErr, sizeof g_bootErr, "%s", what);
+}
+
+bool arenaInit() {
+#ifdef GRVEP_FUSION_USE_PSRAM
+    const size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
+    const size_t bytes = block > kArenaKeep ? block - kArenaKeep : 0;
+    void *mem = bytes ? heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM) : nullptr;
 #else
-Engine g_mainEngineObj;
-Engine *g_mainEnginePtr = &g_mainEngineObj;
-#define g_mainEngine (*g_mainEnginePtr)
+    // The board's arena is what the PSRAM has left, after main.cpp's PSRAM_TABLEs (smpStaticAlloc()): the same here.
+    const size_t bytes = kArenaSim - smpStaticBytes();
+    void *mem = malloc(bytes);
 #endif
+    if (!mem) { Serial.printf("arena: no PSRAM (%u bytes)\n", (unsigned)bytes); return false; }
+    g_arena.init(mem, bytes);
+    Serial.printf("arena: %u KB for the master FX and the four parts (the UI's PSRAM tables: %u KB)\n",
+                  (unsigned)(bytes / 1024), (unsigned)(smpStaticBytes() / 1024));
+    return true;
+}
+
+// A part's Engine object, in the arena too (lock held).
+Engine *arenaEngine() {
+    void *m = g_arena.alloc(sizeof(Engine));
+    return m ? new (m) Engine() : nullptr;
+}
 bool g_mainReady = false;
 
 // Drum hits (DRUM2/DRUMS2/DRUMS3's audioDrum2Hit/audioDrumSynthHit/audioPlayDrumPad) used
@@ -117,7 +212,7 @@ bool g_mainReady = false;
 // per-voice pitch cable — that path was never the problem.
 struct RoleEngine {
     Engine *ptr = nullptr;
-    void *rawMem = nullptr;   // the heap buffer backing `heap` — only cookDrumSample() ever frees this (a temporary engine); T303's own long-lived instance leaves it set but unused
+    void *rawMem = nullptr;   // the heap buffer backing `heap` — only cookDrumSample()'s temporary engines have one; the parts (T303, mod) live in g_arena
     Heap heap;
     bool ready = false;
     int nvoices = 0;
@@ -161,6 +256,12 @@ constexpr float kVolumeHeadroom = 0.15f;
 constexpr float kDrumBaseLevel = 0.55f;
 float g_masterVolume = 0.15f;
 static void smpRefreshGains();   // "SD streaming" section, near the end of this file
+// MODE_MASTER's mixer (audio_engine.h): the float gains for the pads' blobs (UI side), Q12 copies for the audio thread
+// (4096 = 0 dB), and each source's peak since the UI last read it.
+float g_busGain[MIX_COUNT] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+std::atomic<int32_t> g_busGainQ12[MIX_COUNT] = {4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096};
+static_assert(MIX_COUNT == 8, "the gains' initializers above");
+std::atomic<uint16_t> g_busPeak[MIX_COUNT] = {};
 EnvParams g_mainEnv = {50, 200, 500, 0.5f};   // matches config.h's envTable[ENV_NORMAL]
 // Tracked so audioNoteOn() can apply config.h's shapeGain[] compensation — carried over
 // from the AMY-era headless RMS sweep but never actually wired into this engine's note-on
@@ -247,7 +348,7 @@ int32_t hzToPitchUnits(float hz) {
 // reuses that rather than redesigning every call site around a native glide.
 enum T303Node : int { T3_NOTE = 1, T3_OSC, T3_SHAPE, T3_FILTER, T3_ENV, T3_VCA, T3_VOUT, T3_BUS, T3_MASTER,
                       T3_SUB1, T3_SUB2,     // SW2 sub-octaves (-12 / -24), see audioSW2SetBlend()
-                      T3_ACC };             // the accent: velocity scales the enveloped signal
+                      T3_ACC, T3_LFO };   // T3_LFO: SQ2's pulse-width modulation (audioT303Pwm(), P2)             // the accent: velocity scales the enveloped signal
 // 1, not 2: the real TB-303 is monophonic by design (no two notes ever truly overlap —
 // a voice-steal on a new note-on while the old one's gate is still high is itself
 // authentic 303 behavior, not a compromise). Also halves this engine's own per-block
@@ -260,6 +361,8 @@ enum T303Node : int { T3_NOTE = 1, T3_OSC, T3_SHAPE, T3_FILTER, T3_ENV, T3_VCA, 
 // most direct lever available without a deeper investigation.
 constexpr int kT303Voices = 1;
 constexpr float kT303BaseLevel = 0.5f;
+float g_t303Volume = -1.0f;   // audioSetT303Volume(); < 0: follows g_masterVolume
+float t303Volume() { return g_t303Volume < 0.0f ? g_masterVolume : g_t303Volume; }
 RoleEngine g_t303Role;
 std::atomic<int> g_t303Held{0};       // T303 notes on and not yet off (keeps the engine rendering while held)
 float g_t303ReleaseMs = 10.0f;         // its envelope's release (T3_ENV ENV_RELEASE, built at 10)    // reuses the same {ptr, heap, ready, nvoices, activeUntilMs} shape initRoleEngine() already handles
@@ -292,10 +395,16 @@ bool buildT303Graph(GraphDesc &g, const Registry &reg) {
     n->param[ENV_ATTACK] = 2; n->param[ENV_DECAY] = 500; n->param[ENV_SUSTAIN] = 0; n->param[ENV_RELEASE] = 10;
     if (!(n = g.add_node(reg, T3_VCA, T_VCA_V))) return false;
     n->param[VCA_LEVEL] = 0;
+    // SQ2's PWM (P2, audioT303Pwm()): a sine at ~1.5 Hz on the oscillator's pulse width, silent (level 0) otherwise.
+    // A static shaper cannot change a square's timbre (two levels stay two levels): SQ2's P2 used to fold it, which
+    // only turned it down (-14 dB at full) — "aucun changement audible" (the owner, 2026-11-16).
+    if (!(n = g.add_node(reg, T3_LFO, T_LFO_V))) return false;
+    n->param[LFO_RATE] = 1797;   // log2(1.5 Hz) octaves above 1 Hz, x 12 x 256
+    n->param[LFO_LEVEL] = 0;
     if (!(n = g.add_node(reg, T3_ACC, T_VCA_V))) return false;
     n->param[VCA_LEVEL] = 24576;   // 0.75; the velocity cable adds up to ~0.3 (clamped at unity)
     if (!(n = g.add_node(reg, T3_VOUT, T_VOICE_OUT))) return false;
-    n->param[VO_LEVEL] = (int32_t)(g_masterVolume * kT303BaseLevel * 32767.0f);
+    n->param[VO_LEVEL] = (int32_t)(t303Volume() * kT303BaseLevel * 32767.0f);
     n->param[VO_TAIL_MS] = 550;
     if (!g.add_node(reg, T3_BUS, T_BUS_IN)) return false;
     if (!g.add_node(reg, T3_MASTER, T_MASTER_OUT)) return false;
@@ -303,6 +412,7 @@ bool buildT303Graph(GraphDesc &g, const Registry &reg) {
     ok &= g.connect(T3_NOTE, 0, T3_OSC, Dst::In, 0);
     ok &= g.connect(T3_NOTE, 1, T3_ENV, Dst::In, 0);
     ok &= g.connect(T3_OSC, 0, T3_SHAPE, Dst::In, 0);
+    ok &= g.connect(T3_LFO, 0, T3_OSC, Dst::Param, OSC_PW);
     ok &= g.connect(T3_SHAPE, 0, T3_FILTER, Dst::In, 0);
     ok &= g.connect(T3_NOTE, 0, T3_SUB1, Dst::In, 0);
     ok &= g.connect(T3_NOTE, 0, T3_SUB2, Dst::In, 0);
@@ -415,23 +525,30 @@ bool buildModularGraph(GraphDesc &g, const Registry &reg) {
 // as live playback voices any more (see that section's own comment for why). Kept exactly
 // as tuned when they still were live voices; the cooked level just needs to be reasonable
 // (not clipped, not silent) since PadBlob.gain controls the real playback level.
-enum class DrumRole { Kick, Tom, Snare, Clap, HihatClosed, HihatOpen, Count };
+enum class DrumRole { Kick, Tom, Snare, Clap, HihatClosed, HihatOpen, Zap, Sweep, Blip, Rise, Count };
 constexpr int kDrumRoleCount = (int)DrumRole::Count;
 constexpr int32_t kDrumVoLevel[kDrumRoleCount] = {
     // Kick, Tom, Snare, Clap, HihatClosed, HihatOpen — relative balance, tuned by ear
     // against each other (not against the main synth voice, see kDrumBaseLevel).
-    (int32_t)(kDrumBaseLevel * 32767),
+    (int32_t)(kDrumBaseLevel * 1.4f * 32767),    // Kick: +3 dB with its saturation (2026-11-30, "le kick s'entend peu")
     (int32_t)(kDrumBaseLevel * 0.8f * 32767),
     (int32_t)(kDrumBaseLevel * 0.9f * 32767),
     (int32_t)(kDrumBaseLevel * 0.8f * 32767),
     (int32_t)(kDrumBaseLevel * 0.55f * 32767),
     (int32_t)(kDrumBaseLevel * 0.6f * 32767),
+    (int32_t)(kDrumBaseLevel * 1.3f * 32767),    // Zap   (2026-11-25: the FX drums on DRUM2 pads 2 / 7; about the kick's level)
+    (int32_t)(kDrumBaseLevel * 1.5f * 32767),    // Sweep
+    (int32_t)(kDrumBaseLevel * 0.8f * 32767),    // Blip
+    (int32_t)(kDrumBaseLevel * 1.8f * 32767),    // Rise (its 200 ms swell: the loudest it can be, q15)
 };
 
 // Kick: a sine with a fast downward pitch sweep (classic 808/909 "thump") — its own pitch
 // envelope (PENV) modulates OSC_PITCH live, decaying from +18 semitones to 0 over ~60ms,
 // well before the amplitude envelope (AENV) has finished its own ~380ms decay.
-enum KickNode : int { KK_NOTE = 1, KK_OSC, KK_PENV, KK_AENV, KK_VCA, KK_VOUT, KK_BUS, KK_MASTER };
+#ifndef KICK_SAT_DRIVE
+#define KICK_SAT_DRIVE 384   // octaves of gain, Q8: x2.8
+#endif
+enum KickNode : int { KK_NOTE = 1, KK_OSC, KK_PENV, KK_AENV, KK_VCA, KK_VOUT, KK_BUS, KK_MASTER, KK_SAT };
 bool buildKickGraph(GraphDesc &g, const Registry &reg) {
     NodeDesc *n;
     if (!g.add_node(reg, KK_NOTE, T_NOTE_IN)) return false;
@@ -444,6 +561,10 @@ bool buildKickGraph(GraphDesc &g, const Registry &reg) {
     n->param[ENV_ATTACK] = 1; n->param[ENV_DECAY] = 380; n->param[ENV_SUSTAIN] = kUnity; n->param[ENV_RELEASE] = 30;   // sustained: see kDrumSamples
     if (!(n = g.add_node(reg, KK_VCA, T_VCA_V))) return false;
     n->param[VCA_LEVEL] = 0;
+    // a soft saturation (2026-11-30, the owner: "le kick de drum s'entend peu par rapport aux autres drums"): its sine sits near 65 Hz,
+    // below what HWV2's small speaker gives back; the odd harmonics tanh adds are heard there, the pitch unchanged
+    if (!(n = g.add_node(reg, KK_SAT, T_SHAPER_V))) return false;
+    n->param[SHP_MODE] = SHPM_TANH; n->param[SHP_DRIVE] = KICK_SAT_DRIVE; n->param[SHP_MIX] = kUnity;
     if (!(n = g.add_node(reg, KK_VOUT, T_VOICE_OUT))) return false;
     n->param[VO_LEVEL] = kDrumVoLevel[(int)DrumRole::Kick]; n->param[VO_TAIL_MS] = 450;
     if (!g.add_node(reg, KK_BUS, T_BUS_IN)) return false;
@@ -455,7 +576,8 @@ bool buildKickGraph(GraphDesc &g, const Registry &reg) {
     ok &= g.connect(KK_PENV, 0, KK_OSC, Dst::Param, OSC_PITCH, kUnity);
     ok &= g.connect(KK_OSC, 0, KK_VCA, Dst::In, 0);
     ok &= g.connect(KK_AENV, 0, KK_VCA, Dst::Param, VCA_LEVEL);
-    ok &= g.connect(KK_VCA, 0, KK_VOUT, Dst::In, 0);
+    ok &= g.connect(KK_VCA, 0, KK_SAT, Dst::In, 0);
+    ok &= g.connect(KK_SAT, 0, KK_VOUT, Dst::In, 0);
     ok &= g.connect(KK_BUS, 0, KK_MASTER, Dst::In, 0);
     ok &= g.connect(KK_BUS, 1, KK_MASTER, Dst::In, 1);
     return ok;
@@ -603,6 +725,136 @@ bool buildHatGraph(GraphDesc &g, const Registry &reg, bool open) {
 bool buildHatClosedGraph(GraphDesc &g, const Registry &reg) { return buildHatGraph(g, reg, false); }
 bool buildHatOpenGraph(GraphDesc &g, const Registry &reg) { return buildHatGraph(g, reg, true); }
 
+// The FX drums (2026-11-25, the owner: "supprime 2 drums batterie afin d'avoir des drums FX à la place"): DRUM2's
+// pads 2 (HHC, the same closed hat as CHH) and 7 (RDE, the same open hat as OHH) became a ZAP and a SWP.
+// Zap: a triangle diving 4 octaves to its note in ~140 ms (a laser), then its body held (loop) like the kick's.
+enum ZapNode : int { ZP_NOTE = 1, ZP_OSC, ZP_PENV, ZP_AENV, ZP_VCA, ZP_VOUT, ZP_BUS, ZP_MASTER };
+bool buildZapGraph(GraphDesc &g, const Registry &reg) {
+    NodeDesc *n;
+    if (!g.add_node(reg, ZP_NOTE, T_NOTE_IN)) return false;
+    if (!(n = g.add_node(reg, ZP_OSC, T_OSC))) return false;
+    n->param[OSC_WAVE] = WAVE_TRI_;
+    n->param[OSC_PITCH_MOD] = 48 * 256;
+    if (!(n = g.add_node(reg, ZP_PENV, T_ENV))) return false;
+    n->param[ENV_ATTACK] = 1; n->param[ENV_DECAY] = 140; n->param[ENV_SUSTAIN] = 0; n->param[ENV_RELEASE] = 10;
+    n->param[ENV_D_CURVE] = 24000;   // fast at first: the dive
+    if (!(n = g.add_node(reg, ZP_AENV, T_ENV))) return false;
+    n->param[ENV_ATTACK] = 1; n->param[ENV_DECAY] = 200; n->param[ENV_SUSTAIN] = kUnity; n->param[ENV_RELEASE] = 20;
+    if (!(n = g.add_node(reg, ZP_VCA, T_VCA_V))) return false;
+    n->param[VCA_LEVEL] = 0;
+    if (!(n = g.add_node(reg, ZP_VOUT, T_VOICE_OUT))) return false;
+    n->param[VO_LEVEL] = kDrumVoLevel[(int)DrumRole::Zap]; n->param[VO_TAIL_MS] = 300;
+    if (!g.add_node(reg, ZP_BUS, T_BUS_IN)) return false;
+    if (!g.add_node(reg, ZP_MASTER, T_MASTER_OUT)) return false;
+    bool ok = true;
+    ok &= g.connect(ZP_NOTE, 0, ZP_OSC, Dst::In, 0);
+    ok &= g.connect(ZP_NOTE, 1, ZP_PENV, Dst::In, 0);
+    ok &= g.connect(ZP_NOTE, 1, ZP_AENV, Dst::In, 0);
+    ok &= g.connect(ZP_PENV, 0, ZP_OSC, Dst::Param, OSC_PITCH, kUnity);
+    ok &= g.connect(ZP_OSC, 0, ZP_VCA, Dst::In, 0);
+    ok &= g.connect(ZP_AENV, 0, ZP_VCA, Dst::Param, VCA_LEVEL);
+    ok &= g.connect(ZP_VCA, 0, ZP_VOUT, Dst::In, 0);
+    ok &= g.connect(ZP_BUS, 0, ZP_MASTER, Dst::In, 0);
+    ok &= g.connect(ZP_BUS, 1, ZP_MASTER, Dst::In, 1);
+    return ok;
+}
+// Sweep: noise through a resonant low-pass falling ~5 octaves (8 kHz -> 260 Hz) in ~180 ms (a whoosh down), then its
+// low rumble held (loop).
+enum SweepNode : int { SW_NOTE = 1, SW_OSC, SW_FILT, SW_FENV, SW_AENV, SW_VCA, SW_VOUT, SW_BUS, SW_MASTER };
+bool buildSweepGraph(GraphDesc &g, const Registry &reg) {
+    NodeDesc *n;
+    if (!g.add_node(reg, SW_NOTE, T_NOTE_IN)) return false;
+    if (!(n = g.add_node(reg, SW_OSC, T_OSC))) return false;
+    n->param[OSC_WAVE] = WAVE_NOISE_;
+    if (!(n = g.add_node(reg, SW_FILT, T_FILTER_V))) return false;
+    n->param[FLT_MODE] = FLTM_LP; n->param[FLT_CUTOFF] = 60 * 256; n->param[FLT_RES] = 22000;
+    n->param[FLT_CUT_MOD] = 60 * 256;
+    if (!(n = g.add_node(reg, SW_FENV, T_ENV))) return false;
+    n->param[ENV_ATTACK] = 1; n->param[ENV_DECAY] = 180; n->param[ENV_SUSTAIN] = 0; n->param[ENV_RELEASE] = 10;
+    if (!(n = g.add_node(reg, SW_AENV, T_ENV))) return false;
+    n->param[ENV_ATTACK] = 4; n->param[ENV_DECAY] = 180; n->param[ENV_SUSTAIN] = 16000; n->param[ENV_RELEASE] = 30;
+    if (!(n = g.add_node(reg, SW_VCA, T_VCA_V))) return false; n->param[VCA_LEVEL] = 0;
+    if (!(n = g.add_node(reg, SW_VOUT, T_VOICE_OUT))) return false;
+    n->param[VO_LEVEL] = kDrumVoLevel[(int)DrumRole::Sweep]; n->param[VO_TAIL_MS] = 300;
+    if (!g.add_node(reg, SW_BUS, T_BUS_IN)) return false;
+    if (!g.add_node(reg, SW_MASTER, T_MASTER_OUT)) return false;
+    bool ok = true;
+    ok &= g.connect(SW_NOTE, 1, SW_FENV, Dst::In, 0);
+    ok &= g.connect(SW_NOTE, 1, SW_AENV, Dst::In, 0);
+    ok &= g.connect(SW_FENV, 0, SW_FILT, Dst::Param, FLT_CUTOFF, kUnity);
+    ok &= g.connect(SW_OSC, 0, SW_FILT, Dst::In, 0);
+    ok &= g.connect(SW_FILT, 0, SW_VCA, Dst::In, 0);
+    ok &= g.connect(SW_AENV, 0, SW_VCA, Dst::Param, VCA_LEVEL);
+    ok &= g.connect(SW_VCA, 0, SW_VOUT, Dst::In, 0);
+    ok &= g.connect(SW_BUS, 0, SW_MASTER, Dst::In, 0);
+    ok &= g.connect(SW_BUS, 1, SW_MASTER, Dst::In, 1);
+    return ok;
+}
+
+// Blip (2026-11-25, the FX drums are 4): a pulse chirping UP two octaves to its note in ~40 ms, short.
+enum BlipNode : int { BL_NOTE = 1, BL_OSC, BL_PENV, BL_AENV, BL_VCA, BL_VOUT, BL_BUS, BL_MASTER };
+bool buildBlipGraph(GraphDesc &g, const Registry &reg) {
+    NodeDesc *n;
+    if (!g.add_node(reg, BL_NOTE, T_NOTE_IN)) return false;
+    if (!(n = g.add_node(reg, BL_OSC, T_OSC))) return false;
+    n->param[OSC_WAVE] = WAVE_PULSE_;
+    n->param[OSC_PITCH_MOD] = 24 * 256;
+    if (!(n = g.add_node(reg, BL_PENV, T_ENV))) return false;   // 1 at the start, falling to 0: cabled inverted, -24 -> 0 semitones
+    n->param[ENV_ATTACK] = 1; n->param[ENV_DECAY] = 40; n->param[ENV_SUSTAIN] = 0; n->param[ENV_RELEASE] = 10;
+    if (!(n = g.add_node(reg, BL_AENV, T_ENV))) return false;
+    n->param[ENV_ATTACK] = 1; n->param[ENV_DECAY] = 60; n->param[ENV_SUSTAIN] = 14000; n->param[ENV_RELEASE] = 10;
+    if (!(n = g.add_node(reg, BL_VCA, T_VCA_V))) return false;
+    n->param[VCA_LEVEL] = 0;
+    if (!(n = g.add_node(reg, BL_VOUT, T_VOICE_OUT))) return false;
+    n->param[VO_LEVEL] = kDrumVoLevel[(int)DrumRole::Blip]; n->param[VO_TAIL_MS] = 100;
+    if (!g.add_node(reg, BL_BUS, T_BUS_IN)) return false;
+    if (!g.add_node(reg, BL_MASTER, T_MASTER_OUT)) return false;
+    bool ok = true;
+    ok &= g.connect(BL_NOTE, 0, BL_OSC, Dst::In, 0);
+    ok &= g.connect(BL_NOTE, 1, BL_PENV, Dst::In, 0);
+    ok &= g.connect(BL_NOTE, 1, BL_AENV, Dst::In, 0);
+    ok &= g.connect(BL_PENV, 0, BL_OSC, Dst::Param, OSC_PITCH, -kUnity);   // inverted: the pitch climbs to the note
+    ok &= g.connect(BL_OSC, 0, BL_VCA, Dst::In, 0);
+    ok &= g.connect(BL_AENV, 0, BL_VCA, Dst::Param, VCA_LEVEL);
+    ok &= g.connect(BL_VCA, 0, BL_VOUT, Dst::In, 0);
+    ok &= g.connect(BL_BUS, 0, BL_MASTER, Dst::In, 0);
+    ok &= g.connect(BL_BUS, 1, BL_MASTER, Dst::In, 1);
+    return ok;
+}
+// Rise: noise swelling through a resonant low-pass that opens ~5 octaves (260 Hz -> 8 kHz) in ~200 ms (a riser), then
+// its bright hiss held (loop).
+enum RiseNode : int { RS_NOTE = 1, RS_OSC, RS_FILT, RS_FENV, RS_AENV, RS_VCA, RS_VOUT, RS_BUS, RS_MASTER };
+bool buildRiseGraph(GraphDesc &g, const Registry &reg) {
+    NodeDesc *n;
+    if (!g.add_node(reg, RS_NOTE, T_NOTE_IN)) return false;
+    if (!(n = g.add_node(reg, RS_OSC, T_OSC))) return false;
+    n->param[OSC_WAVE] = WAVE_NOISE_;
+    if (!(n = g.add_node(reg, RS_FILT, T_FILTER_V))) return false;
+    n->param[FLT_MODE] = FLTM_LP; n->param[FLT_CUTOFF] = 60 * 256; n->param[FLT_RES] = 20000;
+    n->param[FLT_CUT_MOD] = 60 * 256;
+    if (!(n = g.add_node(reg, RS_FENV, T_ENV))) return false;
+    n->param[ENV_ATTACK] = 200; n->param[ENV_DECAY] = 10; n->param[ENV_SUSTAIN] = kUnity; n->param[ENV_RELEASE] = 10;
+    n->param[ENV_A_CURVE] = -16000;   // slow at first: the rise speeds up
+    if (!(n = g.add_node(reg, RS_AENV, T_ENV))) return false;
+    n->param[ENV_ATTACK] = 180; n->param[ENV_DECAY] = 10; n->param[ENV_SUSTAIN] = kUnity; n->param[ENV_RELEASE] = 30;
+    if (!(n = g.add_node(reg, RS_VCA, T_VCA_V))) return false; n->param[VCA_LEVEL] = 0;
+    if (!(n = g.add_node(reg, RS_VOUT, T_VOICE_OUT))) return false;
+    n->param[VO_LEVEL] = kDrumVoLevel[(int)DrumRole::Rise]; n->param[VO_TAIL_MS] = 200;
+    if (!g.add_node(reg, RS_BUS, T_BUS_IN)) return false;
+    if (!g.add_node(reg, RS_MASTER, T_MASTER_OUT)) return false;
+    bool ok = true;
+    ok &= g.connect(RS_NOTE, 1, RS_FENV, Dst::In, 0);
+    ok &= g.connect(RS_NOTE, 1, RS_AENV, Dst::In, 0);
+    ok &= g.connect(RS_FENV, 0, RS_FILT, Dst::Param, FLT_CUTOFF, kUnity);
+    ok &= g.connect(RS_OSC, 0, RS_FILT, Dst::In, 0);
+    ok &= g.connect(RS_FILT, 0, RS_VCA, Dst::In, 0);
+    ok &= g.connect(RS_AENV, 0, RS_VCA, Dst::Param, VCA_LEVEL);
+    ok &= g.connect(RS_VCA, 0, RS_VOUT, Dst::In, 0);
+    ok &= g.connect(RS_BUS, 0, RS_MASTER, Dst::In, 0);
+    ok &= g.connect(RS_BUS, 1, RS_MASTER, Dst::In, 1);
+    return ok;
+}
+
 // Shared PSRAM-or-malloc init, register, build, load sequence — was hand-copied twice
 // already for g_mainEngine/g_drumEngine before this; factored out now that it's x6.
 
@@ -617,20 +869,27 @@ static GraphDesc &scratchGraph() {
     return *new (g) GraphDesc();
 }
 
+// heapBytes 0: a part, on the shared arena (g_arenaMtx held by the caller); otherwise a temporary engine with its own heap.
 bool initRoleEngine(RoleEngine &re, size_t heapBytes, int nvoices, bool (*build)(GraphDesc &, const Registry &),
                      void (*extraRegister)(Registry &) = nullptr) {
+    Heap *heap = &g_arena;
+    if (heapBytes) {
 #ifdef GRVEP_FUSION_USE_PSRAM
-    void *mem = heap_caps_malloc(heapBytes, MALLOC_CAP_SPIRAM);
-    void *engMem = heap_caps_malloc(sizeof(Engine), MALLOC_CAP_SPIRAM);
+        void *mem = heap_caps_malloc(heapBytes, MALLOC_CAP_SPIRAM);
+        void *engMem = heap_caps_malloc(sizeof(Engine), MALLOC_CAP_SPIRAM);
 #else
-    void *mem = malloc(heapBytes);
-    void *engMem = malloc(sizeof(Engine));
+        void *mem = malloc(heapBytes);
+        void *engMem = malloc(sizeof(Engine));
 #endif
-    if (!mem || !engMem) return false;
-    re.ptr = new (engMem) Engine();
-    re.rawMem = mem;
-    re.heap.init(mem, heapBytes);
-    Memory memCfg{&re.heap, &re.heap};
+        if (!mem || !engMem) return false;
+        re.ptr = new (engMem) Engine();
+        re.rawMem = mem;
+        re.heap.init(mem, heapBytes);
+        heap = &re.heap;
+    } else if (!(re.ptr = arenaEngine())) {
+        return false;
+    }
+    Memory memCfg{heap, heap};
     if (!re.ptr->init(memCfg, nvoices)) return false;
     register_synth_modules(re.ptr->registry());
     if (extraRegister) extraRegister(re.ptr->registry());
@@ -679,9 +938,17 @@ bool initRoleEngine(RoleEngine &re, size_t heapBytes, int nvoices, bool (*build)
 // default is 5 open files for the whole firmware (SD.begin(), max_files), shared with
 // main.cpp's own browsing/loading, so the least recently used one is closed and reopened
 // on its next read instead.
+#if defined(GRVEP_HWV2) && defined(ESP_PLATFORM) && !defined(SIMULATOR)
+#define SD_FD_READS 1   // (see SdFileStorage::fdOf())
+#include <fcntl.h>
+#include <unistd.h>
+#else
+#define SD_FD_READS 0
+#endif
 class SdFileStorage : public StorageDevice {
 public:
     FileHandle open(const char *name) override {
+        std::lock_guard<std::mutex> lk(mtx_);
         if (!path_ && !(path_ = static_cast<char (*)[128]>(smpBigAlloc(sizeof(char[128]) * kMaxFiles)))) return -1;
         for (int i = 0; i < kMaxFiles; i++) if (used_[i] && strcmp(path_[i], name) == 0) { refs_[i]++; return i; }
         for (int i = 0; i < kMaxFiles; i++) if (!used_[i]) {
@@ -698,36 +965,124 @@ public:
         return -1;
     }
     void forget(FileHandle f) override {
+        std::lock_guard<std::mutex> lk(mtx_);
         if (f < 0 || f >= kMaxFiles || !used_[f] || --refs_[f] > 0) return;
         used_[f] = false;
         for (Open &o : open_) if (o.handle == f) { o.file.close(); o.handle = -1; }
+#if SD_FD_READS
+        for (OpenFd &o : fds_) if (o.handle == f) { ::close(o.fd); o.handle = -1; o.fd = -1; }
+#endif
     }
     uint32_t size(FileHandle f) const override { return (f >= 0 && f < kMaxFiles && used_[f]) ? size_[f] : 0; }
+    // The reads one pump() may do (-1: any), when they run inline on the loader (the simulator, or no reader task): the loader
+    // pumps at a raised priority, above loop(); a pump that read 5 blocks in a row kept the UI off core 0 for 92 ms.
+    void setReadBudget(int n) { budget_ = n; }
+    // The board's reads on their own task (2026-11-23): a 4 KB read is ~7.6 ms of polled SPI on the board's card, ~50-80 a
+    // second while ALEA streams. On the loader (core 0, above loop()) they stalled the UI 50 ms in every mode ("ça fait lag
+    // les autres modes"); pinned to core 1 they had only what the audio left (~45 a second: underruns). The reader is not
+    // pinned and runs below loop(): on core 1 whenever the audio task waits, on core 0 whenever the UI does. It uses no FPU
+    // (an Xtensa task using it gets pinned to that core). submit() queues, poll() returns what it read.
+    bool startReader() {
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+        reqQ_ = xQueueCreate(kMaxQueue, sizeof(IoRead));
+        doneQ_ = xQueueCreate(kMaxQueue, sizeof(IoDone));
+        if (!reqQ_ || !doneQ_) return false;
+        async_ = xTaskCreatePinnedToCore(readerMain, "sdRead", 6144, this, kReaderPrio, nullptr, tskNO_AFFINITY) == pdPASS;
+#endif
+        return async_;
+    }
     bool submit(const IoRead &r, uint64_t) override {
-        if (qn_ >= kMaxQueue) return false;
-        bool ok = false;
-        if (r.file >= 0 && r.file < kMaxFiles && used_[r.file]) {
-            File *f = file(r.file);
-            if (f && f->seek(r.offset)) ok = (f->read((uint8_t *)r.dst, r.bytes) == (int)r.bytes);
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+        if (async_) {
+            if (inflight_ >= kMaxQueue || xQueueSend(reqQ_, &r, 0) != pdTRUE) return false;
+            inflight_++;
+            return true;
         }
+#endif
+        if (qn_ >= kMaxQueue || budget_ == 0) return false;
+        if (budget_ > 0) budget_--;
         q_[qn_].tag = r.tag;
-        q_[qn_].ok = ok;
+        q_[qn_].ok = read(r);
         qn_++;
         return true;
     }
     // Closes every open file (MODE_USB: no FatFs file may outlive the card being handed to the host). Reads reopen them.
-    void closeAll() { for (Open &o : open_) if (o.handle >= 0) { o.file.close(); o.handle = -1; } }
+    void closeAll() {
+        std::lock_guard<std::mutex> lk(mtx_);
+        for (Open &o : open_) if (o.handle >= 0) { o.file.close(); o.handle = -1; }
+#if SD_FD_READS
+        for (OpenFd &o : fds_) if (o.handle >= 0) { ::close(o.fd); o.handle = -1; o.fd = -1; }
+#endif
+    }
     bool poll(IoDone &d, uint64_t) override {
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+        if (async_) {
+            if (xQueueReceive(doneQ_, &d, 0) != pdTRUE) return false;
+            inflight_--;
+            return true;
+        }
+#endif
         if (qn_ == 0) return false;
         d = q_[0];
         for (int i = 1; i < qn_; i++) q_[i - 1] = q_[i];
         qn_--;
         return true;
     }
-    int pending() const override { return qn_; }
+    int pending() const override { return async_ ? inflight_ : qn_; }
+    std::atomic<uint32_t> readUs{0}, readN{0}, readMaxUs{0}, opens{0};
+    std::atomic<uint32_t> totUs{0}, totN{0}, totMaxUs{0};   // the same, never reset (the board bridge's smprdus / smprdmax)
 
 private:
-    static constexpr int kMaxFiles = 64, kMaxQueue = 8, kOpenMax = 2;
+    bool read(const IoRead &r) {
+        std::lock_guard<std::mutex> lk(mtx_);
+        bool ok = false;
+        const uint32_t t0 = micros();
+        if (r.file >= 0 && r.file < kMaxFiles && used_[r.file]) {
+#if SD_FD_READS
+            const int fd = g_sdFdReads ? fdOf(r.file) : -1;
+            if (!g_sdFdReads) { File *f = file(r.file); if (f && f->seek(r.offset)) ok = (f->read((uint8_t *)r.dst, r.bytes) == (int)r.bytes); }
+            else if (fd >= 0 && bounce_ && lseek(fd, (off_t)r.offset, SEEK_SET) == (off_t)r.offset) {
+                ok = true;
+                for (uint32_t done = 0; ok && done < r.bytes; ) {
+                    const uint32_t n = r.bytes - done < kBounce ? r.bytes - done : kBounce;
+                    ok = ::read(fd, bounce_, n) == (ssize_t)n;
+                    if (ok) memcpy((uint8_t *)r.dst + done, bounce_, n);
+                    done += n;
+                }
+            }
+#else
+            File *f = file(r.file);
+            if (f && f->seek(r.offset)) ok = (f->read((uint8_t *)r.dst, r.bytes) == (int)r.bytes);
+#endif
+        }
+        const uint32_t dt = micros() - t0;   // the [SMP] line's read time (wall time on the reader's core)
+        readUs.fetch_add(dt, std::memory_order_relaxed); readN.fetch_add(1, std::memory_order_relaxed);
+        totUs.fetch_add(dt, std::memory_order_relaxed); totN.fetch_add(1, std::memory_order_relaxed);
+        if (dt > totMaxUs.load(std::memory_order_relaxed)) totMaxUs.store(dt, std::memory_order_relaxed);
+        if (dt > readMaxUs.load(std::memory_order_relaxed)) readMaxUs.store(dt, std::memory_order_relaxed);
+        return ok;
+    }
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+    static constexpr UBaseType_t kReaderPrio = 3;    // loop()'s and the display's (time-sliced with them a tick at a time), far below the audio task
+    static void readerMain(void *arg) {
+        SdFileStorage *self = static_cast<SdFileStorage *>(arg);
+        IoRead r;
+        for (;;) {
+            if (xQueueReceive(self->reqQ_, &r, portMAX_DELAY) != pdTRUE) continue;
+            IoDone d{r.tag, self->read(r)};
+            xQueueSend(self->doneQ_, &d, portMAX_DELAY);
+        }
+    }
+    QueueHandle_t reqQ_ = nullptr, doneQ_ = nullptr;
+#endif
+    bool async_ = false;
+    int inflight_ = 0;                 // submitted, not yet polled (the loader's side only)
+    std::mutex mtx_;                   // the open files, between the loader (open / forget) and the reader
+    // 8 open at once (main.cpp's SD_MAX_FILES = 14; 2 made a folder on the keys reopen a file per read; 4 made ALEA's 8
+    // pads, all sounding, reopen a file at almost every read: an open walks /grvsmp/cache's hundreds of entries, one
+    // pump() took 92 ms at the loader's raised priority and loop() stalled, ~50 reads a second, 2026-11-22; ALEA now
+    // streams 3 at most, AL_MAX_STREAMS; each file open costs ~3.5 KB of internal RAM)
+    static constexpr int kMaxFiles = 64, kMaxQueue = 8, kOpenMax = 8;
     struct Open { FileHandle handle = -1; uint32_t used = 0; File file; };
     File *file(FileHandle h) {
         Open *slot = nullptr;
@@ -737,11 +1092,42 @@ private:
         }
         if (slot->handle >= 0) slot->file.close();
         slot->file = SD.open(path_[h], FILE_READ);
+        opens.fetch_add(1, std::memory_order_relaxed);
+        // A 512-byte stdio buffer instead of Arduino's 4 KB (2026-11-23, tools/hw_test.py's sdbench on the board's card):
+        // a 4 KB block read in 7.6 ms instead of 10.6 (the 4 KB buffer read it into itself and copied it), and each open
+        // file keeps ~3.5 KB less of the internal RAM.
+        if (slot->file) slot->file.setBufferSize(512);
         slot->handle = slot->file ? h : -1;
         slot->used = ++tick_;
         return slot->handle >= 0 ? &slot->file : nullptr;
     }
     Open open_[kOpenMax];
+#if SD_FD_READS
+    // HWV2 (proposition 21, 2026-12-04): its SDMMC host reads by DMA, but not into the PSRAM: a read there goes a sector at a time through
+    // the driver's 512-byte bounce (one card command each, ~0.55 ms). The ring blocks are in the PSRAM: 4 KB cost ~4.4 ms. Read by POSIX
+    // read() (no stdio buffer) into an internal DMA buffer of 4 KB, one multi-sector command, then copied: ~1.3 ms (tools/hw_test.py's
+    // sdbench2 on the owner's card).
+    static constexpr uint32_t kBounce = 4096;
+    uint8_t *bounce_ = nullptr;
+    struct OpenFd { FileHandle handle = -1; uint32_t used = 0; int fd = -1; };
+    OpenFd fds_[kOpenMax];
+    int fdOf(FileHandle h) {
+        if (!bounce_) bounce_ = (uint8_t *)heap_caps_aligned_alloc(64, kBounce, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+        OpenFd *slot = nullptr;
+        for (OpenFd &o : fds_) {
+            if (o.handle == h) { o.used = ++tick_; return o.fd; }
+            if (!slot || o.handle < 0 || (slot->handle >= 0 && o.used < slot->used)) slot = &o;
+        }
+        if (slot->handle >= 0) ::close(slot->fd);
+        char full[136];
+        snprintf(full, sizeof full, "/sd%s", path_[h]);
+        slot->fd = ::open(full, O_RDONLY);
+        opens.fetch_add(1, std::memory_order_relaxed);
+        slot->handle = slot->fd >= 0 ? h : -1;
+        slot->used = ++tick_;
+        return slot->fd;
+    }
+#endif
     uint32_t tick_ = 0;
     bool used_[kMaxFiles] = {};
     char (*path_)[128] = nullptr;      // kMaxFiles paths, in PSRAM on the board (8 KB: internal RAM is nearly full)
@@ -749,6 +1135,7 @@ private:
     int refs_[kMaxFiles] = {};
     IoDone q_[kMaxQueue] = {};
     int qn_ = 0;
+    int budget_ = -1;
 };
 SdFileStorage g_sdStorage;
 // SampleBank itself (not just its heap buffer) moves to PSRAM — its own fixed-size
@@ -761,7 +1148,7 @@ SdFileStorage g_sdStorage;
 SampleBank *g_sampleBankPtr = nullptr;
 #define g_sampleBank (*g_sampleBankPtr)
 
-enum PadsNode : int { PD_PADS = 1, PD_MASTER };
+enum PadsNode : int { PD_PADS = 1, PD_MASTER, PD_PSHIFT };
 Engine *g_padsEnginePtr = nullptr;
 #define g_padsEngine (*g_padsEnginePtr)
 Heap g_padsHeap;
@@ -781,6 +1168,13 @@ bool buildPadsGraph(GraphDesc &g, const Registry &reg) {
     // into MASTER_OUT instead.
     ok &= g.connect(PD_PADS, 0, PD_MASTER, Dst::In, 0);
     ok &= g.connect(PD_PADS, 1, PD_MASTER, Dst::In, 1);
+    // bus C (outputs 6 / 7) through GrvEP's pitch shifter (src/grv_pitch_shift.h; 2026-12-05, MICRO's keys: the pitch without the
+    // duration), summed into the master with the dry bus; straight through while its shift is 0
+    if (!g.add_node(reg, PD_PSHIFT, grv::T_GRV_PITCHSHIFT)) return false;
+    ok &= g.connect(PD_PADS, 6, PD_PSHIFT, Dst::In, 0);
+    ok &= g.connect(PD_PADS, 7, PD_PSHIFT, Dst::In, 1);
+    ok &= g.connect(PD_PSHIFT, 0, PD_MASTER, Dst::In, 0);
+    ok &= g.connect(PD_PSHIFT, 1, PD_MASTER, Dst::In, 1);
     return ok;
 }
 
@@ -789,7 +1183,8 @@ bool buildPadsGraph(GraphDesc &g, const Registry &reg) {
 // no note_off needed) for exactly `frames`, write it via smp_format.h's smp_build(), then
 // free the temporary Engine entirely — it only ever existed to render this one sound.
 constexpr int kCookMaxFrames = 24000;   // ~545ms @44.1kHz, covers every role's own decay+release+tail
-bool cookDrumSample(const char *path, bool (*build)(GraphDesc &, const Registry &), int frames, uint8_t note, const char *label) {
+// half: stored at 22.05 kHz (pairs averaged; the Sampler reads the header's rate), half the Pads heap (the FX drums).
+bool cookDrumSample(const char *path, bool (*build)(GraphDesc &, const Registry &), int frames, uint8_t note, const char *label, bool half = false) {
     // PSRAM, not a static global array: a plain `int16_t g_cookPcm[24000]` landed 47KB
     // in scarce internal RAM for a buffer only ever needed transiently during boot-time
     // cooking — part of the same internal-RAM blowup SampleBank's own comment describes.
@@ -829,8 +1224,12 @@ bool cookDrumSample(const char *path, bool (*build)(GraphDesc &, const Registry 
     free(engMem);
     free(tmp.rawMem);
 #endif
+    if (half) {
+        frames /= 2;
+        for (int i = 0; i < frames; i++) pcm[i] = (int16_t)(((int32_t)pcm[2 * i] + pcm[2 * i + 1]) / 2);
+    }
     SmpHeader h;
-    h.sample_rate = kSampleRate;
+    h.sample_rate = half ? kSampleRate / 2 : kSampleRate;
     h.frames = (uint32_t)frames;
     h.root_note = note;
     std::vector<uint8_t> file = smp_build(h, pcm);
@@ -855,7 +1254,7 @@ bool cookDrumSample(const char *path, bool (*build)(GraphDesc &, const Registry 
 // rate unchanged between a -6 and +6 semitone tune), a real discrepancy in the vendored
 // Sampler's tune handling not tracked down given the time already spent on it; cooking
 // two pitches sidesteps it entirely and is simpler to reason about besides.
-enum CookedSample { CK_KICK, CK_TOM, CK_TOM_HI, CK_SNARE, CK_CLAP, CK_HAT_C, CK_HAT_O, CK_COUNT };
+enum CookedSample { CK_KICK, CK_TOM, CK_TOM_HI, CK_SNARE, CK_CLAP, CK_HAT_C, CK_HAT_O, CK_ZAP, CK_SWEEP, CK_BLIP, CK_RISE, CK_COUNT };
 // Decay: each sample is cooked with a SUSTAINED body (the graphs' amp envelopes hold at
 // their sustain level instead of dying), and its pad loops a stretch of that body
 // (lstart..lend, crossfaded) forever; the hit's length then comes only from the Pads
@@ -864,7 +1263,21 @@ enum CookedSample { CK_KICK, CK_TOM, CK_TOM_HI, CK_SNARE, CK_CLAP, CK_HAT_C, CK_
 // reverb"), not just cut a fixed one-shot short. Tonal loops (kick/toms) are a whole
 // number of periods of the note they were cooked at, so the crossfade doesn't comb.
 struct DrumSampleSpec { const char *path; bool (*build)(GraphDesc &, const Registry &); int frames; uint8_t note; const char *label;
-                        int32_t lstart, lend, xfade; };
+                        int32_t lstart, lend, xfade; bool half = false; };   // frames / loop points at 44.1 kHz; half: kept at 22.05
+// A frame count at 44.1 kHz in this image's frames (ECO's image runs at 32 kHz, src/eco_image.cpp)
+static inline int32_t sr44(int32_t f44) { return (int32_t)((int64_t)f44 * kSampleRate / 44100); }
+// The rate the drums were cooked at (at boot: the rate then; a later change of rate keeps the files, the sampler resamples them)
+int g_drumCookSr = 44100;
+// A one-pole's pole / coefficient given at 44.1 kHz, the same time constant at this image's rate
+static inline float srPole(float p44) { return powf(p44, 44100.0f / (float)kSampleRate); }
+static inline float srK(float k44) { return 1.0f - srPole(1.0f - k44); }
+// (set by audioRateCoeffs(), with every coefficient that depends on the rate: the rate is chosen at run time, ECO = 32 kHz)
+int32_t kDcPoleQ15 = 32721;                       // the output's DC blocker
+float kDuoRamp = 0.003f;                          // DUO's ramps
+float kDuoLoK = 0.035f, kDuoHiK = 0.2994f;        // DUO's kill EQ: one-poles at 250 Hz, 2.5 kHz
+float kInHpPole = 0.99149f;                       // the input's 60 Hz high-pass
+float kGtUp = 0.045f, kGtDownPole = 0.99962f;     // the input gate's follower
+float kGtOpen = 0.0225f, kGtClose = 0.00038f;     // and its gain
 const DrumSampleSpec kDrumSamples[CK_COUNT] = {
     { "/grvsmp/kick.smp",   buildKickGraph,        17640, 36, "kick",  11025, 11025 + 5394, 1348 },   // 8 periods of 65.41 Hz
     { "/grvsmp/tom.smp",    buildTomGraph,         14112, 55, "tom",    8820,  8820 + 4500,  900 },   // 20 x 196.0 Hz
@@ -873,13 +1286,23 @@ const DrumSampleSpec kDrumSamples[CK_COUNT] = {
     { "/grvsmp/clap.smp",   buildClapGraph,        11500, 72, "clap",   4410,  4410 + 6615, 2205 },
     { "/grvsmp/hatc.smp",   buildHatClosedGraph,    9300, 88, "hatC",   2205,  2205 + 6615, 2205 },
     { "/grvsmp/hato.smp",   buildHatOpenGraph,      9300, 88, "hatO",   2205,  2205 + 6615, 2205 },
+    // The FX drums, short (the Pads heap holds every cooked sample whole: 70 KB more took two of ALEA's 8 heads, test 54)
+    // (the 4 FX drums at 22.05 kHz: 4 of them whole took the heads of the SD samples, tests 44 / 54)
+    { "/grvsmp/zap.smp",    buildZapGraph,          8820, 48, "zap",    5292,  5292 + 3372,  844, true },   // 10 x 130.81 Hz
+    { "/grvsmp/sweep.smp",  buildSweepGraph,       11025, 60, "sweep",  8380,  8380 + 2206, 1102, true },   // the rumble
+    { "/grvsmp/blip.smp",   buildBlipGraph,         4410, 84, "blip",   2646,  2646 + 1264,  316, true },   // 30 x 1046.5 Hz
+    { "/grvsmp/rise.smp",   buildRiseGraph,        11025, 60, "rise",   9262,  9262 + 1324,  662, true },   // the hiss at the top
 };
-int16_t g_drumSlot[CK_COUNT] = { -1, -1, -1, -1, -1, -1, -1 };
+int16_t g_drumSlot[CK_COUNT] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 
 void cookAndLoadDrumSamples() {
+    g_drumCookSr = kSampleRate;
     SD.mkdir("/grvsmp");
     for (int i = 0; i < CK_COUNT; i++) {
-        if (!cookDrumSample(kDrumSamples[i].path, kDrumSamples[i].build, kDrumSamples[i].frames, kDrumSamples[i].note, kDrumSamples[i].label)) continue;
+        // CK_TOM_HI served only pad 11 (DRUMS2/3's HT, no mode plays pads 8-15 since X0X left the menu): not cooked since
+        // 2026-11-25, its 26 KB of the Pads heap went to the FX drums (structure/CLEANUP.md)
+        if (i == CK_TOM_HI) continue;
+        if (!cookDrumSample(kDrumSamples[i].path, kDrumSamples[i].build, sr44(kDrumSamples[i].frames), kDrumSamples[i].note, kDrumSamples[i].label, kDrumSamples[i].half)) continue;
         int slot = g_sampleBank.load(kDrumSamples[i].path, 0);   // head_ms=0: fully resident, no streaming needed for a one-shot this short
         if (slot < 0) { Serial.printf("load %s: no free slot\n", kDrumSamples[i].label); continue; }
         for (int p = 0; p < 20 && !g_sampleBank.ready(slot) && !g_sampleBank.failed(slot); p++) g_sampleBank.pump(0);
@@ -907,8 +1330,16 @@ bool initPadsEngine() {
     // PSRAM use (removed 2026-11-01) the 1280KB try started to fit, left 3KB, and every later
     // init failed (T303, modular, the loader task) — measured on the board. 448KB reproduces the
     // last working layout (768KB here, 441KB free after). The 768KB try stays the last resort.
+#ifdef GRVEP_FUSION_USE_PSRAM
     static const size_t kPadsHeapTry[] = { 2048 * 1024, 1280 * 1024, 768 * 1024 };
-    constexpr size_t kPadsReserve = 448 * 1024;
+#else
+    // The simulator gets what the board gets (768 KB, 2 MB of PSRAM): a sample set that doesn't fit there doesn't fit
+    // in the tests either (it used to get 2 MB, and 32 keys loaded in the tests that failed on the board, 2026-11-13).
+    static const size_t kPadsHeapTry[] = { 768 * 1024, 768 * 1024, 768 * 1024 };
+#endif
+    // 2026-11-13: Pads comes first now, and keeps back the arena's needs (~800 KB: master FX 314, main 37, T303 32,
+    // mod 31, RACK up to ~370 while a big rack reloads), the punch history (176 KB) and kArenaKeep.
+    constexpr size_t kPadsReserve = 1088 * 1024;
     size_t kPadsHeapBytes = 0;
     void *mem = nullptr;
     for (size_t bytes : kPadsHeapTry) {
@@ -938,6 +1369,7 @@ bool initPadsEngine() {
     memCfg.bank = &g_sampleBank;
     if (!g_padsEngine.init(memCfg, 1)) { Serial.println("pads: engine init failed"); return false; }
     register_sampler_modules(g_padsEngine.registry());
+    grv::registerGrvModules(g_padsEngine.registry());
     GraphDesc &g = scratchGraph();
     if (!buildPadsGraph(g, g_padsEngine.registry())) { Serial.println("pads: build graph failed"); return false; }
     Err padsLoadErr = g_padsEngine.load(g, 1);
@@ -979,10 +1411,12 @@ void triggerPad(int pad, float vel) {
 struct PadSetup { uint8_t pad; CookedSample sample; int32_t tuneSemis; uint8_t choke; };
 const PadSetup kPadSetup[] = {
     // DRUM2 (0-7)
-    { 0, CK_KICK,  0, 0 }, { 1, CK_SNARE, 0, 0 }, { 2, CK_HAT_C, 0, 1 }, { 3, CK_CLAP,  0, 0 },
-    { 4, CK_TOM,   0, 0 }, { 5, CK_HAT_O, 0, 1 }, { 6, CK_HAT_C, 0, 1 }, { 7, CK_HAT_O, 0, 1 },
+    // 2026-11-25 (the owner: "4 drums et 4 FX, les FX à la fin"): KK1 SN1 CHH OHH, then ZAP SWP BLP RIS. The clap and the
+    // tom left DRUMS / TRIBE; FM1's kits and OMNI's rhythm still play them on pads 13 / 10 (audioDrumLegacyHit()).
+    { 0, CK_KICK,  0, 0 }, { 1, CK_SNARE, 0, 0 }, { 2, CK_HAT_C, 0, 1 }, { 3, CK_HAT_O, 0, 1 },
+    { 4, CK_ZAP,   0, 0 }, { 5, CK_SWEEP, 0, 0 }, { 6, CK_BLIP,  0, 0 }, { 7, CK_RISE,  0, 0 },
     // DRUMS2/3 (8-15) — LT/HT are two separately-cooked tom pitches (see CK_TOM_HI's own comment)
-    { 8, CK_KICK,  0, 0 }, { 9, CK_SNARE, 0, 0 }, { 10, CK_TOM, 0, 0 }, { 11, CK_TOM_HI, 0, 0 },
+    { 8, CK_KICK,  0, 0 }, { 9, CK_SNARE, 0, 0 }, { 10, CK_TOM, 0, 0 }, { 11, CK_TOM, 0, 0 },   // 11 was CK_TOM_HI (see cookAndLoadDrumSamples())
     { 12, CK_HAT_C, 0, 2 }, { 13, CK_CLAP, 0, 0 }, { 14, CK_HAT_C, 0, 2 }, { 15, CK_HAT_O, 0, 2 },
 };
 // Each pad's own "neutral" pitch value (mirrors main.cpp's kDrum2DefaultPitch[] for pads
@@ -995,7 +1429,7 @@ const PadSetup kPadSetup[] = {
 // comment). This keeps a hit left at its default pitch sounding exactly as before; only an
 // actual knob move or the "random pitch" step modifier produces an audible shift.
 const uint8_t kPadNeutralPitch[16] = {
-    36, 70, 100, 85, 55, 92, 88, 78,     // DRUM2: KK1,SN1,HHC,CLP,BNG,OHH,CHH,RDE
+    36, 70, 88, 92, 48, 60, 84, 60,      // DRUM2: KK1,SN1,CHH,OHH,ZAP,SWP,BLP,RIS (2026-11-25)
     36, 64, 41, 50, 90, 70, 100, 95,     // DRUMS (808): BD,SD,LT,HT,RS,CP,CH,OH
 };
 
@@ -1006,7 +1440,7 @@ const uint8_t kPadNeutralPitch[16] = {
 // CHH's default of 380 still means a short closed hat, not a 380 ms one.
 struct PadDecayMap { float defaultMs, naturalMs; };
 const PadDecayMap kPadDecay[16] = {
-    {400, 500}, {180, 300}, {50, 100}, {150, 200}, {220, 400}, {350, 450}, {380, 100}, {500, 450},   // DRUM2
+    {400, 500}, {180, 300}, {380, 100}, {350, 450}, {300, 350}, {450, 500}, {120, 150}, {500, 1500},  // DRUM2: KK1 SN1 CHH OHH ZAP SWP BLP RIS (RIS: long, its 200 ms swell must not be half-decayed)
     {450, 500}, {180, 300}, {320, 400}, {260, 350}, {70, 100}, {200, 200}, {55, 100}, {500, 450},   // DRUMS (808)
 };
 
@@ -1033,7 +1467,8 @@ void sendDrumBlob(int padBlobIdx, int32_t tuneOffsetSemis, float decayMs, float 
     const PadDecayMap &dm = kPadDecay[padBlobIdx];
     float lenMs = dm.naturalMs * (decayMs > 0.0f ? decayMs / dm.defaultMs : 1.0f);
     if (lenMs < 15.0f) lenMs = 15.0f; else if (lenMs > 8000.0f) lenMs = 8000.0f;
-    float gain = g_masterVolume * kPadBaseLevel * (vel < 0.0f ? 0.0f : (vel > 1.0f ? 1.0f : vel));
+    // up to 2.5x (DRUMS' +8 dB, 2026-11-13; it was clamped at 1x), the Pads gain's own full scale clamping the rest
+    float gain = g_masterVolume * kPadBaseLevel * (vel < 0.0f ? 0.0f : (vel > 2.5f ? 2.5f : vel)) * g_busGain[MIX_DRUMS];
     if (tuneOffsetSemis > 0) gain *= powf(2.0f, -0.75f * (float)tuneOffsetSemis / 12.0f);
     int32_t lvl = (int32_t)(gain * 32767.0f);
     if (lvl > 32767) lvl = 32767;
@@ -1041,7 +1476,10 @@ void sendDrumBlob(int padBlobIdx, int32_t tuneOffsetSemis, float decayMs, float 
     b.pad = s.pad; b.bus = 0; b.mode = PADM_ONESHOT; b.choke = s.choke; b.filter = 0;
     b.slot = g_drumSlot[s.sample];
     b.start = 0;
-    b.loop = 1; b.lstart = spec.lstart; b.end = spec.lend; b.xfade = spec.xfade;
+    const int32_t q = spec.half ? 2 : 1;   // the loop in the stored file's frames
+    #define SRC44(f) ((int32_t)((int64_t)(f) * g_drumCookSr / 44100))   // (in the file's frames)
+    b.loop = 1; b.lstart = SRC44(spec.lstart) / q; b.end = SRC44(spec.lend) / q; b.xfade = SRC44(spec.xfade) / q;
+#undef SRC44
     b.decay = (int32_t)(lenMs * (float)kSampleRate / 1000.0f);
     b.tail = 440;
     b.gain_l = (q15)lvl; b.gain_r = (q15)lvl;
@@ -1085,7 +1523,6 @@ void setupPadBlobs() {
 // alias the same memory for every module (not proven safe to assume).
 namespace {
 Registry   g_fxRegistry;
-Heap       g_fxHeap;
 Module    *g_fxReverb = nullptr, *g_fxChorus = nullptr;
 Module    *g_fxDelayMod = nullptr, *g_fxResDelayMod = nullptr;   // DELAY / RES — separate instances
 Module    *g_fxEq3 = nullptr;
@@ -1098,6 +1535,14 @@ Module    *g_fxFlanger = nullptr;                                 // FLANGER
 bool g_reverbOn=false, g_chorusOn=false, g_fxDelayOn=false, g_resDelayOn=false;
 bool g_eqOn=false, g_combOn=false, g_foldOn=false, g_ringmodOn=false, g_compOn=false;
 bool g_flangerOn=false;
+}  // namespace
+// The engine modules of the grid's new cells: PHASER, RESO (two tuned combs, one a channel).
+Module *g_fxPhaser = nullptr, *g_fxCombL = nullptr, *g_fxCombR = nullptr;
+bool g_phaserOn = false, g_resoOn = false;
+const q15 g_zeroCv[kBlock] = {};   // RESO's comb pitch CV: none (flash, not RAM)
+constexpr int kTapeLen = 1024;                               // ~23 ms: 4 ms base + up to ~5 ms of wow / flutter
+int16_t *g_tapeBuf = nullptr;                                // 2 x kTapeLen, the shared arena (fxModulesInit())
+namespace {
 
 Module *fxCreate(int id, Memory &mem) {
     const ModuleType *t = g_fxRegistry.get(id);
@@ -1111,49 +1556,31 @@ void fxModulesInit() {
     register_synth_modules(g_fxRegistry);   // Shaper (T_SHAPER_G) for REP/BITCRS
     // 3 Delay instances (DELAY/RES/RESOECHO — see audioSetResoEcho()'s own comment on
     // why RESOECHO switched from TunedComb to a 3rd Delay) + Reverb + the small ones.
-    // Measured directly on the simulator (host, 64-bit pointers): 384KB and 512KB both
-    // failed ("one or more failed to init", settled usage 453760 bytes even at the 512KB
-    // cap), 1MB verified clean (settled usage 630288). On real ESP32-S3 hardware (32-bit
-    // pointers, smaller struct footprint) the SAME module set settles at only 317584
-    // bytes used — but giving it the simulator's generous 1MB there leaves only ~771KB of
-    // the ~2MB PSRAM budget for everything initialized after it (pads' own 768KB heap +
-    // its Engine/SampleBank structs), which doesn't fit — confirmed directly: "pads:
-    // alloc failed" at boot. So this is sized per target: 1MB only on the simulator
-    // (host has effectively unconstrained RAM to spare), 512KB on real hardware (>60%
-    // margin over the measured 317584 actually used, no fragmentation risk since these
-    // are this heap's first and only allocations), leaving the other role engines their
-    // own room in the shared ~2MB PSRAM budget.
-    // Same size on every target since the simulator builds the engine with the board's flags (ENGINE_FX_MONO,
-    // ENGINE_REVERB_HALF): it used to get 1 MB, stereo FX and 634 KB used. What stays free here, MODE_RACK's
-    // heap spills into (rackInit()).
-    constexpr size_t kFxMemBytes = 512 * 1024;
-#ifdef GRVEP_FUSION_USE_PSRAM
-    void *fxMem = heap_caps_malloc(kFxMemBytes, MALLOC_CAP_SPIRAM);
-    if (!fxMem) { Serial.println("fx modules: PSRAM alloc failed"); return; }
-    g_fxHeap.init(fxMem, kFxMemBytes);
-#else
-    static uint8_t fxMem[kFxMemBytes];
-    g_fxHeap.init(fxMem, sizeof(fxMem));
-#endif
-    Memory mem{&g_fxHeap, &g_fxHeap};
+    // From the shared arena (g_arenaMtx held by audioInit()), created once: 314 KB on the board (2026-11-13, the
+    // board's flags ENGINE_FX_MONO / ENGINE_REVERB_HALF, which the simulator builds with too). It had a 512 KB heap.
+    const size_t before = g_arena.used();
+    Memory mem{&g_arena, &g_arena};
     g_fxReverb      = fxCreate(T_REVERB, mem);
     g_fxChorus      = fxCreate(T_CHORUS, mem);
     g_fxDelayMod    = fxCreate(T_DELAY, mem);
-    g_fxResDelayMod = fxCreate(T_DELAY, mem);
+    // RES's and RESECHO's own delays are no longer made (merged into DELAY's types, 2026-11-16): their room goes to
+    // the grid's new cells.
     g_fxEq3         = fxCreate(T_EQ3, mem);
-    g_fxResoDelayMod = fxCreate(T_DELAY, mem);
+    g_fxPhaser      = fxCreate(T_PHASER, mem);
+    g_fxCombL       = fxCreate(T_COMB, mem);
+    g_fxCombR       = fxCreate(T_COMB, mem);
+    g_tapeBuf       = (int16_t *)g_arena.alloc(2 * kTapeLen * sizeof(int16_t));
+    if (g_tapeBuf) memset(g_tapeBuf, 0, 2 * kTapeLen * sizeof(int16_t));
     g_fxFoldL       = fxCreate(T_SHAPER_G, mem);
     g_fxFoldR       = fxCreate(T_SHAPER_G, mem);
     g_fxShifter     = fxCreate(T_SHIFTER, mem);
     g_fxComp        = fxCreate(T_COMP, mem);
     g_fxFlanger     = fxCreate(T_FLANGER, mem);
-    if (!g_fxReverb || !g_fxChorus || !g_fxDelayMod || !g_fxResDelayMod || !g_fxEq3
-        || !g_fxResoDelayMod || !g_fxFoldL || !g_fxFoldR || !g_fxShifter || !g_fxComp
-        || !g_fxFlanger) {
+    if (!g_fxReverb || !g_fxChorus || !g_fxDelayMod || !g_fxEq3 || !g_fxPhaser || !g_fxCombL || !g_fxCombR
+        || !g_tapeBuf || !g_fxFoldL || !g_fxFoldR || !g_fxShifter || !g_fxComp || !g_fxFlanger) {
         Serial.println("fx modules: one or more failed to init (out of heap?)");
     }
-    Serial.printf("fx modules: heap used=%u/%u bytes (high water %u)\n",
-                  (unsigned)g_fxHeap.used(), (unsigned)kFxMemBytes, (unsigned)g_fxHeap.high_water());
+    Serial.printf("fx modules: %u bytes of the arena\n", (unsigned)(g_arena.used() - before));
 }
 
 // ---- Master FX chain, part 1: FILT + DRIVE ----
@@ -1182,21 +1609,154 @@ SvfStateF g_ladderState[2];
 SvfCoefF g_driveToneCoef[2];
 SvfStateF g_driveToneState[2];
 
+// ---- Master FX chain, part 3: the hand-written FX of the 4x4 grid (2026-11-16) ----
+// The owner, 2026-11-16: "certains FX sonnent pas très bien ... compléter la grille de 4 par 4, voire supprimer /
+// fusionner les autres FX ... t'inspirer des custom firmware du FM1 et des FX présents sur la plupart des groovebox".
+// The FM-1 firmwares (Sloop, Felucca) are GPL-3.0: their FX are design references only (Sloop's DUST, DUCK, gate,
+// tape wobble), none of their code is here. DRIVE keeps its loudness (input level normalised before the curve, output
+// matched to the input's: the drive is a character knob, not a volume one; it was +15 dB); CRUSH is a real
+// bit / sample-rate reducer (BITCRS was REP's wavefold, +10 dB); TAPE, SLICER, DUCK and TREMOLO run at audio rate on
+// the shared tempo (TREMOLO used to step the volume every 10 ms).
+
+// The tempo the synced FX follow: a position in the bar in sixteenths, advanced here, re-aligned on the shared
+// sequencer's steps (audioFxStepSync(), from the UI thread: a request the audio thread takes at the next block).
+float g_fxStepRate = 120.0f / 15.0f / (float)kSampleRate;   // sixteenths a sample
+float g_fxStepPh = 0.0f;                                     // 0..16
+std::atomic<int> g_fxSyncReq{-1};
+
+static inline float fxSinApprox(float ph) {                  // sin(2 pi ph), ph 0..1: a parabola pair, ~0.1 % off
+    float x = ph - floorf(ph);
+    x = x < 0.5f ? x : x - 1.0f;                             // -0.5..0.5
+    const float y = 8.0f * x - 16.0f * x * fabsf(x);         // -1..1
+    return 0.225f * (y * fabsf(y) - y) + y;
+}
+static inline float fxTanhR(float x) {                       // tanh's rational approximation (exact slope at 0)
+    return x >= 3.0f ? 1.0f : x <= -3.0f ? -1.0f : x * (27.0f + x * x) / (27.0f + 9.0f * x * x);
+}
+// The FX's per-sample helpers without a division or a libm call (the board's FX benchmark, GRVEP_FX_BENCH,
+// 2026-11-17: a float division and floorf() a sample were most of DRIVE's 220 us, TAPE's 195, TREMOLO's 87).
+static inline float fxFloor(float x) { int i = (int)x; return (float)(x < (float)i ? i - 1 : i); }
+static inline float fxSin01(float x) {                       // fxSinApprox() for x already in 0..1
+    x = x < 0.5f ? x : x - 1.0f;
+    const float y = 8.0f * x - 16.0f * x * fabsf(x);
+    return 0.225f * (y * fabsf(y) - y) + y;
+}
+// tanh by a table: 64 steps a unit over 0..4 (linear interpolation, < 4e-4 off), odd; 1.0 past 4.
+constexpr int kTanhTabN = 257;
+static const float g_tanhTab[kTanhTabN] = {   // tanh(i / 64): a constant table (flash), not 1 KB of internal RAM
+    0.0000000f, 0.0156237f, 0.0312398f, 0.0468407f, 0.0624187f, 0.0779664f, 0.0934763f, 0.1089409f,
+    0.1243530f, 0.1397053f, 0.1549907f, 0.1702023f, 0.1853332f, 0.2003767f, 0.2153263f, 0.2301757f,
+    0.2449187f, 0.2595492f, 0.2740616f, 0.2884502f, 0.3027097f, 0.3168350f, 0.3308211f, 0.3446634f,
+    0.3583574f, 0.3718989f, 0.3852840f, 0.3985088f, 0.4115701f, 0.4244644f, 0.4371888f, 0.4497406f,
+    0.4621172f, 0.4743163f, 0.4863360f, 0.4981744f, 0.5098300f, 0.5213013f, 0.5325873f, 0.5436870f,
+    0.5545997f, 0.5653250f, 0.5758624f, 0.5862119f, 0.5963736f, 0.6063476f, 0.6161344f, 0.6257346f,
+    0.6351490f, 0.6443783f, 0.6534236f, 0.6622861f, 0.6709671f, 0.6794679f, 0.6877902f, 0.6959355f,
+    0.7039056f, 0.7117023f, 0.7193275f, 0.7267832f, 0.7340715f, 0.7411945f, 0.7481545f, 0.7549536f,
+    0.7615942f, 0.7680786f, 0.7744092f, 0.7805885f, 0.7866188f, 0.7925027f, 0.7982428f, 0.8038414f,
+    0.8093011f, 0.8146244f, 0.8198140f, 0.8248723f, 0.8298019f, 0.8346053f, 0.8392851f, 0.8438437f,
+    0.8482836f, 0.8526075f, 0.8568176f, 0.8609165f, 0.8649066f, 0.8687903f, 0.8725700f, 0.8762480f,
+    0.8798267f, 0.8833083f, 0.8866951f, 0.8899894f, 0.8931933f, 0.8963091f, 0.8993387f, 0.9022844f,
+    0.9051483f, 0.9079322f, 0.9106383f, 0.9132684f, 0.9158245f, 0.9183086f, 0.9207223f, 0.9230676f,
+    0.9253462f, 0.9275599f, 0.9297103f, 0.9317991f, 0.9338280f, 0.9357986f, 0.9377123f, 0.9395708f,
+    0.9413755f, 0.9431279f, 0.9448294f, 0.9464814f, 0.9480853f, 0.9496423f, 0.9511538f, 0.9526211f,
+    0.9540453f, 0.9554276f, 0.9567693f, 0.9580715f, 0.9593353f, 0.9605617f, 0.9617519f, 0.9629069f,
+    0.9640276f, 0.9651150f, 0.9661702f, 0.9671939f, 0.9681872f, 0.9691509f, 0.9700858f, 0.9709928f,
+    0.9718727f, 0.9727263f, 0.9735544f, 0.9743576f, 0.9751367f, 0.9758924f, 0.9766255f, 0.9773365f,
+    0.9780261f, 0.9786950f, 0.9793437f, 0.9799729f, 0.9805830f, 0.9811748f, 0.9817487f, 0.9823053f,
+    0.9828450f, 0.9833684f, 0.9838760f, 0.9843682f, 0.9848455f, 0.9853083f, 0.9857571f, 0.9861923f,
+    0.9866143f, 0.9870235f, 0.9874202f, 0.9878049f, 0.9881779f, 0.9885395f, 0.9888902f, 0.9892301f,
+    0.9895597f, 0.9898793f, 0.9901892f, 0.9904896f, 0.9907809f, 0.9910632f, 0.9913370f, 0.9916024f,
+    0.9918597f, 0.9921092f, 0.9923510f, 0.9925855f, 0.9928128f, 0.9930332f, 0.9932468f, 0.9934539f,
+    0.9936546f, 0.9938493f, 0.9940379f, 0.9942208f, 0.9943981f, 0.9945700f, 0.9947367f, 0.9948982f,
+    0.9950548f, 0.9952065f, 0.9953537f, 0.9954963f, 0.9956346f, 0.9957686f, 0.9958985f, 0.9960245f,
+    0.9961465f, 0.9962649f, 0.9963796f, 0.9964908f, 0.9965986f, 0.9967030f, 0.9968043f, 0.9969025f,
+    0.9969976f, 0.9970899f, 0.9971793f, 0.9972659f, 0.9973500f, 0.9974314f, 0.9975103f, 0.9975868f,
+    0.9976610f, 0.9977329f, 0.9978025f, 0.9978701f, 0.9979355f, 0.9979990f, 0.9980605f, 0.9981201f,
+    0.9981779f, 0.9982339f, 0.9982882f, 0.9983408f, 0.9983918f, 0.9984413f, 0.9984892f, 0.9985356f,
+    0.9985807f, 0.9986243f, 0.9986666f, 0.9987076f, 0.9987473f, 0.9987858f, 0.9988232f, 0.9988594f,
+    0.9988944f, 0.9989284f, 0.9989614f, 0.9989933f, 0.9990243f, 0.9990543f, 0.9990834f, 0.9991116f,
+    0.9991389f, 0.9991654f, 0.9991910f, 0.9992159f, 0.9992400f, 0.9992634f, 0.9992861f, 0.9993080f,
+    0.9993293f,
+};
+static inline float fxTanhT(float x) {
+    const float a = fabsf(x) * 64.0f;
+    if (a >= (float)(kTanhTabN - 1)) return x < 0.0f ? -1.0f : 1.0f;
+    const int i = (int)a;
+    const float y = g_tanhTab[i] + (g_tanhTab[i + 1] - g_tanhTab[i]) * (a - (float)i);
+    return x < 0.0f ? -y : y;
+}
+
+// DRIVE: 0 OVRD (soft tanh), 1 DIST (harder cubic clip), 2 FUZZ (asymmetric, squared-off), 3 FOLD (triangle
+// wavefolder, REP's place).
+uint8_t g_driveType = 0;
+float g_drvPeak = 0.02f, g_drvInRms = 0.0f, g_drvOutRms = 0.0f, g_drvGain = 1.0f;
+float g_drvDcX[2] = {0, 0}, g_drvDcY[2] = {0, 0};
+float kDrvPeakRel = 1.0f - expf(-1.0f / (0.4f * (float)kSampleRate));   // (audioRateCoeffs())
+// Switched on: the loudness match starts from the signal's own ratio (g_drvGain = its target at once), not from x1:
+// the curve's output is near full scale, so the first ~50 ms came out at up to +23 dB (peak 28000 for a 2000 signal).
+std::atomic<bool> g_drvReset{false};
+float kDrvPeakRel8 = 1.0f - expf(-8.0f / (0.4f * (float)kSampleRate));   // (audioRateCoeffs())   // the same release, updated every 8 samples
+float kDrvRmsK = 1.0f - expf(-1.0f / (0.08f * (float)kSampleRate));   // (audioRateCoeffs())
+static inline float driveCurve(uint8_t type, float x) {
+    switch (type) {
+        case 1: { x = x > 1.5f ? 1.5f : x < -1.5f ? -1.5f : x; return x - (4.0f / 27.0f) * x * x * x; }   // cubic, flat at 1.5
+        case 2: { const float y = x > 0.0f ? fxTanhT(x * 1.6f) : 0.55f * fxTanhT(x * 3.0f); return y; }   // asymmetric
+        case 3: { float t = x * 0.25f + 0.25f; t -= fxFloor(t); return 4.0f * fabsf(t - 0.5f) - 1.0f; }    // fold
+        default: return fxTanhT(x);
+    }
+}
+
+// CRUSH: bits 2..16, a sample held `down` samples (1 = full rate), mix.
+float g_crushLevels = 32768.0f, g_crushMix = 1.0f;
+int g_crushDown = 1, g_crushCnt = 0;
+float g_crHold[2] = {0, 0};
+bool g_crushOn = false;
+
+// TAPE: wow (0.55 Hz) and flutter (6.3 Hz) on a short delay, age = darker, softly saturated, a little hiss.
+int g_tapeW = 0;
+float g_tapeWow = 0.4f, g_tapeFlut = 0.3f, g_tapeAge = 0.3f, g_tapeMix = 1.0f, g_tapePhW = 0.0f, g_tapePhF = 0.0f;
+float g_tapeLp[2] = {0, 0};
+uint32_t g_tapeNoise = 22222u;
+bool g_tapeOn = false;
+
+// TREMOLO: rate as a note value (sixteenths a cycle), depth, shape 0 sine 1 triangle 2 square, mode 0 trem 1 pan.
+float g_tremPeriod = 4.0f, g_tremDepth = 0.6f, g_tremGl = 1.0f, g_tremGr = 1.0f;
+uint8_t g_tremShape = 0, g_tremMode = 0;
+bool g_tremOn = false;
+
+// SLICER: a 16-step gate pattern at a note value; a closed step falls to 1 - depth; len = how much of an open step
+// stays open; a 2 ms ramp both ways (no clicks).
+static const uint16_t kSlicerPat[8] = {0xFFFF, 0xAAAA, 0xBBBB, 0x9292, 0xDDDD, 0x88AA, 0xEEEE, 0xCCCC};
+float g_slcSlice = 1.0f, g_slcDepth = 1.0f, g_slcLen = 0.6f, g_slcGain = 1.0f;
+uint8_t g_slcPat = 0;
+bool g_slcOn = false;
+
+// DUCK: the sidechain pump of every groovebox (Sloop's DUCK follows its kick; here the beat): a drop of `depth` at
+// each period start, back over `rel` of it, a 3 ms ramp into the drop.
+float g_duckPeriod = 4.0f, g_duckDepth = 0.6f, g_duckRel = 0.6f, g_duckGain = 1.0f;
+bool g_duckOn = false;
+
+float kGate2ms = 1.0f - expf(-1.0f / (0.002f * (float)kSampleRate));   // (audioRateCoeffs())
+float kGate3ms = 1.0f - expf(-1.0f / (0.003f * (float)kSampleRate));   // (audioRateCoeffs())
+
+
 // ---- Chain order: FX run in the order the user switched them on ----
 // main.cpp's fxOrderList[] (fxList[] indices, first-activated first) is pushed here by
 // audioSetFxOrder() on every toggle, so "DELAY then FILT" gives synth > delay > filter >
 // out. Double-buffered: the UI thread writes the inactive copy then flips g_fxOrderCur,
 // the audio thread snapshots the current one once per block.
+// ST_RESO / ST_RES: RESECHO's and RES's delays, merged into DELAY's types (2026-11-16) — no fxList[] slot reaches
+// them any more (structure/CLEANUP.md). ST_FOLD: the wavefolder the other modes still set (audioSetWavefold(): the
+// 303's patches, EXP...), run in this fixed order since no grid cell lists it (REP's fold is DRIVE's FOLD now).
 enum FxStage : uint8_t {
     ST_FILT, ST_DRIVE, ST_REVERB, ST_CHORUS, ST_FLANGER, ST_DELAY, ST_EQ, ST_RESO,
-    ST_FOLD, ST_RING, ST_COMP, ST_RES, ST_COUNT, ST_NONE = 0xFF
+    ST_FOLD, ST_RING, ST_COMP, ST_RES,
+    ST_PHASER, ST_CRUSH, ST_TAPE, ST_TREM, ST_SLICER, ST_DUCK, ST_COMB, ST_COUNT, ST_NONE = 0xFF
 };
-// fxList[] index -> stage. FILT covers both its SVF types and LADDER (Typ=3); REP(8) and
-// BITCRS(9) share the one wavefolder; TREMOLO(10) is a volume LFO in main.cpp's 10ms
-// tick, not part of this chain.
+// fxList[] index -> stage: the 4x4 grid (main.cpp's fxList[], same order).
 const uint8_t kFxIdxToStage[] = {
-    ST_FILT, ST_DRIVE, ST_REVERB, ST_CHORUS, ST_FLANGER, ST_DELAY, ST_EQ, ST_RESO,
-    ST_FOLD, ST_FOLD, ST_NONE, ST_RING, ST_COMP, ST_RES
+    ST_FILT, ST_DRIVE, ST_REVERB, ST_CHORUS, ST_FLANGER, ST_DELAY, ST_EQ, ST_PHASER,
+    ST_CRUSH, ST_TAPE, ST_TREM, ST_RING, ST_COMP, ST_SLICER, ST_DUCK, ST_COMB
 };
 constexpr int kFxOrderMax = 16;
 uint8_t g_fxOrder[2][kFxOrderMax];
@@ -1217,6 +1777,13 @@ bool fxStageOn(uint8_t st) {
         case ST_RING:    return g_ringmodOn;
         case ST_COMP:    return g_compOn;
         case ST_RES:     return g_resDelayOn;
+        case ST_PHASER:  return g_phaserOn && g_fxPhaser;
+        case ST_CRUSH:   return g_crushOn;
+        case ST_TAPE:    return g_tapeOn && g_tapeBuf;
+        case ST_TREM:    return g_tremOn;
+        case ST_SLICER:  return g_slcOn;
+        case ST_DUCK:    return g_duckOn;
+        case ST_COMB:    return g_resoOn && g_fxCombL && g_fxCombR;
     }
     return false;
 }
@@ -1229,7 +1796,45 @@ void fxOrderPublish(const uint8_t *fxIdx, uint8_t count) {
     g_fxOrderCur.store(w, std::memory_order_release);
 }
 
+// FILT's per-sample code, on a 32-frame chunk: in applyMasterFx(), or after the punch looper while a filter punch plays over a
+// loop (applyPunch(), 2026-11-30, the owner: "loop 1/4 + LP/HP sweep ne fonctionne pas": the loop replays what was recorded
+// before the sweep, so a sweep placed before it changed nothing)
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+IRAM_ATTR
+#endif
+static void filtChunk(q15 *l, q15 *r, int n) {
+    for (int i = 0; i < n; i++) {
+        for (int ch = 0; ch < 2; ch++) {
+            q15 &smp = ch ? r[i] : l[i];
+            float x = (float)smp * (1.0f / 32768.0f);
+            float lp, bp, hp;
+            if (g_filtOn) {
+                svf_tick_f(g_filtCoef[ch], g_filtState[ch], x, lp, bp, hp);
+                x = (g_filtMode == FLTM_HP) ? hp : (g_filtMode == FLTM_BP) ? bp : lp;
+            }
+            if (g_ladderOn) {
+                // Approximated with the same TPT SVF core in LP mode (real resonant
+                // self-oscillation via its own k/Q, not a true 4-pole ladder's cascaded
+                // one-poles+soft-clip) — a reasonable stand-in, not bit-exact Moog
+                // character; flagged here rather than silently presented as the real thing.
+                svf_tick_f(g_ladderCoef[ch], g_ladderState[ch], x, lp, bp, hp);
+                x = lp;
+            }
+            smp = svf_out_f(x);
+        }
+    }
+}
+static std::atomic<bool> g_filtPunch{false};   // a filter punch (LP / HP SWEEP, PHONE) held: audioPunchFilt()
+static bool g_filtPostBlk = false;               // this block's FILT runs after the looper
+extern volatile uint8_t g_punchMode;             // the looper's mode (PunchLoopMode, below): 0 = PL_NONE
+
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+// In internal instruction RAM, like the engine's own SC_HOT process() methods: from the flash, its code is read through
+// the cache the display (core 0) shares, and TAPE measured 230 us under a chord for 106 us in the warm benchmark.
+__attribute__((noinline)) IRAM_ATTR
+#endif
 void applyMasterFx(int16_t *stereo, int frames) {
+    g_filtPostBlk = g_filtPunch.load(std::memory_order_relaxed) && g_punchMode != 0 && fxStageOn(ST_FILT);
     // Stage list for this block: activation order first, then any active stage that
     // isn't listed (switched on by a path that skipped fxOrderAdd()) in the historical
     // fixed order, so nothing that's on can silently drop out of the chain.
@@ -1249,6 +1854,19 @@ void applyMasterFx(int16_t *stereo, int frames) {
         for (uint8_t st = 0; st < ST_COUNT; st++)
             if (!listed[st] && fxStageOn(st)) stages[nStages++] = st;
     }
+    // The synced FX's bar position: re-aligned on a sequencer step (a jump only when it drifted by over a quarter step),
+    // advanced by the block whatever runs.
+    {
+        const int req = g_fxSyncReq.exchange(-1, std::memory_order_acq_rel);
+        if (req >= 0) {
+            float d = (float)req - g_fxStepPh;
+            if (d > 8.0f) d -= 16.0f; else if (d < -8.0f) d += 16.0f;
+            if (fabsf(d) > 0.25f) g_fxStepPh = (float)req;
+        }
+    }
+    const float stepPh0 = g_fxStepPh;
+    g_fxStepPh += g_fxStepRate * (float)frames;
+    while (g_fxStepPh >= 16.0f) g_fxStepPh -= 16.0f;
     if (nStages == 0) return;
 
     // Every stage works on 32-frame (ENGINE_BLOCK) chunks — the module-backed FX process
@@ -1270,38 +1888,176 @@ void applyMasterFx(int16_t *stereo, int frames) {
         for (int s = 0; s < nStages; s++) {
             switch (stages[s]) {
                 case ST_FILT:
+                    if (!g_filtPostBlk) filtChunk(l, r, n);
+                    break;
+                case ST_DRIVE: {
+                    // The input normalised by its slow peak (the same drive on a quiet pad and on a loud kit), the curve,
+                    // the tone low-pass, then the output brought back to the input's loudness (RMS, 80 ms) times Lvl.
+                    // tanh by its rational approximation: tanhf() twice a sample cost ~255 us a block on the board.
+                    // The peak and the gain before the curve once per 8 samples, from those 8's own peak (one division
+                    // per 8, not one a sample; the coming samples' peak is taken first, so a transient is not over-driven).
+                    float pre = 1.0f;
+                    if (g_drvReset.exchange(false, std::memory_order_acq_rel)) {
+                        // just switched on: the peak, the two loudness meters and the gain primed from this chunk (input and
+                        // curve output, the tone filter left out), so the first samples come out at the input's level
+                        g_drvDcX[0] = g_drvDcX[1] = g_drvDcY[0] = g_drvDcY[1] = 0.0f;
+                        int pk = 0;
+                        for (int k = 0; k < n; k++) { const int a = abs((int)l[k]), b = abs((int)r[k]); pk = a > pk ? a : pk; pk = b > pk ? b : pk; }
+                        g_drvPeak = fmaxf((float)pk * (1.0f / 32768.0f), 0.02f);
+                        const float pr = (1.0f + g_driveAmt) / g_drvPeak;
+                        float si = 0.0f, so = 0.0f;
+                        for (int k = 0; k < n; k++) for (int ch = 0; ch < 2; ch++) {
+                            const float x = (float)(ch ? r[k] : l[k]) * (1.0f / 32768.0f), y = driveCurve(g_driveType, x * pr);
+                            si += x * x; so += y * y;
+                        }
+                        g_drvInRms = si / (float)n; g_drvOutRms = so / (float)n;
+                        g_drvGain = so > 1e-9f ? constrain(sqrtf(si / so), 0.02f, 4.0f) : 0.02f;
+                    }
                     for (int i = 0; i < n; i++) {
+                        const float xl = (float)l[i] * (1.0f / 32768.0f), xr = (float)r[i] * (1.0f / 32768.0f);
+                        if ((i & 7) == 0) {
+                            int pk = 0;
+                            for (int k = i; k < i + 8 && k < n; k++) { const int a = abs((int)l[k]), b = abs((int)r[k]); pk = a > pk ? a : pk; pk = b > pk ? b : pk; }
+                            const float pf = (float)pk * (1.0f / 32768.0f);
+                            g_drvPeak = pf > g_drvPeak ? pf : g_drvPeak + (pf - g_drvPeak) * kDrvPeakRel8;
+                            pre = (1.0f + g_driveAmt) / fmaxf(g_drvPeak, 0.02f);
+                        }
+                        float y[2];
                         for (int ch = 0; ch < 2; ch++) {
-                            q15 &smp = ch ? r[i] : l[i];
-                            float x = (float)smp * (1.0f / 32768.0f);
+                            const float x = ch ? xr : xl;
+                            float v = driveCurve(g_driveType, x * pre);
+                            if (g_driveType == 2) {                       // FUZZ's asymmetry: its DC out
+                                const float o = v - g_drvDcX[ch] + 0.995f * g_drvDcY[ch];
+                                g_drvDcX[ch] = v; g_drvDcY[ch] = o; v = o;
+                            }
                             float lp, bp, hp;
-                            if (g_filtOn) {
-                                svf_tick_f(g_filtCoef[ch], g_filtState[ch], x, lp, bp, hp);
-                                x = (g_filtMode == FLTM_HP) ? hp : (g_filtMode == FLTM_BP) ? bp : lp;
-                            }
-                            if (g_ladderOn) {
-                                // Approximated with the same TPT SVF core in LP mode (real resonant
-                                // self-oscillation via its own k/Q, not a true 4-pole ladder's cascaded
-                                // one-poles+soft-clip) — a reasonable stand-in, not bit-exact Moog
-                                // character; flagged here rather than silently presented as the real thing.
-                                svf_tick_f(g_ladderCoef[ch], g_ladderState[ch], x, lp, bp, hp);
-                                x = lp;
-                            }
-                            smp = svf_out_f(x);
+                            svf_tick_f(g_driveToneCoef[ch], g_driveToneState[ch], v, lp, bp, hp);
+                            y[ch] = lp;
+                        }
+                        g_drvInRms += (xl * xl + xr * xr - g_drvInRms) * kDrvRmsK;
+                        g_drvOutRms += (y[0] * y[0] + y[1] * y[1] - g_drvOutRms) * kDrvRmsK;
+                        if ((i & 7) == 0 && g_drvOutRms > 1e-9f) {
+                            const float gt = constrain(sqrtf(g_drvInRms / g_drvOutRms), 0.02f, 4.0f);
+                            g_drvGain += (gt - g_drvGain) * 0.05f;
+                        }
+                        const float gg = g_drvGain * g_driveLevel;
+                        l[i] = svf_out_f(y[0] * gg);
+                        r[i] = svf_out_f(y[1] * gg);
+                    }
+                    break;
+                }
+                case ST_CRUSH:
+                    {
+                    const float lv = g_crushLevels * (1.0f / 32768.0f), inv = 1.0f / g_crushLevels;
+                    auto rnd = [](float v) { return (float)(int)(v < 0.0f ? v - 0.5f : v + 0.5f); };   // roundf() without the call
+                    for (int i = 0; i < n; i++) {
+                        if (++g_crushCnt >= g_crushDown) {
+                            g_crushCnt = 0;
+                            g_crHold[0] = rnd((float)l[i] * lv) * inv;
+                            g_crHold[1] = rnd((float)r[i] * lv) * inv;
+                        }
+                        const float dl = (float)l[i] * (1.0f / 32768.0f), dr = (float)r[i] * (1.0f / 32768.0f);
+                        l[i] = svf_out_f(dl + (g_crHold[0] - dl) * g_crushMix);
+                        r[i] = svf_out_f(dr + (g_crHold[1] - dr) * g_crushMix);
+                    }
+                    }
+                    break;
+                case ST_TAPE: {
+                    // the delay's modulation once a block (cheap), interpolated over it
+                    const float dt = (float)n / (float)kSampleRate;
+                    const float d0 = 180.0f + g_tapeWow * 110.0f * fxSinApprox(g_tapePhW) + g_tapeFlut * 14.0f * fxSinApprox(g_tapePhF);
+                    g_tapePhW += 0.55f * dt; if (g_tapePhW >= 1.0f) g_tapePhW -= 1.0f;
+                    g_tapePhF += 6.3f * dt;  if (g_tapePhF >= 1.0f) g_tapePhF -= 1.0f;
+                    const float d1 = 180.0f + g_tapeWow * 110.0f * fxSinApprox(g_tapePhW) + g_tapeFlut * 14.0f * fxSinApprox(g_tapePhF);
+                    const float lpk = 1.0f - expf(-6.2832f * (16000.0f - g_tapeAge * 13000.0f) / (float)kSampleRate);
+                    const float sat = 1.0f + g_tapeAge * 2.0f, invSat = 1.0f / sat;
+                    const float dd = (d1 - d0) / (float)n;
+                    const float hiss = g_tapeAge * 0.006f;
+                    for (int i = 0; i < n; i++) {
+                        int16_t *bl = g_tapeBuf, *br = g_tapeBuf + kTapeLen;
+                        bl[g_tapeW] = l[i]; br[g_tapeW] = r[i];
+                        const float d = d0 + dd * (float)i;
+                        float rp = (float)g_tapeW - d; if (rp < 0.0f) rp += (float)kTapeLen;
+                        const int a = (int)rp, b = (a + 1) & (kTapeLen - 1);
+                        const float f = rp - (float)a;
+                        g_tapeW = (g_tapeW + 1) & (kTapeLen - 1);
+                        g_tapeNoise = g_tapeNoise * 1664525u + 1013904223u;
+                        const float nz = ((float)(int32_t)g_tapeNoise * (1.0f / 2147483648.0f)) * hiss;
+                        for (int ch = 0; ch < 2; ch++) {
+                            const int16_t *bf = ch ? br : bl;
+                            float w = ((float)bf[a] + ((float)bf[b] - (float)bf[a]) * f) * (1.0f / 32768.0f);
+                            w = fxTanhT(w * sat) * invSat + nz;          // unity for a small signal, peaks rounded
+                            g_tapeLp[ch] += (w - g_tapeLp[ch]) * lpk;
+                            q15 &smp = ch ? r[i] : l[i];
+                            const float dry = (float)smp * (1.0f / 32768.0f);
+                            smp = svf_out_f(dry + (g_tapeLp[ch] - dry) * g_tapeMix);
                         }
                     }
                     break;
-                case ST_DRIVE:
+                }
+                case ST_TREM: {
+                    // the phase advanced by an addition (one division a chunk, not one a sample, and no floorf())
+                    const float inc = g_fxStepRate / g_tremPeriod;
+                    float ph0 = (stepPh0 + g_fxStepRate * (float)base) / g_tremPeriod;
+                    ph0 -= fxFloor(ph0);
                     for (int i = 0; i < n; i++) {
-                        for (int ch = 0; ch < 2; ch++) {
-                            q15 &smp = ch ? r[i] : l[i];
-                            float x = tanhf((float)smp * (1.0f / 32768.0f) * (1.0f + g_driveAmt));
-                            float lp, bp, hp;
-                            svf_tick_f(g_driveToneCoef[ch], g_driveToneState[ch], x, lp, bp, hp);
-                            smp = svf_out_f(lp * g_driveLevel);
+                        float ph = ph0 + inc * (float)i;
+                        if (ph >= 1.0f) ph -= 1.0f;
+                        float u;                                           // 0..1
+                        if (g_tremShape == 1) u = ph < 0.5f ? 2.0f * ph : 2.0f - 2.0f * ph;
+                        else {
+                            float sn = fxSin01(ph);
+                            if (g_tremShape == 2) sn = constrain(sn * 4.0f, -1.0f, 1.0f);
+                            u = 0.5f + 0.5f * sn;
                         }
+                        const float gl = 1.0f - g_tremDepth * u;
+                        const float gr = g_tremMode ? 1.0f - g_tremDepth * (1.0f - u) : gl;
+                        g_tremGl += (gl - g_tremGl) * kGate2ms; g_tremGr += (gr - g_tremGr) * kGate2ms;
+                        l[i] = (q15)((float)l[i] * g_tremGl);
+                        r[i] = (q15)((float)r[i] * g_tremGr);
                     }
                     break;
+                }
+                case ST_SLICER: {
+                    const float inc = g_fxStepRate / g_slcSlice;
+                    const float sp0 = (stepPh0 + g_fxStepRate * (float)base) / g_slcSlice;   // >= 0
+                    for (int i = 0; i < n; i++) {
+                        const float sp = sp0 + inc * (float)i;
+                        const int ki = (int)sp;
+                        const int k = ki & 15;
+                        const float inSl = sp - (float)ki;
+                        const bool open = (kSlicerPat[g_slcPat & 7] >> (15 - k) & 1) && inSl < g_slcLen;
+                        const float gt = open ? 1.0f : 1.0f - g_slcDepth;
+                        g_slcGain += (gt - g_slcGain) * kGate2ms;
+                        l[i] = (q15)((float)l[i] * g_slcGain);
+                        r[i] = (q15)((float)r[i] * g_slcGain);
+                    }
+                    break;
+                }
+                case ST_DUCK: {
+                    const float inc = g_fxStepRate / g_duckPeriod, invRel = 1.0f / g_duckRel;
+                    float ph0 = (stepPh0 + g_fxStepRate * (float)base) / g_duckPeriod;
+                    ph0 -= fxFloor(ph0);
+                    for (int i = 0; i < n; i++) {
+                        float ph = ph0 + inc * (float)i;
+                        if (ph >= 1.0f) ph -= 1.0f;
+                        const float u = ph < g_duckRel ? ph * invRel : 1.0f;
+                        const float gt = 1.0f - g_duckDepth * (1.0f - u) * (1.0f - u);
+                        g_duckGain += (gt - g_duckGain) * (gt < g_duckGain ? kGate3ms : 0.02f);
+                        l[i] = (q15)((float)l[i] * g_duckGain);
+                        r[i] = (q15)((float)r[i] * g_duckGain);
+                    }
+                    break;
+                }
+                case ST_PHASER: runStereo(g_fxPhaser); break;
+                case ST_COMB: {
+                    Ports pl{}; pl.in[0] = l; pl.in[1] = g_zeroCv; pl.out[0] = outl;
+                    g_fxCombL->process(ctx, pl);
+                    Ports pr{}; pr.in[0] = r; pr.in[1] = g_zeroCv; pr.out[0] = outr;
+                    g_fxCombR->process(ctx, pr);
+                    for (int i = 0; i < n; i++) { l[i] = outl[i]; r[i] = outr[i]; }
+                    break;
+                }
                 case ST_REVERB:  runStereo(g_fxReverb); break;
                 case ST_CHORUS:  runStereo(g_fxChorus); break;
                 case ST_FLANGER: runStereo(g_fxFlanger); break;
@@ -1340,17 +2096,41 @@ void applyMasterFx(int16_t *stereo, int frames) {
 // note peaks, per the sweep). Linked stereo (one envelope from max(|L|,|R|), same gain
 // both channels) so loud moments don't shift the stereo image.
 float g_limEnv = 0.0f;
+// A digital gain before the limiter (HWV2, 2026-11-30, the owner: "augmente encore le volume du synthé de 10 dB": the codec's outputs
+// were already at their +4.5 dB max): the limiter holds the peaks it raises past kLimThresh
+#ifndef HWV2_DIGITAL_DB
+#define HWV2_DIGITAL_DB 0
+#endif
+static float g_outBoost = powf(10.0f, (float)HWV2_DIGITAL_DB / 20.0f) / 32768.0f;   // (the simulator: 0 dB, its runner's "outboost")
 constexpr float kLimThresh = 0.82f;                 // ~26900/32767 — headroom above typical single-note peaks
-const float kLimAttack = 1.0f - expf(-1.0f / (0.0001f * kSampleRate));   // ~0.1ms — fast enough for a chord's constructive-interference peaks
-const float kLimRelease = 1.0f - expf(-1.0f / (0.08f * kSampleRate));    // ~80ms
+float kLimAttack = 1.0f - expf(-1.0f / (0.0001f * kSampleRate));   // (audioRateCoeffs())   // ~0.1ms — fast enough for a chord's constructive-interference peaks
+float kLimRelease = 1.0f - expf(-1.0f / (0.08f * kSampleRate));   // (audioRateCoeffs())    // ~80ms
+
+// The master volume at OFF silences the output itself (2026-11-30, the owner: "si je règle le volume du master sur off, le synthé
+// continue à faire du son"): the volume scales each source, not what the delays / reverbs / the looper already hold, which rang on.
+// A ~20 ms ramp, no click; any other volume leaves the output untouched (the sources already carry it).
+static std::atomic<bool> g_outOpen{true};
+static float g_outGain = 1.0f;
+static void applyOutputGate(int16_t *stereo, int frames) {
+    const float target = g_outOpen.load(std::memory_order_relaxed) ? 1.0f : 0.0f;
+    if (g_outGain == target && target == 1.0f) return;
+    const float k = 1.0f / (0.02f * (float)kSampleRate);
+    for (int i = 0; i < frames; i++) {
+        if (g_outGain < target) { g_outGain += k; if (g_outGain > target) g_outGain = target; }
+        else if (g_outGain > target) { g_outGain -= k; if (g_outGain < target) g_outGain = target; }
+        stereo[2 * i] = (int16_t)((float)stereo[2 * i] * g_outGain);
+        stereo[2 * i + 1] = (int16_t)((float)stereo[2 * i + 1] * g_outGain);
+    }
+}
 
 void applyMasterLimiter(int16_t *stereo, int frames) {
     for (int i = 0; i < frames; i++) {
-        float l = (float)stereo[2 * i] * (1.0f / 32768.0f);
-        float r = (float)stereo[2 * i + 1] * (1.0f / 32768.0f);
+        float l = (float)stereo[2 * i] * g_outBoost;
+        float r = (float)stereo[2 * i + 1] * g_outBoost;
         float peak = fabsf(l) > fabsf(r) ? fabsf(l) : fabsf(r);
         g_limEnv += (peak - g_limEnv) * (peak > g_limEnv ? kLimAttack : kLimRelease);
         float gain = g_limEnv > kLimThresh ? kLimThresh / g_limEnv : 1.0f;
+        if (peak * gain > 0.98f) gain = 0.98f / peak;   // a peak faster than the attack: held at once (never a clip; with the boost, 2026-11-30)
         stereo[2 * i] = svf_out_f(l * gain);
         stereo[2 * i + 1] = svf_out_f(r * gain);
     }
@@ -1368,11 +2148,23 @@ void applyMasterLimiter(int16_t *stereo, int frames) {
 // BITCRUSH/ALIAS were REP's wavefold at extreme gain — loud and harsh ("beaucoup trop
 // fort"); they are now a real bit-depth / sample-rate reduction that keeps the level.
 enum PunchLoopMode : uint8_t { PL_NONE, PL_FIXED, PL_RATE };
-int16_t *g_punchBuf = nullptr;            // interleaved stereo, g_punchLen frames
+int16_t *g_punchBuf = nullptr;            // interleaved stereo, g_punchLen frames; set by audioPunchPrepare(): capturing from then on
+int16_t *g_punchMem = nullptr;            // the same ring, allocated at boot (punchAlloc()) and not captured into before
 uint32_t g_punchLen = 0, g_punchWrite = 0;
 volatile uint8_t g_punchMode = PL_NONE;
-uint32_t g_punchLoopStart = 0, g_punchLoopLen = 0, g_punchLoopPos = 0;
+uint32_t g_punchLoopStart = 0, g_punchLoopLen = 0;
+float g_punchLoopPos = 0.0f;              // in the loop window, frames (a rate other than 1 reads between frames)
 float g_punchRead = 0.0f, g_punchRate = 1.0f, g_punchDecel = 0.0f;
+// The punches held, combined (2026-11-24, the owner: "combiner plusieurs FX punch en même temps"): the UI posts one
+// request for all of them (main.cpp's fxPunchLooperUpdate()), the audio task applies it at a block's start. A loop
+// (LOOP 1/4..1/32, STUTTER) plays at the rate REVERSE (x-1) and HALFSPD (x0.5) give it and slows down under TAPESTOP;
+// without a loop the same rate reads the live history (as REVERSE / HALFSPD / TAPESTOP alone did).
+struct PunchReq { float loopSec, rate, tapeSec; };
+PunchReq g_punchReq = {0.0f, 1.0f, 0.0f};
+std::atomic<uint32_t> g_punchReqSeq{0};
+uint32_t g_punchReqSeen = 0;
+float g_punchRateSet = 1.0f;              // the rate last requested (a change restarts the rate, not the loop)
+bool  g_punchTapeSet = false;
 volatile int g_crushBits = 16, g_crushHold = 1;
 int16_t g_crushHeld[2] = {0, 0};
 int g_crushCount = 0;
@@ -1385,7 +2177,38 @@ inline int16_t punchReadInterp(float pos, int ch) {
     return (int16_t)(s0 + (s1 - s0) * frac);
 }
 
-void applyPunch(int16_t *stereo, int frames) {
+// The audio task's side of a request (applyPunch(), at a block's start).
+void punchApplyReq(const PunchReq& q) {
+    const bool loop = q.loopSec > 0.0f, tape = q.tapeSec > 0.0f;
+    if (loop) {
+        uint32_t len = (uint32_t)(q.loopSec * (float)kSampleRate);
+        if (len < kBlock) len = kBlock;
+        if (len > g_punchLen - kBlock) len = g_punchLen - kBlock;
+        if (g_punchMode != PL_FIXED) {                  // a new loop: the last `len` frames, ending now (capture stops)
+            g_punchLoopStart = (g_punchWrite + g_punchLen - len) % g_punchLen;
+            g_punchLoopPos = q.rate < 0.0f ? (float)len - 1.0f : 0.0f;
+        } else {                                         // another length under a loop: from its start (a roll) while
+            const uint32_t avail = (g_punchWrite + g_punchLen - g_punchLoopStart) % g_punchLen;   // the frozen audio holds it
+            if (len > avail) g_punchLoopStart = (g_punchWrite + g_punchLen - len) % g_punchLen;
+            g_punchLoopPos = fmodf(g_punchLoopPos, (float)len);
+        }
+        g_punchLoopLen = len;
+        g_punchMode = PL_FIXED;
+    } else if (q.rate != 1.0f || tape) {
+        if (g_punchMode != PL_RATE) {                    // from a loop or from nothing: read from now
+            g_punchRead = (float)g_punchWrite - 1.0f;
+            if (g_punchRead < 0.0f) g_punchRead += (float)g_punchLen;
+        }
+        g_punchMode = PL_RATE;
+    } else g_punchMode = PL_NONE;
+    if (g_punchMode == PL_NONE || q.rate != g_punchRateSet || tape != g_punchTapeSet) {
+        g_punchRate = g_punchMode == PL_NONE ? 1.0f : q.rate;
+        g_punchDecel = (g_punchMode != PL_NONE && tape) ? powf(0.01f, 1.0f / (q.tapeSec * (float)kSampleRate)) : 0.0f;
+        g_punchRateSet = g_punchMode == PL_NONE ? 1.0f : q.rate; g_punchTapeSet = g_punchMode != PL_NONE && tape;
+    }
+}
+
+static void applyPunchCrush(int16_t *stereo, int frames) {
     if (g_crushBits < 16 || g_crushHold > 1) {
         const int shift = 16 - g_crushBits, hold = g_crushHold;
         // Rounded to the nearest step, not floored: a plain >> rounds toward -inf, which
@@ -1405,20 +2228,39 @@ void applyPunch(int16_t *stereo, int frames) {
             stereo[2 * i] = g_crushHeld[0]; stereo[2 * i + 1] = g_crushHeld[1];
         }
     }
+}
+
+static void applyPunchLoop(int16_t *stereo, int frames) {
     if (!g_punchBuf) return;
+    const uint32_t seq = g_punchReqSeq.load(std::memory_order_acquire);
+    if (seq != g_punchReqSeen) {
+        const PunchReq q = g_punchReq;
+        if (g_punchReqSeq.load(std::memory_order_acquire) == seq) { g_punchReqSeen = seq; punchApplyReq(q); }   // else: next block
+    }
     const uint8_t mode = g_punchMode;
     if (mode != PL_FIXED) {
+        uint32_t w = g_punchWrite;
         for (int i = 0; i < frames; i++) {
-            uint32_t w = (g_punchWrite + (uint32_t)i) % g_punchLen;
             g_punchBuf[2 * w] = stereo[2 * i]; g_punchBuf[2 * w + 1] = stereo[2 * i + 1];
+            if (++w >= g_punchLen) w = 0;
         }
-        g_punchWrite = (g_punchWrite + (uint32_t)frames) % g_punchLen;
+        g_punchWrite = w;
     }
     if (mode == PL_FIXED) {
+        const float len = (float)g_punchLoopLen;
         for (int i = 0; i < frames; i++) {
-            uint32_t r = (g_punchLoopStart + g_punchLoopPos) % g_punchLen;
-            stereo[2 * i] = g_punchBuf[2 * r]; stereo[2 * i + 1] = g_punchBuf[2 * r + 1];
-            if (++g_punchLoopPos >= g_punchLoopLen) g_punchLoopPos = 0;
+            if (g_punchRate == 0.0f) { stereo[2 * i] = stereo[2 * i + 1] = 0; continue; }
+            if (g_punchRate == 1.0f) {   // the plain loop: whole frames, as before
+                const uint32_t r = (g_punchLoopStart + (uint32_t)g_punchLoopPos) % g_punchLen;
+                stereo[2 * i] = g_punchBuf[2 * r]; stereo[2 * i + 1] = g_punchBuf[2 * r + 1];
+            } else {
+                const float at = (float)g_punchLoopStart + g_punchLoopPos;
+                stereo[2 * i] = punchReadInterp(at, 0); stereo[2 * i + 1] = punchReadInterp(at, 1);
+            }
+            g_punchLoopPos += g_punchRate;
+            if (g_punchLoopPos >= len) g_punchLoopPos -= len;
+            else if (g_punchLoopPos < 0.0f) g_punchLoopPos += len;
+            if (g_punchDecel > 0.0f) { g_punchRate *= g_punchDecel; if (fabsf(g_punchRate) < 0.01f) g_punchRate = 0.0f; }
         }
     } else if (mode == PL_RATE) {
         // The read cursor may lag at most the ring minus one block behind the write one.
@@ -1437,9 +2279,25 @@ void applyPunch(int16_t *stereo, int frames) {
             stereo[2 * i + 1] = punchReadInterp(g_punchRead, 1);
             g_punchRead += g_punchRate;
             if (g_punchRead >= (float)g_punchLen) g_punchRead -= (float)g_punchLen;
-            if (g_punchDecel > 0.0f) { g_punchRate *= g_punchDecel; if (g_punchRate < 0.01f) g_punchRate = 0.0f; }
+            if (g_punchDecel > 0.0f) { g_punchRate *= g_punchDecel; if (fabsf(g_punchRate) < 0.01f) g_punchRate = 0.0f; }
         }
     }
+}
+
+// The crusher after the looper (2026-11-26, the owner: "je n'arrive pas à activer Loop 1/8 en même temps que bitcrush"):
+// before it, a held loop replaced the crushed mix by its uncrushed history.
+void applyPunch(int16_t *stereo, int frames) {
+    applyPunchLoop(stereo, frames);
+    if (g_filtPostBlk) {
+        for (int base = 0; base < frames; base += kBlock) {
+            const int n = frames - base > kBlock ? kBlock : frames - base;
+            q15 l[kBlock], r[kBlock];
+            for (int i = 0; i < n; i++) { l[i] = stereo[2 * (base + i)]; r[i] = stereo[2 * (base + i) + 1]; }
+            filtChunk(l, r, n);
+            for (int i = 0; i < n; i++) { stereo[2 * (base + i)] = l[i]; stereo[2 * (base + i) + 1] = r[i]; }
+        }
+    }
+    applyPunchCrush(stereo, frames);
 }
 
 void setSvfCutoffRes(SvfCoefF *coef, float cutoffHz, float resonance) {
@@ -1465,21 +2323,141 @@ bool g_simOfflineAudio = false;   // set by simulator/sim_test.cpp before setup(
 extern "C" void usbAudioCardTick(const int16_t *stereoBlock, int frames);
 // The render function handed to the audio output: the engines' mix (FX, limiter included),
 // then the USB audio card's feed (a no-op off the board).
+// The hardware test bridge (tools/hw_test.py, src/hw_test.cpp): the output's left channel measured as the simulator's
+// runner measures it (integers: the board's FPU has no double), then silenced while a test drives the board (the owner,
+// 2026-11-22: "en n'oubliant pas de mute le clavier").
+static std::atomic<bool>     g_testMute{false};
+static std::atomic<uint32_t> g_testResetGen{0};
+static portMUX_TYPE          g_testMux = portMUX_INITIALIZER_UNLOCKED;
+static AudioTestStats        g_testWin;
+static uint32_t              g_testGenSeen = 0;
+static int16_t               g_testPrev = 0;
+static int32_t               g_testPrevD = 0;
+static bool                  g_testArmed = false;
+void audioTestMute(bool on) { g_testMute.store(on, std::memory_order_relaxed); }
+bool audioTestMuted() { return g_testMute.load(std::memory_order_relaxed); }
+void audioTestMeasure() { g_testResetGen.fetch_add(1, std::memory_order_relaxed); }
+void audioTestStatsGet(AudioTestStats* out) {
+    taskENTER_CRITICAL(&g_testMux);
+    *out = g_testWin;
+    taskEXIT_CRITICAL(&g_testMux);
+}
+static void audioTestTap(int16_t *stereo, int frames) {
+    AudioTestStats b{};
+    const uint32_t gen = g_testResetGen.load(std::memory_order_relaxed);
+    const bool reset = gen != g_testGenSeen;
+    g_testGenSeen = gen;
+    uint32_t n0 = reset ? 0 : g_testWin.count;
+    for (int i = 0; i < frames; i++, n0++) {
+        const int16_t v = stereo[i * 2];
+        const int32_t d = (int32_t)v - g_testPrev;
+        b.sumSq += (int64_t)v * v; b.diffSq += (int64_t)d * d; g_testPrev = v;
+        const int32_t dd = d - g_testPrevD < 0 ? g_testPrevD - d : d - g_testPrevD;
+        if (n0 >= 2 && dd > b.jump) b.jump = dd;
+        g_testPrevD = d;
+        const int32_t a = v < 0 ? -(int32_t)v : v;
+        if (a > b.peak) b.peak = a;
+        if (a >= 32767) b.clips++;
+        if (v & 0xFF) b.fine++;
+        if (v < -64) g_testArmed = true;
+        else if (v > 64 && g_testArmed) { b.upCross++; g_testArmed = false; }
+    }
+    b.count = (uint32_t)frames;
+    taskENTER_CRITICAL(&g_testMux);
+    if (reset) g_testWin = AudioTestStats{};
+    g_testWin.sumSq += b.sumSq; g_testWin.diffSq += b.diffSq; g_testWin.count += b.count;
+    g_testWin.clips += b.clips; g_testWin.upCross += b.upCross; g_testWin.fine += b.fine;
+    if (b.peak > g_testWin.peak) g_testWin.peak = b.peak;
+    if (b.jump > g_testWin.jump) g_testWin.jump = b.jump;
+    taskEXIT_CRITICAL(&g_testMux);
+}
+
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+#include "esp_cpu.h"
+#endif
+// The render's stages, timed on the board (2026-12-07, the bridge's "prof": what the audio core spends with nothing playing, the
+// fixed cost under every mode). CPU cycles (240 MHz) summed per stage, read and reset by audioProfTake().
+enum { PR_IN, PR_MAIN, PR_PADS, PR_ENG, PR_GC, PR_OTH, PR_FE, PR_LOOP, PR_FX, PR_PUNCH, PR_TAIL, PR_TAP, PR_N };
+static const char *const kPrName[PR_N] = {"in", "main", "pads", "eng", "gc", "oth", "fe", "loop", "fx", "punch", "tail", "tap"};
+static uint32_t g_prCyc[PR_N], g_prCalls;
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+static inline uint32_t prNow() { return (uint32_t)esp_cpu_get_cycle_count(); }
+#else
+static inline uint32_t prNow() { return 0; }
+#endif
+#define PR_BEGIN uint32_t prT = prNow()
+#define PR_MARK(st) do { const uint32_t n_ = prNow(); g_prCyc[st] += n_ - prT; prT = n_; } while (0)
+// "in 12 main 80 ..." in us per call of 64 frames (the budget 1451)
+void audioProfTake(char *o, int n) {
+    int k = 0;
+    const uint32_t calls = g_prCalls ? g_prCalls : 1;
+    for (int i = 0; i < PR_N && k < n; i++) k += snprintf(o + k, n - k, "%s%s %u", i ? " " : "", kPrName[i], (unsigned)(g_prCyc[i] / 240u / calls));
+    memset(g_prCyc, 0, sizeof g_prCyc); g_prCalls = 0;
+}
 static void audioOutRender(int16_t *stereo, int frames) {
     audioEngineRenderBlock(stereo, frames);
+    const uint32_t prT0 = prNow();
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+    if (g_testMute.load(std::memory_order_relaxed))   // (the test bridge's measures: only while it runs a script, the output muted)
+#endif
+    audioTestTap(stereo, frames);
+    if (g_testMute.load(std::memory_order_relaxed)) memset(stereo, 0, sizeof(int16_t) * 2 * (size_t)frames);
     usbAudioCardTick(stereo, frames);
+    g_prCyc[PR_TAP] += prNow() - prT0;
 }
 
 // The output's once-a-second statistics (the ESP32 one measures; the others never call this):
 // a line on the serial port whenever a buffer rendered late or the DMA ran dry (an audible
 // dropout), plus the first few seconds after boot so a flash can be checked from the log.
+// The audio task's load over the last second, per mille of the block budget (render average / budget): what FX
+// activation checks (audioLoad()) so a stack of FX cannot starve loop() on the shared core (the owner, 2026-11-13:
+// "si j'active tous les FX en même temps, ça lag vachement"; all 14 on a chord: 1400 of 1451 us). 0 where unmeasured.
+std::atomic<uint16_t> g_audioLoadPm{0};
+float audioLoad() { return g_audioLoadPm.load(std::memory_order_relaxed) / 1000.0f; }
+// The report's lines are written here, on the audio task, and printed by loop() (audioReportFlush()): a Serial.printf on
+// the audio task blocked it ~15 ms at 115200 bauds (two lines), past the DMA ring's ~8.7 ms: the report itself made a
+// dropout every second it had something to say (2026-11-22, found with the USB test bridge under ALEA's load).
+static char              g_reportText[2][176];
+static std::atomic<bool> g_reportReady[2] = {};
+static void reportPost(int i, const char *fmt, ...) {
+    if (g_reportReady[i].load(std::memory_order_acquire)) return;   // the last one not printed yet: dropped
+    va_list ap; va_start(ap, fmt); vsnprintf(g_reportText[i], sizeof g_reportText[i], fmt, ap); va_end(ap);
+    g_reportReady[i].store(true, std::memory_order_release);
+}
+void audioReportFlush() {
+    for (int i = 0; i < 2; i++)
+        if (g_reportReady[i].load(std::memory_order_acquire)) { Serial.print(g_reportText[i]); g_reportReady[i].store(false, std::memory_order_release); }
+}
+static std::atomic<uint16_t> g_sideLoadPm{0};   // the second core's render, per mille of a block, over the last second
+float audioSideLoad() { return (float)g_sideLoadPm.load(std::memory_order_relaxed) / 1000.0f; }
+static void sideStart();   // the second core's render task (below, before audioEngineRenderBlock())
 static void audioOutReport(const audio_out_stats_t *s) {
     static int bootReports = 3;
+    if (s->budget_us) g_audioLoadPm.store((uint16_t)(1000u * s->avg_us / s->budget_us), std::memory_order_relaxed);
+    // The sampler's misses over the last second: a playhead that found its block not yet read from the card (heard as a
+    // short fade to silence), and blocks that arrived after they were needed. Printed whenever there was one.
+    if (g_sampleBankPtr) {
+        static uint32_t lastUr = 0, lastLate = 0, lastReads = 0;
+        const uint32_t ur = g_sampleBank.stats.underruns.load(std::memory_order_relaxed);
+        const uint32_t lt = g_sampleBank.stats.late_reads.load(std::memory_order_relaxed);
+        const uint32_t rd = g_sampleBank.stats.block_reads.load(std::memory_order_relaxed);
+        // and what a card read cost (the loader's wall time per 4 KB read, the worst one, the files reopened)
+        const uint32_t rus = g_sdStorage.readUs.exchange(0), rn = g_sdStorage.readN.exchange(0);
+        const uint32_t rmax = g_sdStorage.readMaxUs.exchange(0), ro = g_sdStorage.opens.exchange(0);
+        if (ur != lastUr || lt != lastLate)
+            reportPost(0, "[SMP] %u underruns, %u late blocks, %u reads in the last second (%u us avg, %u max, %u reopens)\n",
+                          (unsigned)(ur - lastUr), (unsigned)(lt - lastLate), (unsigned)(rd - lastReads),
+                          (unsigned)(rn ? rus / rn : 0), (unsigned)rmax, (unsigned)ro);
+        lastUr = ur; lastLate = lt; lastReads = rd;
+    }
+    int sideAvg = 0, sideMax = 0;   // the second core's share (FM1 / SIREN / METAL / MACHINE), per mille of a block
+    audioSideLoadTake(&sideAvg, &sideMax);
+    g_sideLoadPm.store((uint16_t)sideAvg, std::memory_order_relaxed);
     if (s->late == 0 && s->underruns == 0 && bootReports <= 0) return;
     if (bootReports > 0) bootReports--;
-    Serial.printf("[AUDIO] %u blocks, %u late, render avg %u us / worst %u us (budget %u us), %u dropouts\n",
+    reportPost(1, "[AUDIO] %u blocks, %u late, render avg %u us / worst %u us (budget %u us), %u dropouts; core 0 %d%% / worst %d%%; FM voices %d+%d\n",
                   (unsigned)s->blocks, (unsigned)s->late, (unsigned)s->avg_us, (unsigned)s->worst_us,
-                  (unsigned)s->budget_us, (unsigned)s->underruns);
+                  (unsigned)s->budget_us, (unsigned)s->underruns, sideAvg / 10, sideMax / 10, audioFeVoiceCap(0), audioFeVoiceCap(1));
 }
 
 static void audioOutStart() {
@@ -1487,48 +2465,68 @@ static void audioOutStart() {
     if (g_simOfflineAudio) return;
 #endif
     audio_out_set_report(audioOutReport);
+    sideStart();
     if (!audio_out_start(audioOutRender, kSampleRate)) Serial.println("audio: output failed to start");
 }
 
-void audioInit() {
-    // ---- New engine (Phase 1 skeleton) ----
-    // Phase 1's placeholder graph is one tiny 8-voice saw->filter->env->vca patch — this
-    // only needs to fit it, not a real synth's worth of modules. On real hardware, both
-    // the Engine object and its heap buffer live in PSRAM (see GRVEP_FUSION_USE_PSRAM's
-    // comment above) instead of internal DRAM, so they stop competing with FreeRTOS task
-    // stacks for a budget that measurably varies run to run.
-    // 96KB, not 48KB: N_OSCX (T_OSCX, register_osc_engines) adds a per-voice Karplus
-    // string buffer (2048 int16 = 4KB) even on shapes that never select OSCX_KARP — the
-    // module allocates all its internal buffers at init() regardless of which engine_ a
-    // given shape actually picks — so kMainVoices=8 voices costs +32KB on top of the
-    // existing modules' own per-voice state. Trivial against PSRAM's ~2MB; sized with
-    // headroom rather than re-tuned tight, per this project's own repeated "NoMem" lesson.
-#ifdef GRVEP_FUSION_USE_PSRAM
-    constexpr size_t kFastMemBytes = 96 * 1024;
-    void *fastMem = heap_caps_malloc(kFastMemBytes, MALLOC_CAP_SPIRAM);
-    void *engineMem = heap_caps_malloc(sizeof(Engine), MALLOC_CAP_SPIRAM);
-    if (!fastMem || !engineMem) { Serial.println("engine: PSRAM alloc failed"); audioReady = true; return; }
-    g_mainEnginePtr = new (engineMem) Engine();
-    g_fastHeap.init(fastMem, kFastMemBytes);
-#else
-    static uint8_t fastMem[96 * 1024];
-    g_fastHeap.init(fastMem, sizeof(fastMem));
+#ifdef GRVEP_FX_BENCH
+// The FX benchmark (build flag GRVEP_FX_BENCH, main.cpp's fxBenchRun()): applyMasterFx() timed alone on a synthetic
+// signal (a three-saw chord at about -12 dBFS), before the audio output starts, so nothing is heard and nothing else
+// renders meanwhile. One block = the output's 64 frames (budget 1451 us). The signal is made outside the timing.
+void audioFxBenchRun(int blocks, uint32_t *avgUs, uint32_t *worstUs) {
+    static int16_t buf[2 * 64];
+    static uint32_t ph[3] = {0, 0, 0};
+    static const uint32_t inc[3] = {10712867u, 13497445u, 16053780u};   // ~110, 138.6, 164.8 Hz
+    uint64_t total = 0; uint32_t worst = 0;
+    for (int b = 0; b < blocks; b++) {
+        for (int i = 0; i < 64; i++) {
+            int32_t v = 0;
+            for (int k = 0; k < 3; k++) { ph[k] += inc[k]; v += (int32_t)(ph[k] >> 16) - 32768; }
+            v = v / 12;
+            buf[2 * i] = (int16_t)v; buf[2 * i + 1] = (int16_t)v;
+        }
+        const uint32_t t0 = micros();
+        applyMasterFx(buf, 64);
+        const uint32_t dt = micros() - t0;
+        total += dt; if (dt > worst) worst = dt;
+    }
+    *avgUs = (uint32_t)(total / (uint64_t)(blocks > 0 ? blocks : 1)); *worstUs = worst;
+}
+void audioFxBenchStartOutput() { audioOutStart(); }
 #endif
-    Memory mem{&g_fastHeap, &g_fastHeap};
 
-    if (!g_mainEngine.init(mem, kMainVoices)) { Serial.println("engine: init failed (out of heap?)"); audioReady = true; return; }
-    register_synth_modules(g_mainEngine.registry());
-    register_osc_engines(g_mainEngine.registry());
+// The PSRAM left after a stage of the start (and the largest block, what a big heap can still get): the memory map
+// the engine-management work starts from (the owner, 2026-11-13: RACK found no PSRAM left). No-op off the board.
+void psramMark(const char *stage) {
+#ifdef GRVEP_FUSION_USE_PSRAM
+    Serial.printf("[PSRAM] %-10s free %4uKB, largest block %4uKB\n", stage,
+                  (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
+                  (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) / 1024));
+#else
+    (void)stage;
+#endif
+}
 
-    GraphDesc &g = scratchGraph();
-    if (!buildMainGraph(g)) { Serial.println("engine: buildMainGraph failed"); audioReady = true; return; }
-    if (g_mainEngine.load(g, kMainVoices) != Err::Ok) { Serial.println("engine: load failed (out of heap?)"); audioReady = true; return; }
+namespace { bool rackInit(); void feHostInit(); }
+int g_bootRate = 44100;
+const char *audioBootError() { return g_bootErr; }
+void punchAlloc();
+void sirenAlloc();
+void metalSetVoices(int n);
+void metalSetHalfRate(bool half);
+void metalAlloc();
+void recAlloc();
 
-    g_mainReady = true;
-    audioReady = true;
-
-    fxModulesInit();
-
+void audioRateCoeffs();
+void audioInit() {
+    psramMark("boot");
+    // the rate (ECO 32 kHz or 44.1 kHz: main.cpp set it from the saved quality, audioSetSampleRate() before audioReady)
+    sc::set_sample_rate(g_bootRate);
+    g_fe32 = g_bootRate == 32000;
+    audioRateCoeffs();
+    // The PSRAM, carved once in this order (structure/ENGINE_PLAN.md): the Pads heap (samples and drums), the punch
+    // history, then the shared arena with everything that's left but kArenaKeep — the master FX and the four parts'
+    // engines (main, T303, mod, RACK) all live there. Nothing asks the PSRAM for a big block after this.
     // ---- Drums: cook each role's sound to a .smp file, then load all 6 into one shared
     // Pads engine — see that section's own comment (above triggerPad()) for why this
     // replaced the one-live-Engine-per-role design.
@@ -1536,16 +2534,51 @@ void audioInit() {
         cookAndLoadDrumSamples();
         setupPadBlobs();
     } else {
-        Serial.println("pads: init failed, drums silent");
+        bootErr("pads: drums silent");
     }
+    psramMark("pads");
 
-    if (!initRoleEngine(g_t303Role, 48 * 1024, kT303Voices, buildT303Graph))
-        Serial.println("T303: init failed");
+    punchAlloc();          // at boot: it used to be allocated at the first FX menu, from what was left
+    sirenAlloc();          // MODE_SIREN's delay and reverb (~56 KB), before the arena takes the rest
+    metalAlloc();          // MODE_METAL's Ring delays (~18 KB)
+#ifdef GRVEP_HWV2
+    recAlloc();            // MICRO's record ring (32 KB): at the first REC the arena had taken the rest ("PLUS DE MEMOIRE", 2026-11-30)
+#endif
+    if (!arenaInit()) { bootErr("arena: no PSRAM"); audioReady = true; return; }
+    psramMark("arena");
 
-    if (!initRoleEngine(g_modRole, 96 * 1024, kModVoices, buildModularGraph, register_osc_engines))
-        Serial.println("Modular: init failed");
+    std::unique_lock<ArenaLock> lk(g_arenaMtx);
+    // N_OSCX (T_OSCX, register_osc_engines) allocates a per-voice Karplus string buffer (2048 int16 = 4KB) even on
+    // shapes that never select OSCX_KARP: the main graph takes 37 KB (board, 2026-11-13).
+    if (!(g_mainEnginePtr = arenaEngine()) || !g_mainEngine.init(Memory{&g_arena, &g_arena}, kMainVoices)) {
+        bootErr("engine: init (heap?)"); audioReady = true; return;
+    }
+    register_synth_modules(g_mainEngine.registry());
+    register_osc_engines(g_mainEngine.registry());
 
+    GraphDesc &g = scratchGraph();
+    if (!buildMainGraph(g)) { bootErr("engine: main graph"); audioReady = true; return; }
+    if (g_mainEngine.load(g, kMainVoices) != Err::Ok) { bootErr("engine: load (heap?)"); audioReady = true; return; }
+
+    g_mainReady = true;
+    audioReady = true;
+
+    fxModulesInit();
+
+    if (!initRoleEngine(g_t303Role, 0, kT303Voices, buildT303Graph))
+        bootErr("T303: init");
+    if (!initRoleEngine(g_modRole, 0, kModVoices, buildModularGraph, register_osc_engines))
+        bootErr("Modular: init");
+    lk.unlock();
+    rackInit();
+    // FM1's host: its state in PSRAM and its envelope tables (128 pow / exp). It used to be made at the first entry into
+    // FM1, on the audio thread: a 8.8 ms block and a dropout on the board (2026-11-13).
+    feHostInit();
+    psramMark("parts");
+
+#ifndef GRVEP_FX_BENCH
     audioOutStart();   // last: every engine is ready before the first block is asked for
+#endif
 }
 
 // SAW_FM and SUPERSAW both route through N_OSCX (T_OSCX) — measured directly on real
@@ -1619,6 +2652,11 @@ void audioSetEnvelope(const EnvParams &env) {
     g_mainEngine.set_param(N_ENV, ENV_RELEASE, env.rel);
 }
 
+void audioSetT303Volume(float vol) {
+    g_t303Volume = vol;
+    if (g_t303Role.ready) g_t303Engine.set_param(T3_VOUT, VO_LEVEL, (int32_t)(t303Volume() * kT303BaseLevel * 32767.0f));
+}
+
 void audioSetVolume(float vol) {
     g_masterVolume = vol;
     if (g_mainReady) g_mainEngine.set_param(N_VOICE_OUT, VO_LEVEL, (int32_t)(vol * kVolumeHeadroom * 32767.0f));
@@ -1627,7 +2665,7 @@ void audioSetVolume(float vol) {
     // g_masterVolume into that same gain calculation; same table, so they can't drift).
     if (g_padsReady) setupPadBlobs();
     smpRefreshGains();   // the sample keys / preview / DJ deck pads, same reason (see "SD streaming")
-    if (g_t303Role.ready) g_t303Engine.set_param(T3_VOUT, VO_LEVEL, (int32_t)(vol * kT303BaseLevel * 32767.0f));
+    if (g_t303Role.ready) g_t303Engine.set_param(T3_VOUT, VO_LEVEL, (int32_t)(t303Volume() * kT303BaseLevel * 32767.0f));
     if (g_modRole.ready) g_modEngine.set_param(MODN_VOUT, VO_LEVEL, (int32_t)(vol * kModBaseLevel * 32767.0f));
 }
 
@@ -1753,8 +2791,8 @@ void audioSetPitchBend(float ratio) {
 // `gen`; the audio thread starts the voice when it sees a new gen.
 namespace {
 constexpr int kStrumVoices = 8;
-constexpr float kStrumAttack = 0.002f * kSampleRate;
-constexpr float kStrumDecay  = 0.600f * kSampleRate;
+#define kStrumAttack (0.002f * (float)kSampleRate)   // (the run-time rate)
+#define kStrumDecay  (0.600f * (float)kSampleRate)
 // Per-voice peak at vel 1 and VOL default — calibrated against AMY's strum (see above).
 constexpr float kStrumGain = 0.0123f;
 struct StrumVoice {
@@ -1825,6 +2863,371 @@ void audioStrumPluck(uint8_t voice, uint8_t midiNote, float vel, uint8_t wave) {
 
 void audioStrumAllOff() { g_strumOffGen.fetch_add(1, std::memory_order_release); }
 
+// ==================== SIREN (MODE_SIREN) ====================
+// A dub siren (2026-11-27, the owner: "un SIREN, qui serait comme un drums, mais avec des FX avec delay et reverb [...]
+// une siren de dub"), after the DIY / open-source ones' common design (a 555 or a microcontroller oscillator, its pitch
+// swept by a slow LFO, a held trigger, a tape / bucket-brigade delay pushed to self-oscillation, a spring reverb), written
+// here: kSirenVoices voices (an oscillator, its pitch = base + LFO x depth + a rise while held, a fall over the release,
+// a linear attack and an exponential release), then the bus's own feedback delay (half rate, its time slewed: turned
+// while it echoes, the echoes bend like a tape's) and a small reverb (Freeverb's comb + all-pass structure, 4 + 2 a
+// side). Its own mixer bus (MIX_SIREN), before the master FX like the other voices. The UI posts a voice's parameters
+// and its gate (audioSirenSet()); the audio thread picks them up at a block's start.
+namespace {
+constexpr int kSirenVoices = 4;
+constexpr int kSirenCtl = 16;                    // control rate: the pitch / envelope every 16 samples
+struct SirenVoice {
+    SirenParams next;                            // UI-written
+    std::atomic<uint32_t> gen{0};
+    std::atomic<bool> gateNext{false}, trigNext{false};
+    // audio thread
+    uint32_t seenGen = 0;
+    SirenParams p{};
+    bool gate = false, on = false;
+    float phase = 0, inc = 0, incTo = 0, lfoPh = 0, rise = 0, fall = 0, env = 0, envTo = 0, rel = 0;
+    float dInc = 0, dEnv = 0;                    // the per-sample ramps to incTo / envTo (no division a sample)
+    float shPrev = 0;                            // the LFO's sample & hold (shape 5)
+    uint32_t ctl = 0;
+};
+SirenVoice g_siren[kSirenVoices];
+std::atomic<float> g_sirBend{0.0f}, g_sirLfoMul{1.0f};
+std::atomic<float> g_sirDlyMs{375.0f}, g_sirFb{0.55f}, g_sirTone{0.45f}, g_sirRvb{0.30f};
+// the delay: mono, half rate (22.05 kHz), 1 s; the reverb's lines: int16 (PSRAM, sirenAlloc(), before the arena)
+// the lines sized for the highest rate (kMaxSampleRate), used at the run-time rate's lengths (audioRateCoeffs())
+constexpr uint32_t kSirDlyMax = kMaxSampleRate / 2;
+constexpr int kSirCombMax[4] = {1116, 1188, 1277, 1356}, kSirApMax[4] = {556, 441, 579, 464};   // Freeverb's, at 44.1 kHz
+uint32_t kSirDlyLen = kSirDlyMax;
+int kSirCombLen[4] = {1116, 1188, 1277, 1356}, kSirApLen[4] = {556, 441, 579, 464};
+int16_t *g_sirMem = nullptr;
+int16_t *g_sirDly = nullptr, *g_sirComb[4] = {}, *g_sirAp[4] = {};
+uint32_t g_sirDlyW = 0, g_sirCombI[4] = {}, g_sirApI[4] = {};
+float g_sirCombLp[4] = {}, g_sirDlyLp = 0, g_sirDlySmp = 375.0f * (float)kSampleRate / 2000.0f, g_sirIn2 = 0, g_sirOutA = 0, g_sirOutB = 0;
+bool g_sirOdd = false;
+uint32_t g_sirTailLeft = 0;                      // samples still rendered after the last voice: the echoes' tail
+std::atomic<uint8_t> g_sirSounding{0};           // voices sounding (tests)
+
+inline float sirOsc(uint8_t wave, float t, float dt) {
+    switch (wave) {
+        case 1: return 4.0f * fabsf(t - 0.5f) - 1.0f;                                     // TRI
+        case 2: return (2.0f * t - 1.0f - polyBlep(t, dt)) * 0.8f;                        // SAW (rising)
+        case 3: { float t2 = t + 0.5f; if (t2 >= 1.0f) t2 -= 1.0f;                       // SQUARE
+                  return ((t < 0.5f ? 1.0f : -1.0f) + polyBlep(t, dt) - polyBlep(t2, dt)) * 0.7f; }
+        default: { float y = t < 0.5f ? 2.0f * t : 2.0f * t - 2.0f;                       // SINE (parabolic)
+                   float q = 4.0f * y * (1.0f - fabsf(y)); return 0.225f * (q * fabsf(q) - q) + q; }
+    }
+}
+// 2^x without libm (the voices' control step, from the flash: expf / exp2f / cosf cost more than the oscillator), 0.4 cent at most
+inline float sirExp2(float x) {
+    x = x < -60.0f ? -60.0f : (x > 30.0f ? 30.0f : x);
+    const float fl = floorf(x);
+    const float f = x - fl;
+    const float p = 1.0f + f * (0.6951786f + f * (0.2261557f + f * 0.0782177f));
+    union { float f; int32_t i; } u = {p};
+    u.i += (int32_t)fl << 23;
+    return u.f;
+}
+inline float sirLfo(SirenVoice &v) {            // 0..1
+    const float t = v.lfoPh;
+    switch (v.p.lfoShape) {
+        case 1: return 1.0f - 2.0f * fabsf(t - 0.5f);                                     // TRI
+        case 2: return t < 0.5f ? 0.0f : 1.0f;                                            // SQUARE: two tones
+        case 3: return t;                                                                 // RAMP UP: the "whoop"
+        case 4: return 1.0f - t;                                                          // RAMP DOWN
+        case 5: return v.shPrev;                                                          // S&H: random steps
+        default: { const float q = 4.0f * t * (1.0f - t);                                 // SINE: 0.5 - 0.5 cos(2 pi t) = sin(pi t)^2
+                   const float sn = 0.225f * (q * q - q) + q; return sn * sn; }             // (parabolic sine, no libm)
+    }
+}
+// One control step of a voice: its pitch (inc) and level targets for the next kSirenCtl samples.
+inline void sirControl(SirenVoice &v) {
+    const float dt = (float)kSirenCtl / (float)kSampleRate;
+    const float lfoHz = v.p.lfoHz * g_sirLfoMul.load(std::memory_order_relaxed);
+    v.lfoPh += lfoHz * dt;
+    if (v.lfoPh >= 1.0f) { v.lfoPh -= floorf(v.lfoPh); static uint32_t rng = 0x1234567u; rng = rng * 1664525u + 1013904223u; v.shPrev = (float)(rng >> 8) / 16777216.0f; }
+    if (v.gate) {
+        v.rise = fminf(fmaxf(v.rise + v.p.sweep * dt, -36.0f), 36.0f);
+        v.envTo = v.env + (1.0f - v.env) * fminf(1.0f, dt * 1000.0f / fmaxf(v.p.attackMs, 1.0f)) + 1e-6f;
+        if (v.envTo > 1.0f) v.envTo = 1.0f;
+    } else {
+        const float relS = fmaxf(v.p.releaseMs, 5.0f) / 1000.0f;
+        v.fall += v.p.drop * dt / relS;                                                   // the drop, over the release
+        v.envTo = v.env * sirExp2(-6.6365f * dt / relS);                                 // exp(-4.6 dt / relS)
+        if (v.envTo < 0.0005f) { v.envTo = 0.0f; v.on = false; }
+    }
+    const float semis = v.p.baseNote + sirLfo(v) * v.p.lfoDepth + v.rise - v.fall + g_sirBend.load(std::memory_order_relaxed);
+    const float hz = 440.0f * sirExp2((semis - 69.0f) * (1.0f / 12.0f));
+    v.incTo = fminf(hz, 15000.0f) / (float)kSampleRate;
+    if (v.inc == 0.0f) v.inc = v.incTo;
+    constexpr float kInv = 1.0f / (float)kSirenCtl;
+    v.dInc = (v.incTo - v.inc) * kInv; v.dEnv = (v.envTo - v.env) * kInv;
+}
+inline void sirSync() {
+    for (SirenVoice &v : g_siren) {
+        const uint32_t g = v.gen.load(std::memory_order_acquire);
+        if (g != v.seenGen) {
+            v.seenGen = g;
+            const bool gateOn = v.gateNext.load(std::memory_order_relaxed);
+            const bool trig = v.trigNext.exchange(false, std::memory_order_relaxed);
+            v.p = v.next;
+            if (gateOn && (!v.gate || trig)) {                                             // a new trigger
+                if (!v.on) { v.phase = 0; v.inc = 0; v.lfoPh = 0; v.env = 0; }
+                v.rise = 0; v.fall = 0; v.on = true; v.ctl = 0;
+            }
+            v.gate = gateOn;
+        }
+    }
+}
+inline float sirClamp(float x) { return x > 0.999f ? 0.999f : (x < -0.999f ? -0.999f : x); }   // (fminf / fmaxf: libm calls here)
+// The siren's bus into L / R (q15): the voices, the delay, the reverb. Returns false when silent (nothing written).
+// Board (2026-11-27): one siren held 0.26 -> 0.50 of the block budget, four 0.59, the echoes alone 0.50 (it was 0.93 for
+// one: a division a sample a voice, fminf / fmaxf, a double, libm in the control step; in IRAM: -0.07 for 3.3 KB, not taken).
+std::atomic<uint8_t> g_audioQuality{1};
+bool sirenRender(q15 *L, q15 *R, int n) {
+    sirSync();
+    int sounding = 0;
+    for (SirenVoice &v : g_siren) sounding += v.on;
+    g_sirSounding.store((uint8_t)sounding, std::memory_order_relaxed);
+    if (sounding) g_sirTailLeft = (uint32_t)kSampleRate * 8;                              // the echoes: 8 s at most after
+    else if (!g_sirTailLeft) return false;
+    else g_sirTailLeft = g_sirTailLeft > (uint32_t)n ? g_sirTailLeft - (uint32_t)n : 0;
+    if (!g_sirMem) return false;
+    const float lvl = 0.033f * g_masterVolume;  // -12 dB on 2026-11-27 (the owner: "la siren est trop forte"; 0.13 ~ FM1's arpeggio)
+    const float dlyTo = fminf(fmaxf(g_sirDlyMs.load(std::memory_order_relaxed), 20.0f), 990.0f) * ((float)kSampleRate / 2000.0f);   // ms -> the half-rate line's samples
+    const float fb = g_sirFb.load(std::memory_order_relaxed), tone = g_sirTone.load(std::memory_order_relaxed);
+    const bool eco = g_audioQuality.load(std::memory_order_relaxed) == 0;                // ECO: no reverb (its 8 lines a sample)
+    const float rvb = eco ? 0.0f : g_sirRvb.load(std::memory_order_relaxed);
+    const float lpK = 0.08f + 0.85f * tone;                                               // the feedback path's low-pass
+    float e2 = 0.0f;                                                                      // (a float: doubles are software here)
+    for (int i = 0; i < n; i++) {
+        float dry = 0.0f, send = 0.0f;
+        for (SirenVoice &v : g_siren) {
+            if (!v.on) continue;
+            if (v.ctl == 0) { sirControl(v); v.ctl = kSirenCtl; }
+            v.inc += v.dInc; v.env += v.dEnv; v.ctl--;
+            const float x = sirOsc(v.p.wave, v.phase, v.inc) * v.env * v.p.level;
+            v.phase += v.inc; if (v.phase >= 1.0f) v.phase -= 1.0f;
+            dry += x; send += x * v.p.send;
+        }
+        // the delay, every other sample (half rate), its time slewed (tape-like bends when turned)
+        g_sirIn2 += send;
+        if (g_sirOdd) {
+            g_sirDlySmp += (dlyTo - g_sirDlySmp) * 0.0015f;
+            float rp = (float)g_sirDlyW - g_sirDlySmp;
+            while (rp < 0.0f) rp += (float)kSirDlyLen;
+            uint32_t i0 = (uint32_t)rp; if (i0 >= kSirDlyLen) i0 -= kSirDlyLen;
+            const uint32_t i1 = i0 + 1 >= kSirDlyLen ? 0 : i0 + 1;
+            const float fr = rp - floorf(rp);
+            const float y = ((float)g_sirDly[i0] * (1.0f - fr) + (float)g_sirDly[i1] * fr) * (1.0f / 32768.0f);
+            g_sirDlyLp += (y - g_sirDlyLp) * lpK;
+            float w = g_sirIn2 * 0.5f + g_sirDlyLp * fb;
+            w = w / (1.0f + fabsf(w) * 0.6f) * 1.3f;                                       // soft clip: a self-oscillation stays in bounds
+            w = sirClamp(w);
+            g_sirDly[g_sirDlyW] = (int16_t)(w * 32767.0f);
+            if (++g_sirDlyW >= kSirDlyLen) g_sirDlyW = 0;
+            g_sirOutA = g_sirOutB; g_sirOutB = y;
+            g_sirIn2 = 0.0f;
+        }
+        const float echo = g_sirOdd ? g_sirOutB : 0.5f * (g_sirOutA + g_sirOutB);
+        g_sirOdd = !g_sirOdd;
+        // the reverb (Freeverb's structure): the dry and the echoes into 4 combs, then two all-passes a side
+        float side[2] = {0.0f, 0.0f};
+        if (!eco) {
+            const float rin = (dry * 0.5f + echo) * 0.06f;
+            float cs = 0.0f;
+            for (int c = 0; c < 4; c++) {
+                const uint32_t ix = g_sirCombI[c];
+                const float o = (float)g_sirComb[c][ix] * (1.0f / 32768.0f);
+                g_sirCombLp[c] = o * 0.75f + g_sirCombLp[c] * 0.25f;
+                const float wv = sirClamp(rin + g_sirCombLp[c] * 0.86f);
+                g_sirComb[c][ix] = (int16_t)(wv * 32767.0f);
+                g_sirCombI[c] = ix + 1 >= (uint32_t)kSirCombLen[c] ? 0 : ix + 1;
+                cs += o;
+            }
+            side[0] = side[1] = cs;
+            for (int a = 0; a < 4; a++) {
+                float &s = side[a >> 1];
+                const uint32_t ix = g_sirApI[a];
+                const float b = (float)g_sirAp[a][ix] * (1.0f / 32768.0f);
+                const float o = b - s;
+                g_sirAp[a][ix] = (int16_t)(sirClamp(s + b * 0.5f) * 32767.0f);
+                g_sirApI[a] = ix + 1 >= (uint32_t)kSirApLen[a] ? 0 : ix + 1;
+                s = o;
+            }
+        }
+        const float mono = dry + echo;
+        float l = (mono + side[0] * rvb * 3.0f) * lvl, r = (mono + side[1] * rvb * 3.0f) * lvl;
+        e2 += l * l;
+        l = l > 1.0f ? 1.0f : (l < -1.0f ? -1.0f : l); r = r > 1.0f ? 1.0f : (r < -1.0f ? -1.0f : r);
+        L[i] = (q15)(l * 32767.0f); R[i] = (q15)(r * 32767.0f);
+    }
+    if (!sounding && e2 < 1e-9f * (float)n) g_sirTailLeft = 0;                                    // the tail has died out
+    return true;
+}
+}  // namespace
+
+void sirenAlloc() {   // audioInit(), before the arena: the delay line and the reverb's
+    size_t n = kSirDlyMax;
+    for (int c = 0; c < 4; c++) n += (size_t)kSirCombMax[c] + (size_t)kSirApMax[c];
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+    int16_t *m = (int16_t *)heap_caps_malloc(n * 2, MALLOC_CAP_SPIRAM);
+#else
+    int16_t *m = (int16_t *)malloc(n * 2);
+#endif
+    if (!m) { Serial.println("siren: no memory for its delay"); return; }
+    memset(m, 0, n * 2);
+    int16_t *q = m;
+    g_sirDly = q; q += kSirDlyMax;
+    for (int c = 0; c < 4; c++) { g_sirComb[c] = q; q += kSirCombMax[c]; }
+    for (int a = 0; a < 4; a++) { g_sirAp[a] = q; q += kSirApMax[a]; }
+    g_sirMem = m;
+    Serial.printf("siren: %u KB for its delay and reverb\n", (unsigned)(n * 2 / 1024));
+}
+void audioSirenSet(uint8_t voice, const SirenParams &p, bool gate, bool trigger) {
+    if (voice >= kSirenVoices) return;
+    SirenVoice &v = g_siren[voice];
+    v.next = p;
+    v.gateNext.store(gate, std::memory_order_relaxed);
+    if (trigger) v.trigNext.store(true, std::memory_order_relaxed);
+    v.gen.fetch_add(1, std::memory_order_release);
+}
+void audioSirenJoy(float bendSemis, float lfoMul) {
+    g_sirBend.store(bendSemis, std::memory_order_relaxed);
+    g_sirLfoMul.store(lfoMul, std::memory_order_relaxed);
+}
+void audioSirenFx(float delayMs, float feedback, float tone, float reverb) {
+    g_sirDlyMs.store(delayMs, std::memory_order_relaxed);
+    g_sirFb.store(feedback, std::memory_order_relaxed);
+    g_sirTone.store(tone, std::memory_order_relaxed);
+    g_sirRvb.store(reverb, std::memory_order_relaxed);
+}
+void audioSetQuality(uint8_t q) { g_audioQuality.store(q > 2 ? 2 : q, std::memory_order_relaxed); metalSetVoices(q == 0 ? 3 : q == 1 ? 4 : 6); metalSetHalfRate(q == 0); }
+int audioSirenSounding() { return g_sirSounding.load(std::memory_order_relaxed); }
+
+// ==================== METAL (MODE_METAL) ====================
+// SOPHIE's voices (src/metal_sophie.inc, MIT), on the DRUMS bus.
+constexpr float kMetalLevel = 1.8f;   // its kick ~ DRUMS's (2026-12-01: 1.0 was 6 dB under)
+#include "metal_sophie.inc"
+// ==================== MACHINE (MODE_MACHINE) ====================
+constexpr float kMachineLevel = 1.0f;
+#include "machine_dsp.inc"
+
+// ==================== FELUCCA / BAUD (MODE_FELUCA, "FM1") ====================
+// The Felucca-Engines and the VA engine (felucca_host.c), voices of their own like the strum's, mixed in
+// audioEngineRenderBlock() before the master FX. The host runs on the audio thread only: the UI's requests go through
+// a small queue (single consumer; producers serialized by a mutex: loop() and audioHandlerTask both call here), applied
+// at the start of a block. Rendered only while one of the two modes is open.
+namespace {
+enum FeOp : uint8_t { FEOP_LOAD, FEOP_ON, FEOP_OFF, FEOP_ALLOFF, FEOP_KNOB };
+struct FeCmd { uint8_t op, a, b, part; int16_t c; };   // part: 0 FM1, 1 FM2 (fe_part()); 6 bytes
+constexpr uint32_t kFeQueue = 64;
+FeCmd g_feQ[kFeQueue];
+std::atomic<uint32_t> g_feHead{0}, g_feTail{0};
+std::mutex g_feMux;
+std::atomic<bool> g_feOpen{false};          // a FELUCA / BAUD mode is open: the host renders
+std::atomic<int> g_feEngine[FE_PARTS] = {};        // each part's engine loaded (UI side), for the gain
+std::atomic<float> g_feInstGain[FE_PARTS] = {1.0f, 1.0f};   // its level make-up (fe_inst_gain())
+int g_feKnobUi[FE_PARTS][4] = {};           // the knobs as the UI set them (audioFeKnobValue())
+std::atomic<int32_t> g_feJoyBend[FE_PARTS] = {}, g_feJoyCut[FE_PARTS] = {};   // audioFeJoy(), applied by the audio thread
+bool g_feInit = false;                      // set by audioInit() (fe_init() before the audio starts)
+// One Felucca voice peaks near VOICE_FS (24000) at full amplitude, the VA's presets carry their own Level (often
+// -10..-20 dB): each its make-up, then the VOL pot as the other engines (g_masterVolume ~0.7 at the default).
+// The owner, 2026-11-13: "FM1 est 12 dB trop fort" (tools/fm1_levels.py had brought every instrument to ~3000 RMS,
+// SYNTH's shapes sat at 450-1550): both make-ups x 1/4, -12 dB; the per-instrument table (fm1_gain.inc) is relative.
+constexpr float kFm1Level = 0.25f;
+constexpr float kFeGain = 0.5f * kFm1Level, kBaudGain = 2.8f * kFm1Level;
+bool fePush(FeCmd c) {
+    std::lock_guard<std::mutex> lk(g_feMux);
+    const uint32_t h = g_feHead.load(std::memory_order_relaxed), t = g_feTail.load(std::memory_order_acquire);
+    if (h - t >= kFeQueue) return false;    // full: dropped (64 deep: a chord and a few knob moves per block at most)
+    g_feQ[h % kFeQueue] = c;
+    g_feHead.store(h + 1, std::memory_order_release);
+    return true;
+}
+// The host of the rate (g_fe32: src/felucca_host_32k.c), made at its first use; the last instrument loaded on each part and the
+// knobs turned since, so that a change of rate loads them again in the other host (feRateSwitch())
+bool g_feInit44 = false, g_feInit32 = false;
+uint8_t g_feLastInst[FE_PARTS] = {}, g_feLastHold[FE_PARTS] = {};
+bool g_feLastHas[FE_PARTS] = {};
+int16_t g_feLastKnob[FE_PARTS][4] = {};
+uint8_t g_feLastKnobSet[FE_PARTS] = {};
+void feHostInit() {   // audioInit(), before the audio starts
+    if (g_fe32) { if (!g_feInit32) { fe32_init(); g_feInit32 = true; } }
+    else if (!g_feInit44) { fe_init(); g_feInit44 = true; }
+    g_feInit = true;
+}
+void feRateSwitch(bool to32) {   // the audio stopped (audioSetSampleRate())
+    for (int pt = 0; pt < FE_PARTS; pt++) { fe_part(pt); fe_all_off(); }
+    g_fe32 = to32;
+    feHostInit();
+    for (int pt = 0; pt < FE_PARTS; pt++) {
+        fe_part(pt);
+        if (!g_feLastHas[pt]) continue;
+        fe_load_inst_hold(g_feLastInst[pt], g_feLastHold[pt]);
+        for (int k = 0; k < 4; k++) if (g_feLastKnobSet[pt] & (1u << k)) fe_knob_set(k, g_feLastKnob[pt][k]);
+    }
+    fe_part(0);
+}
+void feService() {                          // audio thread
+    if (!g_feInit) return;
+    uint32_t t = g_feTail.load(std::memory_order_relaxed);
+    const uint32_t h = g_feHead.load(std::memory_order_acquire);
+    for (; t != h; t++) {
+        const FeCmd &c = g_feQ[t % kFeQueue];
+        fe_part(c.part);
+        switch (c.op) {
+            case FEOP_LOAD:   fe_load_inst_hold(c.a, c.b);
+                              if (c.part < FE_PARTS) { g_feLastInst[c.part] = c.a; g_feLastHold[c.part] = c.b; g_feLastHas[c.part] = true; g_feLastKnobSet[c.part] = 0; }
+                              break;
+            case FEOP_ON:     fe_note_on(c.a, c.b); break;
+            case FEOP_OFF:    fe_note_off(c.a); break;
+            case FEOP_ALLOFF: fe_all_off(); break;
+            case FEOP_KNOB:   fe_knob_set(c.a, c.c);
+                              if (c.part < FE_PARTS && c.a < 4) { g_feLastKnob[c.part][c.a] = c.c; g_feLastKnobSet[c.part] |= (uint8_t)(1u << c.a); }
+                              break;
+        }
+    }
+    g_feTail.store(t, std::memory_order_release);
+}
+}  // namespace
+
+void audioFeOpen(bool open) {
+    if (!open) for (int p = 0; p < FE_PARTS; p++) fePush({FEOP_ALLOFF, 0, 0, (uint8_t)p, 0});
+    g_feOpen.store(open, std::memory_order_release);
+}
+static inline uint8_t fePart(int part) { return (uint8_t)(part > 0 && part < FE_PARTS ? part : 0); }
+void audioFeLoad(int inst, bool hold, int part) {
+    const uint8_t pt = fePart(part);
+    g_feEngine[pt].store(fe_inst_engine(inst), std::memory_order_relaxed);
+    g_feInstGain[pt].store(fe_inst_gain(inst), std::memory_order_relaxed);
+    for (int k = 0; k < 4; k++) g_feKnobUi[pt][k] = fe_inst_knob(inst, k);
+    fePush({FEOP_LOAD, (uint8_t)inst, (uint8_t)(hold ? 1 : 0), pt, 0});
+}
+void audioFeNoteOn(uint8_t note, float vel, int part) {
+    int v = (int)lroundf(vel * 127.0f);
+    fePush({FEOP_ON, note, (uint8_t)(v < 1 ? 1 : v > 127 ? 127 : v), fePart(part), 0});
+}
+void audioFeNoteOff(uint8_t note, int part) { fePush({FEOP_OFF, note, 0, fePart(part), 0}); }
+void audioFeAllOff(int part) {   // part -1: both
+    for (int p = 0; p < FE_PARTS; p++) if (part < 0 || p == fePart(part)) fePush({FEOP_ALLOFF, 0, 0, (uint8_t)p, 0});
+}
+// The knobs as the UI last set them: the loaded instrument's own values from audioFeLoad() on, then each audioFeKnob().
+// Reading the host instead gave the previous instrument's values until the audio thread applied the load, so the
+// first turn after a change jumped (the owner, 2026-11-13: "je veux que les potards règlent les valeurs de manière
+// relative, pas absolue, sinon ça effectue des sauts").
+void audioFeKnob(int k, int value, int part) {
+    const uint8_t pt = fePart(part);
+    if (k >= 0 && k < 4) g_feKnobUi[pt][k] = value;
+    fePush({FEOP_KNOB, (uint8_t)k, 0, pt, (int16_t)value});
+}
+int  audioFeKnobValue(int k, int part) { return k >= 0 && k < 4 ? g_feKnobUi[fePart(part)][k] : 0; }
+// The joystick alone in FM1 (SAMPLER_PLAN.md step 1): X bends +-2 semitones, Y up opens the filter, down closes it
+// (+-40 knob steps; the engines that have no filter ignore it). A dead zone keeps a resting stick at 0.
+void audioFeJoy(float x, float y, int part) {
+    auto dz = [](float v) { return fabsf(v) < 0.08f ? 0.0f : (v > 0 ? v - 0.08f : v + 0.08f) / 0.92f; };
+    const uint8_t pt = fePart(part);   // (the host's part is the audio thread's: applied there, before the render)
+    g_feJoyBend[pt].store((int32_t)lroundf(dz(x) * 32.0f), std::memory_order_relaxed);
+    g_feJoyCut[pt].store((int32_t)lroundf(-dz(y) * 40.0f * 256.0f), std::memory_order_relaxed);
+}
+
 // ==================== RACK (MODE_RACK) ====================
 // The RitualMachine's module rack (ritual/, proposition 18): rack_t is pure data that main.cpp edits with
 // ritual/core/rack.h; rack_graph_build() compiles it into a GraphDesc for a fifth Engine instance, played
@@ -1840,31 +3243,43 @@ struct RackState {
     RackGraph cur, last;
     ConvBlob convBlobs[(kConvMaxTaps + kConvChunk - 1) / kConvChunk];   // rackSendConv()'s scratch (~2.3 KB, not internal RAM)
     int16_t convTaps[kConvMaxTaps];
+    rack_t empty;                             // rackFlush()'s silent rack (here, not on a caller's stack)
     bool haveLast = false;
     int lastVoices = 0;
 };
 // Measured: an empty rack 3 KB, an OSC ~6 KB (+2.3 KB per voice), a delay in row M 177 KB (one 1 s line
-// per channel), a reverb 97 KB; a reload needs room for new instances next to the old ones. Up to 512 KB,
-// sized from the largest free PSRAM block at the first entry minus a margin for what allocates later (as
-// the friend's audio_esp32.cpp does). On the board (2026-11-01) the largest block was 311 KB: a 64 KB
-// margin left only 56 KB of PSRAM for everything else, so 128 KB -> a ~183 KB heap (room for a reverb,
-// not a delay). Under 96 KB the mode stays silent.
-constexpr size_t kRackHeapMax = 512 * 1024, kRackHeapMin = 96 * 1024, kRackPsramMargin = 128 * 1024;
-// The simulator has no PSRAM to measure: it gets what the board got (183 KB, 2026-11-01), so a rack that
-// doesn't fit on the board doesn't fit in the tests either.
-constexpr size_t kRackHeapSim = 184 * 1024;
+// per channel), a reverb 97 KB; a reload needs room for new instances next to the old ones. All of it from the
+// shared arena (g_arena): the engine is created at boot, what one rack takes the other parts can use when it's
+// smaller (it had its own heap, sized at the first entry from what was left: on the board that found nothing).
 constexpr uint32_t kRackTailMs = 4000;        // after the last note-off: release + the delay / reverb of row M
+// ...and past it, as long as the rack still sounds: a delay with a long feedback (1 s, 85 %) rings well past 4 s and
+// stopping the render there cut its echoes dead and froze them in the line, to come back at the next note (the
+// owner, 2026-11-16: "le delay dans rack ... s'arrete brusquement"). The render stops once the output stayed under
+// kRackQuiet for kRackQuietMs (more than the longest delay time, the gap between two echoes), kRackTailMaxMs at most.
+constexpr int      kRackQuiet = 8;            // peak, raw engine output (q15): ~-72 dBFS
+constexpr uint32_t kRackQuietMs = 1300;       // > the delay line's 1 s
+constexpr uint32_t kRackTailMaxMs = 60000;    // a feedback that never dies out (limit cycle) still stops
+std::atomic<uint32_t> g_rackLoudMs{0};        // last block whose peak passed kRackQuiet (audio thread)
+std::atomic<uint32_t> g_rackOffMs{0};         // last note-off that left no key held
 // The demo rack at full cfg.volume measured 9435 RMS for one note (SYNTH's shapes: 450-1550, tests 02/16):
 // scaled to the same range at the VOL pot's default (0.7), following it like the other engines.
-constexpr float kRackGain = 0.23f;
+// The owner, 2026-11-13: "pour RACK, c'est 8 dB trop fort": 0.23 x 10^(-8/20); then 2026-11-26 his MASTER's RACK track
+// had gone to +12 dB, its maximum ("règle le rack à 0 dB par défaut"): +12 dB here, 0.23 x 10^(+4/20), and a saved
+// mixer of the previous version gets its RACK gain 12 dB lower (main.cpp's mixLoad()).
+constexpr float kRackGain = 0.23f * 1.585f;
+// The synth types (proposition 08) next to the demo rack's level, measured 2026-11-24 in the simulator (test 63): one note of
+// FM patch 1 190 RMS, a 4-note Strings chord 211, against the modular rack's one note 685: +10.6 dB / +10.2 dB.
+constexpr float kRackTypeGain[SYNTH_TYPE_COUNT] = {1.0f, 3.4f, 3.25f};
+std::atomic<float> g_rackTypeGain{1.0f};      // the loaded graph's type (set after its load, read by the audio thread)
 RackState *g_rk = nullptr;
 Engine *g_rackEng = nullptr;
-Heap g_rackHeap;
 std::mutex g_rackCtl;                         // the engine has one control thread; loop() and audioHandlerTask both post
 std::atomic<bool> g_rackReady{false};
 std::atomic<int> g_rackHeld{0};
 std::atomic<uint32_t> g_rackUntilMs{0};
 bool g_rackDirty = false;                     // a reload was refused (the previous one not swapped in yet): retried by audioRackTick()
+bool g_rackFlushed = false;
+std::atomic<bool> g_rackFull{false};                   // the sounding graph was replaced by an empty one to make room (rackLoad())
 
 bool rackSameStructure(const GraphDesc &a, const GraphDesc &b) {
     if (a.n_nodes != b.n_nodes || a.n_edges != b.n_edges) return false;
@@ -1892,13 +3307,35 @@ void rackSendVoiceMode() {
     g_rackEng->set_voice_mode(mono ? VoiceMode::Mono : VoiceMode::Poly, mono && r.cfg.legato, synth_config_glide_ms(&r.cfg));
 }
 
-// Lock held. Builds g_rk->cur from the rack and loads it.
+// Lock held. Loads g_rk->cur. True when loaded or deferred to audioRackTick() (the previous load not swapped in
+// yet, or the old graph flushed to make room); a deferred load that then fails raises g_rackFull.
 bool rackLoad() {
-    if (g_rackEng->switching()) { g_rackDirty = true; return false; }
+    if (g_rackEng->switching()) { g_rackDirty = true; return true; }
     const int nv = synth_config_voices(&g_rk->rack.cfg);
-    if (g_rackEng->load(g_rk->cur.g, nv) != Err::Ok) { Serial.printf("rack: load failed (rack heap %u/%u, spilled %u, FX heap free %u)\n", (unsigned)g_rackHeap.used(),
-                                                                   (unsigned)g_rackHeap.capacity(), (unsigned)g_rackHeap.spilled(), (unsigned)g_fxHeap.largest_free());
-                                                     return false; }
+    std::unique_lock<ArenaLock> al(g_arenaMtx);
+    const Err e = g_rackEng->load(g_rk->cur.g, nv);
+    if (e == Err::NoMem && !g_rackFlushed) {
+        // A load builds the new instances next to the sounding ones: a big rack replaced by another one may not fit
+        // twice. Swap in an empty rack first (a short silence); audioRackTick() frees the old graph and loads again.
+        rack_clear(&g_rk->empty);
+        g_rk->empty.cfg = g_rk->rack.cfg;
+        if (rack_graph_build(g_rk->empty, g_rk->params, g_rackEng->registry(), g_rk->last) &&
+            g_rackEng->load(g_rk->last.g, nv) == Err::Ok) {
+            Serial.printf("rack: no room for the new graph next to the old one (arena largest free %u): emptied first\n",
+                          (unsigned)g_arena.largest_free());
+            g_rk->haveLast = false;
+            g_rackFlushed = g_rackDirty = true;
+            return true;
+        }
+    }
+    if (e != Err::Ok) { Serial.printf("rack: load failed (%s, arena %u/%u, largest free %u)\n", err_name(e), (unsigned)g_arena.used(),
+                                      (unsigned)g_arena.capacity(), (unsigned)g_arena.largest_free());
+                        if (g_rackFlushed) g_rackFull = true;   // deferred: the UI hears of it through audioRackTakeFull()
+                        g_rackFlushed = g_rackDirty = false;
+                        return false; }
+    al.unlock();
+    g_rackFlushed = false;
+    g_rackTypeGain.store(kRackTypeGain[g_rk->rack.cfg.type < SYNTH_TYPE_COUNT ? g_rk->rack.cfg.type : 0], std::memory_order_relaxed);
     rackSendVoiceMode();
     const RackGraph &c = g_rk->cur;
     if (c.fm) g_rackEng->set_blob(c.dx7_node, &c.fm_patch, sizeof c.fm_patch);
@@ -1933,28 +3370,15 @@ bool rackUpdateInPlace() {
 
 bool rackInit() {
     if (g_rackEng) return g_rackReady.load();
-    g_rk = static_cast<RackState *>(smpBigAlloc(sizeof(RackState)));
-#ifdef GRVEP_FUSION_USE_PSRAM
-    const size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
-    size_t bytes = block > kRackPsramMargin ? block - kRackPsramMargin : 0;
-    if (bytes > kRackHeapMax) bytes = kRackHeapMax;
-    void *mem = bytes >= kRackHeapMin ? heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM) : nullptr;
-    void *engMem = heap_caps_malloc(sizeof(Engine), MALLOC_CAP_SPIRAM);
-#else
-    const size_t bytes = kRackHeapSim;
-    void *mem = malloc(bytes);
-    void *engMem = malloc(sizeof(Engine));
-#endif
-    if (!g_rk || !mem || !engMem) { Serial.printf("rack: out of PSRAM (%u bytes for its heap)\n", (unsigned)bytes); return false; }
-    new (g_rk) RackState();
-    g_rackEng = new (engMem) Engine();
-    g_rackHeap.init(mem, bytes);
-    // Like the friend's fast heap spilling into his big one (engine_synth.cpp): a full rack heap takes its
-    // blocks from the master FX heap, whose modules are all created at boot and leave ~190 KB unused (the
-    // board's "fx modules: heap used=321600/524288"). Both heaps are only touched from the control side.
-    g_rackHeap.set_spill(&g_fxHeap);
-    Memory m{&g_rackHeap, &g_rackHeap};
-    if (!g_rackEng->init(m, SYNTH_MAX_VOICES)) { Serial.println("rack: engine init failed"); return false; }
+    {
+        std::lock_guard<ArenaLock> al(g_arenaMtx);
+        void *st = g_arena.alloc(sizeof(RackState));
+        if (!st || !(g_rackEng = arenaEngine()) || !g_rackEng->init(Memory{&g_arena, &g_arena}, SYNTH_MAX_VOICES)) {
+            Serial.println("rack: no room in the arena");
+            return false;
+        }
+        g_rk = new (st) RackState();
+    }
     Registry &reg = g_rackEng->registry();
     register_synth_modules(reg);
     register_fx_modules(reg);
@@ -1966,8 +3390,7 @@ bool rackInit() {
     register_osc_engines(reg);
     register_mi_osc(reg);
     // The friend's demo rack (rack_init) minus its delay and reverb in row M: those two alone take 270 KB
-    // of the rack heap (177 + 97, measured), which the board's PSRAM doesn't have at the first entry
-    // (2026-11-01: largest free block 311 KB), and GrvEP's own FX chain (B1) already has both.
+    // (177 + 97, measured), loaded at boot for nothing, and GrvEP's own FX chain (B1) already has both.
     rack_clear(&g_rk->rack);
     rack_insert(&g_rk->rack, 0, MOD_OSC);
     rack_insert(&g_rk->rack, 1, MOD_FILTER);
@@ -1978,20 +3401,34 @@ bool rackInit() {
     g_rk->rack.slot[3].v[MP_LF_DEPTH] = 1.5f;            // octaves of cutoff
     g_rk->rack.cfg.voices = 4;                 // his default is mono (1); the keyboard plays chords here
     g_rk->rack.cfg.mono = 0;
+    // The Strings type (proposition 08): his default is the engine's 32 voices, never measured on the board (his ADR-037:
+    // host-tested only). GrvEP starts at 8, the Modular type's count, and MODE_RACK lets P6 go up to 16 (kRackStrMaxVoices).
+    g_rk->rack.cfg.str_voices = 8;
     synth_params_default(&g_rk->params);
     std::lock_guard<std::mutex> lk(g_rackCtl);
     if (!rack_graph_build(g_rk->rack, g_rk->params, reg, g_rk->cur) || !rackLoad()) { Serial.println("rack: first build failed"); return false; }
     g_rackReady = true;
-    Serial.printf("rack: ready, heap %u of %u bytes\n", (unsigned)g_rackHeap.used(), (unsigned)g_rackHeap.capacity());
+    Serial.println("rack: ready");
     return true;
 }
 }  // namespace
 
-bool audioRackEnter() { return rackInit(); }
+bool audioRackEnter() { return g_rackReady.load(); }
+
+// Each engine heap's payload in use, its high water and its size: what the engine-management work sizes the
+// shared memory from (structure/ENGINE_PLAN.md).
+void audioHeapReport() {
+    auto one = [](const char *name, const Heap &h) {
+        if (h.capacity()) Serial.printf("[HEAP] %-6s used %4uKB, high %4uKB of %4uKB\n", name, (unsigned)(h.used() / 1024),
+                                        (unsigned)(h.high_water() / 1024), (unsigned)(h.capacity() / 1024));
+    };
+    one("arena", g_arena); one("pads", g_padsHeap);
+}
 
 void audioRackExit() { audioRackAllNotesOff(); }
 
 rack_t *audioRack() { return g_rackReady ? &g_rk->rack : nullptr; }
+synth_params_t *audioRackParams() { return g_rackReady ? &g_rk->params : nullptr; }
 
 bool audioRackApply() {
     if (!g_rackReady) return false;
@@ -2001,11 +3438,26 @@ bool audioRackApply() {
     return rackLoad();
 }
 
+bool audioRackTakeFull() { return g_rackFull.exchange(false); }
+
+// Test runner only: holds `bytes` of the arena (0 = gives them back), as other loaded instruments would.
+void audioArenaTestHold(size_t bytes) {
+    static void *held = nullptr;
+    std::lock_guard<ArenaLock> al(g_arenaMtx);
+    g_arena.free(held);
+    held = bytes ? g_arena.alloc(bytes) : nullptr;
+    Serial.printf("arena: %u KB held for the test, %u of %u KB in use\n", held ? (unsigned)(bytes / 1024) : 0u,
+                  (unsigned)(g_arena.used() / 1024), (unsigned)(g_arena.capacity() / 1024));
+}
+
 void audioRackTick() {
     if (!g_rackReady) return;
     std::lock_guard<std::mutex> lk(g_rackCtl);
+    {
+        std::lock_guard<ArenaLock> al(g_arenaMtx);
+        g_rackEng->gc();                       // [CONTROL]: frees a graph the audio thread has swapped out (before a retried load)
+    }
     if (g_rackDirty && !g_rackEng->switching()) rackLoad();
-    g_rackEng->gc();                           // [CONTROL]: frees a graph the audio thread has swapped out
 }
 
 void audioRackNoteOn(uint8_t note, float vel) {
@@ -2022,7 +3474,7 @@ void audioRackNoteOff(uint8_t note) {
     std::lock_guard<std::mutex> lk(g_rackCtl);
     g_rackEng->note_off(note);
     if (g_rackHeld > 0) g_rackHeld--;
-    if (g_rackHeld == 0) g_rackUntilMs = millis() + kRackTailMs;
+    if (g_rackHeld == 0) { g_rackUntilMs = millis() + kRackTailMs; g_rackOffMs = millis(); }
 }
 
 void audioRackAllNotesOff() {
@@ -2031,6 +3483,7 @@ void audioRackAllNotesOff() {
     g_rackEng->all_notes_off();
     g_rackHeld = 0;
     g_rackUntilMs = millis() + kRackTailMs;
+    g_rackOffMs = millis();
 }
 
 // The friend's engine_synth_osc_preview(), for his ui_graphs.c's draw_mi_preview() (ritual/core/audio.h): `n`
@@ -2052,14 +3505,728 @@ void audioRackGraphStats(int *nodes, int *edges) {
     *edges = g_rackReady ? g_rk->last.g.n_edges : 0;
 }
 
-uint32_t audioRackHeapUsed() { return g_rackReady ? (uint32_t)g_rackHeap.used() : 0; }
 
 void granAudioService();   // MODE_GRANULAR2 / MODE_BREAK's command list, see "SD streaming" below
 
 static std::atomic<uint64_t> g_framesRendered{0};
 uint32_t audioClockMs() { return (uint32_t)(g_framesRendered.load(std::memory_order_relaxed) * 1000ULL / (uint64_t)kSampleRate); }
 
+// The 303's DC blocker (~10 Hz high-pass): its pulse is not centred (a 93 % pulse averages 0.86 of full scale), so a
+// narrow one (SQR's P2 at full, NAP, SQ2's PWM) came out up to 12 dB louder through the low-pass, all of it DC.
+static inline void t303DcBlock(q15 *L, q15 *R) {
+    static int32_t x1[2] = {}, y1[2] = {};   // Q15 << 8
+    q15 *ch[2] = {L, R};
+    for (int c = 0; c < 2; c++) {
+        q15 *b = ch[c];
+        for (int k = 0; k < kBlock; k++) {
+            const int32_t x = (int32_t)b[k] << 8;
+            const int32_t y = x - x1[c] + (int32_t)(((int64_t)y1[c] * kDcPoleQ15) >> 15);   // pole 0.99857: 10 Hz (at 44.1 kHz; scaled to the image's rate)
+            x1[c] = x; y1[c] = y;
+            const int32_t o = y >> 8;
+            b[k] = (q15)(o > 32767 ? 32767 : (o < -32768 ? -32768 : o));
+        }
+    }
+}
+
+// MODE_MASTER's mixer: a source's block scaled by its gain (Q12, 4096 = 0 dB; scale false: the pads, whose gain is in
+// their blobs), and its peak kept for the meters (audioBusPeak()). Returns that peak.
+static inline int32_t mixPeakKeep(int bus, int32_t pk) {
+    if (pk > 32767) pk = 32767;
+    if (pk > (int32_t)g_busPeak[bus].load(std::memory_order_relaxed)) g_busPeak[bus].store((uint16_t)pk, std::memory_order_relaxed);
+    return pk;
+}
+static inline int32_t mixBusScale(q15 *L, q15 *R, int bus, bool scale = true) {
+    const int32_t g = g_busGainQ12[bus].load(std::memory_order_relaxed);
+    int32_t pk = 0;
+    if (scale && g != 4096) {
+        for (int k = 0; k < kBlock; k++) {
+            int32_t l = (L[k] * g) >> 12, r = (R[k] * g) >> 12;
+            l = l > 32767 ? 32767 : (l < -32768 ? -32768 : l);
+            r = r > 32767 ? 32767 : (r < -32768 ? -32768 : r);
+            L[k] = (q15)l; R[k] = (q15)r;
+            const int32_t a = l < 0 ? -l : l, b = r < 0 ? -r : r;
+            if (a > pk) pk = a;
+            if (b > pk) pk = b;
+        }
+    } else {
+        for (int k = 0; k < kBlock; k++) {
+            const int32_t a = L[k] < 0 ? -(int32_t)L[k] : L[k], b = R[k] < 0 ? -(int32_t)R[k] : R[k];
+            if (a > pk) pk = a;
+            if (b > pk) pk = b;
+        }
+    }
+    return mixPeakKeep(bus, pk);
+}
+
+// ==================== MICRO: the device's audio input (2026-11-30, MODE_MICRO, src/modes/micro.inc) ====================
+// The audio output's task hands each block of the codec's ADC (HWV2: I2S full duplex, src/audio_out_esp32.cpp; the test runner: its
+// own signal) to audioInputBlock() just before rendering the block of the same frames: the render mixes it in (the monitor, before the
+// master FX: they apply to it), its peak is kept (the meter), and while recording it goes, mono, into a ring that loop() writes to the
+// card (audioRecTake()). Off (no monitor, no recording) it costs a copy a block.
+static int16_t g_inBlk[256];                       // the block's input, mono (the channel picked: L, R or L+R)
+// the monitor's low-pass, two one-poles (12 dB / octave; 2026-11-30, the owner: "il y a le larsen facile pour le mode micro [...] trop
+// bien dans les aigus"): on what is heard only, never on what is recorded; 0 = off
+static int16_t g_inMonBlk[256];
+static std::atomic<int32_t> g_inToneQ15{0};
+static int32_t g_inTone1 = 0, g_inTone2 = 0;
+static int g_inFrames = 0;
+static std::atomic<int32_t> g_inMonQ12{0};         // the monitor's gain (4096 = x1)
+static std::atomic<int32_t> g_inPeak{0};
+static std::atomic<uint8_t> g_inChan{2};
+static std::atomic<int32_t> g_inGainQ8{256};       // the digital gain after the codec's PGA (256 = x1): passive mics (2026-11-30)
+// The input's noise (2026-12-05, the owner: "pour le mode MICRO, j'aimerais réduire un peu le bruit d'entrée"): after the gain, a one-pole
+// high-pass at 60 Hz (rumble, the ADC's offset), then a soft gate (a downward expander): under the threshold the level falls as the square
+// of (level / threshold), never below `floor`, opening in ~1 ms, closing in ~60 ms (no chatter on a decaying note). On the monitor, the
+// recording and the scope. The noise measured before / after it: audioInputNoise() (the board bridge's "micnoise" / "micgated").
+static std::atomic<float> g_gateThr{0.0f}, g_gateFloor{1.0f};   // threshold in samples (0: off), the lowest gain
+static float g_hpX = 0.0f, g_hpY = 0.0f, g_gateEnv = 0.0f, g_gateG = 1.0f;
+// The threshold follows the noise (2026-12-07, the owner: "les paramètres de filtre du bruit n'affectent pas l'enregistrement [...] le bruit est
+// toujours autant présent"): a fixed one, after the gain, sat under the noise as soon as the gain was raised (a passive mic: the gate stayed
+// open). g_nf: the noise's PEAK, the quietest half-second window of the last 12 s (minimum statistics: any steady noise is learnt in half
+// a second, a quieter window taken at once; a sound held 12 s without a gap would be taken for the noise; nothing
+// learnt while the input records: a take is not the noise, 2026-12-07, the owner: "le premier sample record est parfois beaucoup plus fort"); the gate's threshold = max(the
+// fixed one, g_nf x g_gateAuto). A peak, not
+// an RMS (2026-12-07): the board's input noise is spikes over a low floor (RMS 5, peaks ~65 at +12 dB), a threshold from the RMS stayed
+// under the spikes and the gate never closed. Windows mostly padded with zeros (the board's short DMA reads) are not the noise.
+static std::atomic<float> g_gateAuto{0.0f}, g_nfScale{1.0f};
+static constexpr int kNfHist = 24;   // windows kept (12 s)
+static float g_nf = 0.0f, g_nfWinPk = 0.0f, g_nfHist[kNfHist];
+static uint32_t g_nfWinN = 0, g_nfWinZ = 0, g_nfHistN = 0;
+static double g_nzPre = 0.0, g_nzPost = 0.0; static uint32_t g_nzN = 0;   // (sums of squares, the audio task's; read by audioInputNoise())
+static std::atomic<uint32_t> g_nzPreQ{0}, g_nzPostQ{0};                    // the last second's RMS x 100, published
+static int16_t *g_recRing = nullptr;
+static constexpr uint32_t kRecRing = 16384;        // samples (32 KB of PSRAM, 0.37 s: loop() writes it out every pass)
+static std::atomic<uint32_t> g_recHead{0}, g_recTail{0}, g_recLost{0};
+static std::atomic<bool> g_recOn{false};
+// MICRO's oscilloscope (2026-12-01, the owner: "une visualisation de type oscilloscope du son actuellement en entrée"): the last
+// samples of the input, after its gain
+static constexpr uint32_t kScopeN = 2048;
+static int16_t *g_scope = nullptr;               // (PSRAM, recAlloc())
+static std::atomic<uint32_t> g_scopeW{0};
+static std::atomic<uint8_t> g_recSrc{0};        // 0 the input (MICRO), 1 the output (LOOP, 2026-12-01: after the FX and the limiter)
+// ==================== DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO) ====================
+// The owner: "un mode s'inspirant du teenage engineering ep 136 affin d'utiliser le synthé comme un mixeur audio de 2 pistes différentes"
+// (the EP-136 K.O. Sidekick: two channels, a crossfader, FX), with two devices plugged in: the codec's left ADC on input 1, its right on
+// input 2 (codec_es8388_dual()), each a mono channel: its 3-band kill EQ (two-pole splits at 250 Hz / 2.5 kHz, ramped), its DJ filter
+// (a Chamberlin SVF: low-pass left of the centre, high-pass right, off at the centre), its volume; then a constant-power crossfader
+// (a momentary cut from the joystick / the keys overrides it). Mixed before the master FX, as MICRO's monitor (the master volume too).
+struct DuoCh { float lo = 0, lo2 = 0, hi = 0, hi2 = 0, s1 = 0, s2 = 0, wet = 0, g[3] = {1, 1, 1}, cut = 1; uint32_t hn = 0; int32_t hpk = 0; };
+static DuoCh g_duoCh[2];
+// The channels' level history for the screen's scrolling view (2026-12-02, DUO drawn as DJ): one byte per kDuoHistFrames (-48..0 dB of
+// the channel's input as it arrives: what a pause records shows too, DUO's cursor drawn over it), kDuoHistN of them (~47 s), PSRAM at the first DUO block
+static constexpr uint32_t kDuoHistFrames = 512, kDuoHistN = 4096;
+static uint8_t* g_duoHist = nullptr;                       // [2][kDuoHistN]
+static std::atomic<uint32_t> g_duoHistW{0};                // entries written (both channels)
+static std::atomic<bool> g_duoOn{false};
+static std::atomic<float> g_duoVol[2] = {{0.8f}, {0.8f}}, g_duoFilt[2] = {{0.5f}, {0.5f}}, g_duoXf{0.5f};
+static std::atomic<uint8_t> g_duoKill[2] = {{0}, {0}};    // bit 0 low, 1 mid, 2 high, 3 the whole channel
+static std::atomic<int8_t> g_duoXfMom{0};                  // -1 / +1: the crossfader held at A / B (momentary), 0: its position
+static std::atomic<int32_t> g_duoPk[2] = {{0}, {0}};
+static int16_t g_duoOut[256];
+// The TIME SHIFT (2026-12-02, the owner: "quand on met pause [...] ça enregistre la ligne en amont. Ce qui permet après de jouer ce qui a
+// été entré en pause [...] synchroniser deux instruments a posteriori"): per channel, mode 1 PAUSE = the channel silent, its input
+// pushed into a ring the UI writes to the card; mode 2 = the channel plays what the UI reads back from the card into another ring,
+// its input still recorded: a delayed channel (a tape delay as long as the pauses). 4 rings of 8 KB, PSRAM, taken while in DUO.
+static constexpr uint32_t kDuoShN = 4096;
+struct DuoShift {
+    int16_t *w = nullptr, *r = nullptr;
+    std::atomic<uint32_t> wH{0}, wT{0}, rH{0}, rT{0}, lost{0}, under{0};
+    std::atomic<uint8_t> mode{0};
+    std::atomic<bool> flush{false};                // the UI's seek: the read ring emptied at the next block
+    uint8_t lastMode = 0; float fade = 1.0f;       // (the audio task's: a 6 ms fade in after a change, a seek, a gap)
+    bool waitData = true;                          // (emptied by a seek / a start: not a gap until the first sample is back)
+};
+static DuoShift g_duoSh[2];
+static std::atomic<bool> g_duoShOn{false};
+static void duoBlock(const int16_t *in, int frames) {
+    const float kLoK = kDuoLoK, kHiK = kDuoHiK;   // one-pole: 250 Hz, 2.5 kHz (audioRateCoeffs())
+    const int8_t mom = g_duoXfMom.load(std::memory_order_relaxed);
+    const float xf = mom < 0 ? 0.0f : mom > 0 ? 1.0f : g_duoXf.load(std::memory_order_relaxed);
+    const float gx[2] = {cosf(xf * 1.5707963f), sinf(xf * 1.5707963f)};
+    const float out = g_masterVolume * (1.0f / 0.7f);
+    // the DJ filter: a TPT state-variable filter (Zavalishin), stable at any cutoff (2026-12-02: the Chamberlin one before blew up
+    // above ~7 kHz, NaN, and the whole mix went silent the moment K3 / K4 left the centre); q 0.8; the wet mix ramps in / out
+    float fg[2], fa[2], fWet[2]; bool lp[2];
+    constexpr float kK = 1.0f / 0.8f;
+    for (int c = 0; c < 2; c++) {
+        const float p = g_duoFilt[c].load(std::memory_order_relaxed);
+        float fc = 18000.0f; lp[c] = true; fWet[c] = 0.0f;
+        if (p < 0.47f) { fc = 150.0f * powf(18000.0f / 150.0f, p / 0.47f); fWet[c] = 1.0f; }
+        else if (p > 0.53f) { fc = 20.0f * powf(4000.0f / 20.0f, (p - 0.53f) / 0.47f); lp[c] = false; fWet[c] = 1.0f; }
+        else if (g_duoCh[c].wet > 0.001f) lp[c] = g_duoFilt[c].load(std::memory_order_relaxed) < 0.5f;
+        if (!lp[c] && fWet[c] == 0.0f) fc = 20.0f;
+        fg[c] = tanf(3.14159265f * fminf(fc, 18000.0f) / (float)kSampleRate);
+        fa[c] = 1.0f / (1.0f + fg[c] * (fg[c] + kK));
+    }
+
+    int32_t pk[2] = {g_duoPk[0].load(std::memory_order_relaxed), g_duoPk[1].load(std::memory_order_relaxed)};
+    float kt[2][4];
+    for (int c = 0; c < 2; c++) {
+        const uint8_t k = g_duoKill[c].load(std::memory_order_relaxed);
+        for (int b = 0; b < 3; b++) kt[c][b] = (k >> b) & 1 ? 0.0f : 1.0f;
+        kt[c][3] = (k & 8) ? 0.0f : g_duoVol[c].load(std::memory_order_relaxed) * gx[c];
+    }
+    // the time shift: each channel's source (the input, nothing, or the card's recording), its input recorded while shifted
+    const bool shOn = g_duoShOn.load(std::memory_order_acquire);
+    uint8_t shMode[2] = {0, 0};
+    uint32_t wH[2] = {0, 0}, wT[2] = {0, 0}, rH[2] = {0, 0}, rT[2] = {0, 0}, lostN[2] = {0, 0}, underN[2] = {0, 0};
+    if (shOn) for (int c = 0; c < 2; c++) {
+        DuoShift &sh = g_duoSh[c];
+        shMode[c] = sh.mode.load(std::memory_order_relaxed);
+        wH[c] = sh.wH.load(std::memory_order_relaxed); wT[c] = sh.wT.load(std::memory_order_acquire);
+        rH[c] = sh.rH.load(std::memory_order_acquire); rT[c] = sh.rT.load(std::memory_order_relaxed);
+        if (sh.flush.load(std::memory_order_acquire)) { rT[c] = rH[c]; sh.rT.store(rT[c], std::memory_order_release); sh.flush.store(false, std::memory_order_release); sh.fade = 0.0f; sh.waitData = true; }
+        if (shMode[c] != sh.lastMode) { sh.lastMode = shMode[c]; sh.fade = 0.0f; sh.waitData = true; }
+    }
+    for (int i = 0; i < frames; i++) {
+        float mix = 0.0f;
+        for (int c = 0; c < 2; c++) {
+            DuoCh &d = g_duoCh[c];
+            const int16_t raw = in[2 * i + c];
+            float x = (float)raw * (1.0f / 32768.0f);
+            if (shMode[c]) {
+                DuoShift &sh = g_duoSh[c];
+                if (wH[c] - wT[c] < kDuoShN) { sh.w[wH[c] % kDuoShN] = raw; wH[c]++; } else lostN[c]++;
+                if (shMode[c] == 3) {}                      // (DIRECT, still recording: the input as it is)
+                else if (shMode[c] == 1) x = 0.0f;
+                else if (rH[c] != rT[c]) { x = (float)sh.r[rT[c] % kDuoShN] * (1.0f / 32768.0f); rT[c]++; sh.waitData = false; }
+                else { x = 0.0f; if (!sh.waitData) underN[c]++; sh.fade = 0.0f; }
+                if (sh.fade < 1.0f) { x *= sh.fade; sh.fade += 1.0f / 256.0f; }
+            }
+            const int32_t a = raw < 0 ? -(int32_t)raw : raw;
+            if (a > pk[c]) pk[c] = a;
+            d.lo += (x - d.lo) * kLoK; d.lo2 += (d.lo - d.lo2) * kLoK;   // two poles (12 dB / octave): a kill that kills
+            d.hi += (x - d.hi) * kHiK; d.hi2 += (d.hi - d.hi2) * kHiK;   // (the low-passed at 2.5 kHz: high = x - hi2)
+            const float lo = d.lo2, high = x - d.hi2, mid = x - lo - high;
+            for (int b = 0; b < 3; b++) d.g[b] += (kt[c][b] - d.g[b]) * kDuoRamp;
+            d.cut += (kt[c][3] - d.cut) * kDuoRamp;
+            float y = lo * d.g[0] + mid * d.g[1] + high * d.g[2];
+            {                                                   // the DJ filter (always run: no click when it comes in)
+                const float v1 = (d.s1 + fg[c] * (y - d.s2)) * fa[c], v2 = d.s2 + fg[c] * v1;
+                d.s1 = 2.0f * v1 - d.s1; d.s2 = 2.0f * v2 - d.s2;
+                const float fy = lp[c] ? v2 : y - kK * v1 - v2;
+                d.wet += (fWet[c] - d.wet) * kDuoRamp;
+                y += (fy - y) * d.wet;
+            }
+            if (!(y == y)) { y = 0.0f; d.s1 = d.s2 = 0.0f; }     // (never a NaN through: it would silence the mix for good)
+            if (a > d.hpk) d.hpk = a;                       // (the history: what arrives, 2026-12-02: a pause shows what it records)
+            mix += y * d.cut;
+        }
+        if (++g_duoCh[0].hn >= kDuoHistFrames) {               // the history: an entry per 512 frames
+            g_duoCh[0].hn = 0;
+            const uint32_t w = g_duoHistW.load(std::memory_order_relaxed);
+            for (int c = 0; c < 2; c++) {
+                const float pk = (float)g_duoCh[c].hpk * (1.0f / 32767.0f);
+                const float db = pk > 0.0039f ? 20.0f * log10f(pk) : -48.0f;
+                if (g_duoHist) g_duoHist[c * kDuoHistN + (w % kDuoHistN)] = (uint8_t)(db <= -48.0f ? 0 : db >= 0.0f ? 255 : (db + 48.0f) * (255.0f / 48.0f));
+                g_duoCh[c].hpk = 0;
+            }
+            g_duoHistW.store(w + 1, std::memory_order_release);
+        }
+        float s = mix * out * 32767.0f;
+        s = s > 32767.0f ? 32767.0f : (s < -32768.0f ? -32768.0f : s);
+        g_duoOut[i] = (int16_t)s;
+    }
+    g_duoPk[0].store(pk[0], std::memory_order_relaxed); g_duoPk[1].store(pk[1], std::memory_order_relaxed);
+    if (shOn) for (int c = 0; c < 2; c++) if (shMode[c]) {
+        DuoShift &sh = g_duoSh[c];
+        sh.wH.store(wH[c], std::memory_order_release);
+        sh.rT.store(rT[c], std::memory_order_release);
+        if (lostN[c]) sh.lost.fetch_add(lostN[c], std::memory_order_relaxed);
+        if (underN[c]) sh.under.fetch_add(underN[c], std::memory_order_relaxed);
+    }
+}
+// ---- the time shift's UI side (src/modes/duo.inc) ----
+bool audioDuoShiftBegin() {   // DUO's entry: the rings (32 KB of PSRAM; kept until audioDuoShiftEnd())
+    for (int c = 0; c < 2; c++) {
+        DuoShift &sh = g_duoSh[c];
+        if (!sh.w) {
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+            sh.w = (int16_t *)heap_caps_malloc(kDuoShN * 2, MALLOC_CAP_SPIRAM); sh.r = (int16_t *)heap_caps_malloc(kDuoShN * 2, MALLOC_CAP_SPIRAM);
+#else
+            sh.w = (int16_t *)malloc(kDuoShN * 2); sh.r = (int16_t *)malloc(kDuoShN * 2);
+#endif
+        }
+        if (!sh.w || !sh.r) { Serial.println("[DUO] no memory for the time shift"); return false; }
+        sh.mode.store(0); sh.wH.store(0); sh.wT.store(0); sh.rH.store(0); sh.rT.store(0); sh.flush.store(false);
+    }
+    g_duoShOn.store(true, std::memory_order_release);
+    return true;
+}
+void audioDuoShiftEnd() {     // DUO's exit: off, then (a block later on the board) the rings back to the heap
+    g_duoShOn.store(false, std::memory_order_release);
+    for (int c = 0; c < 2; c++) g_duoSh[c].mode.store(0);
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+    vTaskDelay(pdMS_TO_TICKS(10));                // (the audio task's block in progress, ~1.5 ms)
+    for (int c = 0; c < 2; c++) { free(g_duoSh[c].w); free(g_duoSh[c].r); g_duoSh[c].w = g_duoSh[c].r = nullptr; }
+#endif
+}
+void audioDuoShiftMode(int c, uint8_t mode) { if (c >= 0 && c < 2 && g_duoShOn.load()) g_duoSh[c].mode.store(mode, std::memory_order_release); }
+int audioDuoShiftTake(int c, int16_t *out, int n) {   // the recorded input, to the card
+    if (c < 0 || c > 1 || !g_duoSh[c].w) return 0;
+    DuoShift &sh = g_duoSh[c];
+    const uint32_t h = sh.wH.load(std::memory_order_acquire), t = sh.wT.load(std::memory_order_relaxed);
+    int k = (int)(h - t); if (k > n) k = n;
+    for (int i = 0; i < k; i++) out[i] = sh.w[(t + (uint32_t)i) % kDuoShN];
+    sh.wT.store(t + (uint32_t)k, std::memory_order_release);
+    return k;
+}
+int audioDuoShiftRoom(int c) {                         // the read ring's room (0 while a seek is pending)
+    if (c < 0 || c > 1 || !g_duoSh[c].r || g_duoSh[c].flush.load(std::memory_order_acquire)) return 0;
+    const DuoShift &sh = g_duoSh[c];
+    return (int)(kDuoShN - (sh.rH.load(std::memory_order_relaxed) - sh.rT.load(std::memory_order_acquire)));
+}
+int audioDuoShiftFill(int c) {                         // the samples read back, not played yet (a seek pending: none)
+    if (c < 0 || c > 1 || !g_duoSh[c].r || g_duoSh[c].flush.load(std::memory_order_acquire)) return 0;
+    const DuoShift &sh = g_duoSh[c];
+    return (int)(sh.rH.load(std::memory_order_relaxed) - sh.rT.load(std::memory_order_acquire));
+}
+void audioDuoShiftPut(int c, const int16_t *s, int n) {
+    if (c < 0 || c > 1 || !g_duoSh[c].r) return;
+    DuoShift &sh = g_duoSh[c];
+    const uint32_t h = sh.rH.load(std::memory_order_relaxed);
+    for (int i = 0; i < n; i++) sh.r[(h + (uint32_t)i) % kDuoShN] = s[i];
+    sh.rH.store(h + (uint32_t)n, std::memory_order_release);
+}
+void audioDuoShiftSeek(int c) { if (c >= 0 && c < 2) g_duoSh[c].flush.store(true, std::memory_order_release); }   // the read ring emptied
+uint32_t audioDuoShiftGaps(int c) { return c < 0 || c > 1 ? 0 : g_duoSh[c].lost.load() + g_duoSh[c].under.load(); }
+uint32_t audioDuoShiftLost(int c) { return c < 0 || c > 1 ? 0 : g_duoSh[c].lost.load(); }   // (the recording's share of the gaps)
+void audioDuoSet(bool on) { g_duoOn.store(on); }
+void audioDuoChannel(int c, float vol, float filt, uint8_t kills) {
+    if (c < 0 || c > 1) return;
+    g_duoVol[c].store(vol); g_duoFilt[c].store(filt); g_duoKill[c].store(kills);
+}
+void audioDuoXfade(float pos, int8_t momentary) { g_duoXf.store(pos < 0 ? 0 : pos > 1 ? 1 : pos); g_duoXfMom.store(momentary); }
+bool audioDuoHist(int c, float seconds, uint8_t* out, int bins) {   // the last `seconds` of channel c, oldest first, `bins` columns
+    if (c < 0 || c > 1 || !g_duoHist || bins <= 0) return false;
+    const uint32_t w = g_duoHistW.load(std::memory_order_acquire);
+    uint32_t span = (uint32_t)(seconds * (float)kSampleRate / (float)kDuoHistFrames);
+    if (span < (uint32_t)bins) span = (uint32_t)bins;
+    if (span > kDuoHistN - 1) span = kDuoHistN - 1;
+    const uint8_t* h = g_duoHist + c * kDuoHistN;
+    for (int b = 0; b < bins; b++) {                            // each column the loudest of its entries
+        const uint32_t e0 = (uint32_t)((uint64_t)span * b / bins), e1 = (uint32_t)((uint64_t)span * (b + 1) / bins);
+        uint8_t m = 0;
+        for (uint32_t e = e0; e < (e1 > e0 ? e1 : e0 + 1); e++) {
+            const uint32_t age = span - e;                      // (entries back from the newest)
+            if (age > w) continue;
+            const uint8_t v = h[(w - age) % kDuoHistN];
+            if (v > m) m = v;
+        }
+        out[b] = m;
+    }
+    return true;
+}
+int  audioDuoPeak(int c) { return c < 0 || c > 1 ? 0 : (int)g_duoPk[c].exchange(0, std::memory_order_relaxed); }
+
+extern "C" void audioInputBlock(const int16_t *in, int frames) {
+    PR_BEGIN;
+    struct PrEnd { uint32_t &t; ~PrEnd() { g_prCyc[PR_IN] += prNow() - t; } } prEnd{prT};
+    if (frames > 256) frames = 256;
+    const uint8_t ch = g_inChan.load(std::memory_order_relaxed);
+    int32_t pk = g_inPeak.load(std::memory_order_relaxed);
+    const bool rec = g_recOn.load(std::memory_order_relaxed) && g_recRing && g_recSrc.load(std::memory_order_relaxed) == 0;
+    uint32_t h = g_recHead.load(std::memory_order_relaxed);
+    const uint32_t t = g_recTail.load(std::memory_order_acquire);
+    const int32_t gq = g_inGainQ8.load(std::memory_order_relaxed);
+    const int32_t tq = g_inToneQ15.load(std::memory_order_relaxed);
+    const uint32_t sw = g_scopeW.load(std::memory_order_relaxed);
+    const float gthr = g_gateThr.load(std::memory_order_relaxed), gfloor = g_gateFloor.load(std::memory_order_relaxed);
+    const float gauto = g_gateAuto.load(std::memory_order_relaxed);
+    {   // a gain changed: the noise's estimate scaled with it
+        const float sc = g_nfScale.exchange(1.0f, std::memory_order_relaxed);
+        if (sc != 1.0f) { g_nf *= sc; for (int k = 0; k < kNfHist; k++) g_nfHist[k] *= sc; }
+    }
+    const float gthrE = gthr > 0.0f && gauto > 0.0f && g_nf * gauto > gthr ? g_nf * gauto : gthr;
+    const float ginv = gthrE > 0.0f ? 1.0f / gthrE : 0.0f;
+    float nzPre = 0.0f, nzPost = 0.0f;   // (the block's sums: the S3 has no double FPU)
+    int zeros = 0;                       // frames of digital silence (the board pads a short DMA read with zeros)
+    float blkPk = 0.0f;
+    for (int i = 0; i < frames; i++) {
+        if ((in[2 * i] | in[2 * i + 1]) == 0) zeros++;
+        int32_t s = ch == 0 ? in[2 * i] : ch == 1 ? in[2 * i + 1] : ((int32_t)in[2 * i] + in[2 * i + 1]) >> 1;
+        s = (s * gq) >> 8;
+        {   // the noise: the high-pass, then the gate
+            const float x = (float)s;
+            g_hpY = kInHpPole * (g_hpY + x - g_hpX); g_hpX = x;            // (1 - 2 pi 60 / 44100)
+            float y = g_hpY;
+            const float a = y < 0.0f ? -y : y;
+            nzPre += y * y;
+            if (a > blkPk) blkPk = a;
+            if (gthr > 0.0f) {
+                g_gateEnv = a > g_gateEnv ? g_gateEnv + (a - g_gateEnv) * kGtUp : g_gateEnv * kGtDownPole;   // 0.5 ms up, 60 ms down
+                float tg = 1.0f;
+                if (g_gateEnv < gthrE) { const float r = g_gateEnv * ginv; tg = r * r; tg *= tg; if (tg < gfloor) tg = gfloor; }   // (ratio 4, 2026-12-07)
+                g_gateG += (tg - g_gateG) * (tg > g_gateG ? kGtOpen : kGtClose);                          // 1 ms open, 60 ms close
+                y *= g_gateG;
+            } else g_gateG = 1.0f;
+            nzPost += y * y;
+            s = (int32_t)(y < 0.0f ? y - 0.5f : y + 0.5f);
+        }
+        if (s > 32767) s = 32767; else if (s < -32768) s = -32768;
+        g_inBlk[i] = (int16_t)s;
+        if (g_scope) g_scope[(sw + (uint32_t)i) & (kScopeN - 1)] = (int16_t)s;
+        if (tq) { g_inTone1 += ((s - g_inTone1) * tq) >> 15; g_inTone2 += ((g_inTone1 - g_inTone2) * tq) >> 15; g_inMonBlk[i] = (int16_t)g_inTone2; }
+        else g_inMonBlk[i] = (int16_t)s;
+        const int32_t a = s < 0 ? -s : s;
+        if (a > pk) pk = a;
+        if (rec) {
+            if (h - t < kRecRing) { g_recRing[h % kRecRing] = (int16_t)s; h++; }
+            else g_recLost.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
+    // the noise's estimate (see g_nf), a window every half second
+    if (blkPk > g_nfWinPk) g_nfWinPk = blkPk;
+    g_nfWinN += (uint32_t)frames; g_nfWinZ += (uint32_t)zeros;
+    if (rec) { g_nfWinPk = 0.0f; g_nfWinN = 0; g_nfWinZ = 0; }   // (recording: the take's sound is not the noise)
+    else if (g_nfWinN >= (uint32_t)(kSampleRate / 2)) {
+        if (g_nfWinZ * 8 < g_nfWinN * 7) {   // (zeros do not raise a peak: only a window almost all padding is skipped)
+            g_nfHist[g_nfHistN % kNfHist] = g_nfWinPk < 2.0f ? 2.0f : g_nfWinPk;
+            g_nfHistN++;
+            const int n = g_nfHistN < (uint32_t)kNfHist ? (int)g_nfHistN : kNfHist;
+            float m = g_nfHist[0];
+            for (int k = 1; k < n; k++) if (g_nfHist[k] < m) m = g_nfHist[k];
+            g_nf = m * 1.25f;   // (the minimum of 24 peaks sits under the noise's usual peak: its bias)
+        }
+        g_nfWinPk = 0.0f; g_nfWinN = 0; g_nfWinZ = 0;
+    }
+    g_nzPre += nzPre; g_nzPost += nzPost; g_nzN += (uint32_t)frames;
+    if (g_nzN >= (uint32_t)kSampleRate) {   // a second: the RMS published
+        g_nzPreQ.store((uint32_t)(sqrt(g_nzPre / g_nzN) * 100.0), std::memory_order_relaxed);
+        g_nzPostQ.store((uint32_t)(sqrt(g_nzPost / g_nzN) * 100.0), std::memory_order_relaxed);
+        g_nzPre = g_nzPost = 0.0; g_nzN = 0;
+    }
+    g_inFrames = frames;
+    g_scopeW.store(sw + (uint32_t)frames, std::memory_order_release);
+    g_inPeak.store(pk, std::memory_order_relaxed);
+    if (rec) g_recHead.store(h, std::memory_order_release);
+    if (g_duoOn.load(std::memory_order_relaxed)) duoBlock(in, frames);
+}
+void audioInputSetMonitor(float gain) { g_inMonQ12.store((int32_t)(gain * 4096.0f), std::memory_order_relaxed); }
+void audioInputSetGain(float g) { g_inGainQ8.store((int32_t)lroundf((g < 1.0f ? 1.0f : g > 64.0f ? 64.0f : g) * 256.0f), std::memory_order_relaxed); }
+void audioInputSetTone(float hz) {
+    g_inToneQ15.store(hz <= 0.0f ? 0 : (int32_t)lroundf((1.0f - expf(-6.2831853f * hz / (float)kSampleRate)) * 32767.0f), std::memory_order_relaxed);
+}
+void audioInputSetGate(float thr, float floorGain) {
+    g_gateFloor.store(floorGain < 0.0f ? 0.0f : floorGain > 1.0f ? 1.0f : floorGain, std::memory_order_relaxed);
+    g_gateThr.store(thr > 0.0f ? thr : 0.0f, std::memory_order_relaxed);
+}
+void audioInputSetGateAuto(float mult) { g_gateAuto.store(mult > 0.0f ? mult : 0.0f, std::memory_order_relaxed); }
+// a gain raised: the estimate raised with it; lowered: kept (the next quieter window takes the real one at once; scaled down it could
+// land under the real noise, the ADC's own noise does not follow the PGA, and never rise again)
+void audioInputNoiseScale(float k) { if (k > 1.0f) g_nfScale.store(g_nfScale.load(std::memory_order_relaxed) * k, std::memory_order_relaxed); }
+float audioInputNoiseFloor() { return g_nf; }
+float audioInputNoise(bool gated) { return (float)(gated ? g_nzPostQ : g_nzPreQ).load(std::memory_order_relaxed) / 100.0f; }
+void audioInputSetChannel(uint8_t ch) { g_inChan.store(ch > 2 ? 2 : ch, std::memory_order_relaxed); }
+void audioInputScope(int16_t *out, int n) {   // the last n samples of the input, oldest first (n <= 2048)
+    if (n > (int)kScopeN) n = (int)kScopeN;
+    if (!g_scope) { memset(out, 0, (size_t)n * 2); return; }
+    const uint32_t w = g_scopeW.load(std::memory_order_acquire);
+    for (int i = 0; i < n; i++) out[i] = g_scope[(w - (uint32_t)n + (uint32_t)i) & (kScopeN - 1)];
+}
+int  audioInputPeak() { return (int)g_inPeak.exchange(0, std::memory_order_relaxed); }
+void recAlloc() {   // audioInit(), before the arena (HWV2: the device's input)
+    if (!g_duoHist) { g_duoHist = (uint8_t*)smpBigAlloc(2 * kDuoHistN); if (g_duoHist) memset(g_duoHist, 0, 2 * kDuoHistN); }
+    if (!g_scope) { g_scope = (int16_t *)smpBigAlloc(kScopeN * sizeof(int16_t)); if (g_scope) memset(g_scope, 0, kScopeN * sizeof(int16_t)); }
+    if (g_recRing) return;
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+    g_recRing = (int16_t *)heap_caps_malloc(kRecRing * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#else
+    g_recRing = (int16_t *)malloc(kRecRing * sizeof(int16_t));
+#endif
+    Serial.printf("[MICRO] record ring %s\n", g_recRing ? "ready (32 KB)" : "FAILED");
+    psramMark("micro rec");
+}
+bool audioRecStart() {
+    if (!g_recRing) {
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+        g_recRing = (int16_t *)heap_caps_malloc(kRecRing * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#else
+        g_recRing = (int16_t *)malloc(kRecRing * sizeof(int16_t));
+#endif
+        if (!g_recRing) return false;
+    }
+    g_recTail.store(g_recHead.load()); g_recLost.store(0);
+    g_recOn.store(true);
+    return true;
+}
+void audioRecStop() { g_recOn.store(false); }
+void audioRecSource(uint8_t src) { g_recSrc.store(src ? 1 : 0); }
+// LOOP's source "SORTIE": the output, mono, after the master FX and the limiter (before the volume's OFF gate)
+static void recOutput(const int16_t *stereo, int frames) {
+    if (!g_recOn.load(std::memory_order_relaxed) || !g_recRing || g_recSrc.load(std::memory_order_relaxed) != 1) return;
+    uint32_t h = g_recHead.load(std::memory_order_relaxed);
+    const uint32_t t = g_recTail.load(std::memory_order_acquire);
+    for (int i = 0; i < frames; i++) {
+        if (h - t >= kRecRing) { g_recLost.fetch_add((uint32_t)(frames - i), std::memory_order_relaxed); break; }
+        g_recRing[h % kRecRing] = (int16_t)(((int32_t)stereo[2 * i] + stereo[2 * i + 1]) >> 1);
+        h++;
+    }
+    g_recHead.store(h, std::memory_order_release);
+}
+uint32_t audioRecLost() { return g_recLost.load(); }
+int audioRecTake(int16_t *out, int max) {   // loop(): the samples recorded since the last call (max at most)
+    if (!g_recRing) return 0;
+    const uint32_t h = g_recHead.load(std::memory_order_acquire);
+    uint32_t t = g_recTail.load(std::memory_order_relaxed);
+    int n = 0;
+    while (t != h && n < max) out[n++] = g_recRing[t++ % kRecRing];
+    g_recTail.store(t, std::memory_order_release);
+    return n;
+}
+
+// ---- The second core (2026-12-07, the owner: "utiliser correctement l'entièreté du esp32 s3") ----
+// Before, core 1 rendered everything and core 0 ran the UI and the card (measured: core 0 idle 45-60 %, a third of it taken by the
+// inputs' scan, now ~20 %). "audio2", a task pinned to core 0, takes one job a block from the audio task while the load asks for it
+// (g_sideOn, feVoiceGovern()): SIREN / METAL / MACHINE (renderOthers(): their own voices, no Engine, no arena), kicked at the engine
+// block's start (feStart()) and waited for after the Engines (feFinish()), which this core renders meanwhile. Measured with a METAL
+// pattern: 0.39 -> 0.37 of the block. The FM parts' voices could go too (every other sounding voice; felucca_host.c's part is per
+// thread), but it costs more than it gains on this chip (kFeSplit, below: the two cores contend for the memory). The audio task waits
+// by spinning on a flag. Core 0's own tasks (loop(), kbd, disp, smpLoad) and its idle task (the task watchdog watches it: an FM chord
+// rendered there starved it and the board rebooted) keep what the job leaves: the governor takes FM voices away past 60 % of core 0.
+// The simulator runs the job at once, on the audio thread.
+static q15 feL[kBlock];
+static q15 sirL[kBlock], sirR[kBlock];
+static q15 metL[kBlock], metR[kBlock];
+static q15 macL[kBlock], macR[kBlock];
+
+// A job: the FM parts' voices of mask[p] (0: none) into acc[p], then SIREN / METAL / MACHINE (renderOthers()).
+struct SideJob { uint32_t mask[FE_PARTS]; uint32_t stopped[FE_PARTS]; int32_t acc[FE_PARTS][FE_BLOCK]; };
+static SideJob g_sideJob;
+static std::atomic<bool> g_sideBusy{false};           // a job is out (set by the audio task, cleared by audio2 once done)
+static std::atomic<bool> g_dualCore{true};          // the bridge's "dualcore 0|1" (to compare)
+static std::atomic<uint32_t> g_sideUsSum{0}, g_sideBlocks{0}, g_sideUsMax{0};
+static std::atomic<uint32_t> g_sideUsGov{0};          // the side render's time since the governor's last call (feVoiceGovern())
+static bool g_sideOn = false;                         // the load asks for the second core (feVoiceGovern(): on past 50 % of the block,
+                                                      // off again after a second under 42 % for both parts' sum)
+
+static void renderOthers() {
+    // SIREN: its voices, delay and reverb (rendered while it sounds or echoes)
+    if (sirenRender(sirL, sirR, kBlock)) mixBusScale(sirL, sirR, MIX_SIREN);
+    else { memset(sirL, 0, sizeof(sirL)); memset(sirR, 0, sizeof(sirR)); }
+    // METAL: SOPHIE's voices, on the DRUMS bus (its gain; the meter keeps the larger peak)
+    if (metalRender(metL, metR, kBlock)) mixBusScale(metL, metR, MIX_DRUMS);
+    else { memset(metL, 0, sizeof(metL)); memset(metR, 0, sizeof(metR)); }
+    // MACHINE: its synthesized drums, on the DRUMS bus
+    if (machineRender(macL, macR, kBlock)) mixBusScale(macL, macR, MIX_DRUMS);
+    else { memset(macL, 0, sizeof(macL)); memset(macR, 0, sizeof(macR)); }
+}
+static void sideRunJob() {   // audio2 (the simulator: the audio task itself, at once). (felucca_host.c's part is per thread: no race)
+    SideJob &j = g_sideJob;
+    for (int pt = 0; pt < FE_PARTS; pt++) {
+        j.stopped[pt] = 0;
+        if (!j.mask[pt]) continue;
+        memset(j.acc[pt], 0, sizeof j.acc[pt]);
+        fe_part(pt);
+        fe_render_voices(j.acc[pt], j.mask[pt], &j.stopped[pt]);
+    }
+    renderOthers();
+}
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+static TaskHandle_t g_sideTaskH = nullptr;
+unsigned audioSideStackFree() { return g_sideTaskH ? (unsigned)uxTaskGetStackHighWaterMark(g_sideTaskH) : 0; }
+static void sideTask(void *) {
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        const int64_t t0 = esp_timer_get_time();
+        sideRunJob();
+        const uint32_t us = (uint32_t)(esp_timer_get_time() - t0);
+        g_sideUsSum.fetch_add(us, std::memory_order_relaxed); g_sideBlocks.fetch_add(1, std::memory_order_relaxed);
+        g_sideUsGov.fetch_add(us, std::memory_order_relaxed);
+        if (us > g_sideUsMax.load(std::memory_order_relaxed)) g_sideUsMax.store(us, std::memory_order_relaxed);
+        g_sideBusy.store(false, std::memory_order_release);
+    }
+}
+void cpuProbeStart();   // src/cpu_probe.cpp: the cores' use, sampled at each tick
+static void sideStart() {
+    cpuProbeStart();
+    if (xTaskCreatePinnedToCore(sideTask, "audio2", 6144, nullptr, configMAX_PRIORITIES - 2, &g_sideTaskH, 0) != pdPASS) {
+        g_sideTaskH = nullptr; Serial.println("[BOOT] FAILED: audio2 (the second core's render): all on core 1");
+    } else Serial.println("audio: the second core takes FM voices, SIREN, METAL, MACHINE under load");
+}
+static inline bool sideReady() { return g_sideTaskH && g_sideOn && g_dualCore.load(std::memory_order_relaxed); }
+static inline void sideKick() {
+    g_sideBusy.store(true, std::memory_order_release);
+    xTaskNotifyGive(g_sideTaskH);
+}
+#else
+unsigned audioSideStackFree() { return 0; }
+static void sideStart() {}
+static inline bool sideReady() { return g_sideOn && g_dualCore.load(std::memory_order_relaxed); }
+static inline void sideKick() { sideRunJob(); }   // (at once: the same steps, in turn)
+#endif
+static inline void sideWait() { while (g_sideBusy.load(std::memory_order_acquire)) {} }
+
+static uint32_t g_feSplitNo[3];   // FM blocks of 3 voices or more: not split (the load did not ask), not split (unused), split
+// The bridge's "fesplit": the three counts since the last call, "notready busy split"
+void audioFeSplitTake(char *o, int n) { snprintf(o, n, "%u %u %u", (unsigned)g_feSplitNo[0], (unsigned)g_feSplitNo[1], (unsigned)g_feSplitNo[2]); g_feSplitNo[0] = g_feSplitNo[1] = g_feSplitNo[2] = 0; }
+// FELUCA / BAUD: the Felucca host's voices, mono; its two parts (FM1, FM2, 2026-11-27) each on its own bus, summed in feL. In two halves
+// around the Engines' render: feStart() at the engine block's start (the queued notes, each part's block work, the joystick; under load
+// every other sounding voice of a part of 3 or more given to audio2 with SIREN / METAL / MACHINE, kicked at once), feFinish() after the
+// Engines (this core's voices, audio2's waited for and summed, the stopped voices, the post, the gain). Returns whether audio2 was kicked.
+static_assert(kBlock == FE_BLOCK, "one Felucca block per engine block");
+static uint32_t g_feMine[FE_PARTS];
+// How many voices of a part audio2 takes: a voice costs core 0 about twice what it costs core 1 (measured 2026-12-07: the two cores share
+// the flash cache and the PSRAM, and core 0 also runs the UI), so an even split left this core waiting. Balanced as it plays: over 32
+// split blocks, this core waited for audio2 more than 25 us on average: one voice less; less than 5 us: one more (up to 5).
+static int g_sideK = 2;
+// OFF (2026-12-07, measured on HWV2 with FM1's HOWL, 8 voices): a voice costs 0.045 of a block on core 1 alone, 0.069 on core 0 alone
+// (core 1 waiting) and 0.16 on core 0 while core 1 renders too, core 1 itself slowing down meanwhile (0.61 -> 0.70-0.73 for fewer
+// voices): the two cores contend for the memory (the cache, the internal RAM and PSRAM buses; the voices' state moved to internal RAM
+// and the render in IRAM changed nothing) and core 0 also runs the UI. Split or balanced, the chord cost more than on one core. Kept,
+// to try again with another split (another engine, another chip).
+static constexpr bool kFeSplit = false;
+static uint32_t g_sideWaitCyc = 0, g_sideWaitN = 0;
+static void sideBalance(uint32_t waitCyc) {
+    g_sideWaitCyc += waitCyc;
+    if (++g_sideWaitN < 32) return;
+    const uint32_t us = g_sideWaitCyc / g_sideWaitN / 240u;
+    if (us > 25 && g_sideK > 0) g_sideK--;
+    else if (us < 5 && g_sideK < 5) g_sideK++;
+    g_sideWaitCyc = g_sideWaitN = 0;
+}
+int audioSideVoices() { return g_sideK; }
+static bool feStart() {
+    const bool fe = g_feOpen.load(std::memory_order_acquire);
+    const bool side = sideReady();
+    if (fe) feService();
+    for (int pt = 0; pt < FE_PARTS; pt++) {
+        g_feMine[pt] = 0; g_sideJob.mask[pt] = 0;
+        if (!fe) continue;
+        fe_part(pt);
+        const uint32_t act = fe_active_mask();
+        if (!act) continue;
+        fe_set_joy(g_feJoyBend[pt].load(std::memory_order_relaxed), g_feJoyCut[pt].load(std::memory_order_relaxed));
+        fe_render_begin();
+        if (kFeSplit && __builtin_popcount(act) >= 3) {
+            if (!side) { g_feSplitNo[0]++; g_feMine[pt] = act; continue; }
+            g_feSplitNo[2]++;
+            // audio2's share: g_sideK voices of the part (its sounding voices from the newest slots), at least one left here
+            const int n = __builtin_popcount(act), k = g_sideK < n - 1 ? g_sideK : n - 1;
+            int given = 0;
+            for (int i = FE_NVOICE - 1; i >= 0; i--) if ((act >> i) & 1) { (given < k ? g_sideJob.mask[pt] : g_feMine[pt]) |= 1u << i; if (given < k) given++; }
+        } else g_feMine[pt] = act;
+    }
+    if (fe) fe_part(0);
+    if (side) sideKick();
+    return side;
+}
+static void feFinish(bool side) {
+    static q15 fe2[kBlock];
+    const bool fe = g_feOpen.load(std::memory_order_acquire);
+    int32_t acc[FE_PARTS][FE_BLOCK];
+    uint32_t stopped[FE_PARTS] = {};
+    for (int pt = 0; pt < FE_PARTS; pt++) {
+        if (!g_feMine[pt]) continue;
+        memset(acc[pt], 0, sizeof acc[pt]);
+        fe_part(pt);
+        fe_render_voices(acc[pt], g_feMine[pt], &stopped[pt]);
+    }
+    if (side) {
+        bool split = false;
+        for (int pt = 0; pt < FE_PARTS; pt++) if (g_sideJob.mask[pt]) split = true;
+        const uint32_t w0 = prNow();
+        sideWait();
+        if (split) sideBalance(prNow() - w0);
+    }
+    if (!fe) { memset(feL, 0, sizeof(feL)); return; }
+    for (int pt = 0; pt < FE_PARTS; pt++) {
+        q15 *dst = pt ? fe2 : feL;
+        const uint32_t theirs = side ? g_sideJob.mask[pt] : 0;
+        if (!g_feMine[pt] && !theirs) { memset(dst, 0, sizeof(q15) * kBlock); continue; }   // (no voice: no engine has a post)
+        fe_part(pt);
+        if (!g_feMine[pt]) memset(acc[pt], 0, sizeof acc[pt]);
+        if (theirs) { for (int k = 0; k < FE_BLOCK; k++) acc[pt][k] += g_sideJob.acc[pt][k]; stopped[pt] |= g_sideJob.stopped[pt]; }
+        fe_render_stopped(stopped[pt]);
+        fe_render_end(acc[pt]);
+        const int bus = pt ? MIX_FM2 : MIX_FM1;
+        const float gain = (g_feEngine[pt].load(std::memory_order_relaxed) == FE_ENG_VA ? kBaudGain : kFeGain) * g_masterVolume
+                           * g_feInstGain[pt].load(std::memory_order_relaxed)
+                           * (float)g_busGainQ12[bus].load(std::memory_order_relaxed) * (1.0f / 4096.0f);
+        const int32_t g = (int32_t)(gain * 32768.0f);
+        for (int k = 0; k < FE_BLOCK; k++) {
+            int32_t x = (int32_t)(((int64_t)acc[pt][k] * g) >> 15);
+            dst[k] = (q15)(x > 32767 ? 32767 : x < -32768 ? -32768 : x);
+        }
+        mixBusScale(dst, dst, bus, false);   // (its gain is in g above): the peak
+    }
+    fe_part(0);
+    for (int k = 0; k < kBlock; k++) {
+        const int32_t x = (int32_t)feL[k] + fe2[k];
+        feL[k] = (q15)(x > 32767 ? 32767 : x < -32768 ? -32768 : x);
+    }
+}
+// FM1 / FM2's voices under load (2026-12-07, the owner: "certains instruments de FM1 crash quand on joue plusieurs notes en même temps";
+// measured on the board: 8 voices of the heaviest instruments took the audio core to 1.1..1.6 of its block). After each render, with the
+// other core idle again (no Felucca call can race), the block's time against its budget: 3 blocks over 80 % in a row (or the side render
+// over 60 % of core 0: the UI's share) and a part sounding 3 voices or more, the part sounding the most loses one (felucca_host.c's cap:
+// its oldest fades out over a block, a new note then takes the oldest); under 55 % a voice comes back every 400 ms. It also switches the
+// side render on / off (g_sideOn). The simulator renders far faster than real time: its runner can force a load (audioFeGovernTestLoad()).
+static int g_feGovTestPm = -1;
+void audioFeGovernTestLoad(int pm) { g_feGovTestPm = pm; }
+static void feVoiceGovern(uint32_t us, int frames) {
+    const float perPm = 1000.0f * (float)kSampleRate / (1e6f * (float)frames);
+    const int pm = g_feGovTestPm >= 0 ? g_feGovTestPm : (int)((float)us * perPm);
+    const int sidePm = (int)((float)g_sideUsGov.exchange(0, std::memory_order_relaxed) * perPm);
+    {   // the side render on / off
+        static uint16_t low = 0;
+        if (!g_sideOn) { if (pm > 500) { g_sideOn = true; low = 0; } }
+        else if (pm + sidePm < 420) { if (++low > 700) g_sideOn = false; }   // (~1 s of calls; the sum: what one core would take)
+        else low = 0;
+    }
+    if (!g_feOpen.load(std::memory_order_acquire)) return;
+    static uint8_t over = 0;
+    static uint32_t lastUp = 0;
+    const uint32_t now = millis();
+    if (pm > 800 || sidePm > 600) {
+        if (++over < 3) return;
+        over = 0; lastUp = now;
+        int best = -1, bn = 2;
+        for (int pt = 0; pt < FE_PARTS; pt++) { fe_part(pt); const int n = fe_voices_active(); if (n > bn) { bn = n; best = pt; } }
+        if (best >= 0) { fe_part(best); fe_set_voice_cap(bn - 1); }
+        fe_part(0);
+        return;
+    }
+    over = 0;
+    if (pm < 550 && sidePm < 450 && now - lastUp >= 400) {
+        lastUp = now;
+        for (int pt = 0; pt < FE_PARTS; pt++) { fe_part(pt); if (fe_voice_cap() < FE_NVOICE) fe_set_voice_cap(fe_voice_cap() + 1); }
+        fe_part(0);
+    }
+}
+int audioFeVoiceCap(int part) { return fe_voice_cap_of(part); }
+void audioDualCoreSet(bool on) { g_dualCore.store(on, std::memory_order_relaxed); }
+bool audioDualCore() { return g_dualCore.load(std::memory_order_relaxed); }
+bool audioSideActive() { return g_sideOn; }   // the side render is on (the load asked for it)
+// The second core's render, per mille of the block budget (as audioLoad() x 1000): its average and worst since the last call.
+void audioSideLoadTake(int *avgPm, int *maxPm) {
+    const uint32_t n = g_sideBlocks.exchange(0), sum = g_sideUsSum.exchange(0), mx = g_sideUsMax.exchange(0);
+    const float budget = 1e6f * (float)kBlock / (float)kSampleRate;
+    *avgPm = n ? (int)(1000.0f * (float)sum / (float)n / budget) : 0;
+    *maxPm = (int)(1000.0f * (float)mx / budget);
+}
+
+// An engine rendered only while it can sound (2026-12-07: the main engine and the Pads, silent, took ~210 us of every 1451 us block,
+// a sixth of the audio core under every mode; measured with the bridge's "prof"): while busy (a note held, a pad in use) or a command
+// waits, and until its output has stayed silent 400 ms (a release, an echo, the pitch shifter's line). A command (a note) wakes it.
+struct QuietSkip {
+    uint32_t loudMs = 0;
+    bool need(bool busy, uint32_t now) { if (busy) loudMs = now; return now - loudMs < 400; }
+    void heard(const q15 *L, const q15 *R, uint32_t now) {
+        for (int k = 0; k < kBlock; k++) if ((uint32_t)(L[k] + 8) > 16u || (uint32_t)(R[k] + 8) > 16u) { loudMs = now; return; }
+    }
+};
+static QuietSkip g_mainQuiet, g_padsQuiet;
+static bool strumAnyOn() { for (const StrumVoice &v : g_strum) if (v.on) return true; return false; }
+
+std::atomic<bool> g_rateHold{false};       // audioSetSampleRate(): the engines are being reloaded, the blocks are silence
+std::atomic<uint32_t> g_rateHoldSeen{0};
 extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
+    if (g_rateHold.load(std::memory_order_acquire)) {
+        memset(stereo, 0, sizeof(int16_t) * 2 * (size_t)frames);
+        g_rateHoldSeen.fetch_add(1, std::memory_order_release);
+        return;
+    }
     static q15 blockL[kBlock], blockR[kBlock];
     static q15 padL[kBlock], padR[kBlock];
     static q15 t3L[kBlock], t3R[kBlock];
@@ -2067,12 +4234,30 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
     static q15 rkL[kBlock], rkR[kBlock];
     static int blockPos = kBlock;
     if (!g_mainReady) { memset(stereo, 0, (size_t)frames * 4); return; }
+    // (the master volume too, 2026-12-01, the owner: "le volume master n'affecte pas le volume de l'écoute")
+    const bool duoOn = g_duoOn.load(std::memory_order_relaxed);
+    const int32_t inMon = (int32_t)((float)g_inMonQ12.load(std::memory_order_relaxed) * g_masterVolume * (1.0f / 0.7f));   // (0.7: main.cpp's kVolUnity, 100 %)
+    const uint32_t tEntry = micros();
+    PR_BEGIN;
+    uint32_t prLoop0 = prNow(), prInner = 0;
+    g_prCalls++;
     strumSync();
+    const bool strumOn = strumAnyOn();
     granAudioService();
     for (int i = 0; i < frames; i++) {
         if (blockPos >= kBlock) {
-            g_mainEngine.render(blockL, blockR);
-            g_mainEngine.gc();
+            // SIREN / METAL / MACHINE on the second core while core 1 renders the Engines, when the load asks for it
+            const uint32_t prIn0 = prNow(); prT = prIn0;
+            // under load, audio2 (core 0) renders half the FM voices and SIREN / METAL / MACHINE while this core renders the Engines
+            const bool side = feStart();
+            const uint32_t now = millis();
+            const bool mainRan = g_mainQuiet.need(g_mainHeldCount > 0 || g_mainEngine.commands_pending(), now);
+            if (mainRan) {
+                g_mainEngine.render(blockL, blockR);
+                g_mainQuiet.heard(blockL, blockR, now);
+                mixBusScale(blockL, blockR, MIX_SYNTH);
+            } else { memset(blockL, 0, sizeof(blockL)); memset(blockR, 0, sizeof(blockR)); }
+            PR_MARK(PR_MAIN);
             // 3 Engines (main + T303 + one shared Pads instance for every drum) stay
             // comfortably under the 4-engine performance cliff found this session ("303S +
             // DRUMS = bug et lag") — no render-skip gating needed for Pads the way the 6
@@ -2081,12 +4266,17 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
             // boot (cookAndLoadDrumSamples() already pumps until ready) and nothing ever
             // streams or loads again afterward — pump() exists for ongoing streaming
             // I/O, which this use case never needs.
-            if (g_padsReady) { g_padsEngine.render(padL, padR); g_padsEngine.gc(); }
+            if (g_padsReady && g_padsQuiet.need(pads_busy() || g_padsEngine.commands_pending(), now)) {
+                g_padsEngine.render(padL, padR); g_padsEngine.gc();
+                g_padsQuiet.heard(padL, padR, now);
+                mixPeakKeep(MIX_SAMPLES, mixBusScale(padL, padR, MIX_DRUMS, false));   // audioBusPeak() tells them apart
+            }
             else { memset(padL, 0, sizeof(padL)); memset(padR, 0, sizeof(padR)); }
-            uint32_t now = millis();
+            PR_MARK(PR_PADS);
+            bool t3Ran = false, modRan = false;
             // (also while commands wait: a pot moved in silence posts several, and a full 32-entry ring drops the
             // next note-on — I303 went mute after any pot move once the simulator got the board's ring size)
-            if (g_t303Role.ready && (g_t303Held.load() > 0 || now < g_t303Role.activeUntilMs || g_t303Engine.commands_pending())) { g_t303Engine.render(t3L, t3R); g_t303Engine.gc(); }
+            if (g_t303Role.ready && (g_t303Held.load() > 0 || now < g_t303Role.activeUntilMs || g_t303Engine.commands_pending())) { g_t303Engine.render(t3L, t3R); t3Ran = true; t303DcBlock(t3L, t3R); mixBusScale(t3L, t3R, MIX_303); }
             else { memset(t3L, 0, sizeof(t3L)); memset(t3R, 0, sizeof(t3R)); }
             // 4th engine (MODE_MODULAR/AMBIENT/NOOB2/OMNI2's dual-oscillator voice) — same
             // windowed render-skip idiom as T303/Pads so it costs nothing while silent, but
@@ -2097,22 +4287,44 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
             // not yet re-measured on real hardware against the budget this session found
             // ("303S + DRUMS = bug et lag") — worth a direct timing check (see CLAUDE.md's
             // testing methodology) before calling this feature's CPU cost settled.
-            if (g_modRole.ready && (g_modHeldNotes > 0 || now < g_modRole.activeUntilMs || g_modEngine.commands_pending())) { g_modEngine.render(modL, modR); g_modEngine.gc(); }
+            if (g_modRole.ready && (g_modHeldNotes > 0 || now < g_modRole.activeUntilMs || g_modEngine.commands_pending())) { g_modEngine.render(modL, modR); modRan = true; mixBusScale(modL, modR, MIX_SYNTH); }
             else { memset(modL, 0, sizeof(modL)); memset(modR, 0, sizeof(modR)); }
             // 5th engine, MODE_RACK only (created on its first entry): rendered while a note is held and for its tail,
             // and while a reloaded graph waits (switching()): the swap only happens in render(), so an edit made in
             // silence used to wait for the next note, which then started on the old graph (a deleted OSC still played).
             if (g_rackReady.load(std::memory_order_acquire) &&
-                (g_rackHeld.load() > 0 || now < g_rackUntilMs.load() || g_rackEng->switching() || g_rackEng->commands_pending())) {
+                (g_rackHeld.load() > 0 || now < g_rackUntilMs.load() || g_rackEng->switching() || g_rackEng->commands_pending() ||
+                 (now - g_rackLoudMs.load() < kRackQuietMs && now - g_rackOffMs.load() < kRackTailMaxMs))) {
                 g_rackEng->render(rkL, rkR);
-                const int32_t g = (int32_t)(kRackGain * g_masterVolume * 32768.0f);
+                int pk = 0;
+                for (int k = 0; k < kBlock; k++) { int a = abs((int)rkL[k]), b = abs((int)rkR[k]); if (a > pk) pk = a; if (b > pk) pk = b; }
+                if (pk > kRackQuiet) g_rackLoudMs.store(now, std::memory_order_relaxed);
+                const int32_t g = (int32_t)(kRackGain * g_rackTypeGain.load(std::memory_order_relaxed) * g_masterVolume * 32768.0f);
                 for (int k = 0; k < kBlock; k++) { rkL[k] = (q15)((rkL[k] * g) >> 15); rkR[k] = (q15)((rkR[k] * g) >> 15); }
+                mixBusScale(rkL, rkR, MIX_RACK);
             } else { memset(rkL, 0, sizeof(rkL)); memset(rkR, 0, sizeof(rkR)); }
+            PR_MARK(PR_ENG);
+            // The parts' gc() (frees what a swapped plan left) takes the arena: skipped this block when a load holds it.
+            if (g_arenaMtx.tryAudio()) {
+                if (mainRan) g_mainEngine.gc();
+                if (t3Ran) g_t303Engine.gc();      // only after a render, as before: a gc() costs even when there is nothing to free
+                if (modRan) g_modEngine.gc();
+                g_arenaMtx.unlockAudio();
+            }
+            PR_MARK(PR_GC);
+            if (!side) renderOthers();
+            PR_MARK(PR_OTH);
+            feFinish(side);
+            PR_MARK(PR_FE);
+            prInner += prT - prIn0;
             blockPos = 0;
         }
-        int32_t strum = (int32_t)(strumTick() * 32767.0f);
-        int32_t l = (int32_t)blockL[blockPos] + (int32_t)padL[blockPos] + (int32_t)t3L[blockPos] + (int32_t)modL[blockPos] + (int32_t)rkL[blockPos] + strum;
-        int32_t r = (int32_t)blockR[blockPos] + (int32_t)padR[blockPos] + (int32_t)t3R[blockPos] + (int32_t)modR[blockPos] + (int32_t)rkR[blockPos] + strum;
+        int32_t strum = strumOn ? (int32_t)(strumTick() * 32767.0f) : 0;
+        if (strum) strum = (strum * g_busGainQ12[MIX_SYNTH].load(std::memory_order_relaxed)) >> 12;
+        int32_t l = (int32_t)blockL[blockPos] + (int32_t)padL[blockPos] + (int32_t)t3L[blockPos] + (int32_t)modL[blockPos] + (int32_t)rkL[blockPos] + (int32_t)feL[blockPos] + (int32_t)sirL[blockPos] + (int32_t)metL[blockPos] + (int32_t)macL[blockPos] + strum;
+        int32_t r = (int32_t)blockR[blockPos] + (int32_t)padR[blockPos] + (int32_t)t3R[blockPos] + (int32_t)modR[blockPos] + (int32_t)rkR[blockPos] + (int32_t)feL[blockPos] + (int32_t)sirR[blockPos] + (int32_t)metR[blockPos] + (int32_t)macR[blockPos] + strum;
+        if (inMon && i < g_inFrames) { const int32_t m = ((int32_t)g_inMonBlk[i] * inMon) >> 12; l += m; r += m; }   // MICRO's monitor
+        if (duoOn && i < g_inFrames) { l += g_duoOut[i]; r += g_duoOut[i]; }                                       // DUO's mix
         if (l > 32767) l = 32767; else if (l < -32768) l = -32768;
         if (r > 32767) r = 32767; else if (r < -32768) r = -32768;
         stereo[2 * i] = (int16_t)l;
@@ -2120,13 +4332,22 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
         blockPos++;
     }
     g_framesRendered.fetch_add((uint64_t)frames, std::memory_order_relaxed);
+    prT = prNow();
+    g_prCyc[PR_LOOP] += prT - prLoop0 - prInner;
     applyMasterFx(stereo, frames);
+    PR_MARK(PR_FX);
     applyPunch(stereo, frames);
+    PR_MARK(PR_PUNCH);
     applyMasterLimiter(stereo, frames);
+    recOutput(stereo, frames);
+    applyOutputGate(stereo, frames);
+    feVoiceGovern(micros() - tEntry, frames);
+    PR_MARK(PR_TAIL);
 }
 
-void audioPunchPrepare() {
-    if (g_punchBuf) return;
+// At boot (audioInit()), before the shared arena takes what's left; capturing only starts at audioPunchPrepare():
+// recording the mix into the PSRAM ring costs the audio task ~80 us a block (board, 2026-11-13).
+void punchAlloc() {
     for (float sec : {1.0f, 0.5f}) {
         uint32_t len = (uint32_t)(sec * (float)kSampleRate);
 #if defined(ESP_PLATFORM) && !defined(SIMULATOR)
@@ -2138,38 +4359,37 @@ void audioPunchPrepare() {
         if (!buf) continue;
         memset(buf, 0, (size_t)len * 4);
         g_punchLen = len; g_punchWrite = 0;
-        g_punchBuf = buf;   // published last: the audio task starts capturing from here
+        g_punchMem = buf;
         Serial.printf("punch: %.1fs history buffer\n", sec);
+        psramMark("punch");
         return;
     }
     Serial.println("punch: no memory for the history buffer");
 }
 
-void audioPunchLoopStart(float seconds) {
-    if (!g_punchBuf) return;
-    g_punchMode = PL_NONE;
-    uint32_t len = (uint32_t)(seconds * (float)kSampleRate);
-    if (len < kBlock) len = kBlock;
-    if (len > g_punchLen - kBlock) len = g_punchLen - kBlock;
-    g_punchLoopLen = len;
-    g_punchLoopStart = (g_punchWrite + g_punchLen - len) % g_punchLen;   // the last `len` frames, ending now
-    g_punchLoopPos = 0;
-    g_punchMode = PL_FIXED;
+void audioPunchPrepare() {
+    if (!g_punchBuf) g_punchBuf = g_punchMem;   // published last: the audio task starts capturing from here
 }
 
-static void punchRateStart(float rate, float decel) {
-    if (!g_punchBuf) return;
-    g_punchMode = PL_NONE;
-    g_punchRead = (float)g_punchWrite - 1.0f;
-    if (g_punchRead < 0.0f) g_punchRead += (float)g_punchLen;
-    g_punchRate = rate; g_punchDecel = decel;
-    g_punchMode = PL_RATE;
+void audioSetOutputOpen(bool open) { g_outOpen.store(open, std::memory_order_relaxed); }
+void audioSetOutBoostDb(float db) { g_outBoost = powf(10.0f, db / 20.0f) / 32768.0f; }
+// PARAM's BOOST JACK (2026-12-02, the owner: "la sortie jack est faible par rapport à la sortie haut parleur"): more digital gain before
+// the limiter, on top of HWV2_DIGITAL_DB (the codec's outputs are at their +4.5 dB max, the speaker shares the headphones' left channel)
+void audioSetJackBoostDb(float db) { audioSetOutBoostDb((float)HWV2_DIGITAL_DB + db); }
+void audioPunchFilt(bool on) { g_filtPunch.store(on, std::memory_order_relaxed); }
+void audioPunchSet(float loopSec, float rate, float tapeStopSec) {
+    g_punchReq = {loopSec, rate, tapeStopSec};
+    g_punchReqSeq.fetch_add(1, std::memory_order_release);
 }
-void audioPunchReverseStart() { punchRateStart(-1.0f, 0.0f); }
-void audioPunchHalfSpeedStart() { punchRateStart(0.5f, 0.0f); }
+int   audioPunchMode() { return g_punchMode; }   // tests: 0 off, 1 loop, 2 rate (the live history)
+float audioPunchRate() { return g_punchRate; }
+uint32_t audioPunchLoopFrames() { return g_punchMode == PL_FIXED ? g_punchLoopLen : 0; }
+void audioPunchLoopStart(float seconds) { audioPunchSet(seconds, 1.0f, 0.0f); }
+void audioPunchReverseStart() { audioPunchSet(0.0f, -1.0f, 0.0f); }
+void audioPunchHalfSpeedStart() { audioPunchSet(0.0f, 0.5f, 0.0f); }
 // Multiplicative per-frame decay: the rate reaches ~1% after `seconds` ("motor spinning down").
-void audioPunchTapeStopStart(float seconds) { punchRateStart(1.0f, powf(0.01f, 1.0f / (seconds * (float)kSampleRate))); }
-void audioPunchStop() { g_punchMode = PL_NONE; }
+void audioPunchTapeStopStart(float seconds) { audioPunchSet(0.0f, 1.0f, seconds); }
+void audioPunchStop() { audioPunchSet(0.0f, 1.0f, 0.0f); }
 
 void audioPunchCrush(int bits, int hold) {
     g_crushBits = bits < 1 ? 1 : (bits > 16 ? 16 : bits);
@@ -2201,7 +4421,7 @@ void audioPunchCrush(int bits, int hold) {
 #include "USBAudioCard.h"
 
 namespace {
-USBAudioCard g_usbAudioCard(44100, UAC_BPS_16, UAC_SPK_NONE, UAC_MIC_STEREO);
+USBAudioCard g_usbAudioCard(ENGINE_SR, UAC_BPS_16, UAC_SPK_NONE, UAC_MIC_STEREO);
 
 // TEMP DBG: testing whether stale data sitting in the IN FIFO from before the host
 // activates the mic interface (we write() continuously from boot regardless of host
@@ -2366,6 +4586,8 @@ void audioSetChorus(float level, float lfo_freq, float depth) {
 // samples), and DelayLine::read()'s single wraparound correction does not bounds-check
 // a request past that — confirmed by reading it directly, a real out-of-bounds read,
 // not just an audio-quality clamp.
+static float g_flangerFb = 0.5f;                     // 2026-11-16: the jet's feedback on the knob (it was the module's default)
+void audioSetFlangerFb(float fb) { g_flangerFb = fb; }
 void audioSetFlanger(float level, float lfo_freq, float depth, float max_delay_ms, bool on) {
     g_flangerOn = on;
     if (!g_fxFlanger) return;
@@ -2377,6 +4599,7 @@ void audioSetFlanger(float level, float lfo_freq, float depth, float max_delay_m
     float dlyMs = constrain(max_delay_ms, 5.0f, 100.0f);
     float remappedMs = 0.5f + (dlyMs - 5.0f) / (100.0f - 5.0f) * (20.0f - 0.5f);
     g_fxFlanger->set_param(FLG_DELAY, (int32_t)(remappedMs * 16.0f));
+    g_fxFlanger->set_param(FLG_FEEDBACK, (int32_t)(constrain(g_flangerFb, -0.9f, 0.9f) * 32767.0f));
 }
 
 // Shared by DELAY (fxList slot 5) and RES (slot 13, audioSetResDelay() below) — same
@@ -2437,10 +4660,14 @@ void audioSetResoEcho(float level, float feedback, float damp, float wild, float
 // 0.24, tanh(0.24)=0.236 — indistinguishable from clean). Rescaled 5x across all four
 // types so default Drv=0.5 already lands OVRD in clearly-audible warmth territory
 // (0.08*6=0.48, tanh=0.45) while DSTR at Drv=1.0 still reaches full hard-clip/fuzz.
+// 2026-11-16: the input is normalised by its own peak first (applyMasterFx()), so the gain is now over the signal's
+// peak: Drv 0 = the curve's knee, 1 = several times past it; FOLD (3) folds the wave over itself (REP's place).
 void audioSetDrive(float drive, float tone, float level, uint8_t type, bool on) {
-    static const float kTypeGain[4] = {10.0f, 25.0f, 45.0f, 70.0f};
+    static const float kTypeGain[4] = {4.0f, 6.0f, 8.0f, 5.0f};
+    if (on && !g_driveOn) g_drvReset.store(true, std::memory_order_release);
     g_driveOn = on;
-    g_driveAmt = drive * kTypeGain[type < 4 ? type : 0];
+    g_driveType = type < 4 ? type : 0;
+    g_driveAmt = drive * kTypeGain[g_driveType];
     g_driveLevel = level;
     if (on) {
         float toneHz = 400.0f * powf(40.0f, constrain(tone, 0.0f, 1.0f));
@@ -2448,8 +4675,84 @@ void audioSetDrive(float drive, float tone, float level, uint8_t type, bool on) 
     }
 }
 
+// ---- The 4x4 grid's new FX (2026-11-16, see "Master FX chain, part 3") ----
+float g_fxClockBpm = 120.0f;   // (audioRateCoeffs() sets the step rate again from it)
+void audioFxClock(float bpm) { g_fxClockBpm = constrain(bpm, 20.0f, 300.0f); g_fxStepRate = g_fxClockBpm / 15.0f / (float)kSampleRate; }
+void audioFxStepSync(int step) { g_fxSyncReq.store(step & 15, std::memory_order_release); }
+
+// DELAY's types: 0 CLEAN (bright), 1 TAPE (dark, its time wobbling), 2 RESO (feedback pushed near self-oscillation,
+// bright: RESECHO's sound). level 0..1 is the wet share up to 0.6 (the module cross-fades: past it the dry fades).
+void audioSetDelayType(float level, float delay_ms, float feedback, uint8_t type, bool on) {
+    g_fxDelayOn = on && level > 0.0001f;
+    Module *m = g_fxDelayMod;
+    if (!m) return;
+    if (!g_fxDelayOn) { m->set_param(DLY_MIX, 0); return; }
+    m->set_param(DLY_MIX, (int32_t)(constrain(level, 0.0f, 1.0f) * 0.6f * kUnity));
+    m->set_param(DLY_TIME, (int32_t)(delay_ms * 16.0f));
+    float fb = constrain(feedback, 0.0f, 0.95f), hz = 12000.0f, tmod = 0.0f;
+    if (type == 1) { hz = 2600.0f; tmod = 1.6f; }
+    else if (type == 2) { fb = 0.6f + fb * 0.4f; hz = 7000.0f; }
+    m->set_param(DLY_FEEDBACK, (int32_t)(constrain(fb, 0.0f, 0.985f) * 32767.0f));
+    m->set_param(DLY_DAMP, (int32_t)((69.0f + 12.0f * log2f(hz / 440.0f)) * 256.0f));
+    m->set_param(DLY_TIME_MOD, (int32_t)(tmod * 16.0f));
+}
+
+void audioSetCrush(float bits, float down, float mix, bool on) {
+    g_crushOn = on;
+    g_crushLevels = powf(2.0f, constrain(bits, 2.0f, 16.0f) - 1.0f);
+    g_crushDown = (int)constrain(lroundf(down), 1L, 32L);
+    g_crushMix = constrain(mix, 0.0f, 1.0f);
+}
+void audioSetTape(float wow, float flutter, float age, float mix, bool on) {
+    g_tapeOn = on;
+    g_tapeWow = constrain(wow, 0.0f, 1.0f); g_tapeFlut = constrain(flutter, 0.0f, 1.0f);
+    g_tapeAge = constrain(age, 0.0f, 1.0f); g_tapeMix = constrain(mix, 0.0f, 1.0f);
+}
+void audioSetTremolo(float periodSteps, float depth, uint8_t shape, uint8_t mode, bool on) {
+    g_tremOn = on;
+    g_tremPeriod = constrain(periodSteps, 0.25f, 64.0f);
+    g_tremDepth = constrain(depth, 0.0f, 1.0f);
+    g_tremShape = shape < 3 ? shape : 0; g_tremMode = mode ? 1 : 0;
+}
+void audioSetSlicer(float sliceSteps, uint8_t pattern, float depth, float len, bool on) {
+    g_slcOn = on;
+    g_slcSlice = constrain(sliceSteps, 0.25f, 8.0f);
+    g_slcPat = pattern & 7; g_slcDepth = constrain(depth, 0.0f, 1.0f); g_slcLen = constrain(len, 0.1f, 1.0f);
+}
+void audioSetDuck(float periodSteps, float depth, float release, bool on) {
+    g_duckOn = on;
+    g_duckPeriod = constrain(periodSteps, 1.0f, 16.0f);
+    g_duckDepth = constrain(depth, 0.0f, 1.0f); g_duckRel = constrain(release, 0.05f, 1.0f);
+}
+void audioSetPhaser(float mix, float rateHz, float depth, float feedback, bool on) {
+    g_phaserOn = on;
+    if (!g_fxPhaser) return;
+    if (!on) { g_fxPhaser->set_param(PHS_MIX, 0); return; }
+    g_fxPhaser->set_param(PHS_MIX, (int32_t)(constrain(mix, 0.0f, 1.0f) * kUnity));
+    g_fxPhaser->set_param(PHS_RATE, (int32_t)(3072.0f * log2f(constrain(rateHz, 0.03f, 12.0f))));
+    g_fxPhaser->set_param(PHS_DEPTH, (int32_t)(constrain(depth, 0.0f, 1.0f) * kUnity));
+    g_fxPhaser->set_param(PHS_FEEDBACK, (int32_t)(constrain(feedback, -0.9f, 0.9f) * 32767.0f));
+    g_fxPhaser->set_param(PHS_STAGES, 3);
+}
+// RESO: a tuned resonator (the engine's TunedComb, one a channel) on the whole mix — drums and pads ring at `note`.
+void audioSetReso(float note, float feedback, float damp, float mix, bool on) {
+    g_resoOn = on;
+    for (Module *m : {g_fxCombL, g_fxCombR}) {
+        if (!m) continue;
+        if (!on) { m->set_param(CMB_MIX, 0); continue; }
+        m->set_param(CMB_TUNE, (int32_t)(constrain(note, 24.0f, 108.0f) * 256.0f));
+        m->set_param(CMB_FEEDBACK, (int32_t)(constrain(feedback, 0.0f, 0.97f) * 32767.0f));
+        m->set_param(CMB_DAMP, (int32_t)((135.0f - constrain(damp, 0.0f, 1.0f) * 60.0f) * 256.0f));
+        m->set_param(CMB_INTERVAL, 0);
+        m->set_param(CMB_MIX, (int32_t)(constrain(mix, 0.0f, 1.0f) * kUnity));
+    }
+}
+
 // low/mid/high (0..4, 1.0=flat — this FX's own existing convention) converted to the
 // module's dB-tenths units (20*log10(gain), clamped to its own declared ±15dB range).
+void audioSetEqMidF(float hz) {
+    if (g_fxEq3) g_fxEq3->set_param(EQ_MIDF, (int32_t)((69.0f + 12.0f * log2f(constrain(hz, 100.0f, 8000.0f) / 440.0f)) * 256.0f));
+}
 void audioSetEq(float low, float mid, float high) {
     g_eqOn = !(fabsf(low - 1.0f) < 0.001f && fabsf(mid - 1.0f) < 0.001f && fabsf(high - 1.0f) < 0.001f);
     if (!g_fxEq3) return;
@@ -2505,11 +4808,13 @@ void audioSetFiltBus(float cutoffHz, float resonance, uint8_t type, bool on) {
 // RINGMOD was previously conflated in spirit with TREMOLO's volume-LFO, but that's a
 // control-rate effect, far too coarse for a carrier in the 20-2000Hz audio range this
 // FX actually needs; Shifter is the correct engine-native fit for genuine ring mod).
+static int32_t g_ringMode = 0;                        // 0 ring, 1 shift up, 2 shift down (the Shifter's modes)
+void audioSetRingMode(uint8_t mode) { g_ringMode = mode < 3 ? mode : 0; }
 void audioSetRingmod(float freqHz, float mix, bool on) {
     g_ringmodOn = on;
     if (!g_fxShifter) return;
     if (!on) { g_fxShifter->set_param(SFT_MIX, 0); return; }
-    g_fxShifter->set_param(SFT_MODE, 0);
+    g_fxShifter->set_param(SFT_MODE, g_ringMode);
     float hz = constrain(freqHz, 20.0f, 8000.0f);
     g_fxShifter->set_param(SFT_FREQ, (int32_t)((69.0f + 12.0f * log2f(hz / 440.0f)) * 256.0f));
     g_fxShifter->set_param(SFT_MIX, (int32_t)(constrain(mix, 0.0f, 1.0f) * kUnity));
@@ -2519,6 +4824,8 @@ void audioSetRingmod(float freqHz, float mix, bool on) {
 // ratio (1..20, already "x:1") -> CMP_RATIO's own x10 native units. Attack/release/
 // makeup aren't exposed in this FX's UI — left at the module's own fixed defaults,
 // matching this FX's existing "fixed 5ms/80ms attack/release" documented behavior.
+static float g_compMakeupDb = 0.0f, g_compRelMs = 80.0f;
+void audioSetCompExtra(float releaseMs, float makeupDb) { g_compRelMs = releaseMs; g_compMakeupDb = makeupDb; }
 void audioSetCompressor(float threshold, float ratio, bool on) {
     g_compOn = on;
     if (!g_fxComp) return;
@@ -2530,7 +4837,8 @@ void audioSetCompressor(float threshold, float ratio, bool on) {
     // actual gain reduction entirely in testing (a loud signal came out ~2x LOUDER, not
     // quieter). This FX's UI has no makeup control, so force it to 0dB rather than
     // inherit a hidden, surprising boost.
-    g_fxComp->set_param(CMP_MAKEUP, 0);
+    g_fxComp->set_param(CMP_MAKEUP, (int32_t)constrain(g_compMakeupDb, 0.0f, 24.0f));
+    g_fxComp->set_param(CMP_RELEASE, (int32_t)constrain(g_compRelMs, 10.0f, 1000.0f));
     g_fxComp->set_param(CMP_MIX, kUnity);
 }
 
@@ -2558,9 +4866,13 @@ uint8_t t303WaveFromAmy(uint8_t amyWave) {
     }
 }
 
+float   g_t303LastCut = 1000.0f;        // the cutoff the pots set (Hz), the joystick's offset applies on it
+int32_t g_t303JoyCut = 0;               // the joystick's cutoff offset (pitch units, 256 a semitone)
+int32_t g_t303JoyBend = 0;
 void t303ApplyParams(float cutoff, float reso, float envMod) {
     if (!g_t303Role.ready) return;
-    g_t303Engine.set_param(T3_FILTER, FLT_CUTOFF, hzToPitchUnits(cutoff));
+    g_t303LastCut = cutoff;
+    g_t303Engine.set_param(T3_FILTER, FLT_CUTOFF, hzToPitchUnits(cutoff) + g_t303JoyCut);
     // 0.3..1.0 of full scale, not 0..1: even the TB-303's own lowest Reso setting has
     // clearly audible resonance, never a flat/neutral filter.
     float resoQ = (0.3f + 0.7f * (reso - 1.0f) / 2.0f);
@@ -2573,11 +4885,13 @@ void t303ApplyParams(float cutoff, float reso, float envMod) {
     }
 }
 
+static void t303WaveReset();   // below, next to audioT303Wave()
 void audioT303Init(float cutoff, float reso, float envMod, float decay, uint8_t amyWave) {
     if (!g_t303Role.ready) return;
     t303ApplyParams(cutoff, reso, envMod);
     g_t303Engine.set_param(T3_ENV, ENV_DECAY, (int32_t)decay);
     g_t303Engine.set_param(T3_OSC, OSC_WAVE, t303WaveFromAmy(amyWave));
+    t303WaveReset();
 }
 
 void audioT303NoteOn(uint8_t midiNote, float vel) {
@@ -2650,6 +4964,25 @@ void audioT303SetSustain(float sustain) {
 // multiplier (2^(semitones/12)), added live to OSC_PITCH's otherwise-unused flat
 // baseline — see that function's own comment for why this needs no graph change. This is
 // what main.cpp's own extensive slide/bend call sites already assume.
+// The joystick alone in I303 / 303S (SAMPLER_PLAN.md step 1): X bends +-2 semitones, Y up opens the filter, down
+// closes it (+-2 octaves on the pots' cutoff). Sent only when it moved (each is one or three engine commands).
+void audioT303Joy(float x, float y) {
+    if (!g_t303Role.ready) return;
+    auto dz = [](float v) { return fabsf(v) < 0.08f ? 0.0f : (v > 0 ? v - 0.08f : v + 0.08f) / 0.92f; };
+    const int32_t bend = (int32_t)lroundf(dz(x) * 2.0f * 32.0f) * 8;          // 1/32 semitone steps
+    const int32_t cut = (int32_t)lroundf(-dz(y) * 24.0f * 8.0f) * 32;         // 1/8 semitone steps
+    if (bend != g_t303JoyBend) {
+        g_t303JoyBend = bend;
+        g_t303Engine.set_param(T3_OSC, OSC_PITCH, kT303CenterPitch + bend);
+        g_t303Engine.set_param(T3_SUB1, OSC_PITCH, kT303CenterPitch - 12 * 256 + bend);
+        g_t303Engine.set_param(T3_SUB2, OSC_PITCH, kT303CenterPitch - 24 * 256 + bend);
+    }
+    if (cut != g_t303JoyCut) {
+        g_t303JoyCut = cut;
+        g_t303Engine.set_param(T3_FILTER, FLT_CUTOFF, hzToPitchUnits(g_t303LastCut) + cut);
+    }
+}
+
 void audioT303PitchBend(float ratio) {
     if (!g_t303Role.ready) return;
     float semis = (ratio > 0.0f) ? 12.0f * log2f(ratio) : 0.0f;
@@ -2659,8 +4992,23 @@ void audioT303PitchBend(float ratio) {
     g_t303Engine.set_param(T3_SUB2, OSC_PITCH, kT303CenterPitch - 24 * 256 + bend);
 }
 
+// A new wave starts from a plain one: 50 % pulse width and no PWM (the UI then applies its P2, main.cpp's
+// t303ApplyP2()). SQF used to keep NAP's 2 % width when picked after it.
+static void t303WaveReset() {
+    g_t303Engine.set_param(T3_OSC, OSC_PW, 16384);
+    g_t303Engine.set_param(T3_LFO, LFO_LEVEL, 0);
+}
 void audioT303Wave(uint8_t amyWave) {
-    if (g_t303Role.ready) g_t303Engine.set_param(T3_OSC, OSC_WAVE, t303WaveFromAmy(amyWave));
+    if (!g_t303Role.ready) return;
+    g_t303Engine.set_param(T3_OSC, OSC_WAVE, t303WaveFromAmy(amyWave));
+    t303WaveReset();
+}
+
+// SQ2's P2: the PWM depth, 0 .. +-0.43 of the width around 50 % (the width stays >= 7 %).
+void audioT303Pwm(float depth) {
+    if (!g_t303Role.ready) return;
+    depth = depth < 0.0f ? 0.0f : (depth > 1.0f ? 1.0f : depth);
+    g_t303Engine.set_param(T3_LFO, LFO_LEVEL, (int32_t)(depth * 14000.0f));
 }
 
 // Poly 6-voice I303 is not implemented — this engine's own T303 voice is kT303Voices=2,
@@ -2824,6 +5172,23 @@ void audioDrum2Hit(uint8_t padIdx, float vel, uint8_t midiNote, float decayMs) {
 // slots 8-15 (kPadSetup), offset +8 from pad-blob slots 0-7's DRUM2 convention. kit
 // (808/909) still picks the same samples either way, same simplification as before.
 // Pitch and decay per hit, same as audioDrum2Hit above.
+// The DRUM2 pads' layout before 2026-11-25 (0 KK1, 1 SN1, 2 ZAP, 3 CLP, 4 BNG, 5 OHH, 6 CHH, 7 SWP), which FM1's
+// generated kits and OMNI's rhythm keep: each old pad on the engine's pad of the same sound (the clap and the tom on
+// DRUMS2/3's pads 13 / 10), its note and decay converted so a hit sounds as it did (its old neutral pitch and decay map).
+struct LegacyPad { uint8_t pad, neutral; float defMs, natMs; };
+static const LegacyPad kLegacyPad[8] = {
+    {0, 36, 400, 500}, {1, 70, 180, 300}, {4, 48, 300, 350}, {13, 85, 150, 200},
+    {10, 55, 220, 400}, {3, 92, 350, 450}, {2, 88, 380, 100}, {5, 60, 450, 500},
+};
+uint8_t audioDrumLegacyNeutral(uint8_t oldPad) { return kLegacyPad[oldPad & 7].neutral; }
+void audioDrumLegacyHit(uint8_t oldPad, float vel, uint8_t note, float decayMs) {
+    const LegacyPad &L = kLegacyPad[oldPad & 7];
+    const int p = L.pad;
+    const float dec = decayMs <= 0.0f ? 0.0f
+                    : decayMs * (L.natMs / L.defMs) * (kPadDecay[p].defaultMs / kPadDecay[p].naturalMs);
+    triggerPadTuned(p, vel, (int32_t)note - (int32_t)L.neutral, dec);
+}
+
 void audioDrumSynthHit(uint8_t kit, uint8_t pad, float vel, uint8_t pitch, float decayMs) {
     (void)kit;
     int padBlobIdx = (pad < 8 ? pad : 0) + 8;
@@ -2936,20 +5301,32 @@ void audioModularSetPitchBend(float ratio) {
 namespace {
 
 constexpr int kPadKeyBase  = 16;                                 // 0..15 are the drum pads (kPadSetup)
-constexpr int kPadPreview  = kPadKeyBase + SAMPLE_KEY_COUNT;    // 48
-constexpr int kPadDJ       = kPadPreview + 1;                    // 49
-constexpr int kPadDJGrain  = kPadDJ + 1;                         // 50, 51
-constexpr int kDJGrainPads = 2;
+constexpr int kPadPreview  = kPadKeyBase + SAMPLE_KEY_TOTAL;    // 56 (keys 32-39: ALEA's)
+constexpr int kPadDJA      = kPadPreview + 1;                    // 57: deck A
+constexpr int kPadDJB      = kPadDJA + 1;                        // 58: deck B (2026-12-01: two decks; STONE / GRANU sound over it in their modes)
+constexpr int kPadDJGrain  = kPadDJB + 1;                        // 59 (one grain pad since the second deck)
+constexpr int kDJGrainPads = 1;
 static_assert(kPadDJGrain + kDJGrainPads <= kPadCount, "not enough Pads pads");
 
-constexpr int      kKeyHeadMs       = 150;    // SampleBank's own default head: a note starts at once whatever the card does
+// A key's head: a note starts at once whatever the card does. 90 ms = 2 blocks (+ 2 for the end, for reverse), 16 KB a
+// key: 150 ms (24 KB) fitted 6 keys in the Pads heap's ~180 KB free; past what fits, a key streams from its start
+// (SampleBank, GrvEP-fusion change) — one card read late (~20-40 ms) instead of not loading (2026-11-13).
+constexpr int      kKeyHeadMs       = 90;
+// ALEA's 8 pads (keys 32-39) keep their heads whatever the 32 sample keys took first: those leave this much of the Pads
+// heap free (8 heads of 8 KB + one pick in flight). Before (2026-11-21), a folder on SAMPL's keys (or SAMPS, an FM1 kit)
+// left ALEA none: each hit waited for a card read, two hits at once for two in a row ("si je joue 2 samples en même temps
+// ça bug un peu"). The 32 keys keep ~9 heads fewer (the others stream from their start, one card read late).
+constexpr uint32_t kAleaHeadSpare   = 72 * 1024;
+// ALEA's pads (keys 32-39) held whole up to ~0.75 s (44.1 kHz mono): the sequencer hits them from memory, no card read
+// (2026-11-22, the owner: "si je place plein de samples sur le séquenceur, ça commence à complètement bugger / lagger").
+constexpr uint32_t kAleaWholeMax    = 64 * 1024;   // (the Pads heap: 8 voices' rings 384 KB + the cooked drums 192 KB)
 constexpr int      kDJHeadMs        = 150;
 constexpr uint32_t kUnloadGraceMs   = 300;    // a released sample stays loaded a moment (a re-pick of the same file is free,
                                               // and a push already queued for it can still start safely)
 constexpr int32_t  kStopTail        = 220;    // 5 ms fade when a key / the deck stops
 constexpr float    kScratchMaxSpeed = 6.0f;   // x real time. Upstream measured underruns at 8x with an 8-block ring (12 here)
 constexpr uint32_t kLoaderBudgetMs  = 15;     // conversion steps per loader iteration before pumping the streams again
-constexpr int      kMaxSources      = SAMPLE_KEY_COUNT + 4;   // every key a different file + preview + deck (+ slack)
+constexpr int      kMaxSources      = SAMPLE_KEY_TOTAL + 4;   // every key a different file + preview + deck (+ slack)
 
 enum SrcState : uint8_t { SRC_FREE, SRC_WAIT, SRC_CONVERT, SRC_LOAD, SRC_READY, SRC_FAILED };
 
@@ -2961,13 +5338,33 @@ struct SmpSource {
     std::atomic<uint8_t> state{SRC_FREE};
     uint8_t err = KEY_ERR_NONE;
     bool normalize = false;
+    bool needConv = false;                    // its cache was checked: it needs a conversion (waits for the running one)
     int16_t headMs = kKeyHeadMs;
+    uint32_t spare = 0;                       // the Pads heap its heads leave free for later loads (kAleaHeadSpare)
+    uint32_t wholeMax = 0;                    // held whole up to this size when it fits (kAleaWholeMax)
     int16_t slot = -1;
     uint8_t refs = 0;
     uint32_t releasedMs = 0;
     uint32_t frames = 0, rate = 0;
     std::atomic<uint32_t> progress{0};        // frames converted so far (MODE_DJ's "Chargement..." readout)
     uint8_t wave[SMP_WAVE_BINS] = {};
+    uint8_t *blockPeaks = nullptr;            // one peak per kSmpBlockFrames (smpViewWave()'s zoom), PSRAM, or none
+    uint32_t blockPeakCount = 0;
+    // A DJ deck's cache made before the block peaks (no "PK"): the loader task reads them from its frames (djPeaksStep(), 2026-12-02:
+    // MODE_DJ's scrolling view and tempo), djPkN of djPkTotal done so far
+    uint8_t *djPk = nullptr;
+    std::atomic<uint32_t> djPkN{0};
+    uint32_t djPkTotal = 0;
+    // The frames where its users start playing (STONE's window, GRANU / BREAK's slice edges): the loader task keeps the
+    // blocks around them in memory (SampleBank::set_marks()), so a start far into the file does not wait for a card read
+    // (a slice retriggered over and over started 20-40 ms late each time, the owner 2026-11-18: "des à-coups et des
+    // pauses"). Written by the main side (smpSetMarks(), a sequence count odd while it writes), read by the loader.
+    uint32_t markWant[kSmpMaxSlices] = {};
+    uint8_t  nMarkWant = 0;
+    std::atomic<uint32_t> markSeq{0};
+    uint32_t markDone = 0;                    // the sequence the bank holds (loader task)
+    uint32_t markChangedMs = 0;               // when the set last changed: applied once it stays 150 ms (a window moved by
+                                              // the joystick would read the card at every step)
 };
 
 SmpSource   *g_src = nullptr;                  // kMaxSources, in PSRAM
@@ -2978,22 +5375,26 @@ std::mutex   g_loaderMux;                      // held for each loader iteration
 std::atomic<bool> g_abortConv{false};
 
 // Users of the table, as index + 1 (0 = none) — main side.
-uint8_t g_keySrc1[SAMPLE_KEY_COUNT] = {};
-uint8_t g_previewSrc1 = 0, g_djSrc1 = 0;
+uint8_t g_keySrc1[SAMPLE_KEY_TOTAL] = {};
+uint8_t g_previewSrc1 = 0;
+uint8_t g_djSrcs[2] = {0, 0};   // MODE_DJ's two decks' sources (g_djSrc1: the current deck's, below)
 bool    g_previewPending = false;              // play the preview as soon as it is ready
 float   g_previewVel = 1.0f;
 float   g_sampleVolume = 1.0f;
 
 // What each key pad's PadBlob last said, so a hit only re-sends it when it changed: the engine's command queue holds
 // just ENGINE_CMD_RING=32 commands (see padsSetBlob()), and an SS2 step can hit many keys at once.
-struct KeyBlobSent { int16_t slot = -1; int16_t gain = -1; uint8_t rev = 0; };
-KeyBlobSent g_keyBlob[SAMPLE_KEY_COUNT];
+struct KeyBlobSent { int16_t slot = -1; int16_t gain = -1; uint8_t rev = 0; int32_t tune = 0, decay = 0, start = 0; };
+KeyBlobSent g_keyBlob[SAMPLE_KEY_TOTAL];
+static uint8_t g_keyBus[SAMPLE_KEY_TOTAL] = {};    // the Pads bus audioKeyWin() plays a key on: 0 dry, 3 the pitch shifter (MICRO)
 
 SmpSource *src1(uint8_t s1) { return (s1 && g_src) ? &g_src[s1 - 1] : nullptr; }
 bool srcReady(uint8_t s1) { SmpSource *s = src1(s1); return s && s->state.load() == SRC_READY; }
 bool padSounding(int pad) { return (pads_playing() >> pad) & 1ull; }
 
-uint8_t smpAcquire(const char *path, bool normalize, int headMs) {
+void dropBlockPeaks(SmpSource &s) { free(s.blockPeaks); s.blockPeaks = nullptr; s.blockPeakCount = 0; free(s.djPk); s.djPk = nullptr; s.djPkN = 0; s.djPkTotal = 0; }
+
+uint8_t smpAcquire(const char *path, bool normalize, int headMs, uint32_t spare = 0, uint32_t wholeMax = 0) {
     if (!g_src || !path || !path[0]) return 0;
     std::lock_guard<std::mutex> lk(g_srcMux);
     int freeIdx = -1;
@@ -3013,13 +5414,46 @@ uint8_t smpAcquire(const char *path, bool normalize, int headMs) {
     s.err = KEY_ERR_NONE;
     s.normalize = normalize;
     s.headMs = (int16_t)headMs;
+    s.spare = spare;
+    s.wholeMax = wholeMax;
+    s.needConv = false;
     s.slot = -1;
     s.refs = 1;
     s.frames = s.rate = 0;
     s.progress = 0;
     memset(s.wave, 0, sizeof s.wave);
+    dropBlockPeaks(s);
+    s.markSeq.fetch_add(2); s.nMarkWant = 0; s.markDone = s.markSeq.load();   // no marks for a new file
     s.state = SRC_WAIT;
     return (uint8_t)(freeIdx + 1);
+}
+
+// The frames where a source's users start playing (see SmpSource::markWant): replaces the whole set (n 0: none).
+void smpSetMarks(SmpSource &s, const int32_t *frames, int n) {
+    if (n > kSmpMaxSlices) n = kSmpMaxSlices;
+    bool same = n == s.nMarkWant;
+    for (int i = 0; i < n && same; i++) same = s.markWant[i] == (uint32_t)(frames[i] > 0 ? frames[i] : 0);
+    if (same) return;
+    s.markSeq.fetch_add(1);                                               // odd: being written
+    for (int i = 0; i < n; i++) s.markWant[i] = (uint32_t)(frames[i] > 0 ? frames[i] : 0);
+    s.nMarkWant = (uint8_t)n;
+    s.markChangedMs = millis();
+    s.markSeq.fetch_add(1);
+}
+
+// Loader task: hands the changed mark sets to the bank (retried each pass while the bank defers one).
+void syncMarks() {
+    for (int i = 0; i < kMaxSources; i++) {
+        SmpSource &s = g_src[i];
+        if (s.state.load() != SRC_READY || s.slot < 0) continue;
+        const uint32_t q = s.markSeq.load();
+        if (q == s.markDone || (q & 1u) || millis() - s.markChangedMs < 150) continue;
+        uint32_t fr[kSmpMaxSlices];
+        const int n = s.nMarkWant;
+        for (int k = 0; k < n; k++) fr[k] = s.markWant[k];
+        if (s.markSeq.load() != q) continue;                              // changed while copied: next pass
+        if (g_sampleBank.set_marks(s.slot, fr, n)) s.markDone = q;
+    }
 }
 
 void smpRelease(uint8_t s1) {
@@ -3040,10 +5474,26 @@ uint64_t nowUs() {   // micros() wraps after ~71 min; SampleBank::pump() compare
     return hi | m;
 }
 
+// smpCacheValid() for a source: also keeps the file's block peaks.
+bool srcCacheValid(SmpSource &s) {
+    uint8_t *pk = nullptr; uint32_t n = 0;
+    const bool ok = smpCacheValid(s.path, s.cache, s.wave, &s.frames, &s.rate, &pk, &n);
+    std::lock_guard<std::mutex> lk(g_srcMux);
+    dropBlockPeaks(s);
+    s.blockPeaks = pk; s.blockPeakCount = n;
+    return ok;
+}
+
 void startBankLoad(SmpSource &s) {
-    const int slot = g_sampleBank.load(s.cache, s.headMs);
-    if (slot < 0) { s.err = KEY_ERR_ALLOC; s.state = SRC_FAILED; return; }   // no free bank slot (or the file vanished)
+    const int slot = g_sampleBank.load(s.cache, s.headMs, s.spare, s.wholeMax);
+    if (slot < 0) {                                                       // no free bank slot (or the file vanished)
+        s.err = KEY_ERR_ALLOC; s.state = SRC_FAILED;
+        Serial.printf("smp: %s: no bank slot (pads heap %u/%uKB used)\n", s.path,
+                      (unsigned)(g_padsHeap.used() / 1024), (unsigned)(g_padsHeap.capacity() / 1024));
+        return;
+    }
     s.slot = (int16_t)slot;
+    s.markDone = s.markSeq.load() - 2;                                    // a new bank slot: its marks again
     s.state = SRC_LOAD;
 }
 
@@ -3067,6 +5517,9 @@ int scanSources() {
             } else if (g_sampleBank.failed(s.slot)) {
                 s.err = KEY_ERR_ALLOC;   // the header was checked before load(): a failure here is the heads not fitting the heap
                 s.state = SRC_FAILED;
+                Serial.printf("smp: %s: heads don't fit (pads heap %u/%uKB used, largest free %uKB)\n", s.path,
+                              (unsigned)(g_padsHeap.used() / 1024), (unsigned)(g_padsHeap.capacity() / 1024),
+                              (unsigned)(g_padsHeap.largest_free() / 1024));
             }
         }
         if (s.refs == 0) {
@@ -3074,10 +5527,15 @@ int scanSources() {
             if (s.slot >= 0 && !g_sampleBank.can_unload(s.slot)) continue;
             if (s.slot >= 0) g_sampleBank.unload(s.slot);
             s.slot = -1;
+            dropBlockPeaks(s);
             s.state = SRC_FREE;
             continue;
         }
-        if (st == SRC_WAIT && next < 0) {
+        // One conversion at a time: while one runs, a file already known to need its own waits (needConv), the
+        // others (already in the cache) are claimed and load meanwhile. Claiming a second conversion used to call
+        // SmpImporter::begin(), which aborts the running one, and left that file stuck in SRC_CONVERT for good: a
+        // folder of 32 keys converted one file at the end and loaded none of the others (board, 2026-11-13).
+        if (st == SRC_WAIT && next < 0 && !(g_convSrc >= 0 && s.needConv)) {
             if (s.slot >= 0) {                                   // a failed load asked again: free its old slot first
                 if (!g_sampleBank.can_unload(s.slot)) continue;
                 g_sampleBank.unload(s.slot);
@@ -3107,28 +5565,60 @@ void convertStep() {
     s.rate = g_imp->rate();
     s.progress = g_imp->frames();
     if (r == SmpImporter::RUNNING) return;
-    if (r == SmpImporter::DONE && smpCacheValid(s.path, s.cache, s.wave, &s.frames, &s.rate)) startBankLoad(s);
+    if (r == SmpImporter::DONE && srcCacheValid(s)) startBankLoad(s);
     else { s.err = r == SmpImporter::FAILED ? g_imp->error() : KEY_ERR_IO; s.state = SRC_FAILED; }
     if (s.state.load() == SRC_FAILED) Serial.printf("smp: %s failed (err %u)\n", s.path, (unsigned)s.err);
     else Serial.printf("smp: converted %s (%u frames @ %u Hz)\n", s.path, (unsigned)s.frames, (unsigned)s.rate);
     g_convSrc = -1;
 }
 
+struct FineView;                                // the zoomed waveform (below, smpViewWave())
+extern FineView *g_fine;
+void fineViewStep();
+void djPeaksStep();                            // MODE_DJ's decks without block peaks (below)
+void slicerStep();                             // MODE_SLICER's transients (below)
+
+// The streams' reads run above loop() (priority 3, core 0), the rest below it (2026-11-21): at 2, the loader only ran in
+// loop()'s one-tick yields, ~1 card read a pass (~45 a second, the board's [SMP] line) while 3-4 voices need ~90: ALEA
+// crackled ("ça grésille un peu quand je joue 3-4 samples en même temps", 15-39 underruns a second). The conversions
+// (15 ms steps) and the zoomed views stay below loop(): the UI keeps the core while a file converts.
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+constexpr UBaseType_t kLoaderPrioLow = 2, kLoaderPrioStream = 4;
+#define LOADER_PRIO(p) vTaskPrioritySet(nullptr, (p))
+#else
+#define LOADER_PRIO(p) ((void)0)
+#endif
+// Card reads a pump at the raised priority when they run inline on the loader (the simulator; on the board they have their
+// own task, SdFileStorage::startReader()): while a pad sounds one, at rest 3 (a folder on the 32 keys loads faster).
+constexpr int kPumpReads = 3, kPumpReadsPlaying = 1;
 void smpLoaderTask(void *) {
     for (;;) {
         bool converting;
         {
             std::lock_guard<std::mutex> lk(g_loaderMux);
+            // Up to 4 files claimed a pass (a folder put on the keys: the cached ones load at once, ~200 ms a file at one a pass)
+            for (int claim = 0; claim < 4; claim++) {
             const int next = scanSources();
-            if (next >= 0) {
+            if (next < 0) break;
+            {
                 SmpSource &s = g_src[next];
-                if (smpCacheValid(s.path, s.cache, s.wave, &s.frames, &s.rate)) startBankLoad(s);
+                if (srcCacheValid(s)) startBankLoad(s);
+                else if (g_convSrc >= 0) { s.needConv = true; s.state = SRC_WAIT; }   // after the one converting now
                 else if (g_imp->begin(s.path, s.cache, s.normalize)) { s.progress = 0; g_convSrc = next; }
                 else { s.err = g_imp->error(); s.state = SRC_FAILED; Serial.printf("smp: %s unreadable (err %u)\n", s.path, (unsigned)s.err); }
             }
+            }
             const uint32_t t0 = millis();
             while (g_convSrc >= 0 && millis() - t0 < kLoaderBudgetMs) convertStep();
+            syncMarks();
+            LOADER_PRIO(kLoaderPrioStream);
+            g_sdStorage.setReadBudget(g_padsReady && pads_playing() ? kPumpReadsPlaying : kPumpReads);
             g_sampleBank.pump(nowUs());
+            g_sdStorage.setReadBudget(-1);
+            LOADER_PRIO(kLoaderPrioLow);
+            if (g_fine) fineViewStep();
+            djPeaksStep();
+            slicerStep();
             converting = g_convSrc >= 0;
         }
         vTaskDelay(pdMS_TO_TICKS(converting ? 1 : 2));
@@ -3138,13 +5628,13 @@ void smpLoaderTask(void *) {
 // ---- pads ----
 
 q15 smpGain(float mul) {
-    float g = g_masterVolume * kPadBaseLevel * g_sampleVolume * mul;
+    float g = g_masterVolume * kPadBaseLevel * g_sampleVolume * mul * g_busGain[MIX_SAMPLES];
     if (g > 1.0f) g = 1.0f; else if (g < 0.0f) g = 0.0f;
     return (q15)(g * 32767.0f);
 }
 
 void smpSendBlob(int pad, int16_t slot, uint8_t mode, int32_t start, int32_t end, int32_t tune, bool reverse,
-                 q15 gain, uint8_t loop = 0, int32_t lstart = 0, int32_t xfade = 0) {
+                 q15 gain, uint8_t loop = 0, int32_t lstart = 0, int32_t xfade = 0, int32_t decay = 0) {
     PadBlob b;
     b.pad = (uint8_t)pad;
     b.bus = 0;
@@ -3159,6 +5649,7 @@ void smpSendBlob(int pad, int16_t slot, uint8_t mode, int32_t start, int32_t end
     b.tail = kStopTail;
     b.gain_l = b.gain_r = gain;
     b.reverse = reverse ? 1 : 0;
+    b.decay = decay;
     padsSetBlob(&b, sizeof b);
 }
 
@@ -3171,15 +5662,37 @@ void smpPadEvent(int pad, float vel, bool release) {
     padsSetBlob(&ev, sizeof ev);
 }
 
-void smpPlayKey(uint8_t k, float vel, bool rev) {
-    if (k >= SAMPLE_KEY_COUNT || !g_padsReady) return;
+// Where a reversed key starts: the end of its sound, not of its file (the owner, 2026-11-19: "les altérations reverse
+// ne s'entendent pas, peut-être parce que la fin du sample est silence"): the last block whose peak passes ~-40 dB
+// (the block peaks of the cache, else the overview's bins); 0 = the file's end (no peaks, or loud to the end).
+int32_t smpSoundEnd(const SmpSource &s) {
+    const uint8_t *pk = s.blockPeaks ? s.blockPeaks : s.wave;
+    const uint32_t n = s.blockPeaks ? s.blockPeakCount : SMP_WAVE_BINS;
+    if (!n || !s.frames) return 0;
+    uint32_t b = n;
+    while (b > 0 && pk[b - 1] <= 2) b--;
+    if (b == 0 || b == n) return 0;
+    const uint64_t fr = s.blockPeaks ? (uint64_t)b * kSmpBlockFrames : (uint64_t)b * s.frames / n;
+    return fr >= s.frames ? 0 : (int32_t)fr - 1;
+}
+
+// semis: the pitch (SAMPS's pads, 2026-11-19), decayMs > 0: an exponential decay (-60 dB then), gainMul: the pad's own gain
+void smpPlayKey(uint8_t k, float vel, bool rev, float semis = 0.0f, float decayMs = 0.0f, float gainMul = 1.0f) {
+    if (k >= SAMPLE_KEY_TOTAL || !g_padsReady) return;
     SmpSource *s = src1(g_keySrc1[k]);
     if (!s || s->state.load() != SRC_READY) return;
-    const q15 gain = smpGain(1.0f);
+    const q15 gain = smpGain(gainMul);
+    const int32_t tune = (int32_t)lroundf(fmaxf(-48.0f, fminf(48.0f, semis)) * 256.0f);
+    const int32_t decay = decayMs > 0.0f ? (int32_t)(decayMs * kSampleRate / 1000.0f) : 0;
+    // reversed: from the end of the sound (a start kept in memory: the source's mark, when nothing else marks it)
+    const int32_t rstart = rev ? smpSoundEnd(*s) : 0;
+    if (rstart > 0 && s->nMarkWant == 0) smpSetMarks(*s, &rstart, 1);
     KeyBlobSent &sent = g_keyBlob[k];
-    if (sent.slot != s->slot || sent.gain != gain || sent.rev != (uint8_t)rev) {
-        smpSendBlob(kPadKeyBase + k, s->slot, PADM_GATE, 0, 0, 0, rev, gain);
-        sent.slot = s->slot; sent.gain = gain; sent.rev = rev;
+    if (sent.slot != s->slot || sent.gain != gain || sent.rev != (uint8_t)rev || sent.tune != tune || sent.decay != decay
+        || sent.start != rstart) {
+        smpSendBlob(kPadKeyBase + k, s->slot, PADM_GATE, rstart, 0, tune, rev, gain, 0, 0, 0, decay);
+        sent.start = rstart;
+        sent.slot = s->slot; sent.gain = gain; sent.rev = rev; sent.tune = tune; sent.decay = decay;
     }
     smpPadEvent(kPadKeyBase + k, vel, false);
 }
@@ -3199,6 +5712,7 @@ struct DjDeck {
     bool loaded = false, playing = false, reverse = false, stuttering = false, scratching = false;
     bool scratchRev = false;
     float speed = 1.0f, grain = 0.0f;
+    float gain = 1.0f, filt = 0.0f;   // 2026-12-01: its level (volume x crossfader) and its DJ filter (-1 low-pass .. 0 off .. +1 high-pass)
     int32_t scratchTune = 0;
     uint32_t frames = 0, rate = 0, pos = 0;
     uint32_t stutterPos = 0, stutterLen = 0;
@@ -3207,7 +5721,14 @@ struct DjDeck {
     uint32_t loadGen = 0, waveGen = 0, pushMs = 0, grainDueMs = 0;
     uint8_t grainNext = 0;
 };
-DjDeck g_dj;
+// Two decks (2026-12-01, the owner: "ce mode DJ comportera deux pistes, une piste A et B"): every audioDJ*() takes its deck (A by default)
+// and works on g_djDeck[g_djCur] through these names (loop() is the only caller: the deck picked stays picked through the call).
+DjDeck g_djDeck[2];
+int g_djCur = 0;
+#define g_dj (g_djDeck[g_djCur])
+#define g_djSrc1 (g_djSrcs[g_djCur])
+#define kPadDJ (g_djCur ? kPadDJB : kPadDJA)
+struct DjSel { int prev; explicit DjSel(int d) : prev(g_djCur) { g_djCur = d & 1; } ~DjSel() { g_djCur = prev; } };
 
 int32_t djTune(float speed) { return (int32_t)lroundf(12.0f * 256.0f * log2f(speed)); }   // pitch units (1/256 semitone)
 
@@ -3216,14 +5737,33 @@ int32_t djTune(float speed) { return (int32_t)lroundf(12.0f * 256.0f * log2f(spe
 void djSendBlob() {
     SmpSource *s = src1(g_djSrc1);
     if (!s || s->state.load() != SRC_READY) return;
-    if (g_dj.stuttering)
-        smpSendBlob(kPadDJ, s->slot, PADM_GATE, (int32_t)g_dj.stutterPos, (int32_t)(g_dj.stutterPos + g_dj.stutterLen),
-                    djTune(g_dj.speed * g_dj.stutRate), g_dj.stutRev, smpGain(1.0f), 1, (int32_t)g_dj.stutterPos,
-                    (int32_t)(g_dj.stutSmooth * 0.5f * (float)g_dj.stutterLen));   // the Sampler caps it at half the loop
-    else
-        smpSendBlob(kPadDJ, s->slot, PADM_GATE, (int32_t)g_dj.pos,
-                    0, g_dj.scratching ? g_dj.scratchTune : djTune(g_dj.speed),
-                    g_dj.scratching ? g_dj.scratchRev : g_dj.reverse, smpGain(1.0f));
+    PadBlob b;
+    b.pad = (uint8_t)kPadDJ;
+    b.mode = PADM_GATE;
+    b.slot = s->slot;
+    b.tail = kStopTail;
+    b.gain_l = b.gain_r = smpGain(g_dj.gain);
+    if (g_dj.stuttering) {
+        b.start = (int32_t)g_dj.stutterPos; b.end = (int32_t)(g_dj.stutterPos + g_dj.stutterLen);
+        b.tune = djTune(g_dj.speed * g_dj.stutRate); b.reverse = g_dj.stutRev ? 1 : 0;
+        b.loop = 1; b.lstart = (int32_t)g_dj.stutterPos;
+        b.xfade = (int32_t)(g_dj.stutSmooth * 0.5f * (float)g_dj.stutterLen);   // the Sampler caps it at half the loop
+    } else {
+        b.start = (int32_t)g_dj.pos; b.end = 0;
+        b.tune = g_dj.scratching ? g_dj.scratchTune : djTune(g_dj.speed);
+        b.reverse = (g_dj.scratching ? g_dj.scratchRev : g_dj.reverse) ? 1 : 0;
+    }
+    // the deck's DJ filter (2026-12-01): low-pass under 0 (18 kHz .. 150 Hz), high-pass over 0 (20 Hz .. 4 kHz), off near the centre
+    const float f = g_dj.filt;
+    if (f < -0.04f || f > 0.04f) {
+        const float t = (fabsf(f) - 0.04f) / 0.96f;
+        const float hz = f < 0.0f ? 18000.0f * powf(150.0f / 18000.0f, t) : 20.0f * powf(4000.0f / 20.0f, t);
+        SvfCoefF c[2];
+        setSvfCutoffRes(c, hz, 0.9f);
+        b.filter = f < 0.0f ? 1 : 2;
+        b.a1 = c[0].a1; b.a2 = c[0].a2; b.a3 = c[0].a3; b.k = c[0].k;
+    }
+    padsSetBlob(&b, sizeof b);
 }
 
 // (Re)starts the deck's pad from g_dj.pos (or the stutter window).
@@ -3302,10 +5842,311 @@ void smpServiceMain() {
         if (st == SRC_READY) { g_previewPending = false; smpPlayPreview(); }
         else if (st == SRC_FAILED || st == SRC_FREE) g_previewPending = false;
     }
-    djService();
+    for (int d = 0; d < 2; d++) { DjSel sel_(d); djService(); }
+}
+
+SampleLoadState smpLoadInfo(uint8_t s1, float *decodedSec, uint8_t *err) {
+    SmpSource *s = src1(s1);
+    if (decodedSec) *decodedSec = 0.0f;
+    if (err) *err = KEY_ERR_NONE;
+    if (!s) return SAMPLE_NONE;
+    switch (s->state.load()) {
+        case SRC_READY:  return SAMPLE_READY;
+        case SRC_FAILED: if (err) *err = s->err; return SAMPLE_FAILED;
+        case SRC_FREE:   return SAMPLE_NONE;
+        default:
+            if (decodedSec && s->rate) *decodedSec = (float)s->progress.load() / (float)s->rate;
+            return SAMPLE_LOADING;
+    }
+}
+
+// [f0, f1] of a ready source in `bins` columns: the max of its block peaks over each column, or of its overview.
+// ---- The zoomed waveform from the audio itself ----
+// The block peaks hold one value per 4 KB block (2048 frames, ~45 ms): a view shorter than 128 of them (~5.5 s) had
+// several columns per value, blocky ("ça devient grossier et pixelisé", the owner 2026-11-18). Such a view is asked
+// here (main side), and the loader task reads its frames from the .smp, a few blocks a pass, folding them into one peak
+// per column, off screen; the finished view replaces the block peaks' at once (the owner, 2026-11-18: "qu'on ne voie
+// pas le défilement de l'augmentation de qualité": the columns used to appear from left to right). While the view
+// moves, the block peaks; two finished buffers, the screen reading one while the loader fills the other.
+constexpr int kFineCols = 128;                  // the screen's columns
+constexpr int kFineBuf = 256;                   // the folded view's: the view and half of it on each side (a nudge, a
+                                                // zoom in stay covered while the next one is read)
+struct FineView {
+    std::atomic<uint32_t> reqSeq{0};            // main side: odd while it writes the request
+    uint8_t  s1 = 0; uint32_t a = 0, b = 0;     // the request: source, frames [a, b)
+    uint32_t reqMs = 0;                         // when it was made: read once it stays kFineSettleMs
+    std::atomic<uint32_t> pubSeq{0};            // the request the published buffer shows
+    std::atomic<uint8_t>  pubIdx{0};            // which of shown[] the screen reads
+    uint8_t  pubS1[2] = {};                     // each buffer's source and frames [pubA, pubB)
+    uint32_t pubA[2] = {}, pubB[2] = {};
+    uint8_t  shown[2][kFineBuf] = {};
+    // loader side
+    uint8_t  col[kFineBuf] = {};               // being folded (never on screen)
+    uint32_t viewSeq = 0, doneSeq = 0, ca = 0, cb = 0, nextBlk = 0, endBlk = 0;
+    uint8_t  cs1 = 0;                           // the source being folded
+    uint32_t binW = 1, fileEnd = 0;             // a column's frames; the file's end (cb may pass it)
+    // the blocks to read, in order: first those the last finished view does not cover (the edge a nudged window
+    // uncovers), then the rest; nEdge segments are the uncovered ones (published together with the old picture as
+    // soon as they are read, then the whole view)
+    uint32_t segA[3] = {}, segB[3] = {};
+    int      nSeg = 0, segI = 0, nEdge = 0;
+    bool     edgeShown = false;
+    bool     published = true;
+    char     path[40] = {};
+    File     f;
+    bool     open = false;
+    int16_t  *buf = nullptr;                    // one block (PSRAM)
+};
+FineView *g_fine = nullptr;
+// A view is read once it has stayed this long, one block a pass while a sample plays (the owner, 2026-11-18: "le son du
+// mode stone lag à chaque changement de portions": a window turned under a held note asked a new view at every step, and
+// its 60-130 card reads went before the note's own)
+constexpr uint32_t kFineSettleMs = 150;
+uint32_t g_fineMySeq = 0;                       // main side: the sequence of its last request
+
+// The max of a finished view's columns over frames [c0, c1), or -1 when the view does not cover them.
+int fineRemap(const uint8_t *old, uint32_t pa, uint32_t pb, uint32_t c0, uint32_t c1) {
+    if (pb <= pa || c0 < pa || c1 > pb) return -1;
+    const uint64_t pspan = pb - pa;
+    int k0 = (int)((uint64_t)(c0 - pa) * kFineBuf / pspan), k1 = (int)(((uint64_t)(c1 - pa) * kFineBuf + pspan - 1) / pspan);
+    if (k1 <= k0) k1 = k0 + 1;
+    uint8_t m = 0;
+    for (int k = k0; k < k1 && k < kFineBuf; k++) if (old[k] > m) m = old[k];
+    return m;
+}
+
+void finePublish(FineView &v, const uint8_t *cols) {
+    const uint8_t idx = (uint8_t)(1u - v.pubIdx.load());
+    memcpy(v.shown[idx], cols, kFineBuf);
+    v.pubS1[idx] = v.cs1; v.pubA[idx] = v.ca; v.pubB[idx] = v.cb;
+    v.pubIdx.store(idx);
+    v.pubSeq.store(v.viewSeq);
+}
+
+void fineViewStep() {
+    FineView &v = *g_fine;
+    const uint32_t q = v.reqSeq.load();
+    if (q & 1u) return;
+    if (q != v.doneSeq) {
+        if (millis() - v.reqMs < kFineSettleMs) return;
+        const uint8_t s1 = v.s1; uint32_t a = v.a, b = v.b;
+        if (v.reqSeq.load() != q) return;
+        {   // the margins: half the view on each side, the whole within 128 blocks (what a view may span)
+            const uint32_t span = b > a ? b - a : 0, cap = (uint32_t)kFineCols * kSmpBlockFrames;
+            uint32_t m = span / 2;
+            if (span + 2 * m > cap) m = span < cap ? (cap - span) / 2 : 0;
+            SmpSource *sm = src1(s1);
+            const uint32_t fr = sm ? sm->frames : b;
+            a = a > m ? a - m : 0;
+            b = b + m < fr ? b + m : fr;
+            // Its columns on a grid of the file (multiples of their width): two views of the same zoom fold the frames
+            // they share into the same columns, so the swap from one to the next changes no pixel there
+            const uint32_t w = (b - a + kFineBuf - 1) / kFineBuf > 0 ? (b - a + kFineBuf - 1) / kFineBuf : 1;
+            a = a / w * w;
+            b = a + w * kFineBuf;
+            v.binW = w; v.fileEnd = fr;
+        }
+        v.doneSeq = q;
+        SmpSource *s = src1(s1);
+        if (!s || s->state.load() != SRC_READY || b <= a) { v.nextBlk = v.endBlk = 0; return; }
+        if (!v.open || strcmp(v.path, s->cache) != 0) {
+            if (v.open) v.f.close();
+            snprintf(v.path, sizeof v.path, "%s", s->cache);
+            v.f = SD.open(v.path, FILE_READ);
+            v.open = (bool)v.f;
+        }
+        v.ca = a; v.cb = b; v.cs1 = s1;
+        {   // the reading order (see segA): the uncovered edges first
+            const uint32_t bEnd = b < v.fileEnd ? b : v.fileEnd;
+            const uint32_t b0 = a / kSmpBlockFrames, b1 = bEnd > a ? (bEnd - 1) / kSmpBlockFrames + 1 : b0;
+            const uint8_t pi = v.pubIdx.load();
+            const uint32_t pa = v.pubS1[pi] == s1 ? v.pubA[pi] : 0, pb = v.pubS1[pi] == s1 ? v.pubB[pi] : 0;
+            v.nSeg = v.segI = v.nEdge = 0; v.edgeShown = false;
+            if (pb > pa && pa < b && pb > a && (pa > a || pb < b)) {
+                const uint32_t ca0 = pa > a ? pa : a, cb0 = pb < b ? pb : b;      // the covered frames
+                const uint32_t cbl0 = ca0 / kSmpBlockFrames, cbl1 = (cb0 - 1) / kSmpBlockFrames + 1;
+                if (cbl0 > b0) { v.segA[v.nSeg] = b0; v.segB[v.nSeg++] = cbl0; }
+                if (cbl1 < b1) { v.segA[v.nSeg] = cbl1; v.segB[v.nSeg++] = b1; }
+                v.nEdge = v.nSeg;
+                if (cbl1 > cbl0) { v.segA[v.nSeg] = cbl0; v.segB[v.nSeg++] = cbl1; }
+            } else { v.segA[0] = b0; v.segB[0] = b1; v.nSeg = 1; }
+            v.nextBlk = v.segA[0]; v.endBlk = v.segB[0];
+        }
+        memset(v.col, 0, sizeof v.col);
+        v.viewSeq = q;
+        v.published = !v.open;
+        if (!v.open) v.nextBlk = v.endBlk;
+    }
+    const uint32_t t0 = micros(), budget = (g_padsReady && pads_playing()) ? 500 : 3000;
+    while (v.nextBlk < v.endBlk && micros() - t0 < budget) {
+        if (!v.f.seek((v.nextBlk + 1) * kSmpBlockBytes) || v.f.read((uint8_t *)v.buf, kSmpBlockBytes) != (int)kSmpBlockBytes) {
+            v.nextBlk = v.endBlk; v.f.close(); v.open = false; v.published = true; return;   // (reopened at the next request)
+        }
+        const uint32_t f0 = v.nextBlk * kSmpBlockFrames;
+        const uint32_t lo = f0 > v.ca ? f0 : v.ca, hi = f0 + kSmpBlockFrames < v.cb ? f0 + kSmpBlockFrames : v.cb;
+        for (uint32_t fr = lo; fr < hi; fr++) {
+            const int c = (int)((fr - v.ca) / v.binW);
+            int x = v.buf[fr - f0]; if (x < 0) x = -x;
+            const uint8_t m = (uint8_t)(x >> 7 > 255 ? 255 : x >> 7);
+            if (m > v.col[c]) v.col[c] = m;
+        }
+        v.nextBlk++;
+        if (v.nextBlk >= v.endBlk && v.segI + 1 < v.nSeg) {               // the next segment
+            v.segI++;
+            if (v.segI == v.nEdge && !v.edgeShown && v.nEdge > 0) {        // the edges read: shown with the old picture
+                const uint8_t pi = v.pubIdx.load();
+                uint8_t merged[kFineBuf];
+                const uint64_t span = v.cb - v.ca;
+                for (int c = 0; c < kFineBuf; c++) {
+                    const uint32_t c0 = v.ca + (uint32_t)(span * c / kFineBuf), c1 = v.ca + (uint32_t)(span * (c + 1) / kFineBuf);
+                    const int o = fineRemap(v.shown[pi], v.pubA[pi], v.pubB[pi], c0, c1);
+                    merged[c] = o >= 0 ? (uint8_t)o : v.col[c];
+                }
+                finePublish(v, merged);
+                v.edgeShown = true;
+            }
+            v.nextBlk = v.segA[v.segI]; v.endBlk = v.segB[v.segI];
+        }
+    }
+    if (!v.published && v.nextBlk >= v.endBlk && v.segI + 1 >= v.nSeg) {   // finished: shown at once
+        finePublish(v, v.col);
+        v.published = true;
+    }
+}
+
+// MODE_DJ's decks whose cache has no block peaks (made before them): read them from its frames, only while no pad sounds (on the board,
+// read during playback they took the streams' card time: 183 underruns in 20 s, 2026-12-02), then kept in a side file next to the
+// cache ("<hash>.pk", read in one go at the next load). Loader task, one deck a pass, the first deck first.
+void djPeaksStep() {
+    static File f;
+    static uint8_t fS1 = 0;
+    static int16_t *buf = nullptr;
+    for (int d = 0; d < 2; d++) {
+        const uint8_t s1 = g_djSrcs[d];
+        SmpSource *sm = src1(s1);
+        if (!sm || sm->state.load() != SRC_READY || sm->blockPeaks || !sm->frames) continue;
+        const uint32_t total = (sm->frames + kSmpBlockFrames - 1) / kSmpBlockFrames;
+        char side[48];
+        snprintf(side, sizeof side, "%s", sm->cache);
+        char *dot = strrchr(side, '.');
+        if (dot && (size_t)(dot - side) + 4 < sizeof side) strcpy(dot, ".pk"); else continue;
+        if (!sm->djPk) {
+            uint8_t *pk = (uint8_t *)smpBigAlloc(total);
+            if (!pk) continue;
+            uint32_t got = 0;
+            File sf = SD.open(side, FILE_READ);                               // computed before
+            if (sf) { if (sf.size() == total && sf.read(pk, total) == (int)total) got = total; sf.close(); }
+            std::lock_guard<std::mutex> lk(g_srcMux);
+            sm->djPk = pk; sm->djPkTotal = total; sm->djPkN = got;
+            if (got) continue;
+        }
+        uint32_t i = sm->djPkN.load();
+        if (i >= sm->djPkTotal) continue;
+        if (g_padsReady && pads_playing()) return;                            // a deck (or anything) plays: the card is the streams'
+        if (!buf && !(buf = (int16_t *)smpBigAlloc(kSmpBlockBytes))) return;
+        if (!f || fS1 != s1) { if (f) f.close(); f = SD.open(sm->cache, FILE_READ); fS1 = s1; if (!f) return; }
+        const uint32_t t0 = micros();
+        while (i < sm->djPkTotal && micros() - t0 < 3000) {
+            if (!f.seek((i + 1) * kSmpBlockBytes)) { f.close(); return; }
+            const int got = f.read((uint8_t *)buf, kSmpBlockBytes);
+            if (got <= 0) { sm->djPkTotal = i; break; }                       // (a short file: what was read)
+            int m = 0;
+            for (int k = 0; k < got / 2; k++) { int x = buf[k]; if (x < 0) x = -x; if (x > m) m = x; }
+            sm->djPk[i++] = (uint8_t)(m >> 7 > 255 ? 255 : m >> 7);
+        }
+        sm->djPkN.store(i);
+        if (i >= sm->djPkTotal && sm->djPkTotal == total) {                   // done: kept for the next load
+            f.close();
+            File w = SD.open(side, FILE_WRITE);
+            if (w) { w.write(sm->djPk, total); w.close(); }
+        }
+        return;
+    }
+}
+
+bool smpViewWave(uint8_t s1, float f0, float f1, uint8_t *out, int bins) {
+    SmpSource *s = src1(s1);
+    if (!out || !s || s->state.load() != SRC_READY) return false;
+    f0 = f0 < 0.0f ? 0.0f : (f0 > 1.0f ? 1.0f : f0);
+    f1 = f1 < f0 ? f0 : (f1 > 1.0f ? 1.0f : f1);
+    uint32_t fa = (uint32_t)((double)f0 * s->frames), fb = (uint32_t)((double)f1 * s->frames);
+    const bool fine = g_fine && bins == kFineCols && fb > fa + kFineCols && fb - fa < (uint32_t)kFineCols * kSmpBlockFrames;
+    if (fine && (g_fine->s1 != s1 || g_fine->a != fa || g_fine->b != fb)) {
+        g_fine->reqSeq.fetch_add(1);
+        g_fine->s1 = s1; g_fine->a = fa; g_fine->b = fb; g_fine->reqMs = millis();
+        g_fineMySeq = g_fine->reqSeq.fetch_add(1) + 1;
+    }
+    const uint8_t *src = s->blockPeaks ? s->blockPeaks : s->wave;
+    const uint32_t n = s->blockPeaks ? s->blockPeakCount : SMP_WAVE_BINS;
+    for (int b = 0; b < bins; b++) {
+        uint32_t lo = (uint32_t)((f0 + (f1 - f0) * b / bins) * n);
+        uint32_t hi = (uint32_t)((f0 + (f1 - f0) * (b + 1) / bins) * n);
+        if (lo >= n) lo = n - 1;
+        if (hi <= lo) hi = lo + 1;
+        uint8_t m = 0;
+        const float cw = (f1 - f0) * (float)n / (float)bins;            // the column's width in peaks
+        if (cw < 1.0f && n > 1) {                                       // narrower than a peak: between its neighbours,
+            float p = (f0 + (f1 - f0) * (b + 0.5f) / bins) * (float)n - 0.5f;   // not a staircase (the zoom's fallback
+            if (p < 0.0f) p = 0.0f;                                     // while its frames are read, smpViewWave())
+            uint32_t i0 = (uint32_t)p;
+            if (i0 >= n - 1) i0 = n - 2;
+            const float t = p - (float)i0;
+            m = (uint8_t)lroundf((float)src[i0] * (1.0f - t) + (float)src[i0 + 1] * (t > 1.0f ? 1.0f : t));
+        } else {
+            for (uint32_t i = lo; i < hi && i < n; i++) if (src[i] > m) m = src[i];
+        }
+        out[b] = m;
+    }
+    if (fine) {
+        // The last folded view (wider than the screen's, kFineBuf) drawn on this one where it covers it: the current
+        // view once folded, and while the next is read (a window nudged, a zoom) the picture keeps its detail instead of
+        // falling back to the block peaks
+        const uint8_t i = g_fine->pubIdx.load();
+        if (g_fine->pubS1[i] == s1) {
+            const uint64_t span = fb - fa;
+            for (int c = 0; c < bins; c++) {
+                const uint32_t c0 = fa + (uint32_t)(span * c / bins), c1 = fa + (uint32_t)(span * (c + 1) / bins);
+                const int o = fineRemap(g_fine->shown[i], g_fine->pubA[i], g_fine->pubB[i], c0, c1);
+                if (o >= 0) out[c] = (uint8_t)o;
+            }
+        }
+    }
+    return true;
 }
 
 bool smpLoaderBusy() { return g_convSrc >= 0; }
+}  // namespace
+// The sampler's underruns so far (the test runner's "underruns").
+uint32_t audioSmpUnderruns() { return g_sampleBank.stats.underruns.load(std::memory_order_relaxed); }
+void audioSmpReadCost(uint32_t *n, uint32_t *us, uint32_t *maxUs, bool resetMax) {   // the stream reads' count and time since boot
+    *n = g_sdStorage.totN.load(); *us = g_sdStorage.totUs.load(); *maxUs = g_sdStorage.totMaxUs.load();
+    if (resetMax) g_sdStorage.totMaxUs.store(0);
+}
+uint32_t audioSmpReads() { return g_sampleBank.stats.block_reads.load(std::memory_order_relaxed); }   // the streams' card reads
+// The test runner's "keyheads": how many of the keys [from, from + n) have their start in memory (a hit starts at once).
+uint32_t audioPadsHeapFree() { return (uint32_t)g_padsHeap.largest_free(); }   // the test runners' "padsfree"
+// The keys whose sample is held whole (resident: never read from the card while it plays). The test runners' "aleawhole".
+int audioKeysWhole(uint8_t from, uint8_t n) {
+    int c = 0;
+    std::lock_guard<std::mutex> lk(g_srcMux);
+    for (uint8_t k = from; k < from + n && k < SAMPLE_KEY_TOTAL; k++) {
+        const SmpSource *s = src1(g_keySrc1[k]);
+        const SampleSlot *sl = (s && s->state.load() == SRC_READY) ? g_sampleBank.slot(s->slot) : nullptr;
+        if (sl && sl->resident) c++;
+    }
+    return c;
+}
+int audioKeysWithHeads(uint8_t from, uint8_t n) {
+    int c = 0;
+    std::lock_guard<std::mutex> lk(g_srcMux);
+    for (uint8_t k = from; k < from + n && k < SAMPLE_KEY_TOTAL; k++) {
+        const SmpSource *s = src1(g_keySrc1[k]);
+        const SampleSlot *sl = (s && s->state.load() == SRC_READY) ? g_sampleBank.slot(s->slot) : nullptr;
+        if (sl && sl->n_heads > 0) c++;
+    }
+    return c;
+}
+namespace {
 
 bool smpAnyLoadPending() {
     if (!g_src) return false;
@@ -3339,8 +6180,11 @@ static void smpRefreshGains() {
 // the file at its own pitch, a [start,end] window, an optional loop over that window, a
 // 40 ms release fade.
 namespace {
-constexpr int     kPadStone      = kPadDJGrain + kDJGrainPads;   // 52..57
-constexpr int32_t kStoneRelease  = (int32_t)(0.040f * kSampleRate);
+// 58..63: over the DJ deck's 2 grain pads, which sound only in MODE_DJ (switchMode() stops them), as STONE / GRANU only
+// in theirs (2026-11-21: the 64 pads were all taken once ALEA's 8 keys came; GRANU went from 12 grain pads to 6, next to
+// the Pads engine's 8 voices)
+constexpr int     kPadStone      = kPadDJB;   // (58..63: only in STONE / GRANU, whose entry stops them)
+#define kStoneRelease ((int32_t)(0.040f * (float)kSampleRate))   // (the run-time rate)
 static_assert(kPadStone + STONE_VOICES <= kPadCount, "not enough Pads pads for STONE");
 struct StoneBlobSent {
     int16_t slot = -1; int32_t start = -1, end = -1, tune = 0, gain = -1; uint8_t loop = 0xFF;
@@ -3354,6 +6198,53 @@ uint8_t       g_stoneRR = 0;
 bool          g_stoneLoop = false;
 float         g_stoneStart = 0.0f, g_stoneEnd = 1.0f;
 StoneBlobSent g_stoneBlob[STONE_VOICES];
+
+// The window in frames, as a voice plays it.
+void stoneWindowFrames(const SmpSource &s, int32_t &st, int32_t &en) {
+    const int32_t frames = (int32_t)s.frames;
+    st = (int32_t)(g_stoneStart * (float)frames); en = (int32_t)(g_stoneEnd * (float)frames);
+    if (st > frames - 2) st = frames - 2;
+    if (st < 0) st = 0;
+    if (en < st + 2) en = st + 2;
+    if (en > frames) en = frames;
+}
+
+// The loop crossfade of a window loop [st, en) played forward (rev: backwards), in the source's frames: 10 ms, at most a quarter of the
+// loop. Its fade-in material comes from outside the loop (Pre) when the file has it there, else from the loop's own edge (Post).
+// Without it the wrap jumped from the window's end to its start: a click every turn (STONE's LOOP, GRANU's LOP, the owner 2026-11-18).
+void smpLoopXfade(const SmpSource &s, int32_t st, int32_t en, bool rev, PadBlob &b) {
+    int32_t lo = st < en ? st : en, hi = st < en ? en : st;
+    int32_t x = (int32_t)(s.rate ? s.rate : 48000) / 100;
+    if (x > (hi - lo) / 4) x = (hi - lo) / 4;
+    if (x < 1) return;
+    b.xfade = x;
+    b.xpost = rev ? (hi + x > (int32_t)s.frames ? 1 : 0) : (lo < x ? 1 : 0);
+}
+
+// Sends voice v's blob (start/end/loop/tune/gain) when it changed; `live`: the voice sounds, the Pads module applies the
+// window to it at once (PadBlob.live_window) instead of at the next push.
+void stoneSendBlob(int v, const SmpSource &s, uint8_t note, bool live) {
+    int32_t st, en;
+    stoneWindowFrames(s, st, en);
+    StoneBlobSent want;
+    want.slot = s.slot; want.start = st; want.end = en; want.tune = ((int32_t)note - 69) * 256;
+    want.gain = smpGain(1.0f); want.loop = g_stoneLoop ? 1 : 0;
+    StoneBlobSent &sent = g_stoneBlob[v];
+    if (sent == want) return;   // re-send only on change: the command queue is 32 deep
+    PadBlob b;
+    b.pad = (uint8_t)(kPadStone + v);
+    b.mode = PADM_GATE;
+    b.slot = s.slot;
+    b.start = st; b.end = en;
+    b.loop = want.loop; b.lstart = st;
+    if (b.loop) smpLoopXfade(s, st, en, false, b);
+    b.tune = want.tune;
+    b.tail = kStoneRelease;
+    b.gain_l = b.gain_r = (q15)want.gain;
+    b.live_window = live ? 1 : 0;
+    padsSetBlob(&b, sizeof b);
+    sent = want;
+}
 
 void stoneReleaseVoice(int v) {
     g_stoneNote[v] = 0xFF;
@@ -3376,6 +6267,12 @@ void audioLoadStone(const char* path) {
 }
 
 bool audioIsStoneReady() { return srcReady(g_stoneSrc1); }
+SampleLoadState audioStoneLoadInfo(float* decodedSec, uint8_t* err) { return smpLoadInfo(g_stoneSrc1, decodedSec, err); }
+bool audioStoneViewWave(float f0, float f1, uint8_t* out128) { return smpViewWave(g_stoneSrc1, f0, f1, out128, 128); }
+uint32_t audioStoneLengthMs() {
+    SmpSource *s = src1(g_stoneSrc1);
+    return (s && s->state.load() == SRC_READY && s->rate) ? (uint32_t)((uint64_t)s->frames * 1000u / s->rate) : 0;
+}
 
 void audioStoneNoteOn(uint8_t note, float velocity) {
     SmpSource *s = src1(g_stoneSrc1);
@@ -3385,30 +6282,7 @@ void audioStoneNoteOn(uint8_t note, float velocity) {
     if (v < 0) for (int i = 0; i < STONE_VOICES; i++) if (g_stoneNote[i] == 0xFF) { v = i; break; }   // a releasing one
     if (v < 0) { v = g_stoneRR; g_stoneRR = (uint8_t)((g_stoneRR + 1) % STONE_VOICES); }          // steal
     g_stoneNote[v] = note;
-
-    const int32_t frames = (int32_t)s->frames;
-    int32_t st = (int32_t)(g_stoneStart * (float)frames), en = (int32_t)(g_stoneEnd * (float)frames);
-    if (st > frames - 2) st = frames - 2;
-    if (st < 0) st = 0;
-    if (en < st + 2) en = st + 2;
-    if (en > frames) en = frames;
-    StoneBlobSent want;
-    want.slot = s->slot; want.start = st; want.end = en; want.tune = ((int32_t)note - 69) * 256;
-    want.gain = smpGain(1.0f); want.loop = g_stoneLoop ? 1 : 0;
-    StoneBlobSent &sent = g_stoneBlob[v];
-    if (!(sent == want)) {   // re-send only on change: the command queue is 32 deep
-        PadBlob b;
-        b.pad = (uint8_t)(kPadStone + v);
-        b.mode = PADM_GATE;
-        b.slot = s->slot;
-        b.start = st; b.end = en;
-        b.loop = want.loop; b.lstart = st;
-        b.tune = want.tune;
-        b.tail = kStoneRelease;
-        b.gain_l = b.gain_r = (q15)want.gain;
-        padsSetBlob(&b, sizeof b);
-        sent = want;
-    }
+    stoneSendBlob(v, *s, note, false);
     smpPadEvent(kPadStone + v, velocity, false);
 }
 
@@ -3428,14 +6302,19 @@ bool audioComputeStoneWaveform(uint8_t* waveform128) {
     return true;
 }
 
-// Applies from the next note on (like the AMY version, which re-registered its preset).
+// Held notes follow at once (the window is heard while it is edited); a released one fades out as it was.
 void audioStoneApplyWindow(float startFrac, float endFrac, bool loopMode) {
     g_stoneStart = constrain(startFrac, 0.0f, 1.0f);
     g_stoneEnd   = constrain(endFrac, 0.0f, 1.0f);
     g_stoneLoop  = loopMode;
+    SmpSource *s = src1(g_stoneSrc1);
+    if (!g_padsReady || !s || s->state.load() != SRC_READY) return;
+    { int32_t st, en; stoneWindowFrames(*s, st, en); smpSetMarks(*s, &st, 1); }   // its start stays in memory
+    for (int v = 0; v < STONE_VOICES; v++)
+        if (g_stoneNote[v] != 0xFF && padSounding(kPadStone + v)) stoneSendBlob(v, *s, g_stoneNote[v], true);
 }
 
-void audioStoneSetLoopMode(bool loop) { g_stoneLoop = loop; }
+void audioStoneSetLoopMode(bool loop) { audioStoneApplyWindow(g_stoneStart, g_stoneEnd, loop); }
 bool audioStoneGetLoopMode() { return g_stoneLoop; }
 
 // ---- MODE_GRANULAR2 / MODE_BREAK: up to 4 SD samples cut into slices ----
@@ -3451,12 +6330,13 @@ bool audioStoneGetLoopMode() { return g_stoneLoop; }
 // sequencer chains slices back to back on those times.
 namespace {
 constexpr int kPadGranBase  = kPadStone;
-constexpr int kPadGranCount = kPadCount - kPadGranBase;     // 12
+constexpr int kPadGranCount = kPadCount - kPadGranBase;     // 6 (since 2026-11-21, was 12)
 constexpr int kGranOscMax   = 64;
-constexpr int32_t kGranRelease = (int32_t)(0.010f * kSampleRate);   // GrvEP's 10 ms release
+#define kGranRelease ((int32_t)(0.010f * (float)kSampleRate))   // GrvEP's 10 ms release (the run-time rate)
 struct GranSample {
     uint8_t src1 = 0, nSlices = 0;
     int32_t s0[GRAN2_MAX_SLICES] = {}, e0[GRAN2_MAX_SLICES] = {};
+    float boost = 1.0f;                 // its voices raised (SLICER's recorded input, 2026-12-05: a quiet take at -1 dBFS); <= 1: none
 };
 enum GranOp : uint8_t { GOP_PLAY, GOP_FUL, GOP_STOP };
 struct GranCmd {
@@ -3470,7 +6350,7 @@ constexpr int kGranCmds = 32;
 // Everything GRANU keeps (~1.2 KB), in PSRAM (smpBigAlloc, audioStreamWorkersInit()): internal
 // RAM is the board's scarcest resource (tools/check_ram_budget.py caught it in .bss).
 struct GranState {
-    GranSample sample[GRAN2_MAX_SAMPLES];
+    GranSample sample[GRAN2_ENGINE_SAMPLES];
     GranCmd    cmd[kGranCmds];
     // audio thread only
     int8_t   oscPad[kGranOscMax];
@@ -3510,6 +6390,7 @@ int granPadFor(uint8_t osc) {
     return best;
 }
 
+std::atomic<uint8_t> g_granBus{0};   // audioGranular2SetBus()
 void granExec(const GranCmd &c) {
     if (!g_padsReady) return;
     if (c.op == GOP_STOP) {
@@ -3519,7 +6400,7 @@ void granExec(const GranCmd &c) {
         }
         return;
     }
-    if (c.sample >= GRAN2_MAX_SAMPLES) return;
+    if (c.sample >= GRAN2_ENGINE_SAMPLES) return;
     const GranSample &g = g_gs->sample[c.sample];
     SmpSource *src = src1(g.src1);
     if (!src || src->state.load() != SRC_READY || src->frames < 4) return;
@@ -3550,9 +6431,16 @@ void granExec(const GranCmd &c) {
     b.start = st; b.end = en;
     b.loop = loop; b.lstart = st;
     b.reverse = c.reverse ? 1 : 0;
+    if (loop) smpLoopXfade(*src, st, en > 1 ? en : (c.reverse ? 0 : frames), c.reverse, b);
     b.tune = ((int32_t)c.note - 69) * 256;
     b.tail = kGranRelease;
-    b.gain_l = b.gain_r = smpGain(1.0f);
+    b.bus = g_granBus.load(std::memory_order_relaxed);
+    {   // (a boost: 2^sh x a gain <= 1, as the keys' takes)
+        float bo = g.boost > 1.0f ? g.boost : 1.0f; uint8_t sh = 0;
+        while (bo > 1.0001f && sh < 6) { bo *= 0.5f; sh++; }
+        b.boost = sh;
+        b.gain_l = b.gain_r = smpGain(bo < 1.0f ? bo : 1.0f);
+    }
     padsSetBlob(&b, sizeof b);
     smpPadEvent(pad, c.vel, false);
 }
@@ -3577,14 +6465,33 @@ void granAudioService() {
 }
 
 void audioLoadGranular2Source(const char* path, uint8_t sampleIdx) {
-    if (sampleIdx >= GRAN2_MAX_SAMPLES || !g_gs) return;
+    if (sampleIdx >= GRAN2_ENGINE_SAMPLES || !g_gs) return;
     const uint8_t n = smpAcquire(path, true, kKeyHeadMs);
     smpRelease(g_gs->sample[sampleIdx].src1);
     g_gs->sample[sampleIdx] = GranSample{};
     g_gs->sample[sampleIdx].src1 = n;
 }
 
-bool audioIsGranular2Ready(uint8_t sampleIdx) { return g_gs && sampleIdx < GRAN2_MAX_SAMPLES && srcReady(g_gs->sample[sampleIdx].src1); }
+bool audioIsGranular2Ready(uint8_t sampleIdx) { return g_gs && sampleIdx < GRAN2_ENGINE_SAMPLES && srcReady(g_gs->sample[sampleIdx].src1); }
+SampleLoadState audioGranular2LoadInfo(uint8_t sampleIdx, float* decodedSec, uint8_t* err) {
+    return smpLoadInfo(g_gs && sampleIdx < GRAN2_ENGINE_SAMPLES ? g_gs->sample[sampleIdx].src1 : 0, decodedSec, err);
+}
+bool audioGranular2ViewWave(uint8_t sampleIdx, float f0, float f1, uint8_t* out128) {
+    return g_gs && sampleIdx < GRAN2_ENGINE_SAMPLES && smpViewWave(g_gs->sample[sampleIdx].src1, f0, f1, out128, 128);
+}
+
+// The slice edges of sample i stay in memory (a slice starts there forward, the previous one backwards).
+void granMarks(GranSample &g) {
+    SmpSource *src = src1(g.src1);
+    if (!src) return;
+    int32_t fr[kSmpMaxSlices];
+    int n = 0;
+    for (int i = 0; i < g.nSlices && n < kSmpMaxSlices; i++) {
+        fr[n++] = g.s0[i];
+        if (i + 1 >= g.nSlices || g.e0[i] != g.s0[i + 1]) { if (n < kSmpMaxSlices) fr[n++] = g.e0[i]; }
+    }
+    smpSetMarks(*src, fr, n);
+}
 
 // Equal slices (4 or 8) until audioApplyGranular2Splits() moves them; the waveform for the display.
 uint8_t audioComputeGranular2Slices(uint8_t sampleIdx, uint8_t nSlices, uint8_t* waveform128) {
@@ -3598,6 +6505,7 @@ uint8_t audioComputeGranular2Slices(uint8_t sampleIdx, uint8_t nSlices, uint8_t*
         g.e0[i] = (int32_t)((int64_t)frames * (i + 1) / nSlices);
     }
     g.nSlices = nSlices;
+    granMarks(g);
     if (waveform128) memcpy(waveform128, src->wave, SMP_WAVE_BINS);
     return nSlices;
 }
@@ -3619,7 +6527,177 @@ void audioApplyGranular2Splits(uint8_t sampleIdx, float* splits, int N, bool lop
         g.s0[i] = s0; g.e0[i] = e0;
     }
     g.nSlices = (uint8_t)N;
+    granMarks(g);
 }
+
+// Any 8 windows (MODE_SLICER: its slices shortened, its cuts moved), fractions of the sample.
+void audioSetGranular2Windows(uint8_t sampleIdx, const float* f0, const float* f1, int n) {
+    if (!f0 || !f1 || n < 1 || !audioIsGranular2Ready(sampleIdx)) return;
+    GranSample &g = g_gs->sample[sampleIdx];
+    const int32_t frames = (int32_t)src1(g.src1)->frames;
+    if (n > GRAN2_MAX_SLICES) n = GRAN2_MAX_SLICES;
+    for (int i = 0; i < n; i++) {
+        int32_t s0 = (int32_t)(constrain(f0[i], 0.0f, 1.0f) * (float)frames);
+        int32_t e0 = (int32_t)(constrain(f1[i], 0.0f, 1.0f) * (float)frames);
+        if (s0 > frames - 2) s0 = frames - 2;
+        if (e0 < s0 + 2) e0 = s0 + 2;
+        if (e0 > frames) e0 = frames;
+        g.s0[i] = s0; g.e0[i] = e0;
+    }
+    g.nSlices = (uint8_t)n;
+    granMarks(g);
+}
+
+// ==================== SLICER: the transients (2026-12-04) ====================
+// MODE_SLICER's sample: the loader task reads its converted file once (slicerStep(), beside djPeaksStep()): the mean |x| of every
+// kSlcHop frames over its first kSlcMaxSec, then the 7 strongest rises after the first sound, apart from each other, each refined on its
+// frames (the first one past the attack's level, 32 frames before it). The UI asks (audioSlicerDetect()) and polls (audioSlicerResult()).
+namespace {
+constexpr uint32_t kSlcHop = 256, kSlcMaxSec = 30;
+struct SlcJob {
+    std::atomic<uint8_t> state{0};      // 0 idle, 1 asked, 2 being read (loader), 3 done, 4 failed
+    uint8_t s1 = 0;
+    float cuts[9] = {};
+};
+SlcJob g_slc;
+}
+void audioSlicerDetect(uint8_t sampleIdx) {
+    if (!g_gs || sampleIdx >= GRAN2_ENGINE_SAMPLES) return;
+    g_slc.s1 = g_gs->sample[sampleIdx].src1;
+    g_slc.state.store(1);
+}
+int audioSlicerResult(float* cuts9) {
+    const uint8_t s = g_slc.state.load();
+    if (s == 3) { memcpy(cuts9, g_slc.cuts, sizeof g_slc.cuts); g_slc.state.store(0); return 1; }
+    if (s == 4) { g_slc.state.store(0); return -1; }
+    return 0;
+}
+// The cuts from the envelope (hops of kSlcHop frames); f reads the frames to refine them. false: nothing to cut.
+static bool slcAnalyse(const uint16_t* env, uint32_t H, uint32_t frames, File& f, float* cuts) {
+    uint32_t emax = 0;
+    for (uint32_t h = 0; h < H; h++) if (env[h] > emax) emax = env[h];
+    if (emax < 8 || H < 16) return false;
+    uint32_t h0 = 0;                                          // the first sound (a quiet bed before it, under 10 %, left out)
+    while (h0 < H && env[h0] * 10u < emax) h0++;
+    if (h0 >= H) h0 = 0;
+    uint32_t hEnd = H;                                        // the sound's end
+    while (hEnd > h0 + 8 && env[hEnd - 1] * 100u < emax) hEnd--;
+    auto score = [&](uint32_t h) -> float {
+        if (h < 2 || h >= H) return 0.0f;
+        const float base = (float)(env[h - 1] > env[h - 2] ? env[h - 1] : env[h - 2]);
+        const float d = (float)env[h] - base;
+        return d <= 0.0f ? 0.0f : d * (1.0f + d / (base + 0.05f * (float)emax));
+    };
+    constexpr int kCand = 32;
+    uint32_t ch[kCand]; float cs[kCand]; int nc = 0;
+    for (uint32_t h = h0 + 2; h < hEnd; h++) {
+        const float sc = score(h);
+        if (sc <= 0.0f) continue;
+        bool peak = true;                                     // a local maximum over +-3 hops
+        for (uint32_t k = (h > 3 ? h - 3 : 0); k <= h + 3 && peak; k++) if (k != h && score(k) > sc) peak = false;
+        if (!peak) continue;
+        int at = nc < kCand ? nc++ : kCand - 1;
+        if (at == kCand - 1 && nc == kCand && cs[at] >= sc) continue;
+        while (at > 0 && cs[at - 1] < sc) { ch[at] = ch[at - 1]; cs[at] = cs[at - 1]; at--; }
+        ch[at] = h; cs[at] = sc;
+    }
+    uint32_t gap = (hEnd - h0) / 48; if (gap < 4) gap = 4;
+    uint32_t cut[8]; int n = 0;
+    cut[n++] = h0;
+    for (int i = 0; i < nc && n < 8; i++) {
+        bool ok = ch[i] >= h0 + gap;
+        for (int j = 0; j < n && ok; j++) ok = (ch[i] > cut[j] ? ch[i] - cut[j] : cut[j] - ch[i]) >= gap;
+        if (ok) cut[n++] = ch[i];
+    }
+    for (int i = 1; i < n; i++) for (int j = i; j > 0 && cut[j] < cut[j - 1]; j--) { const uint32_t t = cut[j]; cut[j] = cut[j - 1]; cut[j - 1] = t; }
+    while (n < 8) {                                           // fewer rises: the longest slice halved
+        int w = 0; uint32_t wl = 0;
+        for (int i = 0; i < n; i++) { const uint32_t l = (i + 1 < n ? cut[i + 1] : hEnd) - cut[i]; if (l > wl) { wl = l; w = i; } }
+        if (wl < 2) break;
+        for (int i = n; i > w + 1; i--) cut[i] = cut[i - 1];
+        cut[w + 1] = cut[w] + wl / 2; n++;
+    }
+    if (n < 8) return false;
+    int16_t win[2 * kSlcHop];
+    for (int i = 0; i < 8; i++) {                             // each cut on its frames
+        const uint32_t h = cut[i];
+        uint32_t fr = (h ? h - 1 : 0) * kSlcHop;
+        if (i == 0 && h0 == 0) { cuts[0] = 0.0f; continue; }
+        if (!f.seek(kSmpBlockBytes + fr * 2) || f.read((uint8_t*)win, sizeof win) != (int)sizeof win) { cuts[i] = (float)(h * kSlcHop) / frames; continue; }
+        int pk = 0;
+        for (int k = 0; k < (int)(2 * kSlcHop); k++) { const int a = win[k] < 0 ? -win[k] : win[k]; if (a > pk) pk = a; }
+        int thr = pk / 5;
+        if (h >= 2 && env[h - 2] * 5 / 2 > thr) thr = env[h - 2] * 5 / 2;
+        if (thr > pk) thr = pk;
+        int k = 0;
+        while (k < (int)(2 * kSlcHop) && (win[k] < 0 ? -win[k] : win[k]) < thr) k++;
+        const int32_t c = (int32_t)fr + k - 32;
+        cuts[i] = (float)(c > 0 ? c : 0) / (float)frames;
+    }
+    for (int i = 1; i < 8; i++) if (cuts[i] <= cuts[i - 1]) cuts[i] = cuts[i - 1] + 64.0f / frames;
+    uint64_t e = (uint64_t)hEnd * kSlcHop + 2205;
+    if (hEnd >= H) e = (uint64_t)(H + 1) * kSlcHop >= frames ? frames : (uint64_t)H * kSlcHop;   // (a long file: the part analysed)
+    cuts[8] = (float)(e < frames ? e : frames) / (float)frames;
+    if (cuts[8] <= cuts[7]) cuts[8] = 1.0f;
+    return true;
+}
+// Loader task: a few blocks a pass (one every 15 ms while a pad sounds: the card is the streams' first).
+namespace {
+void slicerStep() {
+    static File f;
+    static uint16_t *env = nullptr;
+    static int16_t *buf = nullptr;
+    static uint32_t H = 0, done = 0, frames = 0, nextUs = 0;
+    auto finish = [&](uint8_t st) {
+        if (f) f.close();
+        free(env); env = nullptr; free(buf); buf = nullptr;
+        uint8_t exp = 2;
+        g_slc.state.compare_exchange_strong(exp, st);
+    };
+    uint8_t st = g_slc.state.load();
+    if (st == 1) {
+        if (f) f.close();
+        free(env); env = nullptr;
+        SmpSource *sm = src1(g_slc.s1);
+        if (!sm || sm->state.load() != SRC_READY || !sm->frames || !sm->rate) { g_slc.state.store(4); return; }
+        frames = (uint32_t)sm->frames;
+        uint32_t span = frames < kSlcMaxSec * sm->rate ? frames : kSlcMaxSec * sm->rate;
+        H = span / kSlcHop; done = 0;
+        env = (uint16_t *)smpBigAlloc(H * sizeof(uint16_t) + 2);
+        if (!buf) buf = (int16_t *)smpBigAlloc(kSmpBlockBytes);
+        f = SD.open(sm->cache, FILE_READ);
+        if (!env || !buf || !f || H < 16) { g_slc.state.store(2); finish(4); return; }
+        g_slc.state.store(2);
+        return;
+    }
+    if (st != 2 || !env || !f) return;
+    const bool busy = g_padsReady && pads_playing();
+    if (busy && (int32_t)(micros() - nextUs) < 0) return;
+    const uint32_t t0 = micros();
+    constexpr uint32_t kHopsBlk = kSmpBlockFrames / kSlcHop;
+    while (done < H && (busy ? micros() == t0 : micros() - t0 < 3000)) {
+        const uint32_t b = done / kHopsBlk;
+        if (!f.seek((b + 1) * kSmpBlockBytes)) { finish(4); return; }
+        const int got = f.read((uint8_t *)buf, kSmpBlockBytes);
+        if (got <= 0) { H = done; break; }
+        const int nfr = got / 2;
+        for (uint32_t k = 0; k < kHopsBlk && done < H; k++) {
+            const int a = (int)(k * kSlcHop);
+            if (a >= nfr) { H = done; break; }
+            uint32_t sum = 0;
+            const int e = a + (int)kSlcHop < nfr ? a + (int)kSlcHop : nfr;
+            for (int j = a; j < e; j++) sum += (uint32_t)(buf[j] < 0 ? -buf[j] : buf[j]);
+            env[done++] = (uint16_t)(sum / (uint32_t)(e - a));
+        }
+    }
+    nextUs = micros() + 15000;
+    if (done < H) return;
+    float cuts[9];
+    if (!slcAnalyse(env, H, frames, f, cuts)) { finish(4); return; }
+    memcpy(g_slc.cuts, cuts, sizeof cuts);
+    finish(3);
+}
+}  // namespace
 
 void audioPlayGranular2(uint8_t oscIdx, uint8_t sampleIdx, uint8_t sliceIdx, bool reverse, float vel, uint8_t playMode, uint16_t attackMs, uint32_t amyTime, uint8_t midiNote) {
     (void)attackMs;   // the pad starts at once (a 1 ms fade when mid-sample), the sequencer's 2 ms cut included
@@ -3630,6 +6708,8 @@ void audioPlayGranular2(uint8_t oscIdx, uint8_t sampleIdx, uint8_t sliceIdx, boo
     granPush(c);
 }
 
+void audioGranular2SetBus(uint8_t bus) { g_granBus.store(bus > 3 ? 0 : bus, std::memory_order_relaxed); }
+
 void audioPlayGranular2Ful(uint8_t oscIdx, uint8_t sampleIdx, bool reverse, float vel, float startFrac) {
     GranCmd c;
     c.op = GOP_FUL; c.osc = oscIdx; c.sample = sampleIdx; c.reverse = reverse; c.vel = vel; c.frac = startFrac;
@@ -3637,9 +6717,12 @@ void audioPlayGranular2Ful(uint8_t oscIdx, uint8_t sampleIdx, bool reverse, floa
     granPush(c);
 }
 
-void audioStopGranular2(uint8_t oscIdx) {
+void audioGranular2SetBoost(uint8_t sampleIdx, float boost) {
+    if (g_gs && sampleIdx < GRAN2_ENGINE_SAMPLES) g_gs->sample[sampleIdx].boost = boost < 1.0f ? 1.0f : boost > 64.0f ? 64.0f : boost;
+}
+void audioStopGranular2(uint8_t oscIdx, uint32_t atMs) {
     GranCmd c;
-    c.op = GOP_STOP; c.osc = oscIdx; c.atMs = audioClockMs();
+    c.op = GOP_STOP; c.osc = oscIdx; c.atMs = atMs == UINT32_MAX ? audioClockMs() : atMs;
     granPush(c);
 }
 
@@ -3652,12 +6735,12 @@ uint32_t audioGranular2SampleLenMs(uint8_t sampleIdx) {
 }
 
 void audioUnloadGranular2Slot(uint8_t sampleIdx) {
-    if (sampleIdx >= GRAN2_MAX_SAMPLES || !g_gs) return;
+    if (sampleIdx >= GRAN2_ENGINE_SAMPLES || !g_gs) return;
     smpRelease(g_gs->sample[sampleIdx].src1);
     g_gs->sample[sampleIdx] = GranSample{};
 }
 
-void audioUnloadGranular2() { for (uint8_t i = 0; i < GRAN2_MAX_SAMPLES; i++) audioUnloadGranular2Slot(i); }
+void audioUnloadGranular2() { for (uint8_t i = 0; i < GRAN2_ENGINE_SAMPLES; i++) audioUnloadGranular2Slot(i); }
 
 void audioStreamWorkersInit() {
     if (g_src) return;
@@ -3671,22 +6754,37 @@ void audioStreamWorkersInit() {
     g_src = t;
     if (void *gm = smpBigAlloc(sizeof(GranState))) g_gs = new (gm) GranState();   // GRANU/BREAK (PSRAM)
     else Serial.println("smp: GRANU state alloc failed (GRANU/BREAK silent)");
-    // Low priority on core 0 like GrvEP's own SD workers. Its stack (MP3 decoding + SD) goes to PSRAM on the board:
-    // internal RAM is nearly full (CLAUDE.md, "RAM is tight"), and this task never writes to flash, which is what a
-    // PSRAM stack would forbid.
+    {                                                                     // the zoomed waveform (smpViewWave())
+        void *fv = smpBigAlloc(sizeof(FineView)), *fb = smpBigAlloc(kSmpBlockBytes);
+        if (fv && fb) { g_fine = new (fv) FineView(); g_fine->buf = static_cast<int16_t *>(fb); }
+        else { free(fv); free(fb); Serial.println("smp: zoom view alloc failed (block peaks only)"); }
+    }
+    // Low priority on core 0 like GrvEP's own SD workers; the stream reads themselves run on the reader task
+    // (SdFileStorage::startReader()), the conversions here.
+    // Its stack (MP3 decoding + SD) goes to PSRAM on the board: internal RAM is nearly full (CLAUDE.md, "RAM is tight"),
+    // and this task never writes to flash, which is what a PSRAM stack would forbid.
 #if defined(ESP_PLATFORM) && !defined(SIMULATOR)
     BaseType_t ok = xTaskCreatePinnedToCoreWithCaps(smpLoaderTask, "smpLoad", 16384, nullptr, 2, nullptr, 0, MALLOC_CAP_SPIRAM);
 #else
     BaseType_t ok = xTaskCreatePinnedToCore(smpLoaderTask, "smpLoad", 16384, nullptr, 2, nullptr, 0);
 #endif
-    Serial.printf("smp: loader task %s\n", ok == pdPASS ? "started" : "FAILED");
+    Serial.printf("smp: loader task %s, card reads %s\n", ok == pdPASS ? "started" : "FAILED",
+                  g_sdStorage.startReader() ? "on their own task" : "inline");
 }
 
 // ---- sample keys ----
 
+// The 32 sample keys hold something: their heads take the Pads heap, ALEA's pads keep to their own heads then (whole
+// samples only when the 32 keys are empty: test 54_alea_deux_pads).
+static bool smpKeysInUse() {
+    for (uint8_t k = 0; k < SAMPLE_KEY_COUNT; k++) if (g_keySrc1[k]) return true;
+    return false;
+}
 void audioLoadKey(const char* path, uint8_t keyIdx) {
-    if (keyIdx >= SAMPLE_KEY_COUNT) return;
-    const uint8_t n = smpAcquire(path, true, kKeyHeadMs);    // before the release: the same file keeps its slot
+    if (keyIdx >= SAMPLE_KEY_TOTAL) return;
+    const uint8_t n = smpAcquire(path, true, kKeyHeadMs,     // before the release: the same file keeps its slot
+                                 keyIdx < SAMPLE_KEY_COUNT ? kAleaHeadSpare : 0,
+                                 keyIdx < SAMPLE_KEY_COUNT || smpKeysInUse() ? 0 : kAleaWholeMax);
     smpStopPad(kPadKeyBase + keyIdx);
     smpRelease(g_keySrc1[keyIdx]);
     g_keySrc1[keyIdx] = n;
@@ -3695,22 +6793,162 @@ void audioLoadKey(const char* path, uint8_t keyIdx) {
 
 void audioPlayKey(uint8_t keyIdx, float vel)    { smpPlayKey(keyIdx, vel, false); }
 void audioPlayKeyRev(uint8_t keyIdx, float vel) { smpPlayKey(keyIdx, vel, true); }
-void audioStopKey(uint8_t keyIdx) { if (keyIdx < SAMPLE_KEY_COUNT) smpStopPad(kPadKeyBase + keyIdx); }
+void audioPlayKeyEx(uint8_t keyIdx, float vel, bool rev, float semis, float decayMs, float gainMul) {
+    smpPlayKey(keyIdx, vel, rev, semis, decayMs, gainMul);
+}
+void audioStopKey(uint8_t keyIdx) { if (keyIdx < SAMPLE_KEY_TOTAL) smpStopPad(kPadKeyBase + keyIdx); }
+void audioUnloadKey(uint8_t k) {   // MICRO's delete: the key empty
+    if (k >= SAMPLE_KEY_TOTAL || !g_keySrc1[k]) return;
+    smpStopPad(kPadKeyBase + k);
+    smpRelease(g_keySrc1[k]);
+    g_keySrc1[k] = 0;
+    g_keyBlob[k].slot = -1;
+}
 
+// MICRO's keys (2026-11-30, the owner: "enregistrer et lire plusieurs samples via les touches [...] les raccourcir, les allonger, un peu
+// comme le mode stone"): a key played on its window [f0, f1) of its sample (fractions), once or looping (STONE's crossfade), forward or
+// backwards, transposed. Its start stays in memory (the source's mark: no card read late at the attack).
+void audioPlayKeyWin(uint8_t k, float vel, float f0, float f1, bool loop, bool rev, float semis, float boost) {
+    audioKeyWin(k, vel, f0, f1, -1.0f, loop, rev, semis, boost, true);
+}
+// LOOP's looper (2026-12-02): a key's window played from `from` (a fraction of the sample inside the window, -1: its start; the loop
+// still wraps to the window's start), or, trig false, the blob alone sent to the sounding key (its speed, direction, level live: the
+// Sampler's GrvEP-fusion live tune / direction; its playhead kept). gain: the take's boost x its level (0: silent, still running).
+// MICRO's pitch shift (semitones, the duration kept): the shifter on the Pads' bus C. Sent only on a change (the queue is 32 deep).
+static int32_t g_pshiftSent = 0;
+void audioKeyPitchShift(float semis) {
+    if (!g_padsReady) return;
+    const int32_t v = (int32_t)lroundf(fmaxf(-24.0f, fminf(24.0f, semis)) * 256.0f);
+    if (v == g_pshiftSent) return;
+    std::lock_guard<std::mutex> lk(g_padsCtl);
+    if (g_padsEngine.set_param(PD_PSHIFT, grv::PSH_SHIFT, v)) g_pshiftSent = v;
+}
+void audioKeysSetBus(uint8_t first, uint8_t n, uint8_t bus) {
+    for (int k = first; k < first + n && k < SAMPLE_KEY_TOTAL; k++) g_keyBus[k] = bus > 3 ? 0 : bus;
+}
+void audioKeyWin(uint8_t k, float vel, float f0, float f1, float from, bool loop, bool rev, float semis, float boost, bool trig, bool liveWindow) {
+    if (k >= SAMPLE_KEY_TOTAL || !g_padsReady) return;
+    SmpSource *s = src1(g_keySrc1[k]);
+    if (!s || s->state.load() != SRC_READY || s->frames < 8) return;
+    const int32_t fr = (int32_t)s->frames;
+    int32_t a = (int32_t)(fminf(fmaxf(f0, 0.0f), 1.0f) * (float)fr), e = (int32_t)(fminf(fmaxf(f1, 0.0f), 1.0f) * (float)fr);
+    if (a > fr - 4) a = fr - 4;
+    if (e < a + 4) e = a + 4;
+    if (e > fr) e = fr;
+    int32_t st, en;
+    if (!rev) { st = a; en = e; } else { st = e - 1; en = a > 0 ? a : 1; }
+    if (st > 0) {   // its start in memory (LOOP: its slices' starts already are, audioKeySliceMarks(): kept)
+        bool have = false;
+        for (int i = 0; i < s->nMarkWant && !have; i++) have = s->markWant[i] == (uint32_t)st;
+        if (!have) smpSetMarks(*s, &st, 1);
+    }
+    PadBlob b;
+    b.pad = (uint8_t)(kPadKeyBase + k);
+    b.bus = g_keyBus[k];
+    b.mode = PADM_GATE;
+    b.slot = s->slot;
+    b.start = st; b.end = en;
+    b.loop = loop ? 1 : 0; b.lstart = st;
+    b.reverse = rev ? 1 : 0;
+    b.live_window = !trig && liveWindow ? 1 : 0;      // (MICRO's knobs on a sounding key: its window moves, the key goes on)
+    if (loop) smpLoopXfade(*s, st, en, rev, b);
+    if (from >= 0.0f) {                               // (LOOP: from inside the window; the loop still wraps to its start)
+        int32_t fs = (int32_t)(fminf(from, 1.0f) * (float)fr);
+        if (!rev) fs = fs < a ? a : (fs > e - 4 ? e - 4 : fs);
+        else fs = fs > e - 1 ? e - 1 : (fs < a + 4 ? a + 4 : fs);
+        if (fs != st) { smpSetMarks(*s, &fs, 1); b.start = fs; }
+    }
+    b.tune = (int32_t)lroundf(fmaxf(-48.0f, fminf(48.0f, semis)) * 256.0f);
+    b.tail = kStopTail;
+    uint8_t sh = 0;                                   // boost (a take raised at playback): 2^sh x a gain <= 1
+    while (boost > 1.0001f && sh < 6) { boost *= 0.5f; sh++; }
+    b.boost = sh;
+    b.gain_l = b.gain_r = smpGain(boost < 1.0f ? boost : 1.0f);
+    padsSetBlob(&b, sizeof b);
+    g_keyBlob[k].slot = -1;   // (smpPlayKey() sends its own blob again)
+    if (trig) smpPadEvent(kPadKeyBase + k, vel, false);
+}
+void audioKeySliceMarks(uint8_t k, int n) {   // LOOP: n equal slices' starts stay in memory
+    if (k >= SAMPLE_KEY_TOTAL || !g_padsReady) return;
+    SmpSource *s = src1(g_keySrc1[k]);
+    if (!s || s->state.load() != SRC_READY || s->frames < 8) return;
+    if (n > kSmpMaxSlices) n = kSmpMaxSlices;
+    int32_t fr[kSmpMaxSlices];
+    for (int i = 0; i < n; i++) fr[i] = (int32_t)((int64_t)s->frames * i / n);
+    smpSetMarks(*s, fr, n);
+}
+// Where a sounding key / STONE plays, as a fraction of its sample (-1: silent): the scrolling views of MICRO and STONE (2026-12-02)
+float audioKeyPlayFrac(uint8_t k) {
+    if (k >= SAMPLE_KEY_TOTAL || !g_padsReady) return -1.0f;
+    SmpSource *s = src1(g_keySrc1[k]);
+    const int pad = kPadKeyBase + k;
+    if (!s || !s->frames || !padSounding(pad)) return -1.0f;
+    const int32_t p = pads_position(pad);
+    return p < 0 ? -1.0f : (float)p / (float)s->frames;
+}
+float audioStonePlayFrac() {   // the first sounding voice
+    SmpSource *s = src1(g_stoneSrc1);
+    if (!s || !s->frames || !g_padsReady) return -1.0f;
+    for (int i = 0; i < STONE_VOICES; i++) {
+        const int v = (g_stoneRR + STONE_VOICES - 1 - i) % STONE_VOICES;
+        if (!padSounding(kPadStone + v)) continue;
+        const int32_t p = pads_position(kPadStone + v);
+        if (p >= 0) return (float)p / (float)s->frames;
+    }
+    return -1.0f;
+}
+bool audioKeyViewWave(uint8_t k, float f0, float f1, uint8_t* out128) {
+    return k < SAMPLE_KEY_TOTAL && smpViewWave(g_keySrc1[k], f0, f1, out128, 128);
+}
+
+float audioSampleLevel() { return kPadBaseLevel * g_sampleVolume * g_busGain[MIX_SAMPLES]; }
+float audioMasterVolume() { return g_masterVolume; }
 void audioSetSampleVolume(float v) {
     g_sampleVolume = v < 0.0f ? 0.0f : (v > 2.0f ? 2.0f : v);
     smpRefreshGains();
 }
 
-bool audioKeyLoaded(uint8_t keyIdx) { return keyIdx < SAMPLE_KEY_COUNT && srcReady(g_keySrc1[keyIdx]); }
+// MODE_MASTER's mixer (audio_engine.h). From loop() only, never in bursts: a DRUMS change re-sends the 16 drum blobs
+// (as the volume does), a SAMPLES change the sample keys' and the DJ deck's.
+void audioSetBusGain(int bus, float gain) {
+    if (bus < 0 || bus >= MIX_COUNT) return;
+    gain = gain < 0.0f ? 0.0f : (gain > 4.0f ? 4.0f : gain);
+    if (gain == g_busGain[bus]) return;
+    g_busGain[bus] = gain;
+    g_busGainQ12[bus].store((int32_t)lroundf(gain * 4096.0f), std::memory_order_relaxed);
+    if (bus == MIX_DRUMS && g_padsReady) setupPadBlobs();
+    if (bus == MIX_SAMPLES) smpRefreshGains();
+}
+
+// DRUMS / SAMPLES: the pads' output, counted for whichever of the two has a pad sounding (pads 0..15 are the drums).
+float audioBusPeak(int bus) {
+    if (bus < 0 || bus >= MIX_COUNT) return 0.0f;
+    float pk = (float)g_busPeak[bus].exchange(0, std::memory_order_relaxed) / 32767.0f;
+    if (bus == MIX_DRUMS || bus == MIX_SAMPLES) {
+        const uint64_t on = g_padsReady ? pads_playing() : 0;
+        if (!(bus == MIX_DRUMS ? (on & 0xFFFFull) : (on & ~0xFFFFull))) pk = 0.0f;
+    }
+    return pk;
+}
+
+bool audioKeyLoaded(uint8_t keyIdx) { return keyIdx < SAMPLE_KEY_TOTAL && srcReady(g_keySrc1[keyIdx]); }
 
 uint8_t audioKeyError(uint8_t keyIdx) {
-    SmpSource *s = keyIdx < SAMPLE_KEY_COUNT ? src1(g_keySrc1[keyIdx]) : nullptr;
+    SmpSource *s = keyIdx < SAMPLE_KEY_TOTAL ? src1(g_keySrc1[keyIdx]) : nullptr;
     return (s && s->state.load() == SRC_FAILED) ? s->err : KEY_ERR_NONE;
 }
 
+// A key whose sample streams from the card (not held whole), and a key sounding now: ALEA keeps its streamed sounds at
+// what the card can feed (AL_MAX_STREAMS in main.cpp).
+bool audioKeyStreamed(uint8_t keyIdx) {
+    SmpSource *s = keyIdx < SAMPLE_KEY_TOTAL ? src1(g_keySrc1[keyIdx]) : nullptr;
+    if (!s || s->state.load() != SRC_READY) return false;
+    const SampleSlot *sl = g_sampleBank.slot(s->slot);
+    return sl && !sl->resident;
+}
+bool audioKeySounding(uint8_t keyIdx) { return keyIdx < SAMPLE_KEY_TOTAL && g_padsReady && padSounding(kPadKeyBase + keyIdx); }
 uint32_t audioKeyLengthMs(uint8_t keyIdx) {
-    SmpSource *s = keyIdx < SAMPLE_KEY_COUNT ? src1(g_keySrc1[keyIdx]) : nullptr;
+    SmpSource *s = keyIdx < SAMPLE_KEY_TOTAL ? src1(g_keySrc1[keyIdx]) : nullptr;
     if (!s || s->state.load() != SRC_READY || !s->rate) return 0;
     return (uint32_t)((uint64_t)s->frames * 1000 / s->rate);
 }
@@ -3725,19 +6963,39 @@ void audioClearAllKeys() {
     }
 }
 
+// FM1's SD kits borrow the 32 sample keys: the files SAMPL / SAMPS had on them are noted (PSRAM, once until the
+// return) and loaded again when FM1 gives the keys back.
+static char (*g_keyBorrowed)[128] = nullptr;
+static bool g_keysBorrowed = false;
+void audioKeysBorrow() {
+    if (g_keysBorrowed) return;
+    if (!g_keyBorrowed && !(g_keyBorrowed = static_cast<char (*)[128]>(smpBigAlloc(sizeof(char[128]) * SAMPLE_KEY_COUNT)))) return;
+    for (uint8_t k = 0; k < SAMPLE_KEY_COUNT; k++) {
+        SmpSource *src = src1(g_keySrc1[k]);
+        snprintf(g_keyBorrowed[k], 128, "%s", src ? src->path : "");
+    }
+    g_keysBorrowed = true;
+}
+void audioKeysReturn() {
+    if (!g_keysBorrowed) return;
+    audioClearAllKeys();
+    for (uint8_t k = 0; k < SAMPLE_KEY_COUNT; k++) if (g_keyBorrowed[k][0]) audioLoadKey(g_keyBorrowed[k], k);
+    g_keysBorrowed = false;
+}
+
 void audioStopAllSamples() {
-    for (uint8_t k = 0; k < SAMPLE_KEY_COUNT; k++) smpStopPad(kPadKeyBase + k);
+    for (uint8_t k = 0; k < SAMPLE_KEY_TOTAL; k++) smpStopPad(kPadKeyBase + k);
     smpStopPad(kPadPreview);
     g_previewPending = false;
 }
 
 // Every key streams now (see this section's header): no separate large-file path.
-bool audioKeyStreamStillPlaying(uint8_t keyIdx) { return keyIdx < SAMPLE_KEY_COUNT && padSounding(kPadKeyBase + keyIdx); }
+bool audioKeyStreamStillPlaying(uint8_t keyIdx) { return keyIdx < SAMPLE_KEY_TOTAL && padSounding(kPadKeyBase + keyIdx); }
 
 void audioSSTick() { smpServiceMain(); }
 
 bool audioSSStreamActive() {
-    const uint64_t mask = ((1ull << (SAMPLE_KEY_COUNT + 1)) - 1) << kPadKeyBase;   // the keys and the preview
+    const uint64_t mask = ((1ull << (SAMPLE_KEY_TOTAL + 1)) - 1) << kPadKeyBase;   // the keys and the preview
     return (pads_playing() & mask) != 0;
 }
 bool audioSSJobBusy() { return smpLoaderBusy(); }
@@ -3778,12 +7036,12 @@ bool audioIsStreamingDone() { return !smpAnyLoadPending(); }
 
 // ---- MODE_DJ ----
 
-void audioLoadDJTrack(const char* path) {
+void audioLoadDJTrack(const char* path, int deck) { DjSel sel_(deck);
     if (g_dj.playing) smpStopPad(kPadDJ);
-    const float speed = g_dj.speed;                        // the speed fader keeps its place across tracks
+    const float speed = g_dj.speed, gain = g_dj.gain, filt = g_dj.filt;   // the deck's faders keep their place across tracks
     const uint32_t gen = g_dj.loadGen, wgen = g_dj.waveGen;
     g_dj = DjDeck{};
-    g_dj.speed = speed;
+    g_dj.speed = speed; g_dj.gain = gain; g_dj.filt = filt;
     g_dj.loadGen = gen;
     g_dj.waveGen = wgen + 1;                               // the old track's waveform goes now: "Chargement..." shows instead
     const uint8_t n = smpAcquire(path, false, kDJHeadMs);  // no normalizing: a whole track keeps its own mastering
@@ -3792,28 +7050,28 @@ void audioLoadDJTrack(const char* path) {
     smpServiceMain();
 }
 
-bool audioDJIsLoaded() { return g_dj.loaded; }
-bool audioDJCanPlayYet() { return g_dj.loaded; }
+bool audioDJIsLoaded(int deck) { DjSel sel_(deck); return g_dj.loaded; }
+bool audioDJCanPlayYet(int deck) { DjSel sel_(deck); return g_dj.loaded; }
 
-uint8_t audioDJLoadError() {
+uint8_t audioDJLoadError(int deck) { DjSel sel_(deck);
     SmpSource *s = src1(g_djSrc1);
     return (s && s->state.load() == SRC_FAILED) ? s->err : KEY_ERR_NONE;
 }
 
 // main.cpp shows this divided by 20000 as "seconds decoded" (GrvEP's own DJ playback rate): report the converted
 // frames in those units so the readout stays right whatever the file's own sample rate is.
-uint32_t audioDJGetDecodedFrames() {
+uint32_t audioDJGetDecodedFrames(int deck) { DjSel sel_(deck);
     SmpSource *s = src1(g_djSrc1);
     if (!s || !s->rate) return 0;
     return (uint32_t)((uint64_t)s->progress.load() * 20000u / s->rate);
 }
 
-uint32_t audioDJGetLoadGen() { return g_dj.loadGen; }
+uint32_t audioDJGetLoadGen(int deck) { DjSel sel_(deck); return g_dj.loadGen; }
 // One "chunk" = the whole track: its waveform changes when a load starts (none to show) and when it completes. It
 // used to change only on completion, so the previous track's waveform stayed up during the whole new conversion.
-uint32_t audioDJGetChunkGen() { return g_dj.waveGen; }
+uint32_t audioDJGetChunkGen(int deck) { DjSel sel_(deck); return g_dj.waveGen; }
 
-void audioDJPlayPause(bool playing) {
+void audioDJPlayPause(bool playing, int deck) { DjSel sel_(deck);
     if (!g_dj.loaded) { g_dj.playing = false; return; }
     if (playing == g_dj.playing) return;
     if (playing) {
@@ -3827,10 +7085,10 @@ void audioDJPlayPause(bool playing) {
     }
 }
 
-bool audioDJIsPlaying() { return g_dj.playing; }
+bool audioDJIsPlaying(int deck) { DjSel sel_(deck); return g_dj.playing; }
 void audioDJTick() { smpServiceMain(); }
 
-void audioDJSeek(float posFrac) {
+void audioDJSeek(float posFrac, int deck) { DjSel sel_(deck);
     if (!g_dj.loaded || g_dj.frames < 2) return;
     posFrac = posFrac < 0.0f ? 0.0f : (posFrac > 1.0f ? 1.0f : posFrac);
     g_dj.pos = (uint32_t)(posFrac * (float)(g_dj.frames - 1));
@@ -3838,29 +7096,29 @@ void audioDJSeek(float posFrac) {
     if (g_dj.playing) djStart();
 }
 
-float audioDJGetPosFrac() { return g_dj.frames ? (float)djPos() / (float)g_dj.frames : 0.0f; }
+float audioDJGetPosFrac(int deck) { DjSel sel_(deck); return g_dj.frames ? (float)djPos() / (float)g_dj.frames : 0.0f; }
 
 // The cursor over the waveform, in "reading order": main.cpp mirrors it back when reversed (chronoFrac = 1 - t).
-float audioDJGetChunkProgressFrac() {
+float audioDJGetChunkProgressFrac(int deck) { DjSel sel_(deck);
     const float f = audioDJGetPosFrac();
     return g_dj.reverse ? 1.0f - f : f;
 }
 // 1.0 = normal, pitch follows (a turntable's fader). Applied to the sounding voice at once, no retrigger.
-void audioDJSetSpeed(float speed) {
+void audioDJSetSpeed(float speed, int deck) { DjSel sel_(deck);
     g_dj.speed = speed < 0.25f ? 0.25f : (speed > 4.0f ? 4.0f : speed);
     if (g_dj.playing && !g_dj.scratching) djSendBlob();
 }
-float audioDJGetSpeed() { return g_dj.speed; }
+float audioDJGetSpeed(int deck) { DjSel sel_(deck); return g_dj.speed; }
 
 // Continues backwards from where it is (the voice's direction flips in place; its stream follows).
-void audioDJSetReverse(bool reverse) {
+void audioDJSetReverse(bool reverse, int deck) { DjSel sel_(deck);
     g_dj.reverse = reverse;
     if (g_dj.playing && !g_dj.scratching && !g_dj.stuttering) { djPos(); djSendBlob(); }
 }
-bool audioDJGetReverse() { return g_dj.reverse; }
-bool audioDJIsReverseReady() { return g_dj.loaded; }
+bool audioDJGetReverse(int deck) { DjSel sel_(deck); return g_dj.reverse; }
+bool audioDJIsReverseReady(int deck) { DjSel sel_(deck); return g_dj.loaded; }
 
-bool audioDJComputeWaveform(uint8_t* waveform128) {
+bool audioDJComputeWaveform(uint8_t* waveform128, int deck) { DjSel sel_(deck);
     SmpSource *s = src1(g_djSrc1);
     if (!g_dj.loaded || !s) return false;
     static_assert(SMP_WAVE_BINS == 128, "MODE_DJ draws 128 bins");
@@ -3868,12 +7126,48 @@ bool audioDJComputeWaveform(uint8_t* waveform128) {
     return true;
 }
 
-float audioDJGetLengthSeconds() { return g_dj.rate ? (float)g_dj.frames / (float)g_dj.rate : 0.0f; }
+// A deck's waveform over its frames [a, b) (a < 0 or b past the end: those columns 0), for MODE_DJ's scrolling view (2026-12-01, the
+// owner: "un zoom et un défilement dynamique"): the block peaks (one per 2048 frames), between two neighbours when a column is narrower
+// (smpViewWave()'s fallback); not the fine view, which one window (STONE's, GRANU's) holds at a time.
+bool audioDJViewWave(int32_t a, int32_t b, uint8_t* out, int bins, int deck) { DjSel sel_(deck);
+    SmpSource *s = src1(g_djSrc1);
+    if (!g_dj.loaded || !s || !out || bins <= 0 || b <= a || !s->frames) return false;
+    const uint32_t dn = s->djPkN.load();
+    const bool own = !s->blockPeaks && s->djPk && dn >= s->djPkTotal && dn > 1;   // the peaks the loader read (djPeaksStep()), once complete
+    const uint8_t *pk = s->blockPeaks ? s->blockPeaks : own ? s->djPk : s->wave;
+    const uint32_t n = s->blockPeaks ? s->blockPeakCount : own ? dn : SMP_WAVE_BINS;
+    const double fpp = (s->blockPeaks || own) ? (double)kSmpBlockFrames : (double)s->frames / n, fr = (double)s->frames;
+    for (int c = 0; c < bins; c++) {
+        const double x0 = a + (double)(b - a) * c / bins, x1 = a + (double)(b - a) * (c + 1) / bins;
+        if (x1 <= 0.0 || x0 >= fr || n < 2) { out[c] = 0; continue; }
+        const double p0 = (x0 < 0.0 ? 0.0 : x0) / fpp, p1 = (x1 > fr ? fr : x1) / fpp;
+        uint8_t m = 0;
+        if (p1 - p0 < 1.0) {
+            double p = (p0 + p1) * 0.5 - 0.5; if (p < 0.0) p = 0.0;
+            uint32_t i0 = (uint32_t)p; if (i0 >= n - 1) i0 = n - 2;
+            const double t = p - i0 > 1.0 ? 1.0 : p - i0;
+            m = (uint8_t)lround(pk[i0] * (1.0 - t) + pk[i0 + 1] * t);
+        } else for (uint32_t i = (uint32_t)p0; i < (uint32_t)p1 + 1 && i < n; i++) if (pk[i] > m) m = pk[i];
+        out[c] = m;
+    }
+    return true;
+}
+// Its block peaks (the tempo's detection, main.cpp): nullptr while none (a cache without them: the 128 bins of the whole)
+const uint8_t* audioDJPeaks(uint32_t* n, uint32_t* framesPerPeak, int deck) { DjSel sel_(deck);
+    SmpSource *s = src1(g_djSrc1);
+    if (!g_dj.loaded || !s) return nullptr;
+    *framesPerPeak = kSmpBlockFrames;
+    if (s->blockPeaks && s->blockPeakCount) { *n = s->blockPeakCount; return s->blockPeaks; }
+    const uint32_t dn = s->djPkN.load();                                  // the loader's (djPeaksStep()): once a minute or all is read
+    if (s->djPk && (dn >= s->djPkTotal || (uint64_t)dn * kSmpBlockFrames >= 60ull * (s->rate ? s->rate : 44100))) { *n = dn; return s->djPk; }
+    return nullptr;
+}
+float audioDJGetLengthSeconds(int deck) { DjSel sel_(deck); return g_dj.rate ? (float)g_dj.frames / (float)g_dj.rate : 0.0f; }
 
 // A real scratch: the joystick sets the deck's speed and direction on the sounding voice (GrvEP had to re-trigger
 // 150 ms windows, AMY having no live playhead). Same scale as GrvEP — DJ_SCRATCH_MAX_STEP_SEC of track per 10 ms tick
 // at full deflection — capped at kScratchMaxSpeed so the stream can keep up.
-void audioDJScratchNudge(float jx) {
+void audioDJScratchNudge(float jx, int deck) { DjSel sel_(deck);
     if (!g_dj.loaded || !g_dj.playing || g_dj.stuttering) return;
     if (fabsf(jx) <= DJ_SCRATCH_DEADZONE) return;
     float v = jx * (DJ_SCRATCH_MAX_STEP_SEC / 0.010f);      // track seconds per real second, signed
@@ -3888,14 +7182,14 @@ void audioDJScratchNudge(float jx) {
     djSendBlob();
 }
 
-void audioDJScratchEnd() {
+void audioDJScratchEnd(int deck) { DjSel sel_(deck);
     if (!g_dj.scratching) return;
     g_dj.scratching = false;
     if (g_dj.playing) { djPos(); djSendBlob(); }
 }
 
-void audioDJSetGrainAmount(float amount01) { g_dj.grain = amount01 < 0.0f ? 0.0f : (amount01 > 1.0f ? 1.0f : amount01); }
-float audioDJGetGrainAmount() { return g_dj.grain; }
+void audioDJSetGrainAmount(float amount01, int deck) { DjSel sel_(deck); g_dj.grain = amount01 < 0.0f ? 0.0f : (amount01 > 1.0f ? 1.0f : amount01); }
+float audioDJGetGrainAmount(int deck) { DjSel sel_(deck); return g_dj.grain; }
 
 // A stutter length in frames, clamped to config.h's DJ_STUTTER_* range.
 static uint32_t djStutterFrames(float sec) {
@@ -3904,7 +7198,7 @@ static uint32_t djStutterFrames(float sec) {
     return len < DJ_STUTTER_MIN_FRAMES ? DJ_STUTTER_MIN_FRAMES : len;
 }
 
-void audioDJSetStutterParams(float lengthSec, float smooth01, float rate, bool reverse) {
+void audioDJSetStutterParams(float lengthSec, float smooth01, float rate, bool reverse, int deck) { DjSel sel_(deck);
     smooth01 = smooth01 < 0.0f ? 0.0f : (smooth01 > 1.0f ? 1.0f : smooth01);
     rate = rate < 0.25f ? 0.25f : (rate > 4.0f ? 4.0f : rate);
     const bool restart = fabsf(lengthSec - g_dj.stutLenSec) > 0.03f * (g_dj.stutLenSec > 0.0f ? g_dj.stutLenSec : 1.0f)
@@ -3926,7 +7220,7 @@ void audioDJSetStutterParams(float lengthSec, float smooth01, float rate, bool r
 
 // Loops a short BPM-synced window at the playhead (the pad's region loop) until released; then resumes from where
 // the stutter started, as GrvEP did.
-void audioDJStutterStart(float bpmForSync) {
+void audioDJStutterStart(float bpmForSync, int deck) { DjSel sel_(deck);
     if (!g_dj.loaded || !g_dj.playing || g_dj.stuttering || !g_dj.rate) return;
     if (bpmForSync < 1.0f) bpmForSync = 1.0f;
     const uint32_t len = djStutterFrames(g_dj.stutLenSec > 0.0f ? g_dj.stutLenSec : 60.0f / bpmForSync / 4.0f);
@@ -3940,17 +7234,113 @@ void audioDJStutterStart(float bpmForSync) {
     djStart();
 }
 
-void audioDJStutterEnd() {
+void audioDJStutterEnd(int deck) { DjSel sel_(deck);
     if (!g_dj.stuttering) return;
     g_dj.stuttering = false;
     g_dj.pos = g_dj.stutterPos;
     if (g_dj.playing) djStart();
 }
 
-bool audioDJIsStuttering() { return g_dj.stuttering; }
+bool audioDJIsStuttering(int deck) { DjSel sel_(deck); return g_dj.stuttering; }
 
+// 2026-12-01: each deck's level (its volume x the crossfader, 0..1.5) and its DJ filter (-1 low-pass .. 0 off .. +1 high-pass), applied
+// on the sounding voice at once; a loop of `beats` beats from the playhead (0: off; the stutter's window, at the shared tempo).
+void audioDJSetGain(float gain, int deck) { DjSel sel_(deck); g_dj.gain = gain < 0.0f ? 0.0f : (gain > 1.5f ? 1.5f : gain); if (g_dj.playing) djSendBlob(); }
+void audioDJSetFilter(float pos, int deck) { DjSel sel_(deck); g_dj.filt = pos < -1.0f ? -1.0f : (pos > 1.0f ? 1.0f : pos); if (g_dj.playing) djSendBlob(); }
+void audioDJLoop(float beats, float bpmNow, int deck) {
+    DjSel sel_(deck);
+    if (beats <= 0.0f) { if (g_dj.stuttering) { g_dj.stuttering = false; djPos(); g_dj.pos = g_dj.stutterPos; if (g_dj.playing) djStart(); } return; }
+    if (!g_dj.loaded || !g_dj.playing || !g_dj.rate) return;
+    const uint32_t len = (uint32_t)(60.0f / (bpmNow < 1.0f ? 1.0f : bpmNow) * beats * (float)g_dj.rate);
+    if (len + 2 >= g_dj.frames) return;
+    uint32_t p = g_dj.stuttering ? g_dj.stutterPos : djPos();
+    if (p + len >= g_dj.frames) p = g_dj.frames - len - 1;
+    g_dj.scratching = false; g_dj.stuttering = true; g_dj.stutterPos = p; g_dj.stutterLen = len; g_dj.stutSmooth = 0.05f; g_dj.stutRate = 1.0f; g_dj.stutRev = false;
+    djStart();
+}
+uint32_t audioDJPosFrames(int deck) { DjSel sel_(deck); return djPos(); }
+uint32_t audioDJRate(int deck) { DjSel sel_(deck); return g_dj.rate; }
 // MODE_USB support (see audio_engine.h): the loader task is the only background SD user left.
-bool audioDJStreamActive() { return g_dj.playing; }
+bool audioDJStreamActive() { return g_djDeck[0].playing || g_djDeck[1].playing; }
 bool audioDJJobBusy() { return smpLoaderBusy(); }
 void audioDJCloseFiles() { smpCloseFiles(); }
 void audioDJForceQuiesce() { if (smpLoaderBusy()) g_abortConv = true; }
+
+// ==================== THE RATE AT RUN TIME (ECO = 32 kHz, 2026-12-07) ====================
+// The owner: "je ne veux pas 2 versions [...] mais régler le mode eco dans les paramètres audio quality". The engine's rate is a
+// variable (engine/dsp/config.h: sc::set_sample_rate(), Braids' and Plaits' tables with it), FM1 / FM2 have a host per rate
+// (src/felucca_host_32k.c), every coefficient here comes from audioRateCoeffs(). A change stops the blocks (silence), reloads every
+// engine's graph (new instances: their coefficients are computed at their creation), the master FX's modules, the FM instruments,
+// and clocks the output at the rate. What a mode sends at its entry (T303's sound, the synth's shape...) is sent again at the next
+// entry; the drums cooked at boot keep their rate (the sampler resamples them).
+void metalRate();
+void audioRateCoeffs() {
+    kDcPoleQ15 = (int32_t)lroundf(srPole(32721.0f / 32768.0f) * 32768.0f);
+    kDuoRamp = srK(0.003f);
+    kDuoLoK = srK(1.0f - 0.9650f); kDuoHiK = srK(1.0f - 0.7006f);
+    kInHpPole = srPole(0.99149f);
+    kGtUp = srK(0.045f); kGtDownPole = srPole(0.99962f);
+    kGtOpen = srK(0.0225f); kGtClose = srK(0.00038f);
+    kDrvPeakRel = 1.0f - expf(-1.0f / (0.4f * (float)kSampleRate));
+    kDrvPeakRel8 = 1.0f - expf(-8.0f / (0.4f * (float)kSampleRate));
+    kDrvRmsK = 1.0f - expf(-1.0f / (0.08f * (float)kSampleRate));
+    kGate2ms = 1.0f - expf(-1.0f / (0.002f * (float)kSampleRate));
+    kGate3ms = 1.0f - expf(-1.0f / (0.003f * (float)kSampleRate));
+    kLimAttack = 1.0f - expf(-1.0f / (0.0001f * kSampleRate));
+    kLimRelease = 1.0f - expf(-1.0f / (0.08f * kSampleRate));
+    kSirDlyLen = (uint32_t)kSampleRate / 2;
+    for (int i = 0; i < 4; i++) { kSirCombLen[i] = sr44(kSirCombMax[i]); kSirApLen[i] = sr44(kSirApMax[i]); }
+    g_sirDlyW = 0; for (int i = 0; i < 4; i++) { g_sirCombI[i] = 0; g_sirApI[i] = 0; }
+    g_sirDlySmp = 375.0f * (float)kSampleRate / 2000.0f;
+    if (g_sirMem) { size_t n = kSirDlyMax; for (int c = 0; c < 4; c++) n += (size_t)kSirCombMax[c] + (size_t)kSirApMax[c]; memset(g_sirMem, 0, n * 2); }
+    g_fxStepRate = g_fxClockBpm / 15.0f / (float)kSampleRate;
+    metalRate();
+}
+int audioSampleRate() { return kSampleRate; }
+namespace { void feRateSwitch(bool to32); bool rackLoad(); }
+static void rateOk(bool &ok, bool part, const char *name) { if (!part) { ok = false; Serial.printf("[ECO] %s: reload failed\n", name); } }
+bool audioSetSampleRate(int sr) {
+    sr = sr == 32000 ? 32000 : 44100;
+    if (!audioReady) { g_bootRate = sr; return true; }   // (the boot: audioInit() starts at it)
+    if (sr == kSampleRate) return true;
+    // the blocks silent: wait for the audio task to have seen it (a block in progress finishes first)
+    g_rateHold.store(true, std::memory_order_release);
+    bool offline = false;
+#ifdef SIMULATOR
+    offline = g_simOfflineAudio;   // (the test runner renders on this thread: nothing in progress)
+#endif
+    if (!offline) {
+        const uint32_t seen = g_rateHoldSeen.load(std::memory_order_acquire);
+        for (int i = 0; i < 200 && g_rateHoldSeen.load(std::memory_order_acquire) - seen < 2; i++) delay(1);
+    }
+    bool ok = true;
+    sc::set_sample_rate(sr);
+    audioRateCoeffs();
+    audioStrumAllOff();
+    if (g_feInit) feRateSwitch(sr == 32000);
+    {
+        std::unique_lock<ArenaLock> lk(g_arenaMtx);
+        if (g_mainReady) { g_mainEngine.shutdown(); GraphDesc &g = scratchGraph(); rateOk(ok, buildMainGraph(g) && g_mainEngine.load(g, kMainVoices) == Err::Ok, "main"); }
+        if (g_t303Role.ready) { g_t303Role.ptr->shutdown(); GraphDesc &g = scratchGraph(); rateOk(ok, buildT303Graph(g, g_t303Role.ptr->registry()) && g_t303Role.ptr->load(g, g_t303Role.nvoices) == Err::Ok, "T303"); }
+        if (g_modRole.ready) { g_modRole.ptr->shutdown(); GraphDesc &g = scratchGraph(); rateOk(ok, buildModularGraph(g, g_modRole.ptr->registry()) && g_modRole.ptr->load(g, g_modRole.nvoices) == Err::Ok, "mod"); }
+        // the master FX's modules, made again at the rate (their settings: main.cpp's audioRateResync() sends them again)
+        Module **fx[] = {&g_fxReverb, &g_fxChorus, &g_fxDelayMod, &g_fxEq3, &g_fxPhaser, &g_fxCombL, &g_fxCombR, &g_fxFoldL, &g_fxFoldR,
+                         &g_fxShifter, &g_fxComp, &g_fxFlanger};
+        const int fxType[] = {T_REVERB, T_CHORUS, T_DELAY, T_EQ3, T_PHASER, T_COMB, T_COMB, T_SHAPER_G, T_SHAPER_G, T_SHIFTER, T_COMP, T_FLANGER};
+        for (Module **m : fx) if (*m) { destroy_module(g_arena, *m); *m = nullptr; }
+        Memory mem{&g_arena, &g_arena};
+        for (int i = 0; i < (int)(sizeof fx / sizeof fx[0]); i++) { *fx[i] = fxCreate(fxType[i], mem); rateOk(ok, *fx[i] != nullptr, "fx"); }
+    }
+    if (g_rackEng && g_rackReady.load()) {
+        { std::unique_lock<ArenaLock> lk(g_arenaMtx); g_rackEng->shutdown(); }
+        g_rk->haveLast = false;
+        std::lock_guard<std::mutex> lk(g_rackCtl);
+        rateOk(ok, rackLoad(), "rack");
+    }
+    // the Pads engine (drums, samples, STONE, DJ, GRANU...) is not made again: its voices take the rate at each start (the sample's
+    // own rate over the output's), and its streams are the card loader's (a reload under the loader's reads would free their rings)
+    if (g_padsReady) padsSetParam(PADS_STOP, 1);
+    audio_out_set_rate(sr);
+    g_rateHold.store(false, std::memory_order_release);
+    return ok;
+}

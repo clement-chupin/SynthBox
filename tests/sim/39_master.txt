@@ -1,0 +1,169 @@
+# MASTER : le mixeur et les motifs (l'owner, 2026-11-16 : « régler l'amplification de chacun des nodes activés » ;
+# 2026-11-18 : « le but du mode est à la fois de gérer les volumes et les patterns »). Le joystick haut / bas ou P2 =
+# la piste (SYNTH DRUMS SAMPL 303 FM1 RACK), gauche / droite = son motif ; P1 = le gain de la piste choisie (un tour =
+# 24 dB) ; P3 = le BPM ; P4-P7 = les 4 premières pistes qui jouent ; une colonne de touches = muet ; B4 = la piste
+# choisie revient à 0 dB ; B1 = play/stop des séquenceurs.
+bpm 120
+# FM1 seul, référence
+mode FM1
+fm1inst 65
+wait 50
+key 1 0 down
+wait 300
+measure
+wait 300
+show fm1_ref
+expect rms > 600
+key 1 0 up
+wait 1500
+# un kick dans DRUMS (TRIBE depuis le 2026-11-25 : la piste DRUMS de MASTER est la sienne), motif 8 (vide d'usine),
+# joué depuis MASTER
+mode DRUMS
+wait 200
+btn 4 down
+tap 0 0
+btn 4 up
+wait 100
+expect tribepat == 8
+tap 0 7
+tap 3 7
+tap 3 3
+tap 2 7
+tap 2 3
+expect tribesteps == 4
+mode MASTER
+expect mode == MASTER
+btn 1 press
+wait 100
+expect playing == 1
+wait 500
+measure
+wait 2000
+show drums_0dB
+expect rms > 1200
+# la piste DRUMS (joystick bas, depuis SYNTH), P1 = -12 dB ; P3 change le tempo, pas un gain
+joy 0 -1
+wait 100
+joy 0 0
+turn 1 -0.5
+wait 300
+measure
+wait 2000
+show drums_m12
+# -12 dB : un quart
+expect rms > 300
+expect rms < 680
+turn 3 0.05
+wait 100
+expect bpm != 120
+bpm 120
+wait 100
+# muet (colonne 2 en partant de la gauche = touche colonne 6)
+tap 0 6
+wait 300
+measure
+wait 2000
+show drums_mute
+expect peak < 50
+tap 0 6
+# B4 : DRUMS revient à 0 dB
+btn 4 press
+wait 300
+measure
+wait 2000
+show drums_back
+expect rms > 1200
+expect clip == 0
+oled check golden/master_screen.pbm
+# le motif de DRUMS : joystick à droite = le 1 (d'usine, après le 8), à gauche = de nouveau le 8 (les 4 kicks)
+joy 1 0
+wait 100
+joy 0 0
+wait 500
+measure
+wait 2000
+show drums_motif1
+expect tribepat == 1
+expect rms > 600
+joy -1 0
+wait 100
+joy 0 0
+wait 50
+# P4 = la 1re piste qui joue : DRUMS (la lecture lancée) ; -12 dB par P4, puis B4 (DRUMS choisi) : 0 dB
+wait 1000
+turn 4 -0.5
+wait 300
+measure
+wait 2000
+show drums_p4
+# (le motif change à la fin de la mesure)
+expect tribepat == 8
+expect rms > 300
+expect rms < 680
+btn 4 press
+wait 300
+btn 1 press
+wait 500
+# FM1 -12 dB (la piste FM1 : trois crans plus bas, P1), appliqué dans FM1
+joy 0 -1
+wait 100
+joy 0 0
+wait 50
+joy 0 -1
+wait 100
+joy 0 0
+wait 50
+joy 0 -1
+wait 100
+joy 0 0
+wait 50
+turn 1 -0.5
+wait 200
+mode FM1
+wait 50
+key 1 0 down
+wait 300
+measure
+wait 300
+show fm1_m12
+expect rms > 140
+expect rms < 210
+key 1 0 up
+wait 1000
+# FM1 remis à 0 dB pour la suite (B4, la piste FM1 toujours choisie)
+mode MASTER
+btn 4 press
+wait 300
+# Le clic ouvre le mode de la piste choisie (l'owner, 2026-11-19 : « le clic sur une ligne dans le mode master accède au
+# mode en question ») ; le clic là-bas revient à MASTER. La piste FM1 est encore choisie : FM1, puis retour.
+click
+wait 200
+expect mode == FM1
+click
+wait 200
+expect mode == MASTER
+# DRUMS (trois crans plus haut), puis retour
+joy 0 1
+wait 100
+joy 0 0
+wait 50
+joy 0 1
+wait 100
+joy 0 0
+wait 50
+joy 0 1
+wait 100
+joy 0 0
+wait 50
+click
+wait 200
+expect mode == DRUMS
+click
+wait 200
+expect mode == MASTER
+# ouvert depuis le menu, le clic de DRUMS ouvre de nouveau le menu
+mode DRUMS
+wait 100
+click
+wait 200
+expect menu == 1

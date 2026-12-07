@@ -1,0 +1,34 @@
+/* the 32 kHz host's names (src/felucca_host_32k.c); included before felucca_host.h it renames its declarations */
+#pragma once
+#define fe_init fe32_init
+#define fe_part fe32_part
+#define fe_load_inst fe32_load_inst
+#define fe_load_inst_hold fe32_load_inst_hold
+#define fe_knob_get fe32_knob_get
+#define fe_inst_knob fe32_inst_knob
+#define fe_knob_set fe32_knob_set
+#define fe_note_on fe32_note_on
+#define fe_note_off fe32_note_off
+#define fe_all_off fe32_all_off
+#define fe_set_joy fe32_set_joy
+#define fe_render fe32_render
+#define fe_active_mask fe32_active_mask
+#define fe_render_begin fe32_render_begin
+#define fe_render_voices fe32_render_voices
+#define fe_render_stopped fe32_render_stopped
+#define fe_render_end fe32_render_end
+#define fe_voices_active fe32_voices_active
+#define fe_voice_cap fe32_voice_cap
+#define fe_set_voice_cap fe32_set_voice_cap
+#define fe_voice_cap_of fe32_voice_cap_of
+#define fe_engine_name fe32_engine_name
+#define fe_inst_count fe32_inst_count
+#define fe_inst_name fe32_inst_name
+#define fe_inst_mono fe32_inst_mono
+#define fe_inst_gain fe32_inst_gain
+#define fe_inst_cat fe32_inst_cat
+#define fe_inst_engine fe32_inst_engine
+#define fe_cat_count fe32_cat_count
+#define fe_cat_name fe32_cat_name
+#define fe_knob_label fe32_knob_label
+#define fe_knob_range fe32_knob_range

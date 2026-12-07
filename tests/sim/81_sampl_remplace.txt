@@ -1,0 +1,54 @@
+# SAMPL : l'automap remplit toutes les touches du clavier (HWV2 : 16) ; un fichier qui ne se charge pas laisse sa touche au suivant du dossier
+# (l'owner, 2026-12-04 : « si le chargement lors de l'automap d'un sample bug, on passe au suivant afin de ne laisser aucune case vide »).
+# b02 et b05 sont illisibles.
+sdgen sample/BAD/b01.wav 0.3
+sdjunk sample/BAD/b02.wav
+sdgen sample/BAD/b03.wav 0.3
+sdgen sample/BAD/b04.wav 0.3
+sdjunk sample/BAD/b05.wav
+sdgen sample/BAD/b06.wav 0.3
+sdgen sample/BAD/b07.wav 0.3
+sdgen sample/BAD/b08.wav 0.3
+sdgen sample/BAD/b09.wav 0.3
+sdgen sample/BAD/b10.wav 0.3
+sdgen sample/BAD/b11.wav 0.3
+sdgen sample/BAD/b12.wav 0.3
+sdgen sample/BAD/b13.wav 0.3
+sdgen sample/BAD/b14.wav 0.3
+sdgen sample/BAD/b15.wav 0.3
+sdgen sample/BAD/b16.wav 0.3
+sdgen sample/BAD/b17.wav 0.3
+sdgen sample/BAD/b18.wav 0.3
+sdgen sample/BAD/b19.wav 0.3
+sdgen sample/BAD/b20.wav 0.3
+sdgen sample/BAD/b21.wav 0.3
+sdgen sample/BAD/b22.wav 0.3
+sdgen sample/BAD/b23.wav 0.3
+sdgen sample/BAD/b24.wav 0.3
+sdgen sample/BAD/b25.wav 0.3
+sdgen sample/BAD/b26.wav 0.3
+sdgen sample/BAD/b27.wav 0.3
+sdgen sample/BAD/b28.wav 0.3
+sdgen sample/BAD/b29.wav 0.3
+sdgen sample/BAD/b30.wav 0.3
+sdgen sample/BAD/b31.wav 0.3
+sdgen sample/BAD/b32.wav 0.3
+sdgen sample/BAD/b33.wav 0.3
+sdgen sample/BAD/b34.wav 0.3
+sdgen sample/BAD/b35.wav 0.3
+sdgen sample/BAD/b36.wav 0.3
+realtime on
+mode SAMPL
+sdcd /sample/BAD/
+wait 100
+btn 2 press
+sleep 6000
+wait 200
+expect keysempty == 0
+# la 2e touche (b02 illisible) joue le fichier qui l'a remplacée
+key 3 6 down
+measure
+wait 300
+expect rms > 300
+key 3 6 up
+wait 500

@@ -1,0 +1,73 @@
+# SAMPS (SEQNC), le parcours complet (l'owner, 2026-11-18 : « SAMPS n'est pas très clair à l'utilisation et ne
+# fonctionne pas »). Vue FICHIERS : le clic pose le fichier du curseur sur le slot choisi (puis passe au suivant) ;
+# B4 : la vue des PAS ; là, une touche du bas CHOISIT le pad (sans plus lui coller le fichier du navigateur, ce qui
+# l'écrasait et passait au slot suivant, vide : les pas posés restaient muets), une touche du haut pose / enlève ce
+# pad sur le pas ; B1 joue. (2026-11-19 : 8 pads comme DRUMS, la rangée du bas = le pad, la 2e = son altération.)
+# (HWV2 : sans la ligne ENREGISTRER L'ENTREE des navigateurs, ce test choisit ses fichiers par leur place)
+recline 0
+seq16   # (les séquenceurs à 16 pas : leur défaut avant le 2026-12-03, ce test a été écrit pour eux)
+sdgen sons/a1.wav 1
+bpm 120
+mode SAMPS
+wait 200
+# dans « sons » (sdcd : le contenu de la racine change selon la carte de test)
+sdcd /sons/
+wait 200
+# a1.wav sur le slot 1 (le slot choisi passe au 2)
+joy 0 -1
+wait 100
+joy 0 0
+wait 100
+click
+sleep 1000
+realtime on
+wait 1000
+expect keysloaded >= 1
+# les pas : le pad 1 (touche du bas, colonne de gauche), posé sur 4 pas
+btn 4 press
+wait 200
+tap 0 7
+wait 100
+tap 3 7
+wait 50
+tap 3 3
+wait 50
+tap 2 7
+wait 50
+tap 2 3
+wait 100
+oled check golden/samps_pas.pbm
+btn 1 press
+wait 300
+measure
+wait 2000
+show lecture
+expect rms > 1000
+expect clip == 0
+btn 1 press
+wait 500
+# le pad 1 enlevé de ses 4 pas, le pad 2 (vide) posé à leur place : rien ne joue (avant, un slot vide jouait ce que
+# sa touche gardait d'un autre mode, SAMPL ou les kits SD de FM1)
+tap 3 7
+wait 50
+tap 3 3
+wait 50
+tap 2 7
+wait 50
+tap 2 3
+wait 50
+tap 0 6
+wait 50
+tap 3 7
+wait 50
+tap 3 3
+wait 50
+btn 1 press
+wait 300
+measure
+wait 1500
+show slot_vide
+expect peak < 50
+btn 1 press
+wait 300
+

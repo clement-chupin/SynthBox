@@ -1,0 +1,80 @@
+# SLICER (le propriétaire, 2026-12-04 : « un mode SLICER, qui prend un sample, détecte les éléments saillants, le découpe en 8, et map sur 8
+# boutons ces portions, et 8 boutons en mode reverse »). Un WAV de 8 kicks à 120 BPM décalés de 100 ms : les 8 coupes sur leurs attaques.
+sdbeat sl/k8.wav 4 120 100
+sleep 2000
+realtime on
+mode SLICER
+wait 200
+expect mode == SLICER
+# rien de chargé : les fichiers s'ouvrent
+expect slbrowse == 1
+slicer /sl/k8.wav
+wait 3000
+expect slbrowse == 0
+expect slstate == 3
+expect sllen > 3990
+expect slcut1 > 95
+expect slcut1 < 101
+expect slcut2 > 595
+expect slcut2 < 601
+expect slcut4 > 1595
+expect slcut4 < 1601
+expect slcut8 > 3595
+expect slcut8 < 3601
+# la fin : le son, pas le silence du fichier
+expect slcut9 > 3700
+# rangées 1-2 : les tranches à l'endroit ; rangées 3-4 : à l'envers
+measure
+hwpad 0 0 press
+wait 200
+expect rms > 300
+expect slsel == 0
+hwpad 1 2 press
+wait 100
+expect slsel == 6
+measure
+hwpad 3 3 press
+wait 200
+expect rms > 300
+expect slsel == 7
+expect clip == 0
+# l'encodeur B déplace le début de la dernière tranche jouée (1 ms par cran, 8 tourné vite)
+wait 100
+slicerenc 1
+expect slcut8 > 3599
+expect slcut8 < 3602
+# F4 : les options ; leur première ligne, les coupes : égales, puis détectées à nouveau (poussoir B)
+hwfn 4 press
+wait 100
+expect slopt == 1
+expect sloptcur == 0
+slicerpush
+wait 100
+expect slauto == 0
+expect slcut2 == 500
+slicerpush
+wait 2000
+hwfn 4 press
+wait 50
+expect slopt == 0
+expect slauto == 1
+expect slcut2 > 595
+expect slcut2 < 601
+# B1 : le mode de jeu ; B2 : choke
+hwbtn B1 press
+wait 50
+expect slmode == 1
+hwbtn B2 press
+wait 50
+expect slchoke == 1
+# F2 : les fichiers, dans le dossier du sample (« .. » en 1re ligne), le curseur sur lui ; le poussoir B le recharge
+hwfn 2 press
+wait 100
+expect slbrowse == 1
+expect slcursor == 1
+slicerpush
+wait 3000
+expect slbrowse == 0
+expect slstate == 3
+expect slcut2 > 595
+expect slcut2 < 601

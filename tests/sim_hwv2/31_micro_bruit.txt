@@ -1,0 +1,177 @@
+# MICRO : le bruit d'entrée réduit, et l'enregistrement direct (le propriétaire, 2026-12-05 : « pour le mode MICRO, j'aimerais réduire un
+# peu le bruit d'entrée. J'aimerais aussi pouvoir directement record sans devoir faire B2 à chaque fois »).
+realtime on
+mode MICRO
+wait 200
+expect micgate == 50
+# (une seconde du bruit de fond d'abord : sur la carte l'entrée tourne depuis le démarrage, l'estimation a son historique)
+wait 1000
+# un son fort passe tel quel (la porte ouverte : le passe-haut à 60 Hz laisse un 440 Hz intact)
+micin 440 0.3
+wait 2000
+show fort
+expect micnoise > 20000
+expect micgated > 60000
+# un souffle très faible (~ -60 dBFS) est baissé, une fois appris (le minimum des 12 dernières secondes : le fond d'avant était plus bas)
+micin 440 0.001
+wait 12800
+show faible
+expect micnoise > 150
+expect micnoise < 300
+expect micgated < 60
+# le gain monté (+12 -> +48 dB, un micro passif) : le seuil suit le bruit (2026-12-07, le propriétaire : « le bruit est toujours autant
+# présent » ; un seuil fixe, après le gain, restait sous le bruit et la porte ouverte)
+hwfn 4 press
+wait 50
+enc B 2
+wait 50
+enc A 12
+wait 50
+hwfn 4 press
+wait 2300
+show gain_haut
+expect micnoise > 2000
+expect micgated < 1200
+hwfn 4 press
+wait 50
+enc A -12
+wait 50
+enc B -2
+wait 50
+hwfn 4 press
+wait 2300
+expect micgated < 60
+# la page ENTREE : K3 = la réduction de bruit, continue (le propriétaire, 2026-12-05 : « pouvoir régler le gain et la réduction de bruit
+# d'entrée ») ; K1 = le gain
+encpush B
+wait 100
+expect micpage == 1
+knob K3 0.5
+wait 50
+knob K3 0.75
+wait 50
+knob K3 1.0
+wait 1300
+expect micgate == 100
+wait 1100
+expect micgated < 25
+knob K3 0.5
+wait 50
+knob K3 0.25
+wait 50
+knob K3 0.0
+wait 1300
+expect micgate == 0
+wait 1100
+expect micgated > 150
+knob K3 0.25
+wait 50
+knob K3 0.5
+wait 100
+expect micgate == 50
+encpush B
+wait 100
+expect micpage == 0
+# une touche vide ouvre les fichiers (SAMPL et MICRO regroupés, 2026-12-06) ; leur 1re ligne enregistre l'entrée sur la touche,
+# jusqu'à la touche ou F2
+micin 440 0.2
+expect micarm == 0
+hwpad 3 3 press
+wait 100
+expect micbrowse == 1
+expect micrec == 0
+enc B -30
+wait 50
+encpush B
+wait 200
+expect micbrowse == 0
+expect micrec == 1
+wait 800
+hwpad 3 3 press
+wait 1000
+expect micrec == 0
+expect micfilled == 1
+# pleine, elle joue sa prise (elle n'enregistre plus)
+micin 440 0
+wait 300
+hwpad 3 3 down
+wait 300
+expect micrec == 0
+hwpad 3 3 up
+wait 100
+# REC allumé (F2, 2026-12-06 : un mode global) : une touche pleine joue, elle n'est pas réenregistrée
+hwfn 2 press
+expect micarm == 1
+hwpad 3 3 down
+wait 200
+expect micrec == 0
+hwpad 3 3 up
+wait 200
+hwfn 2 press
+wait 100
+expect micarm == 0
+# en enregistrement, une autre touche termine la prise et enregistre la nouvelle (le propriétaire, 2026-12-05 : « si j'appuie sur un autre
+# bouton, ça fini d'enregister l'ancien et que ça commence l'enregistrement du nouveau ») ; une touche pleine termine la prise et joue
+micin 440 0.2
+hwfn 2 press
+hwpad 3 2 press 100
+wait 600
+expect micrec == 1
+expect micslot == 15
+hwpad 3 1 press 100
+wait 600
+expect micrec == 1
+expect micslot == 14
+expect micfilled == 2
+hwpad 3 3 press 100
+wait 600
+expect micrec == 0
+expect micslot == 16
+expect micfilled == 3
+# encore et encore, sans plantage : 6 prises enchaînées en 3 s (le propriétaire, 2026-12-06 : « parfois des crash quand je switch d'un
+# enregistrement à un autre » : la touche fermait le WAV depuis la tâche des touches, à côté des écritures de loop())
+hwpad 2 0 press 60
+wait 400
+hwpad 2 1 press 60
+wait 300
+hwpad 2 2 press 60
+wait 500
+hwpad 2 3 press 60
+wait 200
+hwpad 1 0 press 60
+wait 400
+hwpad 1 1 press 60
+wait 600
+expect micrec == 1
+expect micfilled == 8
+hwpad 1 1 press 60
+wait 300
+expect micrec == 0
+expect micfilled == 9
+# un vrai souffle (bruit blanc, RMS ~5 échantillons comme la carte rien de branché) et des blocs vides (une lecture DMA courte, remplie
+# de zéros sur la carte) : un bloc vide faisait tomber l'estimation du bruit, elle ne remontait plus et la porte ne coupait rien
+# (2026-12-07, carte : 4.9 avant / 4.9 après la porte à tous les réglages)
+micin 440 0
+micwhite 0.00015
+micdrop 7
+wait 14000
+show souffle
+expect micnoise > 30
+expect micgated < 12
+# des pics sur un fond faible (la carte : RMS ~5, pics ~65 à +12 dB) : un seuil tiré du RMS restait sous les pics
+micwhite 0.00005
+micspike 0.002 40
+wait 14000
+show pics
+expect micnoise > 20
+expect micnf > 250
+expect micgated < 12
+micspike 0 40
+# un bruit fort et constant (la carte, une source branchée : RMS ~330) : appris en 12 s (le minimum des fenêtres des 12 dernières)
+micwhite 0.01
+wait 15000
+show bruit_fort
+expect micnoise > 2500
+expect micgated < 300
+micdrop 0
+micwhite 0

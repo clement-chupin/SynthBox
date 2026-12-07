@@ -1,0 +1,14 @@
+# FM1 > ACID (le propriétaire, 2026-12-04 : « j'aimais bien la version précédente de FM1 > ACID, le problème était que le filtre se fermait
+# une fois s'être ouvert ») : le preset de Felucca tel quel, son filtre garde le sommet de l'enveloppe tant que la note est tenue
+# (sans ce maintien : brillance ~0,034 après une seconde).
+mode FM1
+fm1inst 2
+wait 200
+hwpad 1 1 down
+wait 200
+measure
+wait 1000
+expect rms > 300
+expect bright > 0.08
+hwpad 1 1 up
+wait 300

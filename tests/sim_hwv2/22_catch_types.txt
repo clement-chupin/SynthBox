@@ -1,0 +1,57 @@
+# Le catch sur un « type » (le propriétaire, 2026-12-03 : « le mécanisme de catch des potards bug un peu quand c'est un type, comme
+# METAL > K3 Type [...] on n'arrive pas à changer la valeur sans faire varier entièrement le potard ») : une valeur à N choix (modèle,
+# type de filtre, forme...) prend, une fois rattrapée, le choix que le potard montre, quelle que soit l'échelle de pas du mode.
+mode METAL
+wait 300
+# (le modèle du pad 1 : le dernier, potard tout en haut ; tant que le potard ne l'a pas atteint, rien ne bouge)
+knob K4 0.0
+wait 300
+knob K4 0.5
+wait 300
+expect metalmodel == 6
+knob K4 1.0
+wait 300
+expect metalmodel == 6
+# rattrapé : chaque position donne son modèle, dans les deux sens
+knob K4 0.45
+wait 300
+expect metalmodel == 3
+knob K4 0.3
+wait 300
+expect metalmodel == 2
+knob K4 0.0
+wait 300
+expect metalmodel == 0
+knob K4 0.85
+wait 300
+expect metalmodel == 5
+# NOISE : la palette (K2) suit la position aussi
+mode NOISE
+wait 300
+knob K2 0.0
+wait 300
+knob K2 1.0
+wait 300
+expect noisepal == 8
+knob K2 0.5
+wait 300
+expect noisepal == 5
+knob K2 0.15
+wait 300
+expect noisepal == 2
+# DRUMS ouvert depuis le menu par le poussoir de l'encodeur B : son relâchement n'ouvre plus « SUPPRIMER PAT » (le propriétaire,
+# 2026-12-03 : « les drums ne se jouent pas, et on ne peut plus placer de drums » : la 1re touche ne faisait que fermer la fenêtre)
+encpush A
+wait 300
+enc A 3
+wait 300
+enc B 1
+wait 200
+encpush B
+wait 500
+expect mode == DRUMS
+expect clearask == 0
+measure
+hwpad 2 0 press
+wait 400
+expect rms > 500

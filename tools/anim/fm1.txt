@@ -1,0 +1,111 @@
+# TITRE FM1 — le synthé FM
+# La vidéo de présentation de FM1 (tools/anim/grvanim.py video tools/anim/fm1.txt -> docs/videos/fm1.mp4).
+mode FM1
+wait 400
+outboost 6
+film @FILM @FPS
+film note 131 instruments, de la basse acide au piano
+wait 600
+# un pattern d'usine (B2 : le suivant), F1 : lecture
+film note B2 : le pattern suivant — F1 : lecture
+hwbtn B2 press
+wait 300
+hwfn 1 press
+wait 2600
+# l'instrument change en jouant : encodeur B
+film note Encodeur B : l'instrument, en jouant
+enc B 1
+wait 900
+enc B 1
+wait 900
+enc B 1
+wait 900
+enc B -2
+wait 1200
+# les potards K1-K4 : le son de l'instrument
+film note K1 à K4 : le son de l'instrument (couleurs de leurs LED)
+knob K1 0.5
+wait 60
+knob K1 0.4
+wait 120
+knob K1 0.3
+wait 120
+knob K1 0.2
+wait 150
+knob K1 0.15
+wait 300
+knob K1 0.3
+wait 120
+knob K1 0.5
+wait 120
+knob K1 0.7
+wait 120
+knob K1 0.85
+wait 400
+knob K2 0.5
+wait 60
+knob K2 0.65
+wait 120
+knob K2 0.8
+wait 120
+knob K2 0.95
+wait 700
+# des notes par-dessus, sur la grille en quartes
+film note Les 16 touches : des notes, rangées en quartes
+hwpad 2 0 press 180
+wait 120
+hwpad 2 2 press 180
+wait 120
+hwpad 1 0 press 180
+wait 120
+hwpad 1 2 press 300
+wait 300
+hwpad 2 3 press 180
+wait 120
+hwpad 2 2 press 400
+wait 500
+# une note tenue + le joystick : bend et filtre
+film note Une note tenue + le joystick : bend et filtre
+hwpad 1 1 down
+wait 200
+joy 0.3 0
+wait 120
+joy 0.7 0
+wait 300
+joy 0.3 0
+wait 120
+joy 0 0
+wait 150
+joy 0 -0.5
+wait 200
+joy 0 -1
+wait 400
+joy 0 -0.5
+wait 150
+joy 0 0
+wait 200
+hwpad 1 1 up
+wait 400
+# R2 : la réverb (une macro, dans tous les modes)
+film note R2 : la réverb, R3 : le delay — dans tous les modes
+knob R2 0.1
+wait 100
+knob R2 0.3
+wait 100
+knob R2 0.5
+wait 100
+knob R2 0.65
+wait 500
+knob R3 0.1
+wait 100
+knob R3 0.3
+wait 100
+knob R3 0.45
+wait 1800
+film note Le pattern 3 : B2 (il part à la fin de la mesure)
+hwbtn B2 press
+wait 3200
+film note F1 : arrêt
+hwfn 1 press
+wait 1500
+film stop

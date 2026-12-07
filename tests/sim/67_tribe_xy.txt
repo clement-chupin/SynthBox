@@ -1,0 +1,135 @@
+# 67 — TRIBE, l'effet au XY (2026-11-24, proposition 19 E11 : le XY de l'Electribe avec HOLD), sous B3 tenu depuis le
+# 2026-11-25 (le joystick seul joue la partie en rafale, test 69). B3 tenu (la grille des punchs) + le joystick : X = le
+# 1er paramètre du dernier FX allumé (FILT : Cut), Y = le 2e (Res), depuis leurs valeurs, jusqu'à leurs bornes en butée
+# (FILT : 8 kHz et Res 2,0, au-delà le motif 2 saturait) ; au centre, ou B3 lâché, ils reviennent. Le clic (B3 tenu) fige
+# (HOLD), un 2e clic relâche. Sans FX : le clic ouvre le menu.
+
+bpm 120
+mode TRIBE
+tribe16   # (les motifs à 16 pas : le défaut avant le 2026-12-03, ce test a été écrit pour eux)
+wait 300
+fx FILT on
+fxparam FILT 0 2000
+fxparam FILT 1 1.5
+wait 100
+expect tribexya == 2000
+expect tribexyhold == 0
+oled check golden/tribe_xy_aide.pbm
+
+# ---- le joystick seul ne touche pas au FX (il joue la partie)
+joy 1 0
+wait 100
+expect tribexya == 2000
+joy 0 0
+wait 100
+
+# ---- B3 tenu : X à droite : Cut monte ; Y en haut : Res monte ; au centre : retour
+btn 3 down
+wait 50
+joy 1 0
+wait 100
+expect tribexya > 7990
+expect tribexyb == 1.5
+joy 0 1
+wait 100
+expect tribexya == 2000
+expect tribexyb == 2
+joy -1 0
+wait 100
+expect tribexya < 200
+joy 0 0
+wait 100
+expect tribexya == 2000
+expect tribexyb == 1.5
+# B3 lâché pendant que le joystick pousse : retour aussi
+joy 1 0
+wait 100
+expect tribexya > 7990
+btn 3 up
+wait 100
+expect tribexya == 2000
+joy 0 0
+wait 100
+expect overlay == 0
+
+# ---- HOLD : clic (B3 tenu) pendant que le joystick pousse, la valeur reste ; 2e clic : retour
+btn 3 down
+wait 50
+joy -0.6 0
+wait 100
+expect tribexya < 2000
+click
+expect tribexyhold == 1
+joy 0 0
+btn 3 up
+wait 100
+expect tribexya < 2000
+joy 1 0
+wait 100
+expect tribexya < 2000
+joy 0 0
+click
+wait 100
+expect tribexyhold == 0
+expect tribexya == 2000
+expect menu == 0
+
+# ---- B4 tenu : le joystick navigue (B4 + JX = motif suivant), le FX ne bouge pas
+btn 4 down
+joy 1 0
+wait 100
+expect tribexya == 2000
+expect tribepat == 2
+joy 0 0
+wait 100
+btn 4 up
+wait 100
+
+# ---- FX éteint : le clic revient au menu
+fx FILT off
+wait 100
+click
+wait 100
+expect menu == 1
+
+# ---- le son aux butées, la batterie en lecture : pas de saturation (résonance max, retour du délai max)
+btn 1 press
+wait 100
+mode TRIBE
+wait 300
+btn 1 press
+wait 200
+fx FILT on
+fxparam FILT 0 2000
+fxparam FILT 1 1.5
+btn 3 down
+joy 1 1
+wait 100
+measure
+wait 1500
+show
+expect clip == 0
+expect peak < 30000
+joy -1 1
+wait 100
+measure
+wait 1500
+show
+expect clip == 0
+joy 0 0
+btn 3 up
+fx FILT off
+fx DELAY on
+wait 100
+btn 3 down
+joy 1 1
+wait 100
+measure
+wait 3000
+show
+expect clip == 0
+joy 0 0
+btn 3 up
+wait 100
+fx DELAY off
+btn 1 press
