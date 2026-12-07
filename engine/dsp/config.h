@@ -57,8 +57,13 @@ static_assert((ENGINE_BLOCK & (ENGINE_BLOCK - 1)) == 0 && ENGINE_BLOCK >= 8 && E
 static_assert(ENGINE_SR >= 8000 && ENGINE_SR <= 96000, "ENGINE_SR out of range");
 
 namespace sc {
-constexpr int kSampleRate = ENGINE_SR;
+// GrvEP-fusion: the rate is set at run time (GrvEP's ECO runs everything at 32 kHz, 2026-12-07): ENGINE_SR is the build's
+// highest, what buffers are sized for (kMaxSampleRate); kSampleRate / kControlRate are variables, set by set_sample_rate()
+// before any graph is loaded (a module computes its coefficients at its load: a change reloads every graph).
+constexpr int kMaxSampleRate = ENGINE_SR;
+extern int kSampleRate;
 constexpr int kBlock      = ENGINE_BLOCK;
-constexpr int kControlRate = ENGINE_SR / ENGINE_BLOCK;   // Hz: one control tick per block
+extern int kControlRate;                                 // Hz: one control tick per block
+void set_sample_rate(int sr);                            // (engine/dsp/config.cpp: Braids' and Plaits' rate-dependent values too)
 constexpr int kMaxVoices  = ENGINE_MAX_VOICES;
 }  // namespace sc

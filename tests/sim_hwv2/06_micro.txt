@@ -1,0 +1,242 @@
+# HWV2 : le mode MICRO (le propriétaire, 2026-11-30 : « lire, enregistrer et jouer les entrées de l'appareil »). Le lanceur met un sinus
+# à l'entrée (micin FREQ AMP), comme la tâche audio de la carte lui passe le bloc du codec. F1 = l'écoute, F2 = REC (sur la carte : le
+# simulateur écrit dans son propre dossier SD), F4 = l'entrée 1 / 2, les touches jouent la prise.
+realtime on
+mode MICRO
+# l'anti-bruit coupé : des sinus tenus plusieurs secondes, qu'il prendrait pour le bruit (voir 31)
+micnr 0
+wait 200
+expect mode == MICRO
+micin 440 0.3
+wait 200
+expect micpeak > 250
+# sans écoute : rien en sortie
+measure
+wait 300
+expect rms < 5
+# F1 : l'écoute (à 100 % : au niveau de la lecture des samples, 2026-12-07)
+hwfn 1 press
+wait 100
+expect micmon == 1
+measure
+wait 300
+expect rms > 1000
+expect clip == 0
+# le volume master règle aussi l'écoute (le propriétaire, 2026-12-01) : -12 dB environ à 0,3 (2 x 0,3² = 0,18 contre 0,7 au neutre)
+knob VOL 0.3
+wait 100
+measure
+wait 300
+show ecoute_volume_bas
+expect rms > 400
+expect rms < 650
+knob VOL 0.5916
+wait 100
+measure
+wait 300
+expect rms > 1000
+# F3 : les FX sur l'écoute (le propriétaire, 2026-11-30) : le menu FX, sa grille sur les 16 touches (disposition COLS tant qu'il est ouvert,
+# le mode étant en quartes) ; la touche en haut à gauche = FILT, celle du dessous = DRIVE
+hwfn 3 press
+wait 100
+expect overlay == 1
+hwpad 1 0 press
+wait 100
+expect fxorder == DRIVE
+measure
+wait 300
+expect rms > 1000
+expect clip == 0
+hwpad 1 0 press
+wait 100
+expect fxorder == -
+hwfn 3 press
+wait 100
+expect overlay == 0
+hwfn 1 press
+wait 100
+expect micmon == 0
+# l'entrée 2 : F4 = les options (2026-12-06), sa 1re ligne ; l'encodeur A change la valeur (F1 a mis K1-K4 sur l'entrée, 2026-12-07)
+expect micpage == 1
+hwfn 4 press
+wait 50
+expect micopt == 1
+expect micoptcur == 0
+enc A 1
+wait 50
+expect micin == 2
+enc A 1
+wait 50
+expect micin == 1
+hwfn 4 press
+wait 50
+expect micopt == 0
+# 16 samples sur les touches (le propriétaire, 2026-11-30 : « enregistrer et lire plusieurs samples via les touches [...] les raccourcir,
+# les allonger, un peu comme le mode stone »). F2 arme REC, la touche suivante enregistre tant qu'elle est tenue.
+hwfn 2 press
+wait 100
+expect micarm == 1
+hwpad 0 0 down
+wait 100
+expect micrec == 1
+expect micslot == 1
+wait 1000
+hwpad 0 0 up
+wait 200
+expect micrec == 0
+expect mictakes == 1
+expect micfilled == 1
+expect micsamples > 44000
+# une touche tapée : l'enregistrement continue, jusqu'à F2 (REC reste allumé après une prise, 2026-12-06 ; F2 l'arrête et l'éteint)
+expect micarm == 1
+hwpad 0 1 press 100
+wait 600
+expect micrec == 1
+expect micslot == 2
+hwfn 2 press
+wait 200
+expect micrec == 0
+expect micfilled == 2
+# une prise faible (-34 dB) n'est plus normalisée (2026-12-07 : elle sonne comme elle a été écoutée ; elle l'était à -1 dB depuis le
+# 2026-11-30) : faible à la lecture
+micin 440 0.02
+hwfn 2 press
+hwpad 0 2 down
+wait 1000
+hwpad 0 2 up
+wait 1000
+expect micrec == 0
+expect micfilled == 3
+micin 440 0
+wait 2500
+hwpad 0 2 down
+wait 50
+measure
+wait 300
+expect rms > 20
+expect rms < 400
+expect micboost == 100
+expect clip == 0
+hwpad 0 2 up
+wait 300
+# la 1re touche joue sa prise
+hwpad 0 0 down
+wait 50
+expect micready == 1
+measure
+wait 300
+expect rms > 300
+hwpad 0 0 up
+expect micslot == 1
+# la fenêtre : K2 la longueur (rattrapée à 100 %), K1 le début (rattrapé à 0) ; la fin reste où elle était
+knob K2 1.0
+wait 50
+knob K2 0.5
+wait 50
+expect miclen > 480
+expect miclen < 520
+knob K1 0.0
+wait 50
+knob K1 0.25
+wait 50
+expect micstart > 230
+expect micstart < 270
+expect miclen > 230
+expect miclen < 270
+# K3 la hauteur (rattrapée au centre), B1 le mode : BOUCLE (K4 est le pitch shifter depuis 2026-12-05)
+knob K3 0.5
+wait 50
+knob K3 0.75
+wait 50
+expect micsemis == 6
+hwbtn B1 press
+wait 50
+expect micmode == 2
+# en boucle, la fenêtre de 0,25 s sonne encore après 1,5 s
+hwpad 0 0 down
+wait 1500
+measure
+wait 300
+expect rms > 300
+expect clip == 0
+hwpad 0 0 up
+wait 300
+measure
+wait 200
+expect rms < 50
+# le poussoir de l'encodeur B : la page ENTREE (2026-12-01 ; l'encodeur tourné règle la fin)
+encpush B
+wait 50
+expect micpage == 1
+# la page ENTREE : l'oscilloscope de l'entrée (le propriétaire, 2026-12-01) ; une sinusoïde à 0,3 y monte presque en haut
+micin 440 0.3
+wait 100
+screen check golden/micro_scope.pbm
+expect micscope > 9000
+expect micscope < 11000
+micin 440 0.001
+wait 100
+screen check golden/micro_scope_vide.pbm
+expect micscope < 300
+micin 440 0
+encpush B
+wait 50
+expect micpage == 0
+# un micro passif (le propriétaire, 2026-11-30 : « les micro-passifs ne fonctionnent pas ») : K1 de la page ENTREE monte à +60 dB, le
+# préampli du codec jusqu'à +24, puis un gain numérique ; un signal 100 fois plus faible (-40 dB) revient au même niveau
+encpush B
+wait 50
+expect micpage == 1
+knob K1 0.0
+wait 50
+expect micgain <= 3
+knob K1 0.4
+wait 50
+expect micgain >= 21
+expect micgain <= 24
+micin 440 0.3
+wait 300
+expect micpeak > 250
+# -40 dB : +36 dB numériques le ramènent (0,005 x 63 = 0,32 ; x 45 à +57)
+micin 440 0.005
+knob K1 1.0
+wait 100
+expect micgain >= 57
+wait 300
+expect micpeak > 150
+expect micpeak < 400
+expect clip == 0
+micin 440 0
+# K4 (ENTREE) : le passe-bas de l'écoute contre le larsen (le propriétaire, 2026-11-30 : « le larsen facile [...] trop bien dans les
+# aigus ») ; 4 kHz au départ, OFF au bout ; l'enregistrement n'est pas filtré
+expect mictone == 4000
+hwfn 1 press
+wait 50
+expect micmon == 1
+micin 6000 0.005
+knob K4 0.5
+wait 50
+knob K4 0.6
+wait 50
+knob K4 0.8
+wait 50
+knob K4 1.0
+wait 50
+expect mictone == 0
+measure
+wait 300
+show larsen_off
+expect rms > 1000
+knob K4 0.6
+wait 50
+knob K4 0.3
+wait 50
+knob K4 0.0
+wait 50
+expect mictone == 800
+measure
+wait 300
+show larsen_800
+expect rms < 1400
+hwfn 1 press
+micin 440 0

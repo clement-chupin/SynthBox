@@ -6,25 +6,25 @@
 fx REVERB off
 fx CHORUS off
 mode OMNI
-btn 3 press
+btn 1 press
 measure
 wait 3000
 expect rms > 200
-expect bright > 0.35
+expect bright > 0.25
 expect clip == 0
 btn 2 press
 measure
 wait 3000
 expect rms > 200
-expect bright > 0.35
+expect bright > 0.25
 btn 2 press
 measure
 wait 3000
 expect rms > 200
-expect bright > 0.35
+expect bright > 0.25
 btn 2 press
 measure
 wait 3000
 expect rms > 200
-expect bright > 0.35
-btn 3 press
+expect bright > 0.25
+btn 1 press

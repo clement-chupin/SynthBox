@@ -26,6 +26,9 @@ bool simWindowInit();
 void simWindowDestroy();
 bool simWindowPollEvents();
 void simWindowRender();
+#ifdef GRVEP_HWV2
+bool simWindowShot(const char* path);   // sim_window_hwv2.cpp
+#endif
 
 // sim_spectrogram API (desktop only — see sim_spectrogram.cpp)
 #ifndef __ANDROID__
@@ -115,8 +118,21 @@ int main(int argc, char* argv[]) {
     pthread_create(&tid, &attr, arduinoThread, nullptr);
     pthread_attr_destroy(&attr);
 
+#ifdef GRVEP_HWV2
+    // GRVEP_SIM_SHOT=file.bmp: a picture of the window after GRVEP_SIM_SHOT_MS (3000 by default), then quit (the layout checked headless)
+    const char* shot = getenv("GRVEP_SIM_SHOT");
+    const int shotMs = getenv("GRVEP_SIM_SHOT_MS") ? atoi(getenv("GRVEP_SIM_SHOT_MS")) : 3000;
+    const uint32_t shotAt = SDL_GetTicks() + (uint32_t)shotMs;
+#endif
     // SDL event loop (must run on main thread on most platforms)
     while (!s_quit) {
+#ifdef GRVEP_HWV2
+        if (shot && SDL_GetTicks() >= shotAt) {
+            fprintf(stderr, simWindowShot(shot) ? "window saved to %s\n" : "could not save %s\n", shot);
+            s_quit = true;
+            break;
+        }
+#endif
         if (!simWindowPollEvents()) {
             s_quit = true;
             break;

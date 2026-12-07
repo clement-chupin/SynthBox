@@ -1,0 +1,79 @@
+# ALEA, plein de pas sur des sons longs (l'owner, 2026-11-22 : « si je place plein de samples sur le séquenceur, ça
+# commence à complètement bugger / lagger »). La carte donne ~70 lectures par seconde, ~3 sons lus à la fois ; 8 sons longs
+# séquencés manquaient 30 à 60 blocs par seconde, avec des clics (jump 3258 ici sans plafond, ~250 avec). Les sons courts
+# sont maintenant tenus entiers en mémoire, et au plus 3 sons lus depuis la carte jouent ensemble (AL_MAX_STREAMS) : une nouvelle frappe arrête le plus ancien.
+sdgen longa/l.wav 3
+sdgen longb/l.wav 3
+sdgen longc/l.wav 3
+sdgen longd/l.wav 3
+sdgen longe/l.wav 3
+sdgen longf/l.wav 3
+sdgen longg/l.wav 3
+sdgen longh/l.wav 3
+sdgen courts/k1.wav 0.2
+realtime on
+sdlatency 15000
+mode ALEA
+wait 20000
+expect alealoaded == 8
+tap 0 0 60
+tap 3 0 40
+tap 3 2 40
+tap 3 4 40
+tap 3 6 40
+tap 0 1 60
+tap 2 1 40
+tap 2 3 40
+tap 2 5 40
+tap 2 7 40
+tap 0 2 60
+tap 3 2 40
+tap 3 4 40
+tap 3 6 40
+tap 3 0 40
+tap 0 3 60
+tap 2 3 40
+tap 2 5 40
+tap 2 7 40
+tap 2 1 40
+tap 0 4 60
+tap 3 4 40
+tap 3 6 40
+tap 3 0 40
+tap 3 2 40
+tap 0 5 60
+tap 2 5 40
+tap 2 7 40
+tap 2 1 40
+tap 2 3 40
+tap 0 6 60
+tap 3 6 40
+tap 3 0 40
+tap 3 2 40
+tap 3 4 40
+tap 0 7 60
+tap 2 7 40
+tap 2 1 40
+tap 2 3 40
+tap 2 5 40
+wait 300
+btn 1 press
+wait 1500
+measure
+wait 700
+expect aleastreams <= 3
+wait 700
+expect aleastreams <= 3
+wait 700
+expect aleastreams <= 3
+wait 700
+expect aleastreams <= 3
+wait 700
+expect aleastreams <= 3
+wait 700
+expect aleastreams <= 3
+show seq
+expect clip == 0
+expect jump < 1000
+show underruns
+btn 1 press

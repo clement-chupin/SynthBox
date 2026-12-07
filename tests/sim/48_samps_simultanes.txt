@@ -1,0 +1,178 @@
+# SAMPS, plusieurs samples sur les mêmes pas (l'owner, 2026-11-19 : « le séquenceur de sample bug un peu quand
+# plusieurs samples sont jouées en même temps »). La mémoire des pads garde le début (90 ms) d'une dizaine de samples
+# seulement (les anneaux des 8 voix et la batterie en prennent l'essentiel) : un sample de plus démarrait sans ses données
+# et sa voix courait en silence le temps d'une lecture de la carte, l'attaque perdue (un « underrun » à l'image 0). La
+# voix attend maintenant ses données à son début (100 ms au plus, le Sampler, GrvEP-fusion), et la tête de fin (le départ
+# à l'envers) n'est prise que si la mémoire est large : les débuts de plus de samples tiennent.
+# SAMPL garde 32 samples sur ses touches (ses touches 9-32 gardent leur début en mémoire) ; puis les 8 pads de SAMPS
+# (8 fichiers de 4 s, sans place pour leur début) jouent ensemble aux pas 1 et 9, la carte aussi lente que la vraie.
+sdgen sample/BIG/s01.wav 0.6
+sdgen sample/BIG/s02.wav 0.6
+sdgen sample/BIG/s03.wav 0.6
+sdgen sample/BIG/s04.wav 0.6
+sdgen sample/BIG/s05.wav 0.6
+sdgen sample/BIG/s06.wav 0.6
+sdgen sample/BIG/s07.wav 0.6
+sdgen sample/BIG/s08.wav 0.6
+sdgen sample/BIG/s09.wav 0.6
+sdgen sample/BIG/s10.wav 0.6
+sdgen sample/BIG/s11.wav 0.6
+sdgen sample/BIG/s12.wav 0.6
+sdgen sample/BIG/s13.wav 0.6
+sdgen sample/BIG/s14.wav 0.6
+sdgen sample/BIG/s15.wav 0.6
+sdgen sample/BIG/s16.wav 0.6
+sdgen sample/BIG/s17.wav 0.6
+sdgen sample/BIG/s18.wav 0.6
+sdgen sample/BIG/s19.wav 0.6
+sdgen sample/BIG/s20.wav 0.6
+sdgen sample/BIG/s21.wav 0.6
+sdgen sample/BIG/s22.wav 0.6
+sdgen sample/BIG/s23.wav 0.6
+sdgen sample/BIG/s24.wav 0.6
+sdgen sample/BIG/s25.wav 0.6
+sdgen sample/BIG/s26.wav 0.6
+sdgen sample/BIG/s27.wav 0.6
+sdgen sample/BIG/s28.wav 0.6
+sdgen sample/BIG/s29.wav 0.6
+sdgen sample/BIG/s30.wav 0.6
+sdgen sample/BIG/s31.wav 0.6
+sdgen sample/BIG/s32.wav 0.6
+sdgen multi/a0.wav 4
+sdgen multi/a1.wav 4
+sdgen multi/a2.wav 4
+sdgen multi/a3.wav 4
+sdgen multi/a4.wav 4
+sdgen multi/a5.wav 4
+sdgen multi/a6.wav 4
+sdgen multi/a7.wav 4
+realtime on
+# (HWV2 : pas de ligne « ENREGISTRER L'ENTREE » dans le navigateur, le test compte les lignes)
+recline 0
+mode SAMPL
+sdcd /sample/BIG/
+wait 100
+btn 2 press
+sleep 6000
+wait 200
+expect keysempty == 0
+bpm 120
+mode SAMPS
+wait 200
+sdcd /multi/
+wait 200
+joy 0 -1
+wait 100
+joy 0 0
+wait 100
+click
+wait 100
+joy 0 -1
+wait 100
+joy 0 0
+wait 100
+click
+wait 100
+joy 0 -1
+wait 100
+joy 0 0
+wait 100
+click
+wait 100
+joy 0 -1
+wait 100
+joy 0 0
+wait 100
+click
+wait 100
+joy 0 -1
+wait 100
+joy 0 0
+wait 100
+click
+wait 100
+joy 0 -1
+wait 100
+joy 0 0
+wait 100
+click
+wait 100
+joy 0 -1
+wait 100
+joy 0 0
+wait 100
+click
+wait 100
+joy 0 -1
+wait 100
+joy 0 0
+wait 100
+click
+wait 100
+sleep 5000
+wait 3000
+sdlatency 2000
+btn 4 press
+wait 200
+tap 0 7
+wait 80
+tap 3 7
+wait 60
+tap 2 7
+wait 60
+tap 0 6
+wait 80
+tap 3 7
+wait 60
+tap 2 7
+wait 60
+tap 0 5
+wait 80
+tap 3 7
+wait 60
+tap 2 7
+wait 60
+tap 0 4
+wait 80
+tap 3 7
+wait 60
+tap 2 7
+wait 60
+tap 0 3
+wait 80
+tap 3 7
+wait 60
+tap 2 7
+wait 60
+tap 0 2
+wait 80
+tap 3 7
+wait 60
+tap 2 7
+wait 60
+tap 0 1
+wait 80
+tap 3 7
+wait 60
+tap 2 7
+wait 60
+tap 0 0
+wait 80
+tap 3 7
+wait 60
+tap 2 7
+wait 60
+btn 1 press
+wait 300
+measure
+wait 8000
+show lecture
+# (avant : les débuts manquants à chaque départ)
+expect underruns == 0
+expect rms > 3000
+btn 1 press
+# (l'arrêt laisse finir les samples lancés, 4 s)
+wait 4500
+measure
+wait 300
+expect peak < 50

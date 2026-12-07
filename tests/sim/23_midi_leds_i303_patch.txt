@@ -2,7 +2,7 @@
 # (rouge à 0 %, violet à 100 %), et l'éteignent au note-off. I303 : le patch du 303 (24dB, 12dB, BPF, Acid,
 # Soft, DISTO, comme le B3 de 303S) se choisit avec B4.
 
-mode SYNTH
+mode FM1
 wait 300
 keynote 1 3
 midi 0x90 53 127

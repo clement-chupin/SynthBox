@@ -1,6 +1,28 @@
 # 05 — Découper `main.cpp` en modes autonomes (interface `Mode`)
 
-**Statut** : idée · **Priorité** : moyenne · **Effort** : L (incrémental)
+**Statut** : en cours (étape 1 faite le 2026-11-24) · **Priorité** : moyenne · **Effort** : L (incrémental)
+
+## Avancement (2026-11-24)
+
+- **La table** `kModes[]` (`src/modes/mode_table.inc`) : une ligne par mode, avec son `AppMode`, son nom, ses drapeaux
+  (`MF_SEQ`) et ses hooks (`enter`, `exit`, `play` = B1, `button`, `key`, `pots`, `tick`, `draw`, `leds`, `labels`).
+  Un `static_assert` vérifie le nombre **et l'ordre** des lignes : `kIsSeq[]` et `kVizMode[]` ont disparu, et avec eux la
+  classe de bugs positionnels.
+- **Les points d'appel** dans `main.cpp` : chaque grand `switch(currentMode)` (labels, B1, boutons, écran, LEDs, touches,
+  potards) appelle d'abord le hook du mode s'il en a un ; `switchMode()` appelle `exit` / `enter` ; `loop()` appelle `tick`.
+  Un mode non migré garde son chemin actuel, sans changement.
+- **Quatre modes migrés**, un fichier chacun, inclus à la fin de `main.cpp` : BATT et DIAG (`diag.inc`), LANIM
+  (`lanim.inc`), LIFE (`life.inc`, avec tout son état). Code déplacé sans changement de comportement : le test
+  `62_modes_fichiers` compare 10 écrans à des images faites **avant** le déplacement (0 pixel d'écart).
+- `main.cpp` : 20 443 → environ 20 200 lignes.
+- **Choix d'implémentation** : les fichiers de mode sont des `.inc` inclus dans `main.cpp`, pas des `.cpp` séparés. Ils voient
+  ainsi les variables `static` de `main.cpp` (pots, oled, popups...) sans qu'il faille d'abord les exposer toutes ; l'état
+  propre à chaque mode, lui, ne vit que dans son fichier. Passer à de vrais `.cpp` viendra quand les sous-systèmes transverses
+  (étape 3 : overlay FX, menu, potards) auront leurs propres en-têtes.
+
+**Suite** : EUCLI (le plus éparpillé, ~30 endroits, il écrit l'état de GROOVE et de DRUMS) pour éprouver l'interface sur un
+séquenceur ; puis les modes génératifs (SWARM, GEN, NOOB), les animations (ANIM, LIGHT) ; `btnMap()` et `fxTriggerBtn()`
+en drapeaux de `kModes[]`.
 
 > HANDOFF §6.7 : « ne pas le faire sans accord ». Cette fiche sert à préparer la décision.
 

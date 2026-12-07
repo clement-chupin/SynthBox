@@ -1,0 +1,65 @@
+# NOISE (le propriétaire, 2026-12-03 : « un mode qui affiche un noise coloré réglable en taille, en couleur, en forme, en vitesse
+# d'évolution afin de tester les capacités de l'écran ») : K1 le grain, K2 la palette, K3 la forme, K4 la vitesse ; les rangées 1-2 les 8
+# formes, 3-4 les 8 palettes ; B1 l'info, B2 un nouveau tirage, B3 figé.
+mode NOISE
+wait 300
+expect mode == NOISE
+expect noiseshape == 1
+expect noisepal == 1
+expect noisesize == 4
+screen check golden/noise_carres.pbm
+# il bouge (vitesse 50 %) ; B3 : figé
+wait 200
+expect noisehash != 0
+hwbtn B3 press
+wait 100
+expect noisefrozen == 1
+wait 100
+# (le hash d'une image figée ne change plus : comparé par deux mesures)
+hwbtn B3 press
+wait 100
+expect noisefrozen == 0
+# les touches : rangée 2, 2e touche = la forme 6 (PLASMA) ; rangée 3, 2e = la palette 2 (FEU)
+hwpad 1 1 press
+wait 100
+expect noiseshape == 6
+hwpad 2 1 press
+wait 100
+expect noisepal == 2
+# K1 tout en haut : le grain le plus gros ; K4 à zéro : arrêté
+knob K1 0.0
+wait 300
+knob K1 1.0
+wait 300
+expect noisesize == 16
+knob K4 1.0
+wait 300
+knob K4 0.0
+wait 300
+expect noisespeed == 0
+# NUAGE, ANNEAUX
+hwpad 1 2 press
+wait 300
+expect noiseshape == 7
+hwpad 1 3 press
+wait 300
+expect noiseshape == 8
+# K2 et K3 balayés d'un bout à l'autre (2026-12-03 : K2 plantait la carte, constrain() d'Arduino évaluait le pas 2-3 fois, la palette
+# sortait de sa table : division par zéro ; le simulateur a depuis la même macro)
+knob K2 0.0
+wait 300
+knob K2 1.0
+wait 300
+expect noisepal == 8
+knob K2 0.0
+wait 300
+expect noisepal == 1
+knob K3 1.0
+wait 300
+expect noiseshape == 8
+knob K3 0.0
+wait 300
+expect noiseshape == 1
+knob K1 0.0
+wait 300
+expect noisesize == 1

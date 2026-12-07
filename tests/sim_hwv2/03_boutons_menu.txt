@@ -1,0 +1,32 @@
+# HWV2 : PLAY B1 B2 B3 = B1 B2 B3 B4 de la première carte (la rangée 4 de la grille virtuelle, colonnes 7..4).
+# PLAY tenu 600 ms ouvre le menu ; dans le menu, l'encodeur A change d'onglet (P2), l'encodeur B d'élément (P3), un clic d'encodeur
+# ouvre le mode.
+mode DRUMS
+wait 300
+expect playing == 0
+# (depuis le 2026-12-03 PLAY est l'enregistrement d'automation, 24_automation : la lecture est F1, le menu le poussoir de l'encodeur A)
+hwfn 1 press
+wait 100
+expect playing == 1
+hwbtn PLAY press
+wait 100
+expect playing == 1
+hwfn 1 press
+wait 100
+expect playing == 0
+encpush A
+wait 100
+expect menu == 1
+# encodeur A : deux onglets plus loin que RECNT, SAMPL ; un en arrière, SYNTH (FM1, OMNI, I303, RACK) ; encodeur B : un cran
+# quitte la barre d'onglets sur FM1 (comme P3 sur la première carte), deux de plus : I303
+menu tab 0
+enc A 2
+wait 100
+enc A -1
+wait 100
+enc B 3
+wait 100
+encpush B
+wait 200
+expect menu == 0
+expect mode == I303

@@ -1,0 +1,36 @@
+# HWV2 : VOLUME à OFF coupe la sortie, les queues des FX comprises (le propriétaire, 2026-11-30 : « si je règle le volume du master sur
+# off, le synthé continue à faire du son ») : le volume règle chaque source, pas ce que le delay / la reverb tiennent déjà.
+mode DRUMS
+wait 200
+knob VOL 0.6
+wait 50
+fx DELAY on
+fxparam DELAY 0 1.0
+fxparam DELAY 2 0.9
+fx REVERB on
+hwpad 2 0 press 50
+wait 200
+measure
+wait 300
+show queue
+expect rms > 200
+knob VOL 0.3
+wait 50
+knob VOL 0.0
+wait 100
+expect gvol < 0.005
+measure
+wait 500
+show off
+expect rms < 2
+expect clip == 0
+# remonté : le son revient
+knob VOL 0.6
+wait 50
+hwpad 2 0 press 50
+wait 50
+measure
+wait 300
+expect rms > 200
+fx DELAY off
+fx REVERB off

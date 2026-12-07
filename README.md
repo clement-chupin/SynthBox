@@ -191,3 +191,10 @@ cd ..
 L'APK compilé se trouve dans `android-native/app/build/outputs/apk/debug/app-debug.apk`
 (ou `release/app-release-unsigned.apk`). Voir [android-native/README.md](android-native/README.md)
 pour le détail de l'architecture.
+
+## Licence
+
+[CC BY-NC-SA 4.0](LICENSES/CC-BY-NC-SA-4.0.txt) avec deux permissions en plus, voir [LICENSE](LICENSE) : jouer,
+enseigner, animer des ateliers et se produire avec l'instrument, même rémunéré ; vendre un produit qui reprend le
+projet si tout ce produit est ouvert (code complet et plans publiés sous une licence libre). Les éléments de tiers
+gardent leur licence : [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

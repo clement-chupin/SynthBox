@@ -3,7 +3,7 @@
 #include "audio_engine.h"   // KEY_ERR_*
 
 #include <Arduino.h>
-#include <SD.h>
+#include "grv_sd.h"
 #include <cstring>
 #include <cstdlib>
 #include <cctype>
@@ -21,13 +21,17 @@ using namespace sc;
 namespace {
 
 // GrvEP-fusion's own tag in the header block, past smp_format.h's last field (the peaks end at byte 164); the
-// engine's parser never reads it. "GRV1", converter version, source size, then the SMP_WAVE_BINS overview.
+// engine's parser never reads it. "GRV1", converter version, source size, the SMP_WAVE_BINS overview, then "PK" and
+// the length of the block-peak trailer (one byte per 4 KB audio block, appended after the audio: the zoomed views of
+// a long file). A cache written before the trailer existed has zeros there and simply has no zoomed view.
 constexpr uint32_t kGrvTagOffset = 256;
+constexpr uint32_t kGrvPeaksTag = 12 + SMP_WAVE_BINS;
 constexpr uint32_t kConverterVersion = 1;
 constexpr int kInBytes = 8192;                                     // WAV read / MP3 feed buffer
 constexpr int kMp3FrameSamples = MAX_NGRAN * MAX_NCHAN * MAX_NSAMP;
 constexpr int32_t kTargetPeak = 29205;                             // about -1 dBFS
 constexpr uint32_t kFadeInFrames = 32;                             // GrvEP's applyBufferFades(): no click at the start
+constexpr uint32_t kMaxStoredRate = 50000;                         // a WAV above it is halved (SmpImporter::halve())
 
 File& asFile(void* p) { return *static_cast<File*>(p); }
 
@@ -74,22 +78,35 @@ void* smpBigAlloc(size_t n) {
     return malloc(n);
 }
 
+static size_t s_staticBytes = 0;   // constant-initialized: safe from another file's static initialization
+void* smpStaticAlloc(size_t n) {
+    void* p = smpBigAlloc(n);
+    if (!p) abort();               // before setup(): nothing to show it on, and every table is needed
+    memset(p, 0, n);
+    s_staticBytes += n;
+    return p;
+}
+size_t smpStaticBytes() { return s_staticBytes; }
+
 void smpCachePath(const char* src, char* out, size_t n) {
     snprintf(out, n, SMP_CACHE_DIR "/%08lx.smp", static_cast<unsigned long>(fnv1a(src)));
 }
 
-bool smpCacheValid(const char* src, const char* cache, uint8_t* wave, uint32_t* frames, uint32_t* rate) {
+bool smpCacheValid(const char* src, const char* cache, uint8_t* wave, uint32_t* frames, uint32_t* rate,
+                   uint8_t** blockPeaks, uint32_t* blockPeakCount) {
+    if (blockPeaks) *blockPeaks = nullptr;
+    if (blockPeakCount) *blockPeakCount = 0;
     File f = SD.open(cache, FILE_READ);
     if (!f) return false;
     uint8_t* hdr = static_cast<uint8_t*>(smpBigAlloc(kSmpBlockBytes));
     if (!hdr) { f.close(); return false; }
     const bool read = f.read(hdr, kSmpBlockBytes) == static_cast<int>(kSmpBlockBytes);
     const uint32_t size = f.size();
-    f.close();
     SmpHeader h;
     const uint8_t* t = hdr + kGrvTagOffset;
     bool ok = read && smp_parse_header(hdr, kSmpBlockBytes, h) && size >= h.file_bytes()
-              && memcmp(t, "GRV1", 4) == 0 && get32(t + 4) == kConverterVersion;
+              && memcmp(t, "GRV1", 4) == 0 && get32(t + 4) == kConverterVersion
+              && h.sample_rate <= kMaxStoredRate;                         // a 96 kHz cache from before: converted again
     if (ok) {
         const uint32_t srcSize = sourceSize(src);
         ok = srcSize != 0 && get32(t + 8) == srcSize;
@@ -98,7 +115,14 @@ bool smpCacheValid(const char* src, const char* cache, uint8_t* wave, uint32_t* 
         if (wave) memcpy(wave, t + 12, SMP_WAVE_BINS);
         if (frames) *frames = h.frames;
         if (rate) *rate = h.sample_rate;
+        const uint32_t n = memcmp(t + kGrvPeaksTag, "PK", 2) == 0 ? get32(t + kGrvPeaksTag + 2) : 0;
+        if (blockPeaks && n && n == h.blocks() && size >= h.file_bytes() + n && f.seek(h.file_bytes())) {
+            uint8_t* p = static_cast<uint8_t*>(smpBigAlloc(n));
+            if (p && f.read(p, n) == static_cast<int>(n)) { *blockPeaks = p; if (blockPeakCount) *blockPeakCount = n; }
+            else free(p);
+        }
     }
+    f.close();
     free(hdr);
     return ok;
 }
@@ -119,12 +143,13 @@ bool SmpImporter::begin(const char* src, const char* cache, bool normalize) {
 
     in_ = static_cast<uint8_t*>(smpBigAlloc(kInBytes));
     blockPeakCap_ = 256;
+    peakStride_ = 1;
     blockPeak_ = static_cast<uint8_t*>(smpBigAlloc(blockPeakCap_));
     if (!in_ || !blockPeak_) { fail(KEY_ERR_ALLOC); return false; }
     inPtr_ = in_;
 
     srcFile_ = new (std::nothrow) File(SD.open(src, FILE_READ));
-    if (!srcFile_ || !asFile(srcFile_)) { fail(KEY_ERR_IO); return false; }
+    if (!srcFile_ || !asFile(srcFile_)) { Serial.printf("smp: %s: cannot open the source\n", src); fail(KEY_ERR_IO); return false; }
     srcSize_ = asFile(srcFile_).size();
     mp3_ = endsWithNoCase(src, ".mp3");
     if (!(mp3_ ? openMp3() : openWav())) { fail(err_); return false; }
@@ -133,9 +158,9 @@ bool SmpImporter::begin(const char* src, const char* cache, bool normalize) {
     SD.mkdir(SMP_CACHE_DIR);
     SD.remove(tmp_);
     dstFile_ = new (std::nothrow) File(SD.open(tmp_, "w+b"));
-    if (!dstFile_ || !asFile(dstFile_)) { fail(KEY_ERR_IO); return false; }
+    if (!dstFile_ || !asFile(dstFile_)) { Serial.printf("smp: %s: cannot create (card full? FAT?)\n", tmp_); fail(KEY_ERR_IO); return false; }
     memset(out_, 0, sizeof out_);                                   // header placeholder, rewritten by finish()
-    if (asFile(dstFile_).write(reinterpret_cast<const uint8_t*>(out_), kSmpBlockBytes) != kSmpBlockBytes) { fail(KEY_ERR_IO); return false; }
+    if (asFile(dstFile_).write(reinterpret_cast<const uint8_t*>(out_), kSmpBlockBytes) != kSmpBlockBytes) { Serial.printf("smp: %s: first write failed\n", tmp_); fail(KEY_ERR_IO); return false; }
     phase_ = DECODE;
     return true;
 }
@@ -157,6 +182,8 @@ bool SmpImporter::openWav() {
             if (fmt == 0xFFFE && rd >= 26) fmt = static_cast<uint16_t>(get16(fm + 24));   // WAVE_FORMAT_EXTENSIBLE: the sub-format GUID
             channels_ = static_cast<uint16_t>(get16(fm + 2));
             rate_ = get32(fm + 4);
+            decimStages_ = 0; memset(dHist_, 0, sizeof dHist_); memset(dOdd_, 0, sizeof dOdd_);
+            while (rate_ > kMaxStoredRate && decimStages_ < 2) { rate_ /= 2; decimStages_++; }
             bits_ = static_cast<uint16_t>(get16(fm + 14));
             float_ = fmt == 3;
             const bool bitsOk = float_ ? bits_ == 32 : (bits_ == 8 || bits_ == 16 || bits_ == 24 || bits_ == 32);
@@ -217,6 +244,9 @@ bool SmpImporter::openMp3() {
         out_[outN_++] = static_cast<int16_t>(s_ > 32767 ? 32767 : (s_ < -32768 ? -32768 : s_)); \
     } while (0)
 
+// The conversion's time by part (proposition 21): the source's reads, the rest of the fill (decoding), the block writes; printed every 10 s
+static uint32_t s_cvRead = 0, s_cvFill = 0, s_cvWrite = 0, s_cvBlocks = 0, s_cvAt = 0;
+#define CV_READ(expr) ([&]() { const uint32_t t0_ = micros(); auto r_ = (expr); s_cvRead += micros() - t0_; return r_; }())
 bool SmpImporter::fillWav() {
     File& f = asFile(srcFile_);
     const uint32_t bps = bits_ / 8, bpf = bps * channels_;
@@ -225,7 +255,7 @@ bool SmpImporter::fillWav() {
         const uint32_t cap = (kInBytes / bpf) * bpf;
         if (want > cap) want = cap;
         if (want > dataLeft_) want = (dataLeft_ / bpf) * bpf;
-        int rd = f.read(in_, want);
+        int rd = CV_READ(f.read(in_, want));
         if (rd <= 0) { dataLeft_ = 0; break; }
         rd -= rd % static_cast<int>(bpf);
         dataLeft_ -= static_cast<uint32_t>(rd);
@@ -250,10 +280,24 @@ bool SmpImporter::fillWav() {
                 }
                 sum += v;
             }
-            SMP_PUSH(sum / static_cast<int32_t>(channels_));
+            int32_t v = sum / static_cast<int32_t>(channels_);
+            bool out = true;
+            for (int st = 0; st < decimStages_ && out; st++) out = halve(st, v, v);
+            if (out) SMP_PUSH(v);
         }
     }
     return dataLeft_ >= bpf;
+}
+
+// A half-band low-pass (-1 0 9 16 9 0 -1)/32, one output every second input: 96 kHz -> 48 kHz without folding the top
+// octave down into the audible band.
+bool SmpImporter::halve(int stage, int32_t x, int32_t& y) {
+    int32_t* h = dHist_[stage];
+    memmove(h + 1, h, 6 * sizeof(int32_t));
+    h[0] = x;
+    if ((dOdd_[stage] ^= 1)) return false;
+    y = (16 * h[3] + 9 * (h[2] + h[4]) - (h[0] + h[6])) >> 5;
+    return true;
 }
 
 bool SmpImporter::decodeMp3Frame() {
@@ -264,7 +308,7 @@ bool SmpImporter::decodeMp3Frame() {
         inPtr_ = in_;
         if (eof_) return;
         const int space = kInBytes - inLeft_;
-        const int rd = f.read(in_ + inLeft_, static_cast<size_t>(space));
+        const int rd = CV_READ(f.read(in_ + inLeft_, static_cast<size_t>(space)));
         inLeft_ += rd > 0 ? rd : 0;
         if (rd < space) eof_ = true;
     };
@@ -330,16 +374,28 @@ bool SmpImporter::flushBlock() {
         File& d = asFile(dstFile_);
         written = d && d.seek(at) && d.write(reinterpret_cast<const uint8_t*>(out_), kSmpBlockBytes) == kSmpBlockBytes;
     }
-    if (!written) return false;
-    if (blocks_ >= blockPeakCap_) {
-        uint8_t* grown = static_cast<uint8_t*>(smpBigAlloc(blockPeakCap_ * 2));
-        if (!grown) return false;
-        memcpy(grown, blockPeak_, blockPeakCap_);
-        free(blockPeak_);
-        blockPeak_ = grown;
-        blockPeakCap_ *= 2;
+    if (!written) { Serial.printf("smp: %s: write failed at block %u\n", dst_, (unsigned)blocks_); return false; }
+    // The per-block peaks: grown x2 when full. A growth refused (the PSRAM is short: a song past ~190 s asked 8 KB and the whole
+    // conversion failed "unreadable", 2026-12-03) halves them instead, a peak for 2 blocks, then 4...: only the zoomed view is lost.
+    if (blocks_ / peakStride_ >= blockPeakCap_) {
+        uint8_t* grown = peakStride_ == 1 ? static_cast<uint8_t*>(smpBigAlloc(blockPeakCap_ * 2)) : nullptr;
+        if (grown) {
+            memcpy(grown, blockPeak_, blockPeakCap_);
+            free(blockPeak_);
+            blockPeak_ = grown;
+            blockPeakCap_ *= 2;
+        } else {
+            if (peakStride_ == 1) Serial.printf("smp: %s: no memory for the block peaks past %u blocks: coarser (no zoom)\n", dst_, (unsigned)blocks_);
+            for (uint32_t i = 0; i < blockPeakCap_ / 2; i++) blockPeak_[i] = blockPeak_[2 * i] > blockPeak_[2 * i + 1] ? blockPeak_[2 * i] : blockPeak_[2 * i + 1];
+            peakStride_ *= 2;
+        }
     }
-    blockPeak_[blocks_++] = static_cast<uint8_t>((pk >> 7) > 255 ? 255 : (pk >> 7));
+    {
+        const uint8_t v = static_cast<uint8_t>((pk >> 7) > 255 ? 255 : (pk >> 7));
+        uint8_t& slot = blockPeak_[blocks_ / peakStride_];
+        if (blocks_ % peakStride_ == 0 || v > slot) slot = v;
+        blocks_++;
+    }
     if (pk > peak_) peak_ = pk;
     frames_ += outN_;
     outN_ = 0;
@@ -349,11 +405,21 @@ bool SmpImporter::flushBlock() {
 SmpImporter::Result SmpImporter::step() {
     switch (phase_) {
     case DECODE: {
+        uint32_t t0 = micros();
         const bool more = mp3_ ? fillMp3() : fillWav();
+        s_cvFill += micros() - t0;
+        t0 = micros();
         if ((outN_ == 2048 || (!more && outN_ > 0)) && !flushBlock()) { fail(KEY_ERR_IO); return FAILED; }
+        if (outN_ == 0) { s_cvWrite += micros() - t0; s_cvBlocks++; }
+        if (millis() - s_cvAt > 10000) {
+            s_cvAt = millis();
+            Serial.printf("smp: converting %s: %lu blocks (%.1f s of audio), read %lu ms, decode %lu ms, write %lu ms\n", dst_, (unsigned long)s_cvBlocks,
+                          s_cvBlocks * 2048.0f / 44100.0f, (unsigned long)(s_cvRead / 1000), (unsigned long)((s_cvFill - s_cvRead) / 1000), (unsigned long)(s_cvWrite / 1000));
+            s_cvRead = s_cvFill = s_cvWrite = s_cvBlocks = 0;
+        }
         if (more) return RUNNING;
         if (frames_ == 0 || rate_ == 0) { fail(KEY_ERR_FORMAT); return FAILED; }
-        if (normalize_ && peak_ > 0 && peak_ < kTargetPeak && frames_ <= kNormalizeMaxSec * rate_) {
+        if (normalize_ && peakStride_ == 1 && peak_ > 0 && peak_ < kTargetPeak && frames_ <= kNormalizeMaxSec * rate_) {
             gainQ15_ = static_cast<int32_t>(static_cast<int64_t>(kTargetPeak) * 32767 / peak_);   // above 32767 = a boost
             normBlk_ = 0;
             phase_ = NORMALIZE;
@@ -392,15 +458,21 @@ bool SmpImporter::finish() {
     h.sample_rate = rate_;
     h.frames = frames_;
     h.root_note = 60;
-    reducePeaks(blockPeak_, blocks_, h.peaks, kSmpPeaks);
+    const uint32_t nPk = (blocks_ + peakStride_ - 1) / peakStride_;   // (the peaks stored: one a block, or coarser)
+    reducePeaks(blockPeak_, nPk, h.peaks, kSmpPeaks);
     uint8_t* hdr = reinterpret_cast<uint8_t*>(out_);                   // out_ is exactly one 4 KB block
     smp_write_header(hdr, h);
     uint8_t* t = hdr + kGrvTagOffset;
     memcpy(t, "GRV1", 4);
     put32(t + 4, kConverterVersion);
     put32(t + 8, srcSize_);
-    reducePeaks(blockPeak_, blocks_, t + 12, SMP_WAVE_BINS);
+    reducePeaks(blockPeak_, nPk, t + 12, SMP_WAVE_BINS);
     File& d = asFile(dstFile_);
+    // The block peaks after the audio (zoomed views, see kGrvPeaksTag). Optional: a failed write only loses the zoom.
+    if (blocks_ && peakStride_ == 1 && d.seek((blocks_ + 1) * kSmpBlockBytes) && d.write(blockPeak_, blocks_) == blocks_) {
+        memcpy(t + kGrvPeaksTag, "PK", 2);
+        put32(t + kGrvPeaksTag + 2, blocks_);
+    }
     if (!d.seek(0) || d.write(hdr, kSmpBlockBytes) != kSmpBlockBytes) return false;
     closeFiles();
     SD.remove(dst_);
@@ -432,4 +504,87 @@ void SmpImporter::abort() {
     if (blockPeak_) { free(blockPeak_); blockPeak_ = nullptr; }
     if (in_) { free(in_); in_ = nullptr; }
     phase_ = IDLE;
+}
+
+// ==================== SmpLiveWriter ====================
+bool SmpLiveWriter::begin(const char* src) {
+    abort();
+    char cache[64];
+    smpCachePath(src, cache, sizeof cache);
+    snprintf(dst_, sizeof dst_, "%s", cache);
+    snprintf(tmp_, sizeof tmp_, "%s.tmp", cache);
+    SD.mkdir("/grvsmp");
+    SD.mkdir(SMP_CACHE_DIR);
+    SD.remove(tmp_);
+    File* f = new (std::nothrow) File(SD.open(tmp_, "w+b"));
+    if (!f) return false;
+    if (!*f) { delete f; return false; }
+    f_ = f;
+    cap_ = 256;
+    pk_ = static_cast<uint8_t*>(smpBigAlloc(cap_));
+    if (!out_) out_ = static_cast<int16_t*>(smpBigAlloc(kSmpBlockBytes));
+    outN_ = frames_ = blocks_ = 0; peak_ = 0;
+    if (out_) memset(out_, 0, kSmpBlockBytes);
+    if (!pk_ || !out_ || f->write(reinterpret_cast<const uint8_t*>(out_), kSmpBlockBytes) != kSmpBlockBytes) { abort(); return false; }   // the header's place
+    return true;
+}
+bool SmpLiveWriter::flush() {
+    int32_t pk = 0;
+    for (uint32_t i = 0; i < outN_; i++) { const int32_t v = out_[i] < 0 ? -out_[i] : out_[i]; if (v > pk) pk = v; }
+    for (uint32_t i = outN_; i < 2048; i++) out_[i] = 0;
+    File& f = asFile(f_);
+    if (f.write(reinterpret_cast<const uint8_t*>(out_), kSmpBlockBytes) != kSmpBlockBytes) return false;
+    if (blocks_ >= cap_) {
+        uint8_t* g = static_cast<uint8_t*>(smpBigAlloc(cap_ * 2));
+        if (!g) return false;
+        memcpy(g, pk_, cap_); free(pk_); pk_ = g; cap_ *= 2;
+    }
+    pk_[blocks_++] = static_cast<uint8_t>((pk >> 7) > 255 ? 255 : (pk >> 7));
+    if (pk > peak_) peak_ = pk;
+    frames_ += outN_;
+    outN_ = 0;
+    return true;
+}
+bool SmpLiveWriter::write(const int16_t* s, int n) {
+    if (!f_) return false;
+    for (int i = 0; i < n; i++) {
+        out_[outN_++] = s[i];
+        if (outN_ == 2048 && !flush()) { abort(); return false; }
+    }
+    return true;
+}
+bool SmpLiveWriter::finish(uint32_t srcSize, int32_t* peak) {
+    if (!f_) return false;
+    if (outN_ && !flush()) { abort(); return false; }
+    if (peak) *peak = peak_;
+    SmpHeader h;
+    h.sample_rate = audioSampleRate();   // (the input, at the image's rate)
+    h.frames = frames_;
+    h.root_note = 60;
+    reducePeaks(pk_, blocks_, h.peaks, kSmpPeaks);
+    uint8_t* hdr = reinterpret_cast<uint8_t*>(out_);
+    smp_write_header(hdr, h);
+    uint8_t* t = hdr + kGrvTagOffset;
+    memcpy(t, "GRV1", 4);
+    put32(t + 4, kConverterVersion);
+    put32(t + 8, srcSize);
+    reducePeaks(pk_, blocks_, t + 12, SMP_WAVE_BINS);
+    File& f = asFile(f_);
+    if (blocks_ && f.seek((blocks_ + 1) * kSmpBlockBytes) && f.write(pk_, blocks_) == blocks_) {
+        memcpy(t + kGrvPeaksTag, "PK", 2);
+        put32(t + kGrvPeaksTag + 2, blocks_);
+    }
+    const bool ok = f.seek(0) && f.write(hdr, kSmpBlockBytes) == kSmpBlockBytes;
+    f.close();
+    delete static_cast<File*>(f_);
+    f_ = nullptr;
+    free(pk_); pk_ = nullptr;
+    if (!ok || frames_ == 0) { SD.remove(tmp_); return false; }
+    SD.remove(dst_);
+    return SD.rename(tmp_, dst_);
+}
+void SmpLiveWriter::abort() {
+    if (f_) { asFile(f_).close(); delete static_cast<File*>(f_); f_ = nullptr; SD.remove(tmp_); }
+    if (pk_) { free(pk_); pk_ = nullptr; }
+    outN_ = frames_ = blocks_ = 0;
 }

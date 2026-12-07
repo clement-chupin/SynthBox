@@ -1,0 +1,60 @@
+# 79 — MOD (2026-12-01, « un mode MOD composé de FX modulant le son actuellement joué ») : 16 recettes (un FX de la grille et un LFO sur un
+# de ses paramètres, au tempo) ; une touche allume / éteint la sienne (4 à la fois) ; K1-K4 la profondeur, la vitesse, la forme, le centre.
+bpm 120
+mode DRUMS
+wait 200
+btn 4 press
+wait 100
+btn 1 press
+wait 300
+mode MOD
+wait 200
+expect mode == MOD
+expect modon == 0
+expect playing == 1
+measure
+wait 2000
+show sans_mod
+expect rms > 300
+# WOBBLE (la 1re touche du 4 x 4, en haut à gauche) : FILT s'allume, sa coupure ondule à la croche
+key 3 7 down
+key 3 7 up
+wait 100
+expect modon == 1
+expect modsel == 1
+expect modfx == 1
+expect fxorder == FILT
+measure
+wait 2000
+show wobble
+expect clip == 0
+# K1 : la profondeur ; K2 : la vitesse ; K3 : la forme
+turn 4 -0.3
+wait 50
+expect moddepth < 60
+turn 5 0.25
+wait 50
+expect modspeed == 3
+turn 6 0.13
+wait 50
+expect modshape == 1
+# POMPE (2e rangée, 2e touche : la 6e recette) en plus
+key 2 6 down
+key 2 6 up
+wait 100
+expect modon == 2
+expect modsel == 6
+measure
+wait 1500
+show deux
+expect clip == 0
+# éteintes : leurs FX aussi
+key 2 6 down
+key 2 6 up
+key 3 7 down
+key 3 7 up
+wait 100
+expect modon == 0
+expect fxorder == -
+btn 1 press
+wait 200

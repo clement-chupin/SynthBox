@@ -1,0 +1,144 @@
+# L'automation (le propriétaire, 2026-12-03 : « je veux que le bouton play soit en réalité un bouton rec d'automation [...] en maintenant ce
+# bouton, et en modifiant n'importe quel paramètre, ça enregistre la modification du paramètre et ça le fasse tourner en boucle [...] Un
+# double-clic sur ce bouton annulera le LFO en question ») : PLAY tenu + un potard = enregistré ; la boucle sur le tempo (1, 2 ou 4 mesures) ;
+# elle reste sur son paramètre (son mode, son pad) ; un double-clic efface la dernière.
+mode METAL
+wait 300
+knob K1 0.5
+wait 300
+knob K1 0.0
+wait 300
+knob K1 0.5
+wait 300
+# PLAY ne lance plus la lecture
+expect playing == 0
+hwbtn PLAY down
+wait 100
+expect autorec == 1
+expect playing == 0
+knob K1 0.7
+wait 400
+knob K1 0.9
+wait 400
+knob K1 0.6
+wait 400
+knob K1 0.3
+wait 400
+knob K1 0.1
+wait 300
+hwbtn PLAY up
+wait 100
+expect autorec == 0
+expect autolanes == 1
+expect autobeats == 4
+expect autokind == 1
+# le TUNE du pad suit la courbe en boucle (une mesure à 100 BPM : 2,4 s)
+wait 500
+expect autonorm1 > 600
+wait 500
+expect autonorm1 > 750
+wait 500
+expect autonorm1 < 450
+wait 500
+expect autonorm1 < 200
+# ... en fond, dans un autre mode, et sur son pad seulement : le pad 2 choisi ne bouge pas, le pad 1 (repris) continue
+mode DRUMS
+wait 1000
+mode METAL
+hwpad 2 1 press
+wait 300
+expect autonorm1 == 500
+wait 600
+expect autonorm1 == 500
+hwpad 2 0 press
+wait 100
+expect autolanes == 1
+measure
+wait 1200
+expect autonorm1 >= 0
+# le double-clic : effacée
+hwbtn PLAY press
+hwbtn PLAY press
+wait 100
+expect autolanes == 0
+# FM1 (ses potards n'ont pas de valeur affichée : l'automation rejoue les tours du potard)
+mode FM1
+wait 300
+knob K2 0.0
+wait 200
+knob K2 1.0
+wait 200
+hwbtn PLAY down
+wait 100
+knob K2 0.6
+wait 300
+knob K2 0.3
+wait 300
+hwbtn PLAY up
+wait 100
+expect autolanes == 1
+expect autokind == 2
+wait 2000
+expect autolanes == 1
+# l'automation de FM1 qui tourne ne fait pas lire au joystick les patterns de FM1 depuis le menu (le propriétaire, 2026-12-03 : « si
+# j'active un pattern dans FM1 et que je me balade dans les menus avec le joystick après, ça modifie les patternes »)
+expect fm1pat == 1
+encpush A
+wait 200
+expect menu == 1
+joy 0 -1
+wait 400
+joy 0 0
+wait 300
+joy 0 1
+wait 400
+joy 0 0
+wait 300
+joy 0 -1
+wait 400
+joy 0 0
+wait 300
+encpush A
+wait 200
+encpush A
+wait 300
+expect menu == 0
+expect fm1pat == 1
+hwbtn PLAY press
+hwbtn PLAY press
+wait 100
+expect autolanes == 0
+# METAL : le joystick aussi (le propriétaire, 2026-12-03 : « je veux que le rec automation marche aussi avec la modulation du joystick en
+# mode metal ») : JX (la hauteur des frappes) enregistré, rejoué tant que le joystick est au centre, en fond dans un autre mode aussi
+mode METAL
+wait 300
+expect autojoytune == 1000
+hwbtn PLAY down
+wait 100
+joy 1 0
+wait 600
+joy -1 0
+wait 600
+joy 0 0
+wait 600
+hwbtn PLAY up
+wait 100
+expect autolanes == 1
+expect autobeats == 4
+# (la boucle : 2,4 s ; à 0,1 s après le relâchement, on est à 1,9 s de son début : la fin, au centre)
+wait 500
+expect autojoytune > 1100
+wait 600
+expect autojoytune < 900
+wait 600
+expect autojoytune == 1000
+mode DRUMS
+wait 1200
+expect autojoytune > 1100
+wait 600
+expect autojoytune < 900
+hwbtn PLAY press
+hwbtn PLAY press
+wait 200
+expect autolanes == 0
+expect autojoytune == 1000

@@ -1,0 +1,41 @@
+# Le second cœur (2026-12-07, le propriétaire : « utiliser correctement l'entièreté du esp32 s3 »). Sous charge (rendu > 50 % du bloc),
+# SIREN / METAL / MACHINE passent sur le cœur 0 pendant que le cœur 1 rend les moteurs ; le partage des voix FM (kFeSplit) est coupé :
+# mesuré sur la carte, il coûte plus qu'il ne gagne. Le simulateur exécute le travail aussitôt, mêmes étapes : le son reste le même
+# (le simulateur varie de +-5 % d'une exécution à l'autre : des bornes, pas une égalité).
+mode FM1
+wait 300
+fm1inst 8
+wait 100
+dualcore 0
+hwpad 0 0 down
+hwpad 0 1 down
+hwpad 0 2 down
+hwpad 0 3 down
+hwpad 1 0 down
+hwpad 1 1 down
+wait 600
+measure
+wait 500
+expect sideon == 0
+expect rms > 650
+expect rms < 1000
+dualcore 1
+govload 600
+wait 100
+measure
+wait 500
+expect sideon == 1
+expect fecap1 == 8
+expect rms > 650
+expect rms < 1000
+expect peak < 6000
+expect clip == 0
+expect jump < 4000
+govload -1
+hwpad 0 0 up
+hwpad 0 1 up
+hwpad 0 2 up
+hwpad 0 3 up
+hwpad 1 0 up
+hwpad 1 1 up
+wait 500

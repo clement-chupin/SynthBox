@@ -1,0 +1,286 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>GRV·MINI — prise en main</title><style>
+@page { size: A4; margin: 14mm 13mm 14mm 13mm;
+        @bottom-right { content: counter(page) " / " counter(pages); font: 8pt 'DejaVu Sans'; color: #8a8d9c; } }
+:root { --ink: #1c1e27; --soft: #5b5e6e; --line: #e3e5ec; --k1: #ff3355; --k2: #e6b800; --k3: #1fbf5a; --k4: #3d7bff;
+        --r1: #22bfe6; --r2: #9a4dff; --r3: #ff5fb4; --vol: #9a9db0; }
+body { font-family: 'DejaVu Sans', sans-serif; font-size: 9.6pt; color: var(--ink); line-height: 1.38; }
+h1 { font-size: 26pt; letter-spacing: 1px; margin: 0 0 2mm 0; }
+h2 { font-size: 13pt; margin: 6mm 0 3mm 0; padding: 1.6mm 3mm; color: #fff; border-radius: 2mm;
+     background: linear-gradient(90deg, #2b2d3a, #4a3d7a); break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 0 0 2mm 0; }
+.cover { text-align: center; }
+.cover img { width: 112mm; margin-top: 2mm; }
+.sub { color: var(--soft); font-size: 10.5pt; margin: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 8.8pt; }
+td, th { padding: 1.4mm 2mm; border-bottom: 1px solid var(--line); vertical-align: middle; text-align: left; }
+th { color: var(--soft); font-weight: normal; font-size: 8pt; }
+.legend td:first-child { width: 22mm; white-space: nowrap; }
+.legend td:nth-child(2) { width: 33mm; }
+.dot { display: inline-block; width: 3.4mm; height: 3.4mm; border-radius: 50%; margin-right: 0.8mm; border: 0.6mm solid #2b2d3a; vertical-align: middle; }
+.dot.vol { background: #f2f2f2; } .dot.k1 { background: var(--k1); } .dot.k2 { background: var(--k2); } .dot.k3 { background: var(--k3); }
+.dot.k4 { background: var(--k4); } .dot.r1 { background: var(--r1); } .dot.r2 { background: var(--r2); } .dot.r3 { background: var(--r3); }
+.tag { display: inline-block; padding: 0.3mm 1.6mm; border-radius: 1.2mm; font-size: 7.4pt; font-weight: bold; color: #fff; background: #3a3d4c; }
+.tag.f { background: linear-gradient(90deg, #1fbf5a, #ff3355, #3d7bff, #e6b800); }
+.tag.b { background: #565a6e; } .tag.p { background: #2f6b45; } .tag.rec { background: #d62844; }
+.tip { margin-top: 3mm; padding: 2.2mm 3mm; background: #f3f1fb; border-left: 1.2mm solid #7a5cff; border-radius: 1.2mm; font-size: 8.8pt; color: #3a3550; }
+.mode { display: flex; gap: 5mm; align-items: flex-start; margin: 0 0 3mm 0; padding: 2.6mm; border: 1px solid var(--line);
+        border-radius: 2.5mm; break-inside: avoid; background: #fbfbfd; }
+.shot { flex: 0 0 30mm; }
+.shot img { width: 30mm; border-radius: 1.6mm; border: 1.2mm solid #15161c; display: block; }
+.shot p, .txt p { margin: 0; }
+.txt { flex: 1; }
+.txt ul { margin: 0; padding-left: 4.5mm; }
+.txt li { margin: 0 0 1.1mm 0; }
+.logo { display: inline-block; width: 6.4mm; height: 6.4mm; line-height: 6.4mm; border-radius: 1.6mm; color: #fff; text-align: center;
+        font-size: 9pt; margin-right: 1.5mm; vertical-align: 0.3mm; }
+.l-menu { background: #2fa36b; } .l-synth { background: var(--k1); } .l-acid { background: #f08a1c; } .l-drum { background: #d62844; }
+.l-metal { background: #8c5cff; } .l-siren { background: #e65aa8; } .l-dj { background: #22a6c9; } .l-mic { background: #e0b400; }
+.l-mix { background: #5b6075; } .l-fx { background: #7a4cff; } .l-rec { background: #d62844; } .l-param { background: #6c7085; }
+strong { color: #111; }
+code { font-size: 8.4pt; background: #eef0f5; padding: 0 1mm; border-radius: 1mm; }
+.foot { margin-top: 6mm; text-align: center; color: var(--soft); font-size: 8pt; }
+</style></head><body><div class="cover">
+<h1>GRV·MINI — prise en main</h1>
+<p class="sub">Le tour du synthé en 10 minutes : les commandes communes, puis les modes importants.</p>
+<p><img alt="Le GRV-mini" src="img/grv-mini.png" /></p>
+</div>
+<h2>Les commandes, partout pareilles</h2>
+<div class="legend">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Commande</th>
+<th>Rôle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="dot vol"></span></td>
+<td><strong>VOLUME</strong></td>
+<td>Le volume général, là où il est posé</td>
+</tr>
+<tr>
+<td><span class="dot k1"></span><span class="dot k2"></span><span class="dot k3"></span><span class="dot k4"></span></td>
+<td><strong>K1 · K2 · K3 · K4</strong></td>
+<td>Les réglages du mode. Chacun a sa couleur, la même à l'écran. LED faible = pas encore « accroché » : tourne-le jusqu'à la valeur, il prend la main</td>
+</tr>
+<tr>
+<td><span class="dot r1"></span></td>
+<td><strong>R1</strong></td>
+<td>Filtre DJ : passe-bas à gauche, rien au centre, passe-haut à droite</td>
+</tr>
+<tr>
+<td><span class="dot r2"></span><span class="dot r3"></span></td>
+<td><strong>R2 · R3</strong></td>
+<td>La réverb et le delay, dans tous les modes</td>
+</tr>
+<tr>
+<td><span class="tag">ENC A</span></td>
+<td><strong>Encodeur A</strong></td>
+<td>Tourné : le tempo (1 BPM par cran). Poussé : le menu</td>
+</tr>
+<tr>
+<td><span class="tag">ENC B</span></td>
+<td><strong>Encodeur B</strong></td>
+<td>Tourné : le pattern (ou la page du mode). Poussé : effacer le pattern, ou l'action du mode</td>
+</tr>
+<tr>
+<td><span class="tag f">F1–F4</span></td>
+<td><strong>Rangée F</strong></td>
+<td>F1 lecture · F2 enregistrement · F3 effets (tenu : <em>punch</em>) · F4 pattern / octave</td>
+</tr>
+<tr>
+<td><span class="tag b">B1–B3</span></td>
+<td><strong>Boutons du mode</strong></td>
+<td>Leur rôle est écrit en bas de l'écran</td>
+</tr>
+<tr>
+<td><span class="tag p">PLAY</span></td>
+<td><strong>PLAY tenu + un potard</strong></td>
+<td>Enregistre une automation en boucle ; double clic : l'efface</td>
+</tr>
+<tr>
+<td><span class="tag rec">B1+B3</span></td>
+<td><strong>REC</strong></td>
+<td>Enregistrer l'audio, le projet, l'écran — ou recharger un projet</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tip">Les 16 touches s'allument selon le mode : notes, pas du séquenceur, pads. Un écran couleur de 128 × 160 et une bande
+d'état en bas (tempo, lecture, rôle de B1–B3).</div>
+
+<h2>Le menu</h2>
+<div class="mode">
+<div class="shot">
+<p><img alt="menu" src="img/menu.png" /></p>
+</div>
+<div class="txt">
+<h3><span class="logo l-menu">◉</span> La carte du monde</h3>
+<ul>
+<li><strong>Encodeur A poussé</strong> : ouvre / ferme le menu.</li>
+<li>Cinq terres : <strong>SYNTHE</strong>, <strong>SAMPL</strong>, <strong>SEQNC</strong>, <strong>GENER</strong>, <strong>AUTRE</strong>. Une maison = un mode.</li>
+<li><strong>Encodeur B</strong> tourné pour se déplacer, <strong>poussé</strong> pour entrer.</li>
+<li>Trois apparences dans PARAM : minimaliste, standard (la carte), industrielle.</li>
+</ul>
+</div>
+</div>
+<h2>Les synthés</h2>
+<div class="mode">
+<div class="shot">
+<p><img alt="FM1" src="img/fm1.png" /></p>
+</div>
+<div class="txt">
+<h3><span class="logo l-synth">∿</span> FM1 / FM2 — 131 instruments</h3>
+<ul>
+<li><strong>Encodeur B</strong> : l'instrument (poussé : la catégorie suivante) — basses, leads, pianos, nappes, orgues…</li>
+<li><strong>Les 16 touches</strong> jouent en quartes ; <strong>K1–K4</strong> : le son de l'instrument.</li>
+<li><strong>Joystick</strong>, une note tenue : bend et filtre.</li>
+<li><strong>B1 / B2</strong> : pattern précédent / suivant, <strong>B3</strong> l'efface. <strong>F2</strong> enregistre (à l'arrêt : pas à pas).</li>
+<li>FM2 = une 2ᵉ piste, un 2ᵉ instrument, joués ensemble.</li>
+</ul>
+</div>
+</div>
+<div class="mode">
+<div class="shot">
+<p><img alt="303S" src="img/303s.png" /></p>
+</div>
+<div class="txt">
+<h3><span class="logo l-acid">⌁</span> 303S — la basse acide</h3>
+<ul>
+<li>Une TB-303 : chaque touche jouée <strong>s'ajoute à la boucle</strong> (en lecture, elle tourne aussitôt).</li>
+<li><strong>K1</strong> résonance · <strong>K2</strong> enveloppe · <strong>K3</strong> durée · <strong>K4</strong> coupure du filtre.</li>
+<li><strong>Joystick</strong> : bend et ouverture du filtre en direct.</li>
+<li><strong>F2</strong> : le patch du filtre (24 dB, 12 dB, BPF, Acid, Soft, DISTO).</li>
+</ul>
+</div>
+</div>
+<h2>Les rythmes</h2>
+<div class="mode">
+<div class="shot">
+<p><img alt="DRUMS" src="img/drums.png" /></p>
+</div>
+<div class="txt">
+<h3><span class="logo l-drum">◼</span> DRUMS — à la Electribe</h3>
+<ul>
+<li><strong>Rangées du bas</strong> : les 8 parties (KK, SN, CHH, OHH + 4 drums FX) ; <strong>du haut</strong> : leurs pas.</li>
+<li><strong>Un pas tenu + K1–K3</strong> : sa hauteur, sa durée, son niveau à lui.</li>
+<li><strong>B2</strong> : 2ᵉ fonction des touches (altérations, mutes). <strong>F2 tenu + joystick ↕</strong> : 8 → 16 → 32 → 64 pas.</li>
+<li><strong>Joystick seul</strong> : la drum choisie en rafale (X hauteur, Y cadence).</li>
+</ul>
+</div>
+</div>
+<div class="mode">
+<div class="shot">
+<p><img alt="METAL" src="img/metal.png" /></p>
+</div>
+<div class="txt">
+<h3><span class="logo l-metal">✦</span> METAL — percussions FM</h3>
+<ul>
+<li><strong>16 pads</strong> de synthèse FM (SOPHIE) : kicks, métaux, tuyaux, éclats — sans sample.</li>
+<li>Bas : les pads · haut : les pas du pad choisi. <strong>B1 / B2</strong> : pas 9–16 / pads 9–16.</li>
+<li><strong>B3</strong> : la page — SON, FM, GRAIN, FILTRE, RING ; <strong>K1–K4</strong> ses réglages.</li>
+<li><strong>Joystick</strong> : hauteur et durée des coups. (<strong>MACHINE</strong> : la même idée, en analogique.)</li>
+</ul>
+</div>
+</div>
+<div class="mode">
+<div class="shot">
+<p><img alt="SIREN" src="img/siren.png" /></p>
+</div>
+<div class="txt">
+<h3><span class="logo l-siren">◠</span> SIREN — la sirène dub</h3>
+<ul>
+<li><strong>16 pads</strong> : une sirène par touche, tenue = elle hurle.</li>
+<li>Pages <strong>SON · LFO · ENV · DUB</strong> : la note, l'onde, le LFO, la chute…</li>
+<li>Son propre <strong>delay à bande</strong> et sa <strong>réverb</strong> (page DUB).</li>
+<li><strong>Joystick</strong> : bend (X) et vitesse des LFO (Y).</li>
+</ul>
+</div>
+</div>
+<h2>Les samples et l'audio</h2>
+<div class="mode">
+<div class="shot">
+<p><img alt="DJ" src="img/dj.png" /></p>
+</div>
+<div class="txt">
+<h3><span class="logo l-dj">◎</span> DJ — deux platines</h3>
+<ul>
+<li><strong>F3</strong> : les fichiers (B poussé → platine A ou B). <strong>F1</strong> lecture, <strong>F4</strong> enregistre le mix.</li>
+<li><strong>Encodeurs A / B</strong> : font défiler A / B, poussés : play / pause.</li>
+<li><strong>K1 K2</strong> : vitesses · <strong>K3 K4</strong> : filtres · <strong>joystick X</strong> : crossfader, <strong>Y</strong> : zoom.</li>
+<li>Tempo détecté, <strong>SYNC</strong> sur l'autre platine, cues, boucles, stutter.</li>
+</ul>
+</div>
+</div>
+<div class="mode">
+<div class="shot">
+<p><img alt="MICRO" src="img/micro.png" /></p>
+</div>
+<div class="txt">
+<h3><span class="logo l-mic">●</span> MICRO — l'entrée audio</h3>
+<ul>
+<li><strong>F2</strong> arme l'enregistrement : la touche suivante enregistre tant qu'elle est tenue.</li>
+<li><strong>16 samples, un par touche</strong>, jouables tout de suite.</li>
+<li><strong>Encodeurs A / B</strong> : début / fin du sample ; <strong>K1–K4</strong> : début, longueur, hauteur, mode.</li>
+<li>Page ENTRÉE : gain, écoute, oscilloscope. (<strong>LOOP</strong> : un looper ; <strong>DUO</strong> : une table de mixage.)</li>
+</ul>
+</div>
+</div>
+<h2>Mixer, effets, enregistrer</h2>
+<div class="mode">
+<div class="shot">
+<p><img alt="MASTER" src="img/master.png" /></p>
+</div>
+<div class="txt">
+<h3><span class="logo l-mix">☰</span> MASTER — le mixeur</h3>
+<ul>
+<li>Une ligne par source : SYNTH, DRUMS, SAMPL, 303, FM1, FM2, RACK, SIREN.</li>
+<li><strong>Joystick ↕</strong> : la piste · <strong>↔</strong> : son pattern. <strong>Les colonnes de touches</strong> : mute.</li>
+<li>Gains de −36 à +12 dB, gardés à l'extinction.</li>
+</ul>
+</div>
+</div>
+<div class="mode">
+<div class="shot">
+<p><img alt="FX" src="img/fx.png" /></p>
+</div>
+<div class="txt">
+<h3><span class="logo l-fx">✺</span> Les effets — F3</h3>
+<ul>
+<li><strong>F3</strong> ouvre la grille de <strong>16 effets</strong> : une touche les allume, <strong>K1–K4</strong> les règlent.</li>
+<li>Filtre, drive, réverb, chorus, flanger, delay, EQ, phaser, crush, tape, trémolo, ring…</li>
+<li><strong>F3 tenu</strong> : la grille <em>punch</em> — loop, stutter, reverse, tape stop… plusieurs à la fois.</li>
+<li>Un <strong>LFO</strong> sur n'importe quel réglage (FX › LFO), ou le mode <strong>MOD</strong>.</li>
+</ul>
+</div>
+</div>
+<div class="mode">
+<div class="shot">
+<p><img alt="REC" src="img/rec.png" /></p>
+</div>
+<div class="txt">
+<h3><span class="logo l-rec">●</span> REC et LOAD — garder son travail</h3>
+<ul>
+<li><strong>B1 + B3 ensemble</strong>, dans n'importe quel mode : le panneau ENREGISTRER.</li>
+<li><strong>B1</strong> l'audio (WAV) · <strong>B2</strong> le projet entier · <strong>B3</strong> une capture de l'écran.</li>
+<li><strong>Encodeur B</strong> (ou <strong>F4</strong>) : la liste des projets — tourné pour choisir, <strong>poussé</strong> pour charger.</li>
+<li>Le mode <strong>LOAD</strong> (AUTRE) liste aussi les projets, avec leur capture.</li>
+</ul>
+</div>
+</div>
+<div class="mode">
+<div class="shot">
+<p><img alt="PARAM" src="img/param.png" /></p>
+</div>
+<div class="txt">
+<h3><span class="logo l-param">⚙</span> PARAM — les réglages</h3>
+<ul>
+<li>Tempo et volume au démarrage, <strong>qualité audio</strong> (ÉCO / NORMAL / HAUTE).</li>
+<li><strong>Thème</strong> : minimaliste, standard, industriel.</li>
+<li><strong>Luminosité</strong> de l'écran, des touches, des potards ; <strong>langue</strong> FR / EN ; sorties casque / HP.</li>
+</ul>
+</div>
+</div>
+<p class="foot">GRV·MINI — GrvEP-fusion · guide complet : <code>docs/GUIDE_UTILISATEUR.md</code></p></body></html>

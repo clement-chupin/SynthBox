@@ -1,0 +1,131 @@
+# SAMPL et MICRO regroupés (le propriétaire, 2026-12-06 : « regrouper le mode micro et le mode samples, ils ont basiquement le même but,
+# c'est juste la source qui est différente ») : une touche vide ouvre les fichiers de la carte (1re ligne : enregistrer l'entrée,
+# 2e : le dossier entier sur les touches), F4 = les options (le jeu TENU / SOLO / A LA SUITE : l'ancienne file SQL de SAMPL), B3 retire un fichier.
+sdbeat smp/a.wav 1 120
+sdbeat smp/b.wav 1 120
+sdbeat smp/c.wav 1 120
+sleep 2000
+realtime on
+mode MICRO
+micdir /smp
+wait 200
+# la touche 1, vide : les fichiers, sur le premier fichier (0 ENREGISTRER, 1 DOSSIER, 2 "..", 3 a.wav)
+hwpad 0 0 press
+wait 100
+expect micbrowse == 1
+expect micbrcur == 3
+# la touche 1 encore : fermé
+hwpad 0 0 press
+wait 50
+expect micbrowse == 0
+expect micfilled == 0
+# rouvert, poussé : a.wav sur la touche 1
+hwpad 0 0 press
+wait 50
+encpush B
+wait 50
+expect micbrowse == 0
+expect micisfile == 1
+expect micfilled == 1
+wait 2500
+expect micready == 1
+measure
+hwpad 0 0 down
+wait 300
+expect rms > 500
+hwpad 0 0 up
+wait 200
+# la touche 2 : la ligne DOSSIER : a b c sur les touches 2, 3, 4
+hwpad 0 1 press
+wait 50
+expect micbrowse == 1
+enc B -2
+wait 50
+expect micbrcur == 1
+encpush B
+wait 50
+expect micbrowse == 0
+expect micfilled == 4
+wait 2500
+# F4 = les options (2026-12-06) ; leur dernière ligne : les fichiers de la touche choisie (la 2), sur son fichier ; F4 : fermés
+hwfn 4 press
+wait 50
+expect micopt == 1
+enc B 7
+wait 50
+expect micoptcur == 7
+encpush B
+wait 50
+expect micopt == 0
+expect micbrowse == 1
+expect micbrcur == 3
+hwfn 4 press
+wait 50
+expect micbrowse == 0
+expect micopt == 0
+# TOUTES : BOUCLE (ligne 5) : toutes les touches pleines en boucle, puis plus aucune
+hwfn 4 press
+wait 50
+enc B -2
+wait 50
+expect micoptcur == 5
+encpush B
+wait 50
+expect micmode == 2
+encpush B
+wait 50
+expect micmode == 0
+# JEU (ligne 4) : TENU > SOLO > A LA SUITE (l'encodeur A)
+enc B -1
+wait 50
+expect micoptcur == 4
+expect micplaymode == 0
+enc A 1
+wait 50
+expect micplaymode == 1
+enc A 1
+wait 50
+expect micplaymode == 2
+hwfn 4 press
+wait 50
+expect micopt == 0
+# A LA SUITE : les touches 1 puis 3 s'enchaînent, chacune jouée une fois, en boucle
+hwpad 0 0 press
+wait 100
+expect micqueue == 1
+expect micqhead == 1
+hwpad 0 2 press
+wait 100
+expect micqueue == 2
+expect micqhead == 1
+wait 1000
+expect micqhead == 3
+wait 1000
+expect micqhead == 1
+# JEU : TENU, la file vidée
+hwfn 4 press
+wait 50
+enc A 1
+wait 50
+expect micplaymode == 0
+expect micqueue == 0
+hwfn 4 press
+wait 50
+# B3 deux fois sur un fichier : retiré de la touche (pas de la carte)
+hwpad 0 3 press
+wait 100
+hwbtn B3 press
+wait 50
+expect micdelask == 1
+hwbtn B3 press
+wait 50
+expect micfilled == 3
+# il se remet sur une touche
+hwpad 0 3 press
+wait 50
+expect micbrowse == 1
+enc B 2
+wait 50
+encpush B
+wait 50
+expect micfilled == 4

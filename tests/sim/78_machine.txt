@@ -1,0 +1,61 @@
+# 78 — MACHINE (2026-12-01, « ajouter de OVERTONE un mode MACHINE ») : des percussions synthétisées (src/machine_dsp.inc), trois familles
+# (analogique, FM, modèles physiques), 16 modèles, un par pad au départ ; 16 pas, 8 motifs ; P2 la page (SON, TIMBRE).
+bpm 120
+mode MACHN
+wait 200
+expect mode == MACHN
+expect macpat == 1
+# le pad 1 (KICK) : au niveau de la grosse caisse de DRUMS environ
+measure
+tap 0 7 30
+wait 400
+show kick
+expect macmodel == 0
+expect rms > 1400
+expect clip == 0
+# les modèles physiques sonnent (la BARRE, pad 14)
+measure
+tap 1 2 30
+wait 600
+show barre
+expect macmodel == 13
+expect rms > 400
+expect clip == 0
+# tous les pads : 6 voix au plus, sans saturer
+tap 0 7 10
+tap 0 6 10
+tap 0 5 10
+tap 0 4 10
+tap 1 3 10
+tap 1 2 10
+tap 1 1 10
+tap 1 0 10
+wait 30
+expect macvoices > 3
+measure
+wait 300
+expect clip == 0
+wait 3000
+# le motif 2 (B4) en lecture : une house analogique
+btn 4 press
+wait 100
+expect macpat == 2
+btn 1 press
+wait 200
+measure
+wait 2000
+show motif2
+expect rms > 500
+expect clip == 0
+btn 1 press
+wait 500
+# la page TIMBRE (P2) ; le modèle par la page SON (K4 = P7)
+turn 2 0.13
+wait 100
+expect macpage == 1
+turn 2 -0.13
+wait 100
+expect macpage == 0
+turn 7 0.09
+wait 100
+expect macmodel == 15

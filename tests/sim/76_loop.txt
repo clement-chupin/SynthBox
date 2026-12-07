@@ -1,0 +1,61 @@
+# 76 — LOOP (un looper de l'entrée depuis 2026-12-02 ; d'abord une mesure de la sortie en 16 tranches, 2026-12-01). Le premier
+# modèle n'a pas d'entrée : B4 choisit la SORTIE (un rééchantillonnage de tout ce qu'on entend), B2 enregistre, B2 encore boucle.
+# La carte est celle du simulateur : le chargeur travaille en temps réel.
+realtime on
+bpm 120
+# DRUMS : son motif 2 en lecture, en fond
+mode DRUMS
+wait 200
+btn 4 press
+wait 100
+expect tribepat == 2
+btn 1 press
+wait 300
+mode LOOP
+wait 300
+expect mode == LOOP
+expect loopstate == 0
+measure
+wait 1000
+show batterie_en_fond
+expect rms > 300
+# B4 deux fois : la source SORTIE
+btn 4 press
+wait 50
+btn 4 press
+wait 50
+expect loopsrc == 2
+# B2 : la prise ; 2 s plus tard B2 : elle boucle
+btn 2 press
+wait 50
+expect loopstate == 1
+wait 2000
+btn 2 press
+wait 800
+expect looplayers == 1
+expect loopstate == 2
+expect looplen > 1900
+expect looplen < 2300
+# DRUMS arrêté : on n'entend plus que la boucle
+mode DRUMS
+wait 200
+btn 1 press
+wait 200
+mode LOOP
+wait 300
+expect looplayers == 1
+expect loopstate == 5
+# (la boucle s'arrête quand on quitte le mode) B1 : elle repart
+btn 1 press
+wait 800
+expect loopstate == 2
+measure
+wait 2000
+show boucle_seule
+expect rms > 300
+expect clip == 0
+oled check golden/loop_ecran.pbm
+# B1 : la boucle arrêtée
+btn 1 press
+wait 300
+expect loopstate == 5

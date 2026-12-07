@@ -2,7 +2,7 @@
 # arpège...), et B1 ne le ferme pas (court : retour à la barre d'onglets, déjà dessus rien ; long : n'ouvre que).
 # Navigation sans joystick : B2 = entrer dans l'onglet / ouvrir le mode, B3 = gauche (-), B4 = droite (+).
 
-mode SYNTH
+mode SYNS
 wait 200
 menu open
 wait 100
@@ -12,7 +12,7 @@ expect overlay == 0
 btn 4 press
 wait 100
 expect overlay == 0
-expect mode == SYNTH
+expect mode == SYNS
 expect menu == 1
 btn 1 press
 wait 100
@@ -25,8 +25,8 @@ wait 100
 expect menu == 1
 expect overlay == 0
 
-# Onglet SYNTH (SYNTH, OMNI, MOD2, I303...) : B4 puis B3 sur la barre reviennent au même onglet,
-# B2 entre, B3 depuis le 1er élément boucle sur le dernier (RACK), B4 x4 -> I303, B2 l'ouvre.
+# Onglet SYNTH (SYNTH, OMNI, I303, RACK, FM1) : B4 puis B3 sur la barre reviennent au même onglet,
+# B2 entre, B3 depuis le 1er élément boucle sur le dernier (FM1), B4 x3 -> I303, B2 l'ouvre.
 menu tab 1
 btn 4 press
 wait 50
@@ -43,10 +43,70 @@ btn 4 press
 wait 50
 btn 4 press
 wait 50
-btn 4 press
-wait 50
 btn 2 press
 wait 300
 expect menu == 0
 expect mode == I303
 expect overlay == 0
+
+# Les onglets s'arrêtent aux bords comme au joystick : B3 sur le 1er (RECNT, qui contient maintenant I303)
+# n'y change rien, B2 entre et ouvre I303 ; B4 x8 depuis SYNTH s'arrête sur AUTRE (son 1er mode = LIGHT).
+menu tab 0
+btn 3 press
+wait 50
+btn 2 press
+wait 50
+btn 2 press
+wait 300
+expect mode == I303
+menu tab 1
+btn 4 press
+btn 4 press
+btn 4 press
+btn 4 press
+btn 4 press
+btn 4 press
+btn 4 press
+btn 4 press
+wait 50
+btn 2 press
+wait 50
+btn 2 press
+wait 300
+expect mode == PARAM
+
+# B1 = FX (FM1, RACK...) : tenu sans toucher une case punch, il ouvre le menu (l'owner, 2026-11-13 : « je suis coincé ») ;
+# un appui bref ouvre toujours les FX
+mode FM1
+wait 200
+btn 1 down
+wait 900
+btn 1 up
+wait 50
+expect menu == 1
+expect overlay == 0
+mode RACK
+wait 100
+btn 1 down
+wait 900
+btn 1 up
+wait 50
+expect menu == 1
+mode FM1
+wait 100
+btn 1 press
+wait 50
+expect menu == 0
+
+# Onglet SEQNC (2026-11-25, le propriétaire : « remplace DRUMS par TRIBE, le tout nommé DRUMS ») : son 1er élément,
+# DRUMS, ouvre la boîte à rythmes de TRIBE (l'ancien DRUMS n'est plus au menu).
+menu tab 4
+wait 100
+btn 2 press
+wait 100
+oled check golden/menu_tab4_seqnc.pbm
+btn 2 press
+wait 200
+expect menu == 0
+expect mode == DRUMS
+expect tribepat == 1

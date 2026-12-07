@@ -1,0 +1,95 @@
+# 63 — RACK's synth types (proposition 08): FM (the friend's 6-operator DX7 voice, his 128 factory patches) and STRINGS build the
+# sound instead of rows 1 and 2; row M plays after them; MODULAR comes back with the rack as it was. Levels next to the
+# default rack's (test 16: one note 500..4000), a chord without clipping, silence after release. Screens: golden/rack_*.pbm.
+
+mode RACK
+expect mode == RACK
+wait 300
+key 1 3 down
+measure
+wait 800
+show modulaire_note
+key 1 3 up
+wait 3000
+
+# ---- FM: patch 1, then P4 = PATCH (follows the pot over the 128), P5 = the algorithm
+racktype fm
+wait 700
+wait 300
+oled check golden/rack_fm.pbm
+key 1 3 down
+measure
+wait 800
+show fm_note
+expect rms > 300
+expect rms < 8000
+key 1 3 up
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 800
+show fm_accord
+expect clip == 0
+expect peak < 24000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 4000
+measure
+wait 300
+expect rms < 5
+pot 4 0.3
+wait 200
+oled check golden/rack_fm_patch.pbm
+key 1 3 down
+measure
+wait 800
+show fm_patch38
+expect rms > 100
+expect clip == 0
+key 1 3 up
+wait 4000
+
+# ---- STRINGS: 8 voices; a chord, then page 3 (B2 twice, P4 = LP ...)
+racktype strings
+wait 700
+wait 300
+oled check golden/rack_strings.pbm
+key 1 3 down
+key 1 5 down
+key 1 7 down
+key 2 3 down
+measure
+wait 1200
+show strings_accord
+expect rms > 300
+expect clip == 0
+expect peak < 24000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+key 2 3 up
+wait 3000
+measure
+wait 300
+expect rms < 5
+turn 6 -2
+wait 50
+turn 6 0.9
+wait 200
+oled check golden/rack_strings_detune.pbm
+
+# ---- back to MODULAR: the default rack, as before
+racktype modular
+wait 700
+wait 300
+oled check golden/rack_default.pbm
+key 1 3 down
+measure
+wait 800
+show modulaire_retour
+expect rms > 500
+expect rms < 4000
+key 1 3 up
+wait 3000

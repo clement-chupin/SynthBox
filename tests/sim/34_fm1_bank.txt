@@ -1,0 +1,69 @@
+# FM1 : sur un kit, B4 (l'octave des synthés) ouvre les dossiers de la carte SD ; on en choisit un comme banque
+# (l'owner, 2026-11-13). JY descend, JX droite ouvre un dossier (gauche remonte), B4 prend le dossier surligné, B3
+# annule.
+sdgen sample/AAA/a1.wav 1
+sdgen sample/AAA/a2.wav 1
+sdgen sample/BBB/b1.wav 1
+sdgen sample/BBB/b2.wav 1
+sdgen sample/BBB/b3.wav 1
+sdgen sample/BBB/SUB/s1.wav 1
+sdgen sample/BBB/SUB/s2.wav 1
+sdgen sample/BBB/SUB/s3.wav 1
+sdgen sample/BBB/SUB/s4.wav 1
+realtime on
+mode FM1
+wait 100
+fm1inst 129
+wait 50
+# B4 : le navigateur sur /sample/ (.., AAA, BBB) ; B3 annule
+btn 4 press
+wait 50
+btn 2 press
+wait 50
+expect playing == 0
+# B4, JY bas x2 -> BBB, B4 le prend : 3 sons sur les 3 premières touches
+btn 4 press
+wait 50
+joy 0 -1
+wait 400
+joy 0 0
+wait 50
+oled check golden/fm1_bank_browser.pbm
+btn 4 press
+sleep 1500
+wait 200
+key 3 5 down
+measure
+wait 300
+expect rms > 300
+key 3 5 up
+wait 1200
+key 3 4 down
+measure
+wait 300
+expect rms < 30
+key 3 4 up
+# B4 (s'ouvre sur /sample/, le dossier du kit), JY bas x2 -> BBB, JX droite : dedans ; JY bas -> SUB, B4 : 4 sons
+btn 4 press
+wait 50
+joy 0 -1
+wait 200
+joy 0 0
+wait 50
+joy 1 0
+wait 50
+joy 0 0
+wait 50
+joy 0 -1
+wait 100
+joy 0 0
+wait 50
+btn 4 press
+sleep 1500
+wait 200
+key 3 4 down
+measure
+wait 300
+expect rms > 300
+key 3 4 up
+wait 1200

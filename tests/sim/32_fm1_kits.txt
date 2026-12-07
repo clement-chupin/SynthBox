@@ -1,0 +1,103 @@
+# FM1 : les kits de samples (l'owner, 2026-11-13 : « que chaque note est un son différent, générés ou enregistrés ») —
+# après les 128 synthés, DRUM KIT / PERC KIT / FX KIT générés depuis les batteries du moteur, puis un kit par dossier de
+# la carte SD (ici /sample/TESTKIT : deux WAV de test). Une touche = un son ; le motif les enregistre comme les notes.
+seq16   # (les séquenceurs à 16 pas : leur défaut avant le 2026-12-03, ce test a été écrit pour eux)
+sdgen sample/TESTKIT/kit_a.wav 1
+sdgen sample/TESTKIT/kit_b.wav 1
+realtime on
+mode FM1
+wait 100
+
+# 129 DRUM KIT : en haut à gauche le kick, la touche suivante un autre kick ; la 3e la caisse claire
+fm1inst 129
+wait 50
+key 3 7 down
+measure
+wait 300
+expect peak > 3000
+expect clip == 0
+key 3 7 up
+wait 400
+key 3 5 down
+measure
+wait 200
+expect peak > 2000
+expect bright > 0.1
+key 3 5 up
+wait 500
+oled check golden/fm1_kit.pbm
+
+# 131 FX KIT : un son sur chaque coin
+fm1inst 131
+wait 50
+key 3 7 down
+measure
+wait 500
+expect peak > 2000
+expect clip == 0
+key 3 7 up
+wait 1500
+key 0 0 down
+measure
+wait 300
+expect peak > 1000
+key 0 0 up
+wait 1500
+
+# 132 : le kit de la carte SD, ses deux fichiers sur les deux premières touches (200 Hz)
+fm1inst 132
+sleep 1500
+wait 200
+key 3 7 down
+measure
+wait 300
+expect rms > 300
+expect hz > 180
+expect hz < 220
+key 3 7 up
+wait 300
+key 3 6 down
+measure
+wait 300
+expect rms > 300
+key 3 6 up
+wait 1200
+# une troisième touche : pas de fichier, silence (les sons d'un kit vont au bout : la touche précédente finie)
+key 3 5 down
+measure
+wait 300
+expect rms < 30
+key 3 5 up
+
+# le motif enregistre un kit comme des notes : deux coups, rejoués sans toucher aux touches
+fm1inst 129
+bpm 120
+btn 4 down
+joy 1 0
+wait 50
+joy 0 0
+btn 4 up
+wait 50
+btn 4 down
+joy 0 -1
+wait 700
+joy 0 0
+btn 4 up
+joy -1 0
+wait 50
+joy 0 0
+click
+wait 50
+btn 2 press
+btn 1 press
+wait 20
+tap 3 7 80
+wait 400
+tap 3 5 80
+wait 1500
+btn 2 press
+measure
+wait 2000
+expect peak > 3000
+btn 1 press
+wait 1000

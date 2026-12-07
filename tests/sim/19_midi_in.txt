@@ -1,9 +1,10 @@
+# (Jouées dans LPLY : ses touches jouent le moteur principal et les formes de SYNTH ; SYNS joue FM1 depuis le 2026-11-13.)
 # MIDI IN (proposition 07) : les notes envoyées par l'ordinateur (FL Studio...) jouent le son du mode
 # courant avec leur propre hauteur (pas la gamme du clavier 4x8), s'éteignent au note-off, au
 # changement de mode et sur All Notes Off. En mode MIDI, elles restent réservées aux LED. Elles ne
 # repartent jamais vers l'ordinateur (l'écho bouclait dans FL Studio jusqu'à le figer).
 
-mode SYNTH
+mode LPLY
 wait 300
 midi 0x90 69 100
 measure
@@ -45,7 +46,7 @@ show
 expect rms > 300
 expect hz > 215
 expect hz < 225
-mode SYNTH
+mode LPLY
 wait 5000
 measure
 wait 300

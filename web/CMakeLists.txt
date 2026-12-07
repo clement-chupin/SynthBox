@@ -31,6 +31,8 @@ set(GRVEP_SOURCES
     ${ROOT}/src/main.cpp
     ${ROOT}/src/audio_engine.cpp
     ${ROOT}/src/smp_import.cpp
+    ${ROOT}/src/felucca_host_32k.c   # the same at 32 kHz (ECO)
+    ${ROOT}/src/felucca_host.c   # FELUCA / BAUD: the Felucca-Engines (felucca/) and the VA engine, one C unit
     ${ROOT}/src/NoteMap.cpp
     # Replaced: keyboard.cpp, mux.cpp, oled.cpp, Leds.cpp, midi_usb.cpp, mp3dec.cpp
 )

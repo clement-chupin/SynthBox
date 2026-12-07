@@ -1,0 +1,118 @@
+# Les séquenceurs (DRUMS, 303S, SYNS) : le pattern 1 est vide partout (l'owner, 2026-11-13 : « quand j'arrive dans DRUMS
+# et que j'y place des éléments, quand je joue, je n'entende pas les autres trucs ») ; les 2 à 4 sont les motifs d'usine
+# harmonisés (le pattern N de chacun va avec les autres). B4 court = le suivant, B4 tenu + JY bas = effacer (après confirmation : JX gauche = OK, le clic) ; un effacement ou
+# une modification est gardé quand on change de pattern. FM1 est la 3e piste (à la place de SYNS), sur la même horloge.
+bpm 120
+mode DRUM2
+btn 1 press
+wait 200
+# pattern 1 : vide, et rien d'autre ne joue (303S et SYNS sont aussi sur leur pattern 1)
+measure
+wait 2100
+expect peak < 300
+# un kick posé : on n'entend que lui
+drumstep 0 0
+measure
+wait 2100
+expect peak > 3000
+# B4 : pattern 2 d'usine, il joue
+btn 4 press
+wait 300
+measure
+wait 2100
+expect peak > 3000
+# effacé (B4 tenu) : silence
+btn 4 down
+joy 0 -1
+wait 50
+joy 0 0
+btn 4 up
+joy -1 0
+wait 50
+joy 0 0
+click
+wait 300
+measure
+wait 1000
+expect peak < 300
+# 2 -> 3 -> 4 -> 1 : le kick du pattern 1 est resté
+btn 4 press
+wait 50
+btn 4 press
+wait 50
+btn 4 press
+wait 300
+measure
+wait 2100
+expect peak > 3000
+# -> 2 : resté effacé
+btn 4 press
+wait 300
+measure
+wait 1000
+expect peak < 300
+btn 1 press
+wait 100
+
+# 303S : son pattern 2 d'usine joue
+mode 303S2
+btn 4 press
+btn 1 press
+wait 200
+measure
+wait 1500
+expect peak > 1000
+btn 4 down
+joy 0 -1
+wait 50
+joy 0 0
+btn 4 up
+joy -1 0
+wait 50
+joy 0 0
+click
+btn 1 press
+wait 100
+
+# FM1 (à la place de SYNS, la 3e piste) : sur l'horloge commune ; JX = son pattern 2 d'usine (l'arpège), il joue
+mode FM1
+btn 4 down
+joy 1 0
+wait 50
+joy 0 0
+btn 4 up
+wait 50
+btn 1 press
+wait 200
+expect playing == 1
+measure
+wait 2000
+expect peak > 500
+expect clip == 0
+# il continue derrière DRUMS (même horloge), et s'arrête avec elle
+mode DRUM2
+expect playing == 1
+measure
+wait 2000
+expect peak > 500
+btn 1 press
+wait 1500
+measure
+wait 500
+expect rms < 30
+# FM1 revenu sur son pattern 1 (vide), DRUMS sur son 2 (effacé plus haut) : lancé, plus rien ne joue
+mode FM1
+btn 4 down
+joy -1 0
+wait 50
+joy 0 0
+btn 4 up
+wait 50
+mode DRUM2
+btn 1 press
+wait 200
+measure
+wait 2100
+expect peak < 300
+btn 1 press
+wait 500

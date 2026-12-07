@@ -1,0 +1,47 @@
+# ALEA, la variété du tirage (l'owner, 2026-11-22 : « les différents pas ont tendance à tirer au hasard les mêmes sons /
+# mêmes dossiers »). Avant : après un premier son court, un essai sur deux repartait du dossier de ce son, et les 8 pads
+# du remplissage venaient presque tous du même dossier. Maintenant : les dossiers de sons courts sont retenus (16), un
+# essai sur deux part de l'un d'eux (le moins utilisé par les pads) ou d'un de ses parents, un son d'un dossier déjà sur les pads est refusé par hasard (d'autant
+# plus que ce dossier est utilisé) 8 fois au plus par tirage, et un son déjà sur un pad ou dans l'historique du pad n'est pas repris.
+# la carte de l'owner : la racine a 6 dossiers, les sons courts sont tous sous /sample (avant : la marche y entrait une fois
+# sur 6, puis les essais repartaient des 2 dossiers trouvés d'abord ; maintenant d'un dossier parent de l'un d'eux, tiré,
+# et les dossiers sans aucun son ne sont plus visités)
+sdgen graphic/a.png 0.1
+sdgen graphic/b.png 0.1
+sdgen DCIM/c.jpg 0.1
+sdgen music/al1/t1.wav 6
+sdgen music/al1/t2.wav 6
+sdgen music/al2/t1.wav 6
+sdgen gieskes/x.txt 0.1
+sdgen album/t1.wav 6
+sdgen album/t2.wav 6
+sdgen sample/drums/kick/k1.wav 0.3
+sdgen sample/drums/kick/k2.wav 0.3
+sdgen sample/drums/kick/k3.wav 0.3
+sdgen sample/drums/kick/k4.wav 0.3
+sdgen sample/drums/kick/k5.wav 0.3
+sdgen sample/drums/kick/k6.wav 0.3
+sdgen sample/drums/snare/s1.wav 0.3
+sdgen sample/drums/snare/s2.wav 0.3
+sdgen sample/drums/hat/h1.wav 0.3
+sdgen sample/drums/hat/h2.wav 0.3
+sdgen sample/fx/f1.wav 0.4
+sdgen sample/fx/f2.wav 0.4
+sdgen sample/perc/p1.wav 0.3
+sdgen sample/perc/p2.wav 0.3
+sdgen sample/vox/v1.wav 0.5
+sdgen sample/loops/l1.wav 6
+sdgen sample/loops/l2.wav 6
+sdgen sample/loops/l3.wav 6
+sdgen sample/albumA/m1.wav 6
+sdgen sample/albumA/m2.wav 6
+realtime on
+mode ALEA
+wait 15000
+expect alealoaded == 8
+expect aleadup == 0
+show aleadirs
+expect aleadirs >= 5
+wait 20000
+show plus
+expect aleadup == 0

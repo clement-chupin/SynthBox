@@ -1,0 +1,48 @@
+# TITRE STANDARD — la carte du monde
+# Vidéo de présentation d'une navigation du menu (tools/anim/grvanim.py video tools/anim/nav_standard.txt).
+mode FM1
+wait 300
+outboost 6
+hwbtn B2 press
+wait 200
+hwfn 1 press
+wait 300
+ui game
+wait 100
+film @FILM @FPS
+film note STANDARD : la carte du monde, une île par onglet
+wait 700
+encpush A
+wait 1200
+film note Joystick : le héros marche vers une île
+joy 1 0
+wait 140
+joy 0 0
+wait 1100
+joy 0 -1
+wait 140
+joy 0 0
+wait 1100
+joy -1 0
+wait 140
+joy 0 0
+wait 1100
+film note Encodeur B poussé : on entre dans l'île, ses maisons sont les modes
+encpush B
+wait 1400
+joy 1 0
+wait 140
+joy 0 0
+wait 900
+joy 1 0
+wait 140
+joy 0 0
+wait 900
+joy 0 -1
+wait 140
+joy 0 0
+wait 900
+film note Encodeur B poussé : on entre dans la maison
+encpush B
+wait 2200
+film stop

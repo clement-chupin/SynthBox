@@ -1,0 +1,17 @@
+# FX > LFO (le propriétaire, 2026-12-03 : « pour le FX > LFO, je veux que le K4 sélectionne le paramètre à moduler »)
+mode FM1
+wait 200
+fxlfo FILT
+wait 100
+expect overlay != 0
+expect fxlfoparam == 1
+# K4 du bas en haut : rattrapé au passage, puis le dernier paramètre nommé de FILT
+knob K4 0.0
+wait 50
+knob K4 1.0
+wait 100
+expect fxlfoparam > 1
+screen check golden/fx_lfo_k4.pbm
+knob K4 0.0
+wait 100
+expect fxlfoparam == 1

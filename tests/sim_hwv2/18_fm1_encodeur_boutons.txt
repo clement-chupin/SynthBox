@@ -1,0 +1,64 @@
+# FM1 / FM2 (le propriétaire, 2026-12-03 : « pour FM1 et FM2, je veux que l'encodeur B serve à changer l'instrument, et B1-3 les
+# patternes ») : B tourné = l'instrument, B poussé = la catégorie suivante ; B1 / B2 = le pattern précédent / suivant, B3 = « SUPPRIMER
+# PAT X » (B3 encore : supprimé ; une autre touche : annulé).
+seq16   # (les séquenceurs à 16 pas : leur défaut avant le 2026-12-03, ce test a été écrit pour eux)
+mode FM1
+wait 300
+fm1inst 1
+wait 100
+expect fm1instno == 1
+enc B 1
+wait 100
+expect fm1instno == 2
+enc B 2
+wait 100
+expect fm1instno == 4
+enc B -1
+wait 100
+expect fm1instno == 3
+expect fm1cat == 1
+encpush B
+wait 100
+expect fm1cat == 2
+expect clearask == 0
+# les patterns : B2 suivant, B1 précédent (à l'arrêt : tout de suite)
+expect fm1pat == 1
+hwbtn B2 press
+wait 100
+expect fm1pat == 2
+hwbtn B2 press
+wait 100
+expect fm1pat == 3
+hwbtn B1 press
+wait 100
+expect fm1pat == 2
+# B3 : la question ; B1 l'annule (sans changer de pattern)
+expect fm1notes > 0
+hwbtn B3 press
+wait 100
+expect clearask == 2
+hwbtn B1 press
+wait 100
+expect clearask == 0
+expect fm1pat == 2
+expect fm1notes > 0
+# B3 deux fois : supprimé
+hwbtn B3 press
+wait 100
+expect clearask == 2
+screen check golden/fm1_suppr_b3.pbm
+hwbtn B3 press
+wait 100
+expect clearask == 0
+expect fm1notes == 0
+# FM2 : la même chose sur sa piste
+mode FM2
+wait 300
+fm1inst 1
+wait 100
+enc B 3
+wait 100
+expect fm1instno == 4
+hwbtn B2 press
+wait 100
+expect fm1pat == 2

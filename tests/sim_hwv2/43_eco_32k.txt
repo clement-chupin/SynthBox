@@ -1,0 +1,190 @@
+# 43 — ECO à 32 kHz, réglé en direct (2026-12-07, le propriétaire : « je ne veux pas 2 versions [...] régler le mode eco dans les
+# paramètres audio quality ») : tout le son passe à 32 kHz sans redémarrer (chaque moteur rechargé à la nouvelle fréquence) et revient.
+# Le même son doit garder sa hauteur et à peu près son niveau aux deux fréquences : FM1 (l'hôte Felucca de la fréquence), les drums
+# cuits au démarrage (rejoués par le sampler), METAL, le RACK, le 303.
+expect rate == 44100
+mode FM1
+wait 300
+fm1inst 1
+wait 100
+hwpad 1 0 down
+wait 300
+measure
+wait 400
+show fm1_44
+expect rms > 550
+expect rms < 720
+expect hz > 105
+expect hz < 130
+hwpad 1 0 up
+wait 600
+rate 32000
+expect rate == 32000
+wait 200
+hwpad 1 0 down
+wait 300
+measure
+wait 400
+show fm1_32
+expect rms > 550
+expect rms < 720
+expect hz > 105
+expect hz < 130
+expect clip == 0
+hwpad 1 0 up
+wait 600
+mode DRUMS
+wait 300
+measure
+hwpad 2 0 press
+wait 300
+show kick_32
+expect rms > 2000
+
+hwpad 2 1 press
+wait 300
+show snare_32
+expect rms > 1200
+expect clip == 0
+mode METAL
+wait 300
+measure
+hwpad 2 0 press
+wait 400
+show metal_32
+expect rms > 1500
+expect clip == 0
+mode RACK
+wait 300
+measure
+hwpad 1 0 down
+wait 400
+show rack_32
+expect rms > 1500
+expect clip == 0
+hwpad 1 0 up
+wait 300
+mode 303S
+wait 300
+measure
+hwpad 1 0 down
+wait 400
+show t303_32
+expect rms > 700
+
+hwpad 1 0 up
+wait 300
+rate 44100
+expect rate == 44100
+mode FM1
+wait 300
+hwpad 1 0 down
+wait 300
+measure
+wait 400
+show fm1_44b
+expect rms > 550
+expect rms < 720
+expect hz > 105
+expect hz < 130
+hwpad 1 0 up
+wait 300
+mode DRUMS
+wait 300
+measure
+hwpad 2 0 press
+wait 300
+show kick_44
+expect rms > 2000
+
+mode METAL
+wait 300
+measure
+hwpad 2 0 press
+wait 400
+show metal_44
+expect rms > 1500
+mode RACK
+wait 300
+measure
+hwpad 1 0 down
+wait 400
+show rack_44
+expect rms > 1500
+expect clip == 0
+hwpad 1 0 up
+wait 300
+mode 303S
+wait 300
+measure
+hwpad 1 0 down
+wait 400
+show t303_44
+expect rms > 700
+
+hwpad 1 0 up
+wait 300
+
+# un sample de la carte (STONE : le sampler le rejoue à la fréquence de sortie), puis la réverbe et le delay du master à travers la bascule
+sdgen eco/s.wav 6
+sleep 2000
+realtime on
+mode STONE
+wait 300
+sdcd /eco/
+wait 100
+encpush B
+wait 100
+enc B 2
+wait 100
+encpush B
+wait 3000
+hwpad 1 0 down
+wait 300
+measure
+wait 400
+show stone_44
+expect rms > 1100
+hwpad 1 0 up
+wait 300
+rate 32000
+wait 300
+hwpad 1 0 down
+wait 300
+measure
+wait 400
+show stone_32
+expect rms > 1100
+expect clip == 0
+hwpad 1 0 up
+wait 300
+fx REVERB on
+fx DELAY on
+mode FM1
+wait 300
+hwpad 1 0 down
+wait 300
+measure
+wait 400
+show fm1fx_32
+expect rms > 250
+expect clip == 0
+hwpad 1 0 up
+wait 300
+rate 44100
+wait 100
+hwpad 1 0 down
+wait 300
+measure
+wait 400
+show fm1fx_44
+expect rms > 250
+expect clip == 0
+hwpad 1 0 up
+wait 1500
+measure
+wait 300
+show queue_44
+expect rms > 30
+fx REVERB off
+fx DELAY off

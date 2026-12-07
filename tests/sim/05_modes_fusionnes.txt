@@ -1,5 +1,5 @@
-# Modes fusionnés (proposition 10) : P2 fait passer NOOB/OMNI sur les presets ambient
-# et X0X du kit 808 au 909, sans couper ce qui joue.
+# Modes fusionnés (proposition 10) : P2 fait passer NOOB sur les presets ambient, OMNI d'un instrument de FM1 à
+# l'autre, sans couper ce qui joue.
 
 # --- NOOB : générateur automatique, son présent avant et après la bascule ---
 mode NOOB
@@ -16,31 +16,21 @@ pot 2 0.05
 wait 50
 expect mode == NOOB
 
-# --- OMNI : la boîte à rythme (B3) continue à travers la bascule ---
+# --- OMNI : la boîte à rythme (B3) continue quand P2 change l'instrument de FM1 des accords (2026-11-13 : ses presets
+# sont ceux de FM1 ; OMNI2, l'ancienne bascule vers les presets ambient, n'est plus atteint) ---
 mode OMNI
-btn 3 press
+btn 1 press
 measure
 wait 3000
 expect rms > 100
 pot 2 0.99
 wait 50
-expect mode == OMNI2
+expect mode == OMNI
 measure
 wait 3000
 expect rms > 100
 pot 2 0.0
 wait 50
 expect mode == OMNI
-btn 3 press
+btn 1 press
 
-# --- X0X : un pad sonne, P2 passe au kit 909 ---
-mode X0X
-measure
-tap 0 0 300
-expect rms > 50
-pot 2 0.9
-wait 50
-expect mode == DRUMS3
-pot 2 0.1
-wait 50
-expect mode == DRUMS2

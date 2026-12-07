@@ -5,7 +5,7 @@
 
 #include "../include/oled.h"
 
-U8G2_SH1107_128X128_F_HW_I2C oled(U8G2_R0,
+GRV_OLED_T oled(U8G2_R0,
     U8X8_PIN_NONE, 0, 0);  // reset=NONE, clock/data ignored
 
 volatile bool g_oledDirty = false;

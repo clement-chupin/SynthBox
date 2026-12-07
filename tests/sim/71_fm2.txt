@@ -1,0 +1,94 @@
+# 71 — FM2 (2026-11-27, « plusieurs FM1 dans master afin d'avoir différentes mélodies avec différents instruments ») : le
+# mode FM1 sur une 2e piste, son instrument (E.PIANO d'usine), ses motifs (le 2 : une mélodie au-dessus de l'arpège de FM1),
+# joués avec FM1 sur l'horloge commune ; sa propre ligne dans MASTER (la 6e : sa colonne de mute est la 3e en partant de
+# la gauche, touche colonne 2).
+seq16   # (les séquenceurs à 16 pas : leur défaut avant le 2026-12-03, ce test a été écrit pour eux)
+bpm 120
+mode FM2
+wait 100
+expect mode == FM2
+expect fm1pat == 1
+expect fm1notes == 0
+btn 4 down
+joy 1 0
+wait 100
+joy 0 0
+btn 4 up
+wait 100
+expect fm1pat == 2
+expect fm1notes == 6
+btn 1 press
+wait 300
+measure
+wait 2000
+show fm2_seul
+expect rms > 300
+expect clip == 0
+oled check golden/fm2_screen.pbm
+# FM1 (motif 1, vide) : FM2 continue derrière ; FM1 garde son propre motif
+mode FM1
+wait 100
+expect mode == FM1
+expect fm1pat == 1
+measure
+wait 2000
+show fm2_derriere
+expect rms > 300
+# les deux ensemble : FM1 sur son arpège (motif 2), plus fort que FM2 seul
+btn 4 down
+joy 1 0
+wait 100
+joy 0 0
+btn 4 up
+wait 2200
+expect fm1pat == 2
+measure
+wait 2000
+show fm1_fm2
+expect rms > 1200
+expect clip == 0
+# MASTER : FM2 muet (colonne 2) -> FM1 seul ; puis FM2 seul (FM1 muet, colonne 3)
+mode MASTER
+wait 100
+tap 0 2
+wait 300
+measure
+wait 2000
+show fm1_seul
+expect rms > 1000
+expect rms < 1480
+tap 0 2
+tap 0 3
+wait 300
+measure
+wait 2000
+show fm2_seul_master
+expect rms > 300
+expect rms < 800
+tap 0 3
+# le clic sur la ligne FM2 ouvre FM2 (5 crans plus bas depuis SYNTH)
+joy 0 -1
+wait 100
+joy 0 0
+wait 50
+joy 0 -1
+wait 100
+joy 0 0
+wait 50
+joy 0 -1
+wait 100
+joy 0 0
+wait 50
+joy 0 -1
+wait 100
+joy 0 0
+wait 50
+joy 0 -1
+wait 100
+joy 0 0
+wait 50
+click
+wait 200
+expect mode == FM2
+btn 1 press
+wait 500

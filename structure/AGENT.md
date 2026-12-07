@@ -51,7 +51,7 @@ easy to leave incomplete — GrvEP has had real crashes from exactly that (see C
 
 [NEW_MODE_CHECKLIST.md](NEW_MODE_CHECKLIST.md) — the mechanical companion to TEMPLATES.md:
 the concrete list of every file/array/switch a new mode must touch (`config.h` enums,
-`kIsSeq[]`/`kVizMode[]` positional arrays, `kMenuCat*[]` menu tabs, `ctrlLabelsFor()`,
+the `kModes[]` table (`src/modes/mode_table.inc`), `kMenuCat*[]` menu tabs, `ctrlLabelsFor()`,
 `handleButton()`/`handleNoteKeyAudio()`/pot-dispatch/`drawScreen()`/`updateLedsAndShow()`
 cases), plus the mistakes already made once in this project and the symmetric checklist
 for *removing* a mode cleanly (relevant precedent: MODE_303A/MODE_303B were built, fully
@@ -136,8 +136,7 @@ AMY lives only in `lib/AMY Synthesizer/src/` — there is no second copy. Any ed
 all four targets simultaneously.
 
 **Common causes of a suddenly broken build (from CLAUDE.md's recurring bug classes):**
-- Added an `AppMode` enum value without adding entries to `kIsSeq[]` and `kVizMode[]` in `main.cpp`
-  (short `const char*` array → `printf("%s", nullptr)` crash at runtime)
+- Added an `AppMode` enum value without its line in `kModes[]` (`src/modes/mode_table.inc`): a `static_assert` fails
 - Indexed `fbl[]` bus buffers as interleaved instead of planar (`buf + ch*AMY_BLOCK_SIZE`)
 - Sent a full AMY reconfigure event mid-note (kills the voice silently)
 - Left a `TEMP_DBG` define or audio tap in the diff (`grep -rn TEMP_DBG src/ simulator/ lib/`)

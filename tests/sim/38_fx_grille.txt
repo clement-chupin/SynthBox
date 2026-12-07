@@ -1,0 +1,164 @@
+# La grille FX 4x4 (l'owner, 2026-11-16 : « certains FX sonnent pas très bien ... compléter la grille de 4 par 4 »).
+# Sur un accord d'orgue tenu (FM1, FULL ORGAN, RMS ~1220 à sec) : DRIVE garde le volume quel que soit son type
+# (il ajoutait +15 dB), CRUSH éclaircit (il réduit vraiment les bits et la fréquence), SLICER / DUCK / TREMOLO
+# découpent le volume, PHASER / TAPE / RESO passent sans saturer ; les 16 ensemble ne saturent pas et se taisent.
+bpm 120
+mode FM1
+wait 100
+fm1inst 65
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 300
+measure
+wait 1000
+show sec
+expect rms > 1000
+expect rms < 1450
+
+# DRIVE : les quatre types, drive au maximum, à +-4 dB du son sec
+fxparam DRIVE 0 1
+fx DRIVE on
+wait 300
+measure
+wait 800
+show ovrd
+expect rms > 770
+expect rms < 1930
+fxparam DRIVE 3 1
+wait 300
+measure
+wait 800
+show dist
+expect rms > 770
+expect rms < 1930
+fxparam DRIVE 3 2
+wait 300
+measure
+wait 800
+show fuzz
+expect rms > 770
+expect rms < 1930
+fxparam DRIVE 3 3
+wait 300
+measure
+wait 800
+show fold
+expect rms > 770
+expect rms < 1930
+expect clip == 0
+fx DRIVE off
+fxparam DRIVE 0 0.4
+fxparam DRIVE 3 0
+wait 500
+
+# CRUSH : 6 bits, un échantillon sur 4 : plus brillant (repliement), même volume
+fx CRUSH on
+wait 300
+measure
+wait 800
+show crush
+expect bright > 0.15
+expect rms > 900
+fx CRUSH off
+wait 500
+
+# SLICER (OFFBEAT, une double croche sur deux) et DUCK : le volume découpé
+fxparam SLICER 1 1
+fx SLICER on
+wait 300
+measure
+wait 2000
+show slicer
+expect rms < 1000
+fx SLICER off
+wait 500
+fx DUCK on
+wait 300
+measure
+wait 2000
+show duck
+expect rms < 1150
+fx DUCK off
+wait 500
+fx TREMOLO on
+wait 300
+measure
+wait 2000
+show trem
+expect rms < 1050
+expect clip == 0
+fx TREMOLO off
+wait 500
+
+# PHASER, TAPE, RESO : le son passe, sans saturer
+fx PHASER on
+wait 300
+measure
+wait 800
+expect rms > 600
+expect clip == 0
+fx PHASER off
+fx TAPE on
+wait 300
+measure
+wait 800
+expect rms > 900
+expect clip == 0
+fx TAPE off
+fx RESO on
+wait 300
+measure
+wait 800
+expect rms > 400
+expect clip == 0
+fx RESO off
+wait 500
+
+# Les 16 ensemble : ni saturation ni explosion, puis le silence une fois tout coupé
+fx FILT on
+fx DRIVE on
+fx REVERB on
+fx CHORUS on
+fx FLANGER on
+fx DELAY on
+fx EQ on
+fx PHASER on
+fx CRUSH on
+fx TAPE on
+fx TREMOLO on
+fx RINGMOD on
+fx COMPRESS on
+fx SLICER on
+fx DUCK on
+fx RESO on
+wait 500
+measure
+wait 2000
+show tous
+expect rms > 100
+expect clip == 0
+key 1 3 up
+key 1 5 up
+key 1 7 up
+fx FILT off
+fx DRIVE off
+fx REVERB off
+fx CHORUS off
+fx FLANGER off
+fx DELAY off
+fx EQ off
+fx PHASER off
+fx CRUSH off
+fx TAPE off
+fx TREMOLO off
+fx RINGMOD off
+fx COMPRESS off
+fx SLICER off
+fx DUCK off
+fx RESO off
+wait 4000
+measure
+wait 500
+expect rms < 15

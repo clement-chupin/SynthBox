@@ -1,0 +1,107 @@
+# ALEA, 8 sons longs relancés un pas sur deux (l'owner, 2026-11-23 : « quand ALEA [...] en mode play, ça fait lag les
+# autres modes »). Sur la carte, chaque bloc de 4 Ko lu coûte ~7,6 ms de CPU (SPI interrogé). Une voix relancée sur le
+# même son garde les blocs de son anneau (Stream::start(), GrvEP-fusion) et Pads préfère la voix libre qui les tient :
+# 1517 lectures en 10 s avant, ~710 maintenant, pour une sortie identique.
+sdgen fx/l1.wav 4
+sdgen fx/l2.wav 4
+sdgen fx/l3.wav 4
+sdgen fx/l4.wav 4
+sdgen fx/l5.wav 4
+sdgen fx/l6.wav 4
+sdgen fx/l7.wav 4
+sdgen fx/l8.wav 4
+realtime on
+bpm 120
+aleaset 1 /fx/l1.wav
+aleaset 2 /fx/l2.wav
+aleaset 3 /fx/l3.wav
+aleaset 4 /fx/l4.wav
+aleaset 5 /fx/l5.wav
+aleaset 6 /fx/l6.wav
+aleaset 7 /fx/l7.wav
+aleaset 8 /fx/l8.wav
+mode ALEA
+wait 6000
+expect alealoaded == 8
+tap 0 0 60
+tap 2 0 40
+tap 2 2 40
+tap 2 4 40
+tap 2 6 40
+tap 3 1 40
+tap 3 3 40
+tap 3 5 40
+tap 3 7 40
+tap 0 1 60
+tap 2 1 40
+tap 2 3 40
+tap 2 5 40
+tap 2 7 40
+tap 3 0 40
+tap 3 2 40
+tap 3 4 40
+tap 3 6 40
+tap 0 2 60
+tap 2 0 40
+tap 2 2 40
+tap 2 4 40
+tap 2 6 40
+tap 3 1 40
+tap 3 3 40
+tap 3 5 40
+tap 3 7 40
+tap 0 3 60
+tap 2 1 40
+tap 2 3 40
+tap 2 5 40
+tap 2 7 40
+tap 3 0 40
+tap 3 2 40
+tap 3 4 40
+tap 3 6 40
+tap 0 4 60
+tap 2 0 40
+tap 2 2 40
+tap 2 4 40
+tap 2 6 40
+tap 3 1 40
+tap 3 3 40
+tap 3 5 40
+tap 3 7 40
+tap 0 5 60
+tap 2 1 40
+tap 2 3 40
+tap 2 5 40
+tap 2 7 40
+tap 3 0 40
+tap 3 2 40
+tap 3 4 40
+tap 3 6 40
+tap 0 6 60
+tap 2 0 40
+tap 2 2 40
+tap 2 4 40
+tap 2 6 40
+tap 3 1 40
+tap 3 3 40
+tap 3 5 40
+tap 3 7 40
+tap 0 7 60
+tap 2 1 40
+tap 2 3 40
+tap 2 5 40
+tap 2 7 40
+tap 3 0 40
+tap 3 2 40
+tap 3 4 40
+tap 3 6 40
+wait 500
+measure
+btn 1 press
+wait 10000
+show seq
+expect clip == 0
+expect underruns == 0
+expect smpreads < 1000
+expect smpreads > 200
+btn 1 press

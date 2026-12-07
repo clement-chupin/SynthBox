@@ -38,6 +38,7 @@ void test_leds() {
     // no-op in simulator
 }
 
+#ifndef GRVEP_HWV2   // (HWV2: src/hwv2/leds_hwv2.cpp, the board's)
 int crdToIdx(int x, int y) {
     (void)y;
 #ifdef OOPSIE_LED_FLAG
@@ -61,3 +62,4 @@ int crdToIdx(int x, int y) {
 #endif
     return table[x];
 }
+#endif

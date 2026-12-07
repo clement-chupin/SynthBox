@@ -86,6 +86,10 @@ static inline std::string sdAbsPath(const char* sdPath) {
     return root + "/" + (sdPath ? sdPath : "");
 }
 
+// The test runner's "sdlatency US": a 4 KB read waits US + a quarter of it (a call's own cost), others in proportion,
+// as the board's SPI card does (0: no wait).
+inline uint32_t g_simSdReadUs = 0;
+
 class File {
 public:
     File() : _fp(nullptr), _dir(nullptr), _size(0), _isDir(false) {}
@@ -120,6 +124,21 @@ public:
         return File();
     }
 
+    // The next entry's path without opening it (Arduino-ESP32's FS: readdir only; openNextFile() opens every file).
+    String getNextFileName(bool* isDir) {
+        if (!_dir) return String("");
+        struct dirent* ent;
+        while ((ent = readdir(_dir)) != nullptr) {
+            if (!strcmp(ent->d_name, ".") || !strcmp(ent->d_name, "..")) continue;
+            std::string child = _path + "/" + ent->d_name;
+            struct stat st;
+            if (::stat(child.c_str(), &st) != 0) continue;
+            if (isDir) *isDir = S_ISDIR(st.st_mode);
+            return String(child.c_str());
+        }
+        return String("");
+    }
+
     int read() {
         if (!_fp) return -1;
         int c = fgetc(_fp);
@@ -127,6 +146,7 @@ public:
     }
     size_t read(uint8_t* buf, size_t len) {
         if (!_fp) return 0;
+        if (g_simSdReadUs && len >= 512) usleep(g_simSdReadUs / 4 + (useconds_t)((uint64_t)g_simSdReadUs * len / 4096));   // (below)
         return fread(buf, 1, len, _fp);
     }
     size_t write(const uint8_t* buf, size_t len) {
@@ -134,6 +154,7 @@ public:
         return fwrite(buf, 1, len, _fp);
     }
 
+    void flush() { if (_fp) fflush(_fp); }   // (Arduino's File::flush(): DUO's time shift, its reader opened again after)
     int getWriteError() const { return 0; }
     void close() {
         if (_fp)  { fclose(_fp);    _fp  = nullptr; }
@@ -143,6 +164,7 @@ public:
     uint32_t size()     const { return (uint32_t)_size; }
     uint32_t position() const { return _fp ? (uint32_t)ftell(_fp) : 0; }
     bool seek(uint32_t pos)   { return _fp ? (fseek(_fp, pos, SEEK_SET) == 0) : false; }
+    bool setBufferSize(size_t) { return true; }   // the board's stdio buffer (Arduino VFS): nothing to set here
     // Matches the real Arduino File::available() contract: remaining byte count (not a
     // boolean) — callers like the WAV/MP3 chunk parsers compare it against thresholds
     // (e.g. "> 8" to ensure a full chunk header is left to read).
@@ -164,6 +186,7 @@ private:
 class SDClass {
 public:
     bool begin(uint8_t, SPIClass&, uint32_t = 4000000) { return _init(); }
+    bool begin(uint8_t, SPIClass&, uint32_t, const char*, uint8_t = 5) { return _init(); }   // + mountpoint, max_files (ESP32 SD)
     bool begin(uint8_t) { return _init(); }
     void end() {}  // no real unmount/remount distinction on the desktop filesystem — begin() is always idempotent
 

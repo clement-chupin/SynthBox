@@ -51,7 +51,7 @@ public:
             case PHS_MIX: mix_ = static_cast<q15>(v); break;
         }
     }
-    void process(const ProcessCtx &ctx, const Ports &p) override {
+    SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {   // GrvEP-fusion: SC_HOT (IRAM), a master FX
         const uint32_t inc = lfo_inc(rate_, one_hz_);
         const int n = ctx.frames;
         const int32_t tl = tri_q15(ph_), tr = tri_q15(ph_ + 0x40000000u);
@@ -115,7 +115,7 @@ public:
             case FLG_MIX: mix_ = static_cast<q15>(v); break;
         }
     }
-    void process(const ProcessCtx &ctx, const Ports &p) override {
+    SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {   // GrvEP-fusion: SC_HOT (IRAM), a master FX
         const uint32_t inc = lfo_inc(rate_, one_hz_);
         const int64_t centre = (static_cast<int64_t>(delay_) * kSampleRate / 16000) << 16;             // Q16 samples
         if constexpr (CH == 1) {                                                                // per voice: the left channel's path
@@ -227,7 +227,7 @@ public:
         }
         update();
     }
-    void process(const ProcessCtx &ctx, const Ports &p) override {
+    SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {   // GrvEP-fusion: SC_HOT (IRAM), a master FX
         for (int i = 0; i < ctx.frames; i++) {
             const q15 l = p.in[0][i], r = CH == 2 ? p.in[1][i] : l;
             const int32_t a = (l < 0 ? -static_cast<int32_t>(l) : l), b = (r < 0 ? -static_cast<int32_t>(r) : r);
@@ -452,7 +452,7 @@ public:
             case SFT_MIX: mix_ = static_cast<q15>(v); break;
         }
     }
-    void process(const ProcessCtx &ctx, const Ports &p) override {
+    SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {   // GrvEP-fusion: SC_HOT (IRAM), a master FX
         const uint32_t inc = exp2_scale(one_hz_, clampi(freq_, -6 * 12 * kSemi, 14 * 12 * kSemi) * 256 / 12);
         for (int i = 0; i < ctx.frames; i++) {
             ph_ += inc;
@@ -659,7 +659,7 @@ public:
             case CMB_MIX: mix_ = static_cast<q15>(v); break;
         }
     }
-    void process(const ProcessCtx &ctx, const Ports &p) override {
+    SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {   // GrvEP-fusion: SC_HOT (IRAM), a master FX
         const int n = ctx.frames;
         const q15 *cv = p.in[1];
         const int32_t pitch = tune_ + scaled(cv[0], kPitchCvSpan);                                    // tune (middle C = follow the key as is) + the key's offset from middle C

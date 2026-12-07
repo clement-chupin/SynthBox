@@ -1,6 +1,32 @@
 # 06 — Budget RAM interne : mesurer, déplacer en PSRAM, surveiller
 
-**Statut** : idée · **Priorité** : haute · **Effort** : M
+**Statut** : fait (2026-11-24, mesuré sur la carte) · **Priorité** : haute · **Effort** : M
+
+## Avancement (2026-11-24) — détails dans `structure/RAM_BUDGET.md`
+
+- **Trouvé** : `EXT_RAM_ATTR` ne fait rien dans ce framework (`CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY` désactivé). Les
+  banques de patterns « en PSRAM » étaient en RAM interne.
+- **Déplacé** : 13 tableaux de l'interface (patterns de GEST, DR2, GROOVE, FM1, chemins de SAMPS, image vidéo) en PSRAM, par
+  `PSRAM_TABLE` (alloués au démarrage, utilisés comme avant). RAM statique : **135 700 → 107 692 octets (−28 Ko)**. Aucun n'est
+  lu par le rendu audio ni par un DMA. L'arène PSRAM des moteurs perd autant, et celle du simulateur aussi (mêmes limites).
+- **Mesuré** : le top 30 des symboles en RAM interne est dans `RAM_BUDGET.md`. Il ne reste que des tampons DMA USB, les tables
+  du rendu audio et des bibliothèques.
+- **Codes retour** : la création de chaque tâche et les échecs de `audioInit()` (moteurs, arène, pads) donnent
+  `[BOOT] FAILED` sur le port série, un popup de 6 s au démarrage et la ligne `ERR:` de DIAG, au lieu d'un gel silencieux.
+- **Surveillance** : DIAG affiche en continu la PSRAM (libre / total / minimum), la RAM interne (libre / minimum / plus grand
+  bloc), la charge du rendu et la marge de pile de `loop`, `audioHdlr`, `led` et `disp`.
+- **Garde-fou CI** : il existait déjà (`tools/check_ram_budget.py`) ; référence abaissée à 107 692.
+- **Pas fait** : `ENGINE_CMD_RING` à 64. Les moteurs, et leur file de commandes, sont en PSRAM depuis le 2026-11-13 : la RAM
+  interne n'y gagnerait rien, et la perte de commandes a été corrigée autrement (`commands_pending()`).
+
+- **Sur la carte** : la première version allouait les tableaux pendant l'initialisation statique, avant que la PSRAM soit
+  dans le tas (les bibliothèques `qio_qspi` de la carte n'ont pas `CONFIG_SPIRAM_BOOT_INIT`). Ils retombaient en RAM interne,
+  sans gain (72,7 Ko libres). Ils sont maintenant alloués au début de `setup()` : **102 Ko libres après le démarrage**
+  (plus grand bloc 94 Ko), 76 Ko en fonctionnement dans RACK après des accords FM et Strings (46,6 Ko avant). La ligne
+  `[PSRAM] UI tables: … (0 of them in internal RAM)` le vérifie à chaque démarrage.
+- **Piles** (sous charge mixte) : `loop` 14,8 Ko jamais utilisés sur 20, `audioHdlr` 7,1 sur 8, `led` 1,7 sur 3,
+  `disp` 0,3 sur 2 : la pile de l'affichage passe à 3 Ko. Pas de réduction des autres : plus nécessaire, et des chemins
+  (décodage PNG de MEDIA, chargement de dossier) n'étaient pas dans la mesure.
 
 ## Constat (CLAUDE.md, mesures sur carte)
 

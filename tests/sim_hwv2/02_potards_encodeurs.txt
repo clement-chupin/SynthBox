@@ -1,0 +1,119 @@
+# HWV2 : les potentiomètres à butée (le propriétaire, 2026-11-29 : K1-K4 absolus avec catch, R1-R3 macros globales). K1-K4 = P4-P7
+# n'agissent qu'une fois arrivés sur leur valeur (le catch, la LED faible avant) ; ensuite un mouvement est envoyé comme un tour du
+# potentiomètre sans fin (toute la course = toute la plage). VOLUME = le volume master (2 x pos²). R1 = filtre DJ (passe-bas à gauche,
+# OFF au centre, passe-haut à droite), R2 = niveau de la REVERB, R3 du DELAY (0 = l'effet coupé). Encodeurs A / B = P2 / P3 (un cran =
+# 0,08 = un élément de menu). Au démarrage du simulateur, chaque potentiomètre est au milieu (0,5).
+mode LPLY
+wait 200
+expect pot4 == 0
+expect caught1 == 0
+# K1 est à 0,5 et sa valeur à 0 : il n'agit pas tant qu'il n'est pas passé par 0
+knob K1 0.9
+wait 50
+expect pot4 == 0
+expect caught1 == 0
+knob K1 0.0
+wait 50
+expect caught1 == 1
+expect pot4 == 0
+knob K1 0.4
+wait 50
+expect pot4 > 0.39
+expect pot4 < 0.41
+# le bruit de l'ADC (moins de 6 / 1023 au repos) ne bouge rien
+knob K1 0.404
+wait 200
+expect pot4 < 0.41
+# K4 = P7 : rattrapé en passant par 0, puis à 0,25
+knob K4 0.0
+wait 50
+knob K4 0.25
+wait 50
+expect pot7 > 0.24
+expect pot7 < 0.26
+# une autre valeur sous le potentiomètre (DRUMS : K1 = la hauteur de la partie, 0 au milieu = 0,5) le lâche
+mode DRUMS
+wait 300
+expect caught1 == 0
+mode LPLY
+wait 300
+# VOLUME : le master, là où il est
+knob VOL 0.5
+wait 50
+expect gvol > 0.49
+expect gvol < 0.51
+knob VOL 1.0
+wait 50
+expect gvol > 1.99
+knob VOL 0.0
+wait 50
+expect gvol == 0
+knob VOL 0.59
+wait 50
+# R1 : au centre au démarrage (FILT coupé : rattrapé), à gauche un passe-bas, au centre OFF, à droite un passe-haut
+expect filtcut == -1
+expect caught5 == 1
+knob R1 0.2
+wait 50
+expect filttyp == 0
+expect filtcut > 850
+expect filtcut < 980
+knob R1 0.5
+wait 50
+expect filtcut == -1
+knob R1 0.8
+wait 50
+expect filttyp == 1
+expect filtcut > 700
+expect filtcut < 790
+knob R1 0.5
+wait 50
+expect filtcut == -1
+# R2 : à 0,5, la REVERB coupée (0) : pas rattrapé ; passé par 0, il la règle
+expect caught6 == 0
+knob R2 0.8
+wait 50
+expect revlvl == -1
+knob R2 0.0
+wait 50
+expect caught6 == 1
+knob R2 0.35
+wait 50
+expect revlvl > 0.34
+expect revlvl < 0.36
+knob R2 0.0
+wait 50
+expect revlvl == -1
+# R3 : le DELAY
+knob R3 0.0
+wait 50
+knob R3 0.6
+wait 50
+expect dlylvl > 0.59
+expect dlylvl < 0.61
+knob R3 0.0
+wait 50
+expect dlylvl == -1
+# encodeur A = le tempo (B depuis le 2026-12-01 : le pattern) (le propriétaire, 2026-11-30 : « l'incrément de bpm est trop grand ») : 1 BPM par cran, même tourné vite (2026-12-04 : « je veux pouvoir regler les bpm à 1 »)
+bpm 100
+wait 100
+enc A 1
+wait 100
+expect bpm == 101
+enc A -1
+wait 100
+expect bpm == 100
+enc A 3
+wait 100
+expect bpm == 103
+enc A 1
+enc A 1
+wait 100
+expect bpm == 105
+bpm 41
+wait 100
+enc A -1
+wait 100
+enc A -1
+wait 100
+expect bpm == 40

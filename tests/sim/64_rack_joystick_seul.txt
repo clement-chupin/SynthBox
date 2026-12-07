@@ -1,0 +1,53 @@
+# 64 — RACK : le joystick seul déplace le curseur dans les modules (2026-11-24 ; avant, il fallait tenir B4).
+# B4 tenu + le joystick marche toujours, et son relâchement ne fait rien (le menu Module ne s'ouvre pas).
+
+mode RACK
+expect mode == RACK
+wait 300
+oled check golden/rack_default.pbm
+
+# B4 tenu + joystick : une ligne, puis le relâchement n'ouvre pas le menu
+btn 4 down
+joy 0 -1
+wait 150
+joy 0 0
+btn 4 up
+wait 300
+oled check golden/rack_curseur.pbm
+
+# le joystick seul : retour à la case de départ, puis la même ligne
+joy 0 1
+wait 150
+joy 0 0
+wait 300
+oled check golden/rack_default.pbm
+joy 0 -1
+wait 150
+joy 0 0
+wait 300
+oled check golden/rack_curseur.pbm
+
+# le joystick seul le long de la ligne 1 (OC FL SA) : retour en haut, à droite (FL) puis à gauche (OC)
+joy 0 1
+wait 150
+joy 0 0
+wait 300
+joy 1 0
+wait 150
+joy 0 0
+wait 300
+oled check golden/rack_curseur_droite.pbm
+joy -1 0
+wait 150
+joy 0 0
+wait 300
+oled check golden/rack_default.pbm
+joy 0 -1
+wait 150
+joy 0 0
+wait 300
+
+# un module s'insère toujours sur la ligne 2 : B4 ouvre le menu, B4 ajoute
+btn 4 press
+wait 100
+oled check golden/rack_picker.pbm

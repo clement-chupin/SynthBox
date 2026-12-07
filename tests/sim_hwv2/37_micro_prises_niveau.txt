@@ -1,0 +1,45 @@
+# SAMPLE (MICRO) : la première prise « parfois beaucoup plus forte que les suivantes » (le propriétaire, 2026-12-07). L'anti-bruit
+# apprenait le bruit (le minimum des 6 dernières secondes) aussi pendant les prises : un son joué plus de 6 s, sur des prises enchaînées,
+# devenait « le bruit » et les prises suivantes étaient baissées jusqu'au plancher. L'apprentissage s'arrête pendant un enregistrement.
+realtime on
+mode MICRO
+micwhite 0.00015
+wait 2000
+# REC (F2), puis 4 prises enchaînées d'un même son continu (10 s)
+micin 440 0.1
+hwfn 2 press
+wait 50
+hwpad 0 0 down
+wait 2500
+hwpad 0 0 up
+hwpad 0 1 down
+wait 2500
+hwpad 0 1 up
+hwpad 0 2 down
+wait 2500
+hwpad 0 2 up
+hwpad 0 3 down
+wait 2500
+hwpad 0 3 up
+wait 300
+micin 440 0
+hwfn 2 press
+wait 1000
+expect micfilled == 4
+# la prise 1 puis la prise 4, au même niveau
+hwpad 0 0 down
+wait 300
+measure
+wait 1000
+show prise1
+expect rms > 560
+hwpad 0 0 up
+wait 1500
+hwpad 0 3 down
+wait 300
+measure
+wait 1000
+show prise4
+expect rms > 560
+hwpad 0 3 up
+micwhite 0

@@ -3,7 +3,7 @@
 #include "HWConfig.h"
 #include "U8g2lib.h"
 
-extern U8G2_SH1107_128X128_F_HW_I2C oled;
+#include "oled.h"
 extern void oled_prepare();
 
 //define Y_NEG and X_NEG to invert the X/Y joystick controls
@@ -19,6 +19,32 @@ void oled_prepare()
   oled.setFontDirection(0);
 }
 
+#ifdef GRVEP_HWV2
+// HWV2: the joystick is on the analog mux, read by the board's scan task (src/hwv2/board_hwv2.cpp; the simulator: src/hwv2/hwv2_map.cpp);
+// same scale as below (about +-64).
+#include "board_hwv2.h"
+int calX = 2048, calY = 2048;
+int rawX, rawY;
+void setupJoystick() {}
+void joystickCalibration()
+{
+    int sx = 0, sy = 0;
+#ifdef SIMULATOR
+    for (int i = 0; i < 8; i++) { sx += hwv2JoyRaw(0); sy += hwv2JoyRaw(1); }   // (no wait: the runner's boot timeline stays the first board's)
+#else
+    for (int i = 0; i < 8; i++) { sx += hwv2JoyRaw(0); sy += hwv2JoyRaw(1); delay(12); }
+#endif
+    sx /= 8; sy /= 8;
+    if (sx > 2048 - 192 && sx < 2048 + 192) calX = sx; else Serial.printf("[JOY] X rests at %d: damaged or held at boot, 2048 used\n", sx);
+    if (sy > 2048 - 192 && sy < 2048 + 192) calY = sy; else Serial.printf("[JOY] Y rests at %d: damaged or held at boot, 2048 used\n", sy);
+}
+static int hwv2JoyScaled(int raw, int cal) {
+    const float f = raw <= cal ? (4096 - cal) / 2048.0f : cal / 2048.0f;
+    return (int)((raw - cal) * f) / 32;
+}
+int getJoyX() { rawX = hwv2JoyRaw(0); return hwv2JoyScaled(rawX, calX); }
+int getJoyY() { rawY = hwv2JoyRaw(1); return hwv2JoyScaled(rawY, calY); }
+#else
 void setupJoystick()
 {
     pinMode(JOYY, INPUT);
@@ -112,3 +138,4 @@ return ((rawY - calY) * yFactP) / 32;
 #endif
     }
 }
+#endif  // GRVEP_HWV2

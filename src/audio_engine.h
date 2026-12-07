@@ -1,6 +1,6 @@
 #pragma once
 #include "config.h"
-#include <SD.h>
+#include "grv_sd.h"
 
 // Core
 void audioInit();
@@ -22,7 +22,106 @@ void audioSetShape(SynthShape shape);
 // position on first touch. Any out-pointer may be null.
 void audioGetShapeDefaults(SynthShape shape, float *cutoffHz, float *resonance, float *fmDepth);
 void audioRestoreShapeFilter(SynthShape shape); // restore native filter after FX filter off
+float audioLoad();         // the audio task's load, 0..1 of the block budget, over the last second (0: unmeasured)
+// The second core (2026-12-07): FM1 / FM2, SIREN, METAL, MACHINE rendered on core 0 while core 1 renders the Engines
+void audioDualCoreSet(bool on);   // off: all on the audio task again (to compare)
+bool audioDualCore();
+bool audioSideActive();   // the side render is in use now (on past 50 % of the block, off after a second under 42 %)
+void audioSideLoadTake(int* avgPm, int* maxPm);
+unsigned audioSideStackFree();                     // the 2nd core's task: stack bytes never used
+float audioSideLoad();                             // the 2nd core's render, 0..1 of a block, over the last second   // the 2nd core's render per mille of a block, its average and worst since the last call
+int  audioFeVoiceCap(int part);                   // FM1 (0) / FM2 (1): the voices it may sound now (lowered under load, up to 8)
+void audioFeGovernTestLoad(int pm);               // tests: the load the voice governor sees, per mille (-1: measured)
+void audioHeapReport();   // [HEAP] lines: every engine heap's use, high water and size
+const char *audioBootError();   // "" or the first part that failed in audioInit() (DIAG shows it, and a popup at boot)
+void psramMark(const char *stage);   // [PSRAM] free / largest block after a start stage (serial)
 void audioSetVolume(float vol);
+// ==================== MASTER mode's mixer ====================
+// Each sound source's own gain (main.cpp's MODE_MASTER), on top of its fixed make-up (kRackGain, kFm1Level...) and of
+// the volumes. SYNTH = the main engine, the ambient / modular voice and the strum plucks; DRUMS = the drum pads (DRUMS,
+// EUCLI, OMNI's beat, FM1's generated kits); SAMPLES = every SD sample (SAMPL, SAMPS, STONE, GRANU, BREAK, DJ, FM1's
+// SD kits). DRUMS and SAMPLES share the Pads engine: their gain goes into the pads' own gains (a ringing sample
+// follows at its next re-send), the others are scaled after their render.
+// FM2 (2026-11-27): the Felucca host's second part; SIREN: MODE_SIREN's dub siren and its own delay / reverb.
+enum MixBus : uint8_t { MIX_SYNTH, MIX_DRUMS, MIX_SAMPLES, MIX_303, MIX_FM1, MIX_FM2, MIX_RACK, MIX_SIREN, MIX_COUNT };
+void  audioSetBusGain(int bus, float gain);   // linear, 0 (mute) .. 4 (+12 dB)
+float audioBusPeak(int bus);                  // the source's peak since the last call, 0..1 of full scale
+// ==================== SIREN (MODE_SIREN) ====================
+// The dub siren's voices (4) and its bus's own feedback delay and reverb (audio_engine.cpp's "SIREN" section).
+struct SirenParams {
+    float baseNote;      // the oscillator's lowest pitch, MIDI semitones (fractional)
+    uint8_t wave;        // 0 SINE 1 TRI 2 SAW 3 SQUARE
+    uint8_t lfoShape;    // 0 SINE 1 TRI 2 SQUARE 3 RAMP UP 4 RAMP DOWN 5 S&H
+    float lfoHz;
+    float lfoDepth;      // semitones the LFO raises the pitch, at its top
+    float sweep;         // semitones per second the pitch rises (falls < 0) while held
+    float attackMs, releaseMs;
+    float drop;          // semitones the pitch falls over the release
+    float level;         // 0..1
+    float send;          // 0..1 into the delay
+};
+void audioSirenSet(uint8_t voice, const SirenParams &p, bool gate, bool trigger = false);   // voice 0..3: its parameters, the gate (off: the release); trigger: start again
+void audioSirenJoy(float bendSemis, float lfoMul);                     // the joystick: a bend of every voice, the LFOs' speed
+void audioSirenFx(float delayMs, float feedback, float tone, float reverb);   // the bus's delay (20..990 ms, feedback 0..1.1), tone 0..1, reverb 0..1
+void audioSetQuality(uint8_t q);                                      // 0 ECO 1 NORMAL 2 HAUTE (MODE_PARAM): ECO drops the siren's reverb
+// The audio's rate (2026-12-07): 44100, or 32000 for ECO (main.cpp's qSampleRate()). Before audioInit() it only notes the rate to
+// start at; after, every engine is reloaded at it (~0.1 s of silence; false: a part failed to load). audioSampleRate(): the current one.
+bool audioSetSampleRate(int sr);
+int audioSampleRate();
+int  audioSirenSounding();                                             // voices sounding (tests)
+// ==================== METAL (MODE_METAL) ====================
+// SOPHIE, a metallic FM percussion synth (Matt Estela's Sophie for Schwung, MIT, src/metal_sophie.inc): 16 pads, each its patch,
+// 6 voices; on the DRUMS bus. Fields and ranges as the original's.
+#define METAL_PADS 16
+enum MetalModel : uint8_t { METAL_FUSE, METAL_STACK, METAL_SPLIT, METAL_SHARD, METAL_PIPE, METAL_BOOM, METAL_KICK, METAL_MODELS };
+struct MetalPatch {
+    int   model;                     // MetalModel
+    float tune;                      // -24..24 semitones
+    float color, metal, feedback;    // 0..100
+    float sweep;                     // -100..100
+    float decay;                     // 0.03..4 s (the audible duration)
+    float crush, drive, level;       // 0..100
+    float cutoff, resonance;         // 0..100
+    int   filter_type;               // 0 LPF 1 HPF 2 NOTCH 3 DJ 4 BPF
+    float ring_time;                 // 0.5..30 ms
+    float ring_feedback;             // 0..95
+    float ring_mix, ring_tone;       // 0..100
+    float metal_decay;               // 0..2000 ms (0: the original contour)
+    int   feedback_mode;             // 0 RAW 1 SMOOTH
+    int   tail_mode;                 // 0 HIT 1 LIVE
+};
+void audioMetalSetPad(uint8_t pad, const MetalPatch &p);              // a pad's patch (a ringing LIVE tail follows it)
+void audioMetalHit(uint8_t pad, float velocity, float tuneOfs = 0.0f, float decayMul = 1.0f);   // a hit (note 36 + pad)
+int  audioMetalSounding();                                            // voices sounding (tests)
+// ==================== MACHINE (MODE_MACHINE) ====================
+// Drums synthesized from scratch (src/machine_dsp.inc): 16 models in three families (analog, FM, physical), 16 pads, 6 voices; DRUMS bus.
+#define MACHINE_PADS 16
+#define MACHINE_MODELS 16
+struct MachinePatch {
+    int   model;           // 0..15 (machine_dsp.inc's table)
+    float tune;            // -24..24 semitones
+    float decay;           // 0.02..4 s
+    float level;           // 0..100
+    float tone, noise, punch, drive;   // 0..1
+};
+void audioMachineSetPad(uint8_t pad, const MachinePatch &p);
+void audioMachineHit(uint8_t pad, float velocity, float tuneOfs = 0.0f, float decayMul = 1.0f);
+int  audioMachineSounding();
+// ==================== FELUCCA / BAUD ====================
+// MODE_FELUCA ("FM1": the Felucca-Engines, felucca/, Baud Girl's VA presets and GrvEP's own, src/fm1_bank.inc): one host,
+// felucca_host.h for the bank and knob descriptors (read-only there); these post to it (audio thread).
+void audioFeOpen(bool open);                  // the mode is open (rendered) / closed (its voices stop)
+// part: the host's part, 0 = FM1, 1 = FM2 (2026-11-27: two instruments at once, each its own track in MASTER)
+void audioFeLoad(int inst, bool hold = false, int part = 0);   // instrument 0..127 of the bank (fe_inst_*); hold: OMNI's continuous chords
+void audioFeNoteOn(uint8_t note, float vel, int part = 0);
+void audioFeNoteOff(uint8_t note, int part = 0);
+void audioFeAllOff(int part = 0);               // -1: both parts
+void audioFeKnob(int k, int value, int part = 0);   // knob 0..3, in its own range (fe_knob_range)
+int  audioFeKnobValue(int k, int part = 0);
+void audioFeJoy(float x, float y, int part = 0);   // the joystick alone: x -1..1 = pitch bend +-2 semitones, y -1 (up) .. 1 = filter open .. closed
+// The T303 engine's own level (303S / I303 and GEST's 303 track), apart from audioSetVolume()'s: a 303 mode's P1 must not move
+// the drums playing with it (the owner, 2026-11-02). < 0 = follow audioSetVolume().
+void audioSetT303Volume(float vol);
 void audioSetFilter(float cutoffHz, float resonance);
 void audioSetAllFilters(float cutoffHz, float resonance); // LPF on synth + all sample/seq oscs (0=open)
 void audioSetAllFiltersT(float cutoffHz, float resonance, uint8_t filterType); // same but with explicit filter type
@@ -90,6 +189,23 @@ uint32_t audioClockMs();
 // fxOrderList[]). An active FX missing from the list still runs, after the listed ones.
 void audioSetFxOrder(const uint8_t *fxIdx, uint8_t count);
 
+// ---- The FX grid's 4x4 (2026-11-16, audio_engine.cpp "Master FX chain, part 3") ----
+// The tempo the synced FX (TREMOLO, SLICER, DUCK) follow, and the shared sequencer's step (0..15) they re-align on.
+void audioFxClock(float bpm);
+void audioFxStepSync(int step);
+void audioSetDelayType(float level, float delay_ms, float feedback, uint8_t type, bool on);   // 0 CLEAN 1 TAPE 2 RESO
+void audioSetCrush(float bits, float down, float mix, bool on);         // bits 2..16, a sample held `down` samples
+void audioSetTape(float wow, float flutter, float age, float mix, bool on);
+void audioSetTremolo(float periodSteps, float depth, uint8_t shape, uint8_t mode, bool on);   // shape SIN TRI SQR; mode TREM PAN
+void audioSetSlicer(float sliceSteps, uint8_t pattern, float depth, float len, bool on);
+void audioSetDuck(float periodSteps, float depth, float release, bool on);
+void audioSetPhaser(float mix, float rateHz, float depth, float feedback, bool on);
+void audioSetReso(float note, float feedback, float damp, float mix, bool on);
+void audioSetEqMidF(float hz);
+void audioSetRingMode(uint8_t mode);                  // 0 ring, 1 shift up, 2 shift down
+void audioSetCompExtra(float releaseMs, float makeupDb);
+void audioSetFlangerFb(float fb);
+
 // RINGMOD FX: multiplies bus 0 by a sine carrier. mix 0=dry, 1=fully ring-modulated.
 void audioSetRingmod(float freqHz, float mix, bool on);
 // COMPRESSOR FX: feedforward peak envelope follower, linked stereo. threshold is
@@ -113,12 +229,27 @@ void audioLoadAndPlay(const char* path, uint16_t preset, float vel);
 void audioLoadKey(const char* path, uint8_t keyIdx);
 void audioPlayKey(uint8_t keyIdx, float vel);
 void audioPlayKeyRev(uint8_t keyIdx, float vel); // play reversed sample (SS2 slots only; falls back to fwd)
+// A key with its own pitch (semitones), decay (ms to -60 dB, 0 = none) and gain (x): SAMPS's pads.
+void audioPlayKeyEx(uint8_t keyIdx, float vel, bool rev, float semis, float decayMs, float gainMul);
 void audioStopKey(uint8_t keyIdx);           // send note-off for key's oscillator
+void audioUnloadKey(uint8_t keyIdx);         // the key empty (MICRO's delete)
 void audioSetSampleVolume(float v);          // 0.0–2.0; default 1.0
+float audioSampleLevel();                    // a sample key's gain before the master volume (its base level x the sample volume x the SAMPLES bus)
+float audioMasterVolume();                   // the master volume (g_masterVolume)
 bool audioKeyLoaded(uint8_t keyIdx);
 uint8_t audioKeyError(uint8_t keyIdx);
+void audioPlayKeyWin(uint8_t keyIdx, float vel, float f0, float f1, bool loop, bool rev, float semis, float boost = 1.0f);   // MICRO: its window, loop, direction; boost: x1..x64 (a quiet take)
+void audioKeyWin(uint8_t keyIdx, float vel, float f0, float f1, float from, bool loop, bool rev, float semis, float boost, bool trig, bool liveWindow = false);   // liveWindow (trig false): the window applies to the sounding key too
+void audioKeysSetBus(uint8_t first, uint8_t n, uint8_t bus);   // the Pads bus those keys play on through audioKeyWin(): 0 dry, 3 the pitch shifter (MICRO)
+void audioKeyPitchShift(float semis);         // the pitch shifter of bus 3: semitones, the duration kept (0: straight through)   // LOOP: from a point; trig false: live
+void audioKeySliceMarks(uint8_t keyIdx, int n);   // LOOP: n equal slices' starts kept in memory (audioPlayKeyWin() keeps them)
+bool audioKeyViewWave(uint8_t keyIdx, float f0, float f1, uint8_t* out128);                                 // its waveform (128 peaks)
+float audioKeyPlayFrac(uint8_t keyIdx);   // where the sounding key plays (a fraction of its sample), -1: silent
+float audioStonePlayFrac();              // where STONE's last sounding voice plays, -1: silent
 uint32_t audioKeyLengthMs(uint8_t keyIdx);   // playback duration in ms (0 if unknown)
 void audioClearAllKeys();  // abort pending loads and mark all keys unloaded
+void audioKeysBorrow();    // FM1's SD kits take the keys: notes the files on them (once until the return)
+void audioKeysReturn();    // gives them back: the noted files loaded again
 
 // Drum pad samples (loaded once at init from .h files)
 void audioPlayDrumPad(uint8_t col, float vel);
@@ -131,13 +262,50 @@ void audioPlayDrumPad(uint8_t col, float vel);
 bool     audioRackEnter();            // false: the engine could not be created (PSRAM) — the mode stays silent
 void     audioRackExit();
 rack_t  *audioRack();                 // null until audioRackEnter() succeeded
+#include "core/synth_params.h"
+synth_params_t *audioRackParams();    // the Strings type's sound (P_STR_*, the amp envelope): edited like the rack, then audioRackApply()
 bool     audioRackApply();
 void     audioRackTick();             // from loop(): retries a refused reload, frees swapped-out graphs
+bool     audioRackTakeFull();         // a deferred reload found no room (the rack stays silent): once per failure
 void     audioRackNoteOn(uint8_t note, float vel);
 void     audioRackNoteOff(uint8_t note);
 void     audioRackAllNotesOff();
-uint32_t audioRackHeapUsed();
 void     audioRackGraphStats(int *nodes, int *edges);
+
+// ==================== MICRO: the device's input (src/modes/micro.inc) ====================
+extern "C" void audioInputBlock(const int16_t *stereo, int frames);   // the audio task: the codec's block, before rendering it
+void     audioInputSetMonitor(float gain);    // the input heard through the master FX (0 = off)
+void     audioInputSetChannel(uint8_t ch);    // 0 left, 1 right, 2 both
+void     audioInputSetTone(float hz);         // the monitor's low-pass against feedback (not on the recording), 0 = off
+void     audioInputSetGate(float thr, float floorGain);   // MICRO's noise gate: threshold in samples (0 = off), the lowest gain (0..1)
+void     audioInputSetGateAuto(float mult);   // the threshold at least the noise's RMS x mult (0: the fixed threshold alone)
+void     audioInputNoiseScale(float k);       // the input's gain changed by k: the noise's estimate too
+float    audioInputNoiseFloor();              // the noise's RMS as estimated (samples, after the gain)
+float    audioInputNoise(bool gated);         // the input's RMS over the last second, in samples: before / after the gate (after the 60 Hz high-pass)
+void     audioInputSetGain(float g);          // a digital gain after the codec's PGA (x1..x64): passive mics
+// DUO (MODE_DUO): the two inputs as two mixer channels (audio_engine.cpp's "DUO" section)
+void audioDuoSet(bool on);
+void audioDuoChannel(int c, float vol, float filt, uint8_t kills);   // c 0 A 1 B; filt 0..1 (0.5 off); kills: 1 low 2 mid 4 high 8 all
+void audioDuoXfade(float pos, int8_t momentary);                      // 0 A .. 1 B; momentary -1 / +1: held at A / B
+int  audioDuoPeak(int c);
+bool audioDuoShiftBegin();                          // DUO's time shift: its rings (false: no memory)
+void audioDuoShiftEnd();
+void audioDuoShiftMode(int c, uint8_t mode);        // 0 the input, 1 paused (silent, recorded), 2 delayed (the card's, recorded), 3 the input, recorded
+int  audioDuoShiftTake(int c, int16_t* out, int n); // the recorded input, to the card
+int  audioDuoShiftRoom(int c);                      // the read ring's room (0: a seek pending)
+int  audioDuoShiftFill(int c);                      // read back, not played yet
+void audioDuoShiftPut(int c, const int16_t* s, int n);
+void audioDuoShiftSeek(int c);                      // the read ring emptied (a jump)
+uint32_t audioDuoShiftGaps(int c);
+uint32_t audioDuoShiftLost(int c);                 // the input lost (the write ring full)                  // samples lost / missing (the card too slow)
+bool audioDuoHist(int c, float seconds, uint8_t* out, int bins);   // the screen's scrolling view: the last seconds, 0..255 = -48..0 dB
+void audioInputScope(int16_t *out, int n);   // MICRO's oscilloscope: the input's last n samples (n <= 2048), oldest first
+int      audioInputPeak();                    // 0..32767 since the last call
+bool     audioRecStart();                     // the input into the ring (false: no memory)
+void     audioRecStop();
+void     audioRecSource(uint8_t src);         // 0 the input (MICRO), 1 the output after the FX and the limiter (LOOP)
+int      audioRecTake(int16_t *out, int max); // loop(): what was recorded since the last call, mono
+uint32_t audioRecLost();                      // samples the ring had no room for since the start (the card too slow)
 
 // ==================== STONE (sample tone) ====================
 // One SD sample played pitched across the keyboard, like a normal synth voice. Polyphony
@@ -156,40 +324,38 @@ void audioStoneAllNotesOff();
 // Waveform (128 peak bins) from the pristine loaded buffer, for OLED display.
 bool audioComputeStoneWaveform(uint8_t* waveform128);
 // Re-windows the played sample to [startFrac,endFrac] (0..1) of the loaded buffer —
-// start/end/position/size editing, granular2-style. Safe to call while notes sound.
-// loopMode should match audioStoneSetLoopMode()'s current setting (registers extra
-// safety headroom so a live-looping voice doesn't glitch while the window is dragged).
+// start/end/position/size editing, granular2-style. Held notes follow at once (a playhead
+// left outside the new window jumps to its start); loopMode is audioStoneSetLoopMode()'s.
 void audioStoneApplyWindow(float startFrac, float endFrac, bool loopMode = false);
-// Loop mode: when on, newly-triggered notes loop within the current [start,end]
-// window instead of playing through once. Toggle from UI; takes effect on the next
-// note-on (does not retroactively change already-sounding voices).
+// Loop mode: when on, notes loop within the current [start,end] window instead of playing
+// through once. Held notes follow at once too.
 void audioStoneSetLoopMode(bool loop);
 bool audioStoneGetLoopMode();
 
 // ==================== DJ (MODE_DJ) ====================
 // One mono "deck" for a whole song — scrub/speed/reverse/loop, same 16-bit PSRAM decode
 // pipeline as STONE (see config.h's DJ_* block for the capacity tradeoff this implies).
-void audioLoadDJTrack(const char* path);
-bool audioDJIsLoaded();
+void audioLoadDJTrack(const char* path, int deck = 0);   // deck 0 A, 1 B (2026-12-01: two decks; every audioDJ*() below the same)
+bool audioDJIsLoaded(int deck = 0);
 // True once EITHER the whole file has finished decoding OR a short prefix is ready — use
 // this (not audioDJIsLoaded()) to gate "is the deck usable yet" UI/input, so Play/seek/
 // speed become available almost immediately instead of waiting out the full decode.
-bool audioDJCanPlayYet();
+bool audioDJCanPlayYet(int deck = 0);
 // KEY_ERR_* when the last audioLoadDJTrack() failed (unreadable/unsupported file, SD error, out of memory), else
 // KEY_ERR_NONE — without it a failed load just looked like an endless "Chargement...".
-uint8_t audioDJLoadError();
+uint8_t audioDJLoadError(int deck = 0);
 // Frames decoded so far for the load currently in flight (0 once a new load starts).
-uint32_t audioDJGetDecodedFrames();
+uint32_t audioDJGetDecodedFrames(int deck = 0);
 // Increments once per successful NEW track load (not on every chunk swap — see
 // audioDJGetChunkGen() for that) — lets the UI know when the loaded track itself changed.
-uint32_t audioDJGetLoadGen();
+uint32_t audioDJGetLoadGen(int deck = 0);
 // Increments on every chunk-boundary swap, seek, or reverse toggle — i.e. whenever the
 // currently-displayed ~DJ_CHUNK_SECONDS chunk changes, not just on a brand new track load.
 // Use this (not audioDJGetLoadGen()) to know when to recompute the cached waveform.
-uint32_t audioDJGetChunkGen();
+uint32_t audioDJGetChunkGen(int deck = 0);
 // Starts/resumes or stops playback from the current position (see audioDJSeek()).
-void audioDJPlayPause(bool playing);
-bool audioDJIsPlaying();
+void audioDJPlayPause(bool playing, int deck = 0);
+bool audioDJIsPlaying(int deck = 0);
 // Drives chunk-boundary prefetch/handoff — call unconditionally from loop(), regardless
 // of whether MODE_DJ is currently on-screen (see its own comment: audio streaming
 // shouldn't depend on UI rendering cadence).
@@ -198,41 +364,41 @@ void audioDJTick();
 // playing, retriggers from there once the target chunk is decoded in the background (an
 // audible retrigger click is expected — this is a real seek, not a smooth scratch; see
 // structure/SOFTWARE.md for why AMY has no live-phase API to avoid it).
-void audioDJSeek(float posFrac);
+void audioDJSeek(float posFrac, int deck = 0);
 // Current playhead position (0..1 of the estimated whole-track duration), continuously
 // estimated from elapsed time (AMY has no live phase readback) — good enough for a UI
 // playhead/time readout, not sample-accurate.
-float audioDJGetPosFrac();
+float audioDJGetPosFrac(int deck = 0);
 // How far playback is through the CURRENTLY DISPLAYED chunk, in that chunk buffer's own
 // natural (already-reversed-if-applicable) reading order — use this for an on-screen
 // cursor drawn over audioDJComputeWaveform()'s image, not audioDJGetPosFrac() (which is
 // relative to the whole track, not the one chunk actually shown).
-float audioDJGetChunkProgressFrac();
+float audioDJGetChunkProgressFrac(int deck = 0);
 // Playback rate, pitch coupled (turntable-style, like a real deck's speed/pitch fader) —
 // 1.0 = normal, 0.5 = half speed/an octave down, 2.0 = double/an octave up. Updates a
 // SOUNDING voice smoothly with no retrigger (AMY's per-voice fractional midi_note).
-void audioDJSetSpeed(float speed);
-float audioDJGetSpeed();
+void audioDJSetSpeed(float speed, int deck = 0);
+float audioDJGetSpeed(int deck = 0);
 // Reverse toggle: continues from the current position, streaming chunks backward through
 // the file in the background exactly like forward playback streams them ahead (see
 // config.h's DJ_* block) — near-unlimited range, not capped to one buffer's worth.
-void audioDJSetReverse(bool reverse);
-bool audioDJGetReverse();
+void audioDJSetReverse(bool reverse, int deck = 0);
+bool audioDJGetReverse(int deck = 0);
 // True once the deck has ANY chunk loaded and playable — every direction change goes
 // through the same background chunk-decode-then-activate path as any other seek now, so
 // there's no separate one-time "reverse buffer" build to wait for; kept as its own
 // function (rather than folding into audioDJCanPlayYet()) since the UI already
 // distinguishes "not ready to play at all" from "reverse specifically isn't set up yet".
-bool audioDJIsReverseReady();
+bool audioDJIsReverseReady(int deck = 0);
 // Waveform (128 peak bins) from the CURRENTLY ACTIVE chunk (~DJ_CHUNK_SECONDS), for OLED
 // display — mirrors audioComputeStoneWaveform(). Unlike the old one-shot design (which
 // held the whole track in RAM and could show all of it), this necessarily shows only the
 // active chunk — pair with audioDJGetChunkProgressFrac() for the on-screen cursor, not
 // audioDJGetPosFrac().
-bool audioDJComputeWaveform(uint8_t* waveform128);
+bool audioDJComputeWaveform(uint8_t* waveform128, int deck = 0);
 // Estimated whole-track length in seconds (exact for wav, CBR-ratio estimate for mp3).
 // 0 if not loaded.
-float audioDJGetLengthSeconds();
+float audioDJGetLengthSeconds(int deck = 0);
 
 // ---- Dynamic/experimental performance controls ----
 // Manual scratch: jx is the raw joystick X reading, -1..1 (sign = direction, magnitude =
@@ -240,33 +406,51 @@ float audioDJGetLengthSeconds();
 // once when it returns to center (cheap no-op if no gesture was in progress). Confined to
 // whatever's currently resident in RAM (no SD access) — see audio_engine.cpp's comment on
 // why a sustained scratch can't range further than that without a real decode.
-void audioDJScratchNudge(float jx);
-void audioDJScratchEnd();
+void audioDJScratchNudge(float jx, int deck = 0);
+void audioDJScratchEnd(int deck = 0);
 // Granular spray: amount 0..1, 0 = no grains (default/at rest). Grains are short one-shot
 // snippets read from already-resident audio, layered on top of the main deck signal — call
 // continuously (every ~10ms) from the joystick Y reading; the actual spawn scheduling runs
 // inside audioDJTick().
-void audioDJSetGrainAmount(float amount01);
-float audioDJGetGrainAmount();
+void audioDJSetGrainAmount(float amount01, int deck = 0);
+float audioDJGetGrainAmount(int deck = 0);
 // Stutter/glitch: freezes the playhead and loops a short (BPM-synced) window until released.
 // bpmForSync is the app's current global BPM (used only to size the loop window).
-void audioDJStutterStart(float bpmForSync);
-void audioDJStutterEnd();
-bool audioDJIsStuttering();
+void audioDJStutterStart(float bpmForSync, int deck = 0);
+void audioDJStutterEnd(int deck = 0);
+bool audioDJIsStuttering(int deck = 0);
 // The stutter's settings (MODE_DJ's P4-P7): loop length in seconds (0 = the default, a quarter beat of the BPM passed
 // to audioDJStutterStart()), smoothing 0..1 (crossfade at the loop's seam, up to half the loop), the loop's playback
 // rate (x the deck speed, pitch follows) and direction. Applied at once to a stutter in progress: length/smoothing
 // restart the loop at its start point, rate/direction change the sounding voice in place.
-// FX Punch on the final mix (main.cpp's fxPunchApply()): a history ring (allocated by
+// FX Punch on the final mix (main.cpp's fxPunchApply()): a history ring (allocated at boot, recorded into from
 // audioPunchPrepare(), when the punch overlay opens) replayed while a punch is held.
 void audioPunchPrepare();
-void audioPunchLoopStart(float seconds);   // LOOP 1/4..1/32, STUTTER: repeat the last `seconds`
+// Every punch held at once (2026-11-24): a loop of `loopSec` (0: none; a new loop repeats the last loopSec, another length
+// under it keeps its start), read at `rate` (1, -1 REVERSE, 0.5 HALFSPD, -0.5 both), slowing to a stop over tapeStopSec
+// (0: no TAPESTOP). Without a loop, the rate reads the live history. (1, 1, 0) with no loop = off.
+void audioPunchSet(float loopSec, float rate, float tapeStopSec);
+void audioPunchFilt(bool on);
+void audioSetOutputOpen(bool open);
+void audioSetOutBoostDb(float db);    // a digital gain before the limiter (HWV2: HWV2_DIGITAL_DB at boot; the simulator 0)   // false: the output ramps to silence, FX tails included (the master volume at OFF)   // a filter punch held (LP / HP SWEEP, PHONE): FILT after the looper while a loop plays
+void audioSetJackBoostDb(float db);                // PARAM's BOOST JACK: dB on top of the board's digital gain
+int   audioPunchMode();          // tests: 0 off, 1 a loop, 2 a rate on the live history
+float audioPunchRate();
+uint32_t audioPunchLoopFrames();
+void audioPunchLoopStart(float seconds);   // LOOP 1/4..1/32, STUTTER: repeat the last `seconds` (one punch alone)
 void audioPunchReverseStart();
 void audioPunchHalfSpeedStart();
 void audioPunchTapeStopStart(float seconds);
 void audioPunchStop();
 void audioPunchCrush(int bits, int hold);  // bit depth (16 = off) and sample-and-hold length (1 = off)
-void audioDJSetStutterParams(float lengthSec, float smooth01, float rate, bool reverse);
+void audioDJSetStutterParams(float lengthSec, float smooth01, float rate, bool reverse, int deck = 0);
+void audioDJSetGain(float gain, int deck = 0);              // the deck's level: volume x crossfader, 0..1.5
+void audioDJSetFilter(float pos, int deck = 0);            // its DJ filter: -1 low-pass .. 0 off .. +1 high-pass
+void audioDJLoop(float beats, float bpmNow, int deck = 0); // a loop of `beats` beats from the playhead (0: off)
+uint32_t audioDJPosFrames(int deck = 0);
+uint32_t audioDJRate(int deck = 0);
+bool audioDJViewWave(int32_t a, int32_t b, uint8_t* out, int bins, int deck = 0);   // its waveform over frames [a, b) (scrolling, zoomed)
+const uint8_t* audioDJPeaks(uint32_t* n, uint32_t* framesPerPeak, int deck = 0);  // its block peaks (the tempo's detection), or nullptr
 
 // ---- USB Mass Storage mode support (MODE_USB, main.cpp) ----
 // Nothing may touch SD (background grain decode, the .pcm16 cache builder) while the SD card
@@ -318,12 +502,32 @@ void audioApplyGranular2Splits(uint8_t sampleIdx, float* splits, int N, bool lop
 // amyTime: audioClockMs() timestamp at which playback should start; UINT32_MAX = immediate.
 // midiNote: playback pitch relative to the slice's registered base note (69) — 69=native
 // rate, 57 (-1 octave)=half speed, etc. (MODE_BREAK's half-speed performance key).
+void audioGranular2SetBoost(uint8_t sampleIdx, float boost);   // that sample's voices x boost (1..64; SLICER's recorded input)
 void audioPlayGranular2(uint8_t oscIdx, uint8_t sampleIdx, uint8_t sliceIdx, bool reverse, float vel, uint8_t playMode = 0, uint16_t attackMs = 5, uint32_t amyTime = UINT32_MAX, uint8_t midiNote = 69);
 // FUL mode: startFrac = splits[sliceIdx] (fwd) or 1-splits[sliceIdx+1] (rev)
 void audioPlayGranular2Ful(uint8_t oscIdx, uint8_t sampleIdx, bool reverse, float vel, float startFrac);
-void audioStopGranular2(uint8_t oscIdx);
+void audioStopGranular2(uint8_t oscIdx, uint32_t atMs = UINT32_MAX);   // (atMs: on the audio clock, audioClockMs(); default now)
+// The granular voices' Pads bus (0 dry, 3 MICRO's pitch shifter, audioKeyPitchShift()): SLICER's slices' pitch (2026-12-07)
+void audioGranular2SetBus(uint8_t bus);
 bool audioGranular2HasReverse(uint8_t sampleIdx);  // false if PSRAM exhausted during load
-uint32_t audioGranular2SampleLenMs(uint8_t sampleIdx);  // total sample duration in ms (0 if not loaded)
+uint32_t audioGranular2SampleLenMs(uint8_t sampleIdx);
+// MODE_SLICER (2026-12-04): any windows (fractions), the transients looked for on the loader task, then polled (1 done: 9 cuts, the
+// last the sound's end; -1 failed; 0 not yet)
+void audioSetGranular2Windows(uint8_t sampleIdx, const float* f0, const float* f1, int n);
+void audioSlicerDetect(uint8_t sampleIdx);
+int  audioSlicerResult(float* cuts9);  // total sample duration in ms (0 if not loaded)
+
+// ---- Long SD samples (GRANU, STONE): load progress and zoomed waveforms, like MODE_DJ ----
+// The state of a sample's background load. `decodedSec` (optional): seconds converted so far while LOADING;
+// `err` (optional): KEY_ERR_* when FAILED.
+enum SampleLoadState : uint8_t { SAMPLE_NONE, SAMPLE_LOADING, SAMPLE_READY, SAMPLE_FAILED };
+SampleLoadState audioGranular2LoadInfo(uint8_t sampleIdx, float* decodedSec, uint8_t* err);
+SampleLoadState audioStoneLoadInfo(float* decodedSec, uint8_t* err);
+// The waveform of [f0, f1] (fractions of the file) in 128 columns, for a view zoomed on the edited window: from the
+// file's block peaks (~46 ms each at 44.1 kHz), or the stretched overview for a cache converted before they existed.
+bool audioGranular2ViewWave(uint8_t sampleIdx, float f0, float f1, uint8_t* out128);
+bool audioStoneViewWave(float f0, float f1, uint8_t* out128);
+uint32_t audioStoneLengthMs();   // 0 if not loaded
 void audioUnloadGranular2Slot(uint8_t sampleIdx);  // free one slot's presets and PSRAM
 void audioUnloadGranular2();
 
@@ -338,8 +542,10 @@ void audioT303SetAmpEnv(float atkMs, float sus, float relMs);               // n
 void audioI303SetAmpEnv(float atkMs, float sus, float decMs, float relMs);  // apply amp EG0 to polyphonic I303 voices
 void audioT303SetSustain(float sustain);                                    // 0.0=pluck, 1.0=full sustain
 void audioT303PitchBend(float ratio);
+void audioT303Joy(float x, float y);                                        // the joystick alone (I303 / 303S): x bend +-2 st, y up opens the filter
 void audioT303Wave(uint8_t amyWave);                                        // any AMY wave constant
 void audioI303Init(float cutoff, float reso, float envMod, float decay, uint8_t amyWave); // polyphonic 303 (6 voices)
+void audioT303Pwm(float depth);                                              // SQ2's P2: pulse-width modulation depth 0..1 (a 1.5 Hz sine)
 void audioT303Duty(float duty);                                             // PULSE duty 0.5→0.01 for continuous wave morphing
 void audioT303Wavefold(float depth);                                        // wavefolder depth 0→1 symmetric — drives signal into triangle fold (1x→8x)
 void audioT303WavefoldAsym(float depth);                                    // wavefolder depth 0→1 positive-only (TRI2: fold peaks, preserve bass)
@@ -357,6 +563,10 @@ void audioSW2SetBlend(float p2);                         // update a/b from P2
 // ==================== DRUM2 (TR-808 style per-pad control) ====================
 // Like audioPlayDrumPad but with per-pad pitch (midiNote) and optional EG decay override.
 void audioDrum2Hit(uint8_t padIdx, float vel, uint8_t midiNote, float decayMs);
+// FM1's kits / OMNI's rhythm: a hit on the DRUM2 pads' layout before 2026-11-25 (0 KK1 1 SN1 2 ZAP 3 CLP 4 BNG 5 OHH 6 CHH
+// 7 SWP), note in that layout's pitch (audioDrumLegacyNeutral() = the pad's own).
+void audioDrumLegacyHit(uint8_t oldPad, float vel, uint8_t note, float decayMs);
+uint8_t audioDrumLegacyNeutral(uint8_t oldPad);
 
 // ==================== DRUMS2/DRUMS3 (synthesized 808/909-style kits) ====================
 // kit: 0=DRUMS2 (TR-808-flavored), 1=DRUMS3 (TR-909-flavored). pad: DRUMS_BD..DRUMS_OH
@@ -387,3 +597,15 @@ void audioModularSetPitchBend(float ratio);
 // (own forward declaration there, like the i2s.c-only mixInEngineBlock()) — not declared
 // here since nothing outside i2s.c calls it.
 void usbAudioCardBegin();
+
+// The hardware test bridge (src/hw_test.cpp, tools/hw_test.py): the audio output's left channel measured over a window
+// (audioTestMeasure() starts a new one, from the next block), and silenced while a test drives the board.
+struct AudioTestStats { int64_t sumSq, diffSq; int32_t peak, jump; uint32_t clips, upCross, count, fine; };   // fine: samples with low 8 bits
+void audioReportFlush();
+bool audioKeyStreamed(uint8_t keyIdx);   // its sample streams from the card (not held whole in memory)
+bool audioKeySounding(uint8_t keyIdx);   // loop(): prints the audio task's [AUDIO] / [SMP] lines (never printed on the audio task)
+void audioTestMute(bool on);
+bool audioTestMuted();
+void audioTestMeasure();
+void audioTestStatsGet(AudioTestStats* out);
+

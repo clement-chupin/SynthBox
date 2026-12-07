@@ -4,7 +4,7 @@
 # entières) ; Stop l'arrête. Sans horloge de l'ordinateur, GrvEP envoie la sienne (24 tops par noire)
 # pendant que son séquenceur joue.
 
-mode X0X
+mode DRUM2
 wait 300
 expect playing == 0
 midi 0xFA 0 0

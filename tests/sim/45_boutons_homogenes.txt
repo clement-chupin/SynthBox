@@ -1,0 +1,92 @@
+# Un seul schéma de boutons pour tous les modes (l'owner, 2026-11-18 ; structure/SAMPLER_PLAN.md, étape 1) :
+# B1 play, B2 rec, B3 FX, B4 pattern / octave / spécial ; B1 tenu = le menu ; le joystick seul joue le son
+# (FM1, I303 : X = pitch bend +-2 demi-tons, Y = filtre), B4 tenu + joystick = la navigation d'avant (patterns...).
+# Avant : dans FM1 les FX étaient sur B1, et le tenir pour le punch ramenait au menu principal.
+# (HWV2 : sans la ligne ENREGISTRER L'ENTREE des navigateurs, ce test choisit ses fichiers par leur place)
+recline 0
+bpm 120
+mode FM1
+wait 100
+
+# B3 tenu : la grille de punch (16), même longtemps ; le menu ne s'ouvre pas
+btn 3 down
+wait 900
+expect overlay == 16
+expect menu == 0
+btn 3 up
+wait 50
+expect overlay == 1
+# B3 court depuis le menu FX : refermé
+btn 3 press
+wait 50
+expect overlay == 0
+
+# B1 court : play ; B1 de nouveau : stop
+btn 1 press
+wait 50
+expect playing == 1
+btn 1 press
+wait 50
+expect playing == 0
+
+# Le joystick seul : pitch bend. ACID 303 (6), une note tenue : X à fond à droite = +2 demi-tons (x1,12 ; le passage
+# par zéro mesure ici une harmonique du son résonant : ~350 Hz -> ~390 Hz)
+fm1inst 6
+wait 50
+key 1 0 down
+wait 300
+measure
+wait 200
+show sans_bend
+expect hz > 340
+expect hz < 360
+joy 1 0
+wait 100
+measure
+wait 200
+show bend
+expect hz > 382
+expect hz < 398
+joy 0 0
+wait 100
+key 1 0 up
+wait 300
+
+# B4 tenu + JX : le pattern suivant, sans changer d'octave au relâchement (l'action de B4 n'a pas lieu)
+btn 4 down
+joy 1 0
+wait 50
+joy 0 0
+btn 4 up
+wait 50
+key 1 0 down
+wait 300
+measure
+wait 200
+show apres_b4_joy
+expect hz > 340
+expect hz < 360
+key 1 0 up
+wait 300
+
+# B1 tenu 700 ms : le menu, sans lancer la lecture
+btn 1 down
+wait 700
+expect menu == 1
+btn 1 up
+wait 50
+expect playing == 0
+expect menu == 1
+
+# SAMPS, vue PAD : la liste de fichiers est la vue elle-même, le joystick seul s'y déplace (l'owner, 2026-11-18 :
+# « le mode SAMPS ne permet pas de naviguer dans les fichiers », il avait été mis sous B4 tenu) : le curseur descend
+# de « .. » à « sons »
+sdgen sons/a1.wav 2
+sdgen sons/a2.wav 2
+mode SAMPS
+wait 200
+joy 0 -1
+wait 400
+joy 0 0
+wait 100
+oled check golden/samps_browse.pbm

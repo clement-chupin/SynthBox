@@ -1,0 +1,40 @@
+# FM1 sous charge (le propriétaire, 2026-12-07 : « certains instruments de FM1 crash quand on joue plusieurs notes en même temps » ; carte :
+# un accord de 8 sur les instruments les plus lourds, charge 1,1 à 1,6 du bloc). Le régulateur retire une voix (la plus ancienne, en
+# fondu d'un bloc) tant que le rendu dépasse 80 % du bloc, jusqu'à 2, puis les rend une à une sous 55 %. La charge est imposée
+# (govload, en pour mille) : le simulateur calcule bien plus vite que la carte.
+mode FM1
+wait 300
+fm1inst 126
+wait 100
+expect fecap1 == 8
+hwpad 0 0 down
+hwpad 0 1 down
+hwpad 0 2 down
+hwpad 0 3 down
+hwpad 1 0 down
+hwpad 1 1 down
+hwpad 1 2 down
+hwpad 1 3 down
+wait 400
+measure
+govload 950
+wait 300
+expect fecap1 == 2
+expect rms > 100
+expect clip == 0
+expect jump < 6000
+govload 400
+wait 2000
+expect fecap1 > 5
+wait 2000
+expect fecap1 == 8
+govload -1
+hwpad 0 0 up
+hwpad 0 1 up
+hwpad 0 2 up
+hwpad 0 3 up
+hwpad 1 0 up
+hwpad 1 1 up
+hwpad 1 2 up
+hwpad 1 3 up
+wait 500

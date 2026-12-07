@@ -1,0 +1,249 @@
+# SAMPS comme DRUMS (l'owner, 2026-11-19 : « pour SAMPL, comme pour DRUMS, on en ait que 8, on puisse placer des
+# altérations (reverse, pitch random), et on puisse faire varier le son via les potards ») : 8 pads ; la rangée du bas
+# choisit le pad et le fait entendre, la 2e choisit le pad et fait tourner l'altération que ses pas reçoivent (REV, RND,
+# 50%) ; P4 la hauteur, P5 la durée, P6 le volume, P7 l'étendue du RND du pad choisi.
+# a0.wav (sdgen) : 4 s à 200 Hz, en rampe (0,25 -> 0,85) : à l'envers, il commence fort.
+# (HWV2 : sans la ligne ENREGISTRER L'ENTREE des navigateurs, ce test choisit ses fichiers par leur place)
+recline 0
+seq16   # (les séquenceurs à 16 pas : leur défaut avant le 2026-12-03, ce test a été écrit pour eux)
+sdgen pads/a0.wav 4
+# a1.wav : 1 s de son puis 2 s de silence (la fin d'un sample souvent muette)
+sdgen pads/a1.wav 1 2
+bpm 60
+mode SAMPS
+wait 200
+sdcd /pads/
+wait 200
+joy 0 -1
+wait 100
+joy 0 0
+wait 100
+click
+wait 100
+joy 0 -1
+wait 100
+joy 0 0
+wait 100
+click
+sleep 1500
+realtime on
+wait 1500
+expect keysloaded >= 2
+btn 4 press
+wait 200
+# ---- les potards, par l'écoute du pad (touche du bas) ----
+tap 0 7
+measure
+wait 300
+show ecoute
+expect hz > 190
+expect hz < 210
+wait 1000
+# P4 : +12 demi-tons (un quart de tour) = l'octave
+turn 4 0.25
+wait 100
+tap 0 7
+measure
+wait 300
+show octave
+expect hz > 380
+expect hz < 420
+turn 4 -0.25
+wait 1000
+# P6 : -12 dB (un quart de tour) = un quart
+tap 0 7
+measure
+wait 300
+show vol_0
+tap 0 7
+wait 1000
+turn 6 -0.25
+wait 100
+tap 0 7
+measure
+wait 300
+show vol_m12
+expect rms < 650
+expect rms > 400
+turn 6 0.25
+wait 1000
+# P5 : plus court (30 ms x 100^0,3 = 120 ms jusqu'à -60 dB) : 300 ms après, plus rien
+turn 5 -0.7
+wait 100
+tap 0 7
+wait 300
+measure
+wait 200
+show court
+expect rms < 30
+turn 5 0.7
+wait 4000
+# ---- les altérations, par le séquenceur (le pas 2 seul : le premier joué après PLAY ; tempo 240, un pas = 62 ms) ----
+bpm 240
+# NRM : le début, faible
+tap 3 6
+wait 50
+btn 1 press
+wait 70
+measure
+wait 200
+show nrm
+expect rms > 1000
+expect rms < 2600
+btn 1 press
+wait 4500
+# REV : la 2e rangée arme REV et le fait entendre (l'owner, 2026-11-19 : « quand je clic sur l'altération, ça joue
+# l'altération en question ») ; le pas le reçoit (l'autre altération du pas : remplacée) ; à l'envers, il commence fort
+tap 1 7
+measure
+wait 200
+show ecoute_rev
+expect rms > 3500
+wait 4300
+tap 3 6
+wait 50
+oled check golden/samps_rev.pbm
+btn 1 press
+wait 70
+measure
+wait 200
+show rev
+# (NRM : ~1400 ; REV : ~4500)
+expect rms > 3500
+btn 1 press
+wait 4500
+# RND : la 2e rangée encore (REV -> RND), P7 à 12 demi-tons ; la hauteur change d'un coup à l'autre (un coup par
+# seconde ; la suite aléatoire du simulateur est fixe)
+turn 7 0.21
+wait 100
+tap 1 7
+measure
+wait 200
+show ecoute_rnd
+expect hz < 190
+wait 4300
+tap 3 6
+wait 50
+btn 1 press
+wait 70
+measure
+wait 200
+show rnd1
+# (200 Hz sans RND ; ici 185, 115, 235 Hz)
+expect hz < 192
+wait 800
+measure
+wait 200
+show rnd2
+wait 800
+measure
+wait 200
+show rnd3
+expect hz > 210
+btn 1 press
+wait 4500
+# 50% : la 2e rangée encore (RND -> 50%), sur les 16 pas, court (120 ms) : une partie seulement sonne
+tap 1 7
+wait 50
+tap 3 6
+wait 50
+tap 3 7
+wait 40
+tap 3 5
+wait 40
+tap 3 4
+wait 40
+tap 3 3
+wait 40
+tap 3 2
+wait 40
+tap 3 1
+wait 40
+tap 3 0
+wait 40
+tap 2 0
+wait 40
+tap 2 1
+wait 40
+tap 2 2
+wait 40
+tap 2 3
+wait 40
+tap 2 4
+wait 40
+tap 2 5
+wait 40
+tap 2 6
+wait 40
+tap 2 7
+wait 40
+turn 5 -0.7
+wait 100
+btn 1 press
+measure
+wait 4000
+show p50
+expect rms > 150
+expect rms < 420
+btn 1 press
+wait 500
+# les mêmes 16 pas en NRM (la rangée du bas, puis chaque pas : l'altération remplacée) : environ 1,4 fois plus
+tap 0 7
+wait 300
+tap 3 0
+wait 40
+tap 3 1
+wait 40
+tap 3 2
+wait 40
+tap 3 3
+wait 40
+tap 3 4
+wait 40
+tap 3 5
+wait 40
+tap 3 6
+wait 40
+tap 3 7
+wait 40
+tap 2 0
+wait 40
+tap 2 1
+wait 40
+tap 2 2
+wait 40
+tap 2 3
+wait 40
+tap 2 4
+wait 40
+tap 2 5
+wait 40
+tap 2 6
+wait 40
+tap 2 7
+wait 40
+btn 1 press
+measure
+wait 4000
+show nrm16
+expect rms > 420
+btn 1 press
+wait 500
+turn 5 0.7
+turn 7 -0.21
+bpm 120
+# REV sur un sample qui finit par du silence : il part de la fin du son, pas du fichier (l'owner, 2026-11-19 : « les
+# altérations reverse ne s'entendent pas, peut-être parce que la fin du sample est silence ») ; avant : 2 s muettes.
+# P1 règle le volume de la piste (pas la hauteur) : son bandeau (golden/samps_p1.pbm)
+wait 4000
+tap 1 6
+measure
+wait 200
+show rev_silence
+expect rms > 1000
+wait 1500
+turn 1 0.25
+wait 100
+oled check golden/samps_p1.pbm
+turn 1 -0.25
+wait 300

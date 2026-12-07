@@ -1,0 +1,358 @@
+# 70 — les motifs longs (2026-11-25, le propriétaire : « une drum sur 16 pas et une FM1 sur 64 ou 128 », un workflow
+# ergonomique inspiré des machines existantes ; le changement de motif à la fin de la mesure, DRUMS jusqu'à 64 pas).
+# Dans FM1 et DRUMS, B2 tenu + le joystick : en haut x2 (la 2e moitié = une copie de la 1re, comme le « duplicate »
+# d'Ableton ; ou ce qu'un /2 avait caché), en bas /2 (le reste gardé, muet), à droite la page suivante (SUIVI -> 1 -> 2
+# ... -> SUIVI ; FM1 : à gauche la précédente, DRUMS : à gauche l'annulation). Chaque motif boucle sur sa propre longueur
+# depuis son début ; un changement en lecture attend la fin de la mesure et part du pas 1.
+
+seq16   # (les séquenceurs à 16 pas : leur défaut avant le 2026-12-03, ce test a été écrit pour eux)
+bpm 120
+mode FM1
+fm1inst 65
+wait 100
+expect fm1pat == 1
+expect fm1len == 16
+# ---- FM1 : le motif 2 (l'arpège, 16 notes), x2 deux fois : 64 pas, tout copié ; B2 n'a pas basculé REC
+btn 4 down
+joy 1 0
+wait 100
+joy 0 0
+btn 4 up
+wait 100
+expect fm1pat == 2
+expect fm1notes == 16
+btn 2 down
+wait 50
+joy 0 1
+wait 100
+joy 0 0
+wait 50
+joy 0 1
+wait 100
+joy 0 0
+btn 2 up
+wait 100
+expect fm1len == 64
+expect fm1notes == 64
+expect fm1rec == 0
+wait 1500
+oled check golden/fm1_motif64.pbm
+# /2 : 32 pas, la suite gardée ; x2 : elle revient (pas une nouvelle copie)
+btn 2 down
+joy 0 -1
+wait 100
+joy 0 0
+btn 2 up
+wait 100
+expect fm1len == 32
+expect fm1notes == 32
+btn 2 down
+joy 0 1
+wait 100
+joy 0 0
+btn 2 up
+wait 100
+expect fm1len == 64
+expect fm1notes == 64
+# ---- en lecture : la position va au-delà de 16, la page affichée la suit
+btn 1 press
+wait 2500
+expect fm1pos > 16
+expect fm1pos < 33
+expect fm1page == 2
+# les pages à la main (B2 tenu + JX) : depuis SUIVI, la voisine de la page qui joue (la 2) : 3, 4, puis SUIVI
+btn 2 down
+joy 1 0
+wait 100
+joy 0 0
+wait 50
+expect fm1view == 3
+expect fm1page == 3
+joy 1 0
+wait 100
+joy 0 0
+wait 50
+expect fm1view == 4
+joy 1 0
+wait 100
+joy 0 0
+btn 2 up
+wait 50
+expect fm1view == 0
+expect fm1rec == 0
+# ---- un changement de motif en lecture attend la fin de la mesure ; le nouveau part de son pas 1 (la lecture relancée :
+# on est au début d'une mesure, aussi sur la carte dont les commandes sont plus lentes)
+btn 1 press
+wait 100
+btn 1 press
+wait 300
+btn 4 down
+joy 1 0
+wait 100
+joy 0 0
+btn 4 up
+expect fm1pat == 2
+wait 2200
+expect fm1pat == 3
+btn 4 down
+joy -1 0
+wait 100
+joy 0 0
+btn 4 up
+wait 2200
+expect fm1pat == 2
+expect fm1len == 64
+expect fm1pos < 17
+btn 1 press
+wait 300
+
+# ---- FM1, REC pas à pas sur un motif vide de 32 pas : la page 2 choisie, la note va au pas 17 ; elle sonne à la 2e mesure
+btn 4 down
+joy -1 0
+wait 100
+joy 0 0
+btn 4 up
+wait 100
+expect fm1pat == 1
+expect fm1notes == 0
+btn 2 down
+joy 0 1
+wait 100
+joy 0 0
+btn 2 up
+wait 100
+expect fm1len == 32
+btn 2 press
+wait 100
+expect fm1rec == 1
+btn 2 down
+joy 1 0
+wait 100
+joy 0 0
+btn 2 up
+wait 100
+expect fm1rec == 1
+expect fm1view == 2
+tap 1 0
+wait 100
+expect fm1notes == 1
+btn 2 press
+wait 100
+expect fm1rec == 0
+btn 1 press
+wait 200
+measure
+wait 1300
+show fm1_mesure1
+expect peak < 300
+measure
+wait 2200
+show fm1_mesure2
+expect peak > 400
+btn 1 press
+wait 500
+
+# ---- FM1, le joystick seul (aucune touche tenue) : JX le curseur d'un pas (2026-11-26, « que JX navigue dans le pattern
+# et JY change de pattern [...] comme un piano roll » ; c'était la page), répété tant qu'il est tenu ; la page affichée
+# est celle du curseur. JY en haut / en bas le motif suivant / précédent. Le curseur est resté au pas 18 (après le pas 17
+# écrit plus haut).
+btn 4 down
+joy 1 0
+wait 100
+joy 0 0
+btn 4 up
+wait 100
+expect fm1pat == 2
+expect fm1len == 64
+expect fm1view == 0
+expect fm1cursor == 18
+expect fm1page == 2
+joy 1 0
+wait 100
+joy 0 0
+wait 50
+expect fm1cursor == 19
+expect fm1view == 2
+joy -1 0
+wait 100
+joy 0 0
+wait 50
+joy -1 0
+wait 100
+joy 0 0
+wait 50
+joy -1 0
+wait 100
+joy 0 0
+wait 50
+expect fm1cursor == 16
+expect fm1page == 1
+# tenu : un pas, puis la répétition (350 ms, puis toutes les 100 ms)
+joy 1 0
+wait 1000
+joy 0 0
+wait 50
+expect fm1cursor > 21
+expect fm1cursor < 26
+expect fm1page == 2
+oled check golden/fm1_curseur.pbm
+# au début, à gauche : le dernier pas
+btn 2 down
+joy -1 0
+wait 100
+joy 0 0
+btn 2 up
+wait 100
+expect fm1cursor == 1
+joy -1 0
+wait 100
+joy 0 0
+wait 50
+expect fm1cursor == 64
+expect fm1page == 4
+# JY : les motifs
+joy 0 1
+wait 100
+joy 0 0
+wait 50
+expect fm1pat == 3
+joy 0 -1
+wait 100
+joy 0 0
+wait 50
+expect fm1pat == 2
+# l'édition au curseur (REC à l'arrêt), sur le motif 1 (32 pas, une note au pas 17) : le curseur au-delà de sa longueur
+# revient au pas 1 ; une note écrite, le curseur avance ; revenu dessus, la même note l'enlève et il reste
+joy 0 -1
+wait 100
+joy 0 0
+wait 50
+expect fm1pat == 1
+expect fm1cursor == 1
+expect fm1notes == 1
+btn 2 press
+wait 100
+expect fm1rec == 1
+tap 1 3
+wait 50
+expect fm1cursor == 2
+expect fm1notes == 2
+joy -1 0
+wait 100
+joy 0 0
+wait 50
+expect fm1cursor == 1
+tap 1 3
+wait 50
+expect fm1cursor == 1
+expect fm1notes == 1
+btn 2 press
+wait 100
+expect fm1rec == 0
+joy 0 1
+wait 100
+joy 0 0
+wait 50
+expect fm1pat == 2
+# une note tenue : le joystick joue le son, ni page ni motif ; lâchée joystick poussé : pas de saut au retour
+key 1 0 down
+wait 50
+joy 1 1
+wait 150
+key 1 0 up
+wait 100
+joy 0 0
+wait 100
+expect fm1view == 0
+expect fm1pat == 2
+wait 500
+
+# ---- DRUMS : le motif 1 (16 pas), x2 : 32, tous les pas copiés ; en lecture la page suit la partie
+mode DRUMS
+tribe16   # (les motifs à 16 pas : le défaut avant le 2026-12-03, ce test a été écrit pour eux)
+wait 200
+expect tribepat == 1
+expect tribelen == 16
+expect tribesteps == 10
+btn 2 down
+wait 50
+joy 0 1
+wait 100
+joy 0 0
+btn 2 up
+wait 100
+expect tribelen == 32
+expect tribesteps == 20
+expect triberec == 0
+wait 1500
+oled check golden/drums_motif32.pbm
+btn 1 press
+wait 2500
+expect tribepos > 16
+expect tribepage == 2
+expect clip == 0
+btn 1 press
+wait 300
+# B2 + JX à gauche annule le x2 ; encore : le rétablit
+btn 2 down
+joy -1 0
+wait 100
+joy 0 0
+btn 2 up
+wait 100
+expect tribelen == 16
+btn 2 down
+joy -1 0
+wait 100
+joy 0 0
+btn 2 up
+wait 100
+expect tribelen == 32
+# /2 : 16 pas, les pas d'après gardés
+btn 2 down
+joy 0 -1
+wait 100
+joy 0 0
+btn 2 up
+wait 100
+expect tribelen == 16
+expect tribesteps == 20
+# la page 2 (au-delà du dernier pas : pour aller plus loin), B4 + son 1er pas : la grosse caisse finit au pas 17
+btn 2 down
+joy 1 0
+wait 100
+joy 0 0
+wait 50
+joy 1 0
+wait 100
+joy 0 0
+btn 2 up
+wait 100
+expect tribeview == 2
+expect tribepage == 2
+btn 4 down
+tap 3 7
+btn 4 up
+wait 100
+expect tribelast == 17
+expect tribelen == 17
+# ---- changement de motif en lecture : le nouveau part de son pas 1 (pas de la position commune)
+btn 2 down
+joy 0 1
+wait 100
+joy 0 0
+btn 2 up
+wait 100
+expect tribelen == 34
+btn 1 press
+wait 4300
+btn 4 press
+wait 2200
+expect tribepat == 2
+btn 4 down
+tap 0 7
+btn 4 up
+wait 2200
+expect tribepat == 1
+expect tribepos < 17
+btn 1 press

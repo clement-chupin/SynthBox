@@ -2,7 +2,7 @@
 # (OC FL SA + LFO sur la coupure en ligne 1 ; delay et reverb : ceux du FX de GrvEP) sonne au niveau
 # des autres synthés, un accord ne sature pas, tout s'éteint ; P4 change l'onde de
 # l'oscillateur ; B3 insère un oscillateur sur la ligne 2 (la seconde branche s'ajoute) et
-# B4 le supprime ; l'octave se règle dans le menu FX (B1 : OCT- / OCT+). Écran de référence : golden/rack_*.pbm.
+# B4 le supprime ; l'octave se règle dans le menu FX (B1, puis le joystick haut / bas). Écran de référence : golden/rack_*.pbm.
 
 mode RACK
 expect mode == RACK
@@ -45,14 +45,16 @@ wait 5000
 
 # Ligne 2, cellule "+" : B3 ouvre le menu (famille SOURCE, OSC en premier), B3 ajoute. Le joystick répète
 # toutes les 220 ms tant qu'il est tenu : un pas = moins de 220 ms.
+btn 4 down
 joy 0 -1
 wait 150
 joy 0 0
+btn 4 up
 wait 300
-btn 3 press
+btn 4 press
 wait 100
 oled check golden/rack_picker.pbm
-btn 3 press
+btn 4 press
 wait 300
 oled check golden/rack_inserted.pbm
 key 1 3 down
@@ -62,7 +64,7 @@ show
 expect clip == 0
 key 1 3 up
 wait 5000
-btn 4 press
+btn 2 press
 wait 300
 oled check golden/rack_default_after_delete.pbm
 
@@ -70,37 +72,51 @@ oled check golden/rack_default_after_delete.pbm
 # jouer le rack affiché, donc rien. Avant le 2026-11-01, le moteur du rack n'était rendu que
 # pendant une note, le nouveau graphe ne s'installait qu'à la note suivante et la seconde
 # modification attendait la première : on entendait l'oscillateur supprimé.
+btn 4 down
 joy 0 1
 wait 150
 joy 0 0
+btn 4 up
 wait 300
+btn 4 down
 joy 1 0
 wait 150
 joy 0 0
+btn 4 up
 wait 300
+btn 4 down
 joy 1 0
 wait 150
 joy 0 0
+btn 4 up
 wait 300
+btn 4 down
 joy 1 0
 wait 150
 joy 0 0
+btn 4 up
 wait 300
-btn 4 press
+btn 2 press
 wait 300
+btn 4 down
 joy -1 0
 wait 150
 joy 0 0
+btn 4 up
 wait 300
+btn 4 down
 joy -1 0
 wait 150
 joy 0 0
+btn 4 up
 wait 300
+btn 4 down
 joy -1 0
 wait 150
 joy 0 0
+btn 4 up
 wait 300
-btn 4 press
+btn 2 press
 wait 300
 oled check golden/rack_no_osc.pbm
 key 1 3 down
@@ -110,16 +126,16 @@ show
 expect peak < 50
 key 1 3 up
 
-# Octave : le menu FX (B1) a OCT- / OCT+ dans ses deux cases libres (touches ligne 1 / ligne 0, colonne 4)
+# Octave : le menu FX (B1) ouvert, le joystick haut / bas la change (la grille est pleine : 16 FX, le 2026-11-16)
 keynote 1 3
-btn 1 press
+btn 3 press
 wait 200
 expect overlay == 1
 oled check golden/rack_fx_octave.pbm
-key 0 4 down
+joy 0 1
 wait 50
-key 0 4 up
-wait 100
-btn 1 press
+joy 0 0
+wait 300
+btn 3 press
 wait 200
 keynote 1 3

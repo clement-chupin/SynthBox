@@ -1,0 +1,84 @@
+# HWV2 (le propriétaire, 2026-11-29) : F1-F4 = B1-B4 de la première carte (la rangée 4 de la grille virtuelle, colonnes 7..4), PLAY = B1
+# aussi. 2026-11-30 : B1-B3 = les boutons du mode (plus d'accès rapides) ; le poussoir de l'encodeur A = le menu, celui de B = l'action du
+# mode. Une touche du 4 x 4 = une moitié de l'ancienne grille (les colonnes 7..4, B1 : 3..0), ou dans les séquenceurs (FOLD) 8 pas en haut
+# (B1 : 9-16) et les 8 pads en bas (B2 : leur 2e fonction), ou les notes en quartes (05_notes_quartes).
+mode 303S2
+wait 200
+# F1..F4 = les touches virtuelles (4, 7) .. (4, 4)
+hwfn 1 down
+gridkey 4 7 on
+hwfn 1 up
+gridkey 4 7 off
+hwfn 4 down
+gridkey 4 4 on
+hwfn 4 up
+# F1 = B1 : lecture / pause (le F1 du dessus a lancé la lecture)
+wait 100
+expect playing == 1
+hwfn 1 press
+wait 100
+expect playing == 0
+# une touche du 4 x 4 (rangée 2 depuis le haut, colonne 4) = la touche virtuelle (1, 4)
+hwpad 2 3 down
+expect held == 1
+gridkey 1 4 on
+hwpad 2 3 up
+expect held == 0
+expect page == 1
+# B1 : l'autre moitié des 32 touches (les colonnes 3..0)
+hwbtn B1 press
+wait 50
+expect page == 2
+hwpad 2 3 down
+gridkey 1 0 on
+hwpad 2 3 up
+hwbtn B1 press
+wait 50
+expect page == 1
+# DRUMS : en haut les pas 1-8 (la rangée 3 de la grille), en bas les 8 drums (la rangée 0)
+mode DRUMS
+tribe16   # (les motifs à 16 pas : le défaut avant le 2026-12-03, ce test a été écrit pour eux)
+wait 100
+hwpad 2 0 down
+gridkey 0 7 on
+hwpad 2 0 up
+hwpad 3 3 down
+gridkey 0 0 on
+hwpad 3 3 up
+hwpad 0 0 down
+gridkey 3 7 on
+hwpad 0 0 up
+hwpad 1 3 down
+gridkey 3 0 on
+hwpad 1 3 up
+# B1 : les pas 9-16 (la rangée 2) ; B2 : en bas les altérations (la rangée 1)
+hwbtn B1 press
+wait 50
+hwpad 0 0 down
+gridkey 2 7 on
+hwpad 0 0 up
+hwbtn B2 press
+wait 50
+hwpad 2 1 down
+gridkey 1 6 on
+hwpad 2 1 up
+hwbtn B2 press
+hwbtn B1 press
+wait 50
+expect page == 1
+# un drum touché en bas est le drum choisi : ses pas en haut
+hwpad 2 2 press
+wait 50
+expect tribesel == 3
+# le poussoir de l'encodeur A : le menu ; encore : il se referme
+encpush A
+wait 100
+expect menu == 1
+encpush A
+wait 100
+expect menu == 0
+expect mode == DRUMS
+# le poussoir de l'encodeur B : l'action du mode, pas le menu
+encpush B
+wait 100
+expect menu == 0

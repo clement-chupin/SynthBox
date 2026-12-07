@@ -1,0 +1,125 @@
+# ALEA (l'owner, 2026-11-21) : « un mode drums mais avec des samples choisis aléatoirement sur la carte SD. La première
+# rangée joue le sample, la deuxième sélectionne un sample aléatoire, la troisième revient en arrière, la quatrième est le
+# séquenceur » (16 pas sur 2 pages, B4) ; puis « init avec des sons, fais un tri pour avoir que des samples de moins de
+# 5 secondes », puis « utiliser le joystick pour naviguer entre les précédents samples [...] quand j'appuie sur la
+# touche pour changer de sample (2e rangée), afin de libérer une ligne permettant au séquenceur d'être complet » : la 2e
+# rangée tenue + JX gauche / droite parcourt les sons du pad, les rangées 3-4 sont les 16 pas. À l'entrée les 8 pads se remplissent (sans jouer), et la durée vient de l'en-tête du fichier : ni le
+# fichier de 20 s ni celui de 7 s (moins de 900 Ko : l'ancien tri par taille le laissait passer) ne sont jamais tirés.
+seq16   # (les séquenceurs à 16 pas : leur défaut avant le 2026-12-03, ce test a été écrit pour eux)
+sdgen alea/court1.wav 0.4
+sdgen alea/court2.wav 0.6
+sdgen alea/sous/court3.wav 0.3
+sdgen alea/sous/court4.wav 0.5
+sdgen alea/moyen.wav 7
+sdgen alea/long.wav 20
+# la durée lue dans l'en-tête : WAV (données / débit), MP3 constant (débit), MP3 VBR (le nombre de trames de Xing ;
+# ses trames à 32 kb/s ne couvrent qu'un quart du temps : le débit seul donnerait ~0,75 s), derrière un tag ID3.
+# (dans « grvtest » : un dossier que le tirage saute, ces MP3 muets n'en sortent pas)
+sdmp3 grvtest/c7.mp3 7
+sdmp3 grvtest/x3.mp3 3 xing
+sdprobe alea/moyen.wav
+expect probesec > 6.95
+expect probesec < 7.05
+sdprobe alea/court1.wav
+expect probesec < 0.45
+sdprobe grvtest/c7.mp3
+expect probesec > 6.8
+expect probesec < 7.2
+sdprobe grvtest/x3.mp3
+expect probesec > 2.9
+expect probesec < 3.1
+bpm 120
+realtime on
+mode ALEA
+measure
+wait 9000
+show remplissage
+expect peak < 50
+expect alealoaded == 8
+expect aleamaxms < 5000
+oled check golden/alea_kit.pbm
+# la 2e rangée, pad 1 : un autre son au hasard, joué dès qu'il est prêt ; l'ancien va dans l'historique
+measure
+tap 1 7
+wait 2500
+show tirage1
+expect peak > 1000
+expect aleahist == 1
+tap 1 7
+wait 2000
+tap 1 7
+wait 2000
+expect aleahist == 3
+# la 2e rangée tenue + JX gauche revient en arrière : un de moins dans l'historique, il rejoue, et le relâcher ne tire rien
+measure
+key 1 7 down
+wait 50
+joy -1 0
+wait 50
+joy 0 0
+wait 1500
+key 1 7 up
+show retour
+expect aleahist == 2
+expect peak > 1000
+wait 1500
+expect aleahist == 2
+# encore une fois à gauche, puis à droite : revenu d'un cran vers le dernier tiré
+key 1 7 down
+wait 50
+joy -1 0
+wait 50
+joy 0 0
+wait 300
+expect aleahist == 1
+joy 1 0
+wait 50
+joy 0 0
+wait 300
+key 1 7 up
+wait 1000
+expect aleahist == 2
+# encore 8 tirages : toujours aucun son de plus de 5 s
+tap 1 6
+tap 1 5
+tap 1 4
+tap 1 3
+tap 1 2
+tap 1 1
+tap 1 0
+tap 1 7
+wait 9000
+expect alealoaded == 8
+expect aleamaxms < 5000
+# le séquenceur : le pad 1 sur les pas 1 et 5 (la rangée du haut), 9 et 13 (la 3e)
+tap 0 7
+wait 50
+tap 3 7
+tap 3 3
+tap 2 7
+tap 2 3
+wait 1200
+btn 1 press
+wait 300
+measure
+wait 2000
+show sequence
+expect peak > 1000
+expect clip == 0
+btn 1 press
+wait 1500
+# B4 tenu + JX : le motif 2, vide : rien ne joue
+btn 4 down
+joy 1 0
+wait 50
+joy 0 0
+btn 4 up
+wait 100
+btn 1 press
+wait 300
+measure
+wait 2000
+show motif2_vide
+expect peak < 50
+btn 1 press
+wait 300

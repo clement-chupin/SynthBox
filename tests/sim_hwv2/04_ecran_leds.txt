@@ -1,0 +1,26 @@
+# HWV2 : l'écran 128 x 160 (les modes en haut, la bande d'état en bas : le tempo, la lecture, les accès rapides B1-B3) et les LED que la
+# première carte n'avait pas (F1-F4 = B1-B4 dans leurs couleurs, les potentiomètres leur valeur, le VU-mètre la sortie).
+mode DRUMS
+tribe16   # (les motifs à 16 pas : le défaut avant le 2026-12-03, ce test a été écrit pour eux)
+bpm 120
+wait 300
+screen check golden/drums_ecran.pbm
+chainled 12 on
+chainled 15 on
+hwpad 0 0 press
+# pas de son dans le lanceur hors ligne (pas de sortie audio) : le VU-mètre reste éteint
+chainled 10 off
+hwfn 1 press
+wait 300
+screen check golden/drums_playing.pbm
+hwfn 1 press
+wait 100
+# le mode INPUT : chaque contrôle par son nom
+mode INPUT
+wait 200
+hwpad 1 2 down
+knob K2 0.8
+enc B 2
+wait 100
+screen check golden/input.pbm
+hwpad 1 2 up

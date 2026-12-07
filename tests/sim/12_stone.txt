@@ -40,7 +40,7 @@ expect rms < 5
 key 3 0 up
 wait 200
 # ... avec la boucle (B3), elle continue.
-btn 3 press
+btn 1 press
 key 3 0 down
 wait 1000
 measure

@@ -17,4 +17,8 @@ void midiPitchBend(double, uint8_t)           {}
 void midiDrum(uint8_t, uint8_t)               {}
 void midiRealtime(uint8_t)                    {}
 void midiMMC(uint8_t)                         {}
+void midiDinBegin() {}
+bool midiDinRead(uint8_t*, uint8_t*, uint8_t*) { return false; }
+void midiDinStats(uint32_t* m, uint32_t* d)    { *m = *d = 0; }
+void midiOutStats(uint32_t* n, uint32_t* l)    { *n = *l = 0; }
 bool midiReadPacket(midiEventPacket_t*)        { return false; }

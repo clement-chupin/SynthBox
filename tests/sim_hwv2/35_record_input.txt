@@ -1,0 +1,98 @@
+# RECORD INPUT dans les navigateurs de samples (le propriétaire, 2026-12-06 : « je veux que la possibilité RECORD INPUT soit disponible
+# dans tous les navigateurs de fichiers permettant de sélectionner un sample, dans BREAK, STONE, GRANU... ») : la ligne
+# « ENREGISTRER L'ENTREE » (après "..") enregistre l'entrée ; une touche ou un poussoir l'arrête, et la prise est chargée par le mode,
+# comme un fichier choisi.
+sdgen ir/s.wav 2
+sleep 2000
+realtime on
+micin 440 0.3
+# ---- STONE : le poussoir B ouvre la liste, un cran : la ligne, poussé : l'enregistrement
+mode STONE
+wait 300
+sdcd /ir/
+encpush B
+wait 100
+expect stonelist == 1
+enc B 1
+wait 100
+encpush B
+wait 200
+expect inrec == 1
+wait 1000
+expect inreclen > 80
+hwpad 0 0 press
+wait 300
+expect inrec == 0
+expect inrecn == 1
+expect inrecloaded == 1
+expect stonelist == 0
+# ---- GRANU
+mode GRANU
+wait 300
+sdcd /ir/
+enc B 1
+wait 100
+encpush B
+wait 1000
+expect inrec == 1
+hwpad 0 0 press
+wait 300
+expect inrec == 0
+expect inrecloaded == 1
+# ---- BREAK : arrêtée par le poussoir
+mode BREAK
+wait 300
+sdcd /ir/
+enc B 1
+wait 100
+encpush B
+wait 1000
+expect inrec == 1
+encpush B
+wait 300
+expect inrec == 0
+expect inrecloaded == 1
+# ---- SAMPS (sa vue FICHIERS)
+mode SAMPS
+wait 300
+sdcd /ir/
+enc B 1
+wait 100
+encpush B
+wait 1000
+expect inrec == 1
+hwpad 0 0 press
+wait 300
+expect inrec == 0
+expect inrecloaded == 1
+# ---- DJ : F3 les fichiers, la ligne au-dessus du premier ; poussoir B : dans la platine B
+mode DJ
+wait 300
+hwfn 3 press
+djdir /ir
+wait 100
+enc B -1
+wait 100
+encpush B
+wait 1000
+expect inrec == 1
+hwpad 0 0 press
+wait 300
+expect inrec == 0
+expect inrecloaded == 1
+expect inrecn == 5
+# sortir du mode pendant l'enregistrement : il s'arrête (le fichier reste sur la carte)
+mode STONE
+wait 300
+sdcd /ir/
+encpush B
+wait 100
+enc B 1
+wait 100
+encpush B
+wait 500
+expect inrec == 1
+mode GRANU
+wait 300
+expect inrec == 0
+expect inrecn == 6

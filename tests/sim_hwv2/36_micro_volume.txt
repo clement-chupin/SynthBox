@@ -1,0 +1,61 @@
+# SAMPLE (MICRO) : le volume et l'écoute (le propriétaire, 2026-12-07 : « je veux qu'on puisse changer le volume en même temps qu'on joue
+# un sample » ; « une harmonie entre l'écoute et la lecture de sample, que ce soit le même volume »), et les pages de K1-K4 (F1 : l'entrée,
+# une touche : le sample).
+realtime on
+mode MICRO
+wait 300
+# F1 : l'écoute, K1-K4 sur l'entrée
+hwfn 1 press
+wait 100
+expect micmon == 1
+expect micpage == 1
+# l'écoute d'un sinus, puis sa prise (REC, une touche vide tenue)
+micin 440 0.1
+wait 500
+measure
+wait 500
+show ecoute
+expect rms > 500
+hwfn 1 press
+wait 100
+expect micmon == 0
+hwfn 2 press
+hwpad 0 0 down
+wait 1500
+hwpad 0 0 up
+wait 300
+micin 440 0
+hwfn 2 press
+wait 500
+expect micfilled == 1
+expect micboost == 100
+# une touche : K1-K4 sur le sample ; la prise sonne comme l'écoute (en boucle)
+hwbtn B1 press
+wait 50
+expect micpage == 0
+expect micmode == 2
+hwpad 0 0 down
+wait 200
+measure
+wait 500
+show lecture
+expect micpage == 0
+# (l'écoute : 664, la lecture : 630 ; à moins de 1 dB)
+expect rms > 560
+expect rms < 740
+# le volume tourné pendant que la touche joue : suivi tout de suite
+vol 0.35
+wait 150
+measure
+wait 400
+show volume_bas
+expect rms > 150
+expect rms < 300
+vol 0.7
+wait 150
+measure
+wait 400
+show volume_haut
+expect rms > 380
+# (le volume des samples suit le volume master une seule fois : x2 de 0,35 à 0,7, comme les synthés)
+hwpad 0 0 up

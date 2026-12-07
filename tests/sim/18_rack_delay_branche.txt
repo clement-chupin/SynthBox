@@ -6,24 +6,32 @@
 mode RACK
 expect mode == RACK
 wait 300
+btn 4 down
 joy 1 0
 wait 150
 joy 0 0
+btn 4 up
 wait 300
+btn 4 down
 joy 1 0
 wait 150
 joy 0 0
+btn 4 up
 wait 300
+btn 4 down
 joy 1 0
 wait 150
 joy 0 0
+btn 4 up
 wait 300
+btn 4 down
 joy 1 0
 wait 150
 joy 0 0
+btn 4 up
 wait 300
 # menu : famille EFFET (trois crans à droite), DELAY cinq crans plus bas
-btn 3 press
+btn 4 press
 wait 100
 joy 1 0
 wait 150
@@ -57,7 +65,7 @@ joy 0 -1
 wait 150
 joy 0 0
 wait 100
-btn 3 press
+btn 4 press
 wait 300
 oled check golden/rack_branch_delay.pbm
 key 1 3 down

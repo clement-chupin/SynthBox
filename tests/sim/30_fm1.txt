@@ -1,0 +1,3623 @@
+# FM1 : les 128 instruments (les sons d'usine de Felucca, le pack VA de Baud Girl et ceux de GrvEP sur leurs moteurs,
+# src/fm1_bank.inc) sonnent sur une note et un accord sans saturer et se taisent ; le motif de 16 pas : B3 enregistre,
+# B2 joue / arrête, B2 + B3 tenus l'effacent (l'owner, 2026-11-13). Niveau -12 dB (kFm1Level) : « sonne » = RMS > 15.
+seq16   # (les séquenceurs à 16 pas : leur défaut avant le 2026-12-03, ce test a été écrit pour eux)
+mode FM1
+wait 100
+oled check golden/fm1_screen.pbm
+turn 2 -0.15625
+wait 50
+
+# 1
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 2
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 3
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 4
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 5
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 6
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 7
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 8
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 9
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 10
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 11
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 12
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 13
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 14
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 15
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 16
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 17
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 18
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 19
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 20
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 21
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 22
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 23
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 24
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 25
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 26
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 27
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 28
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 29
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 30
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 31
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 32
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 33
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 34
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 35
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 36
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 37
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 38
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 39
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 40
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 41
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 42
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 43
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 44
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 45
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 46
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 47
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 48
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 49
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 50
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 51
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 52
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 53
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 54
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 55
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 56
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 57
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 58
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 59
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 60
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 61
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 62
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 63
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 64
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 65
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 66
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 67
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 68
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 69
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 70
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 71
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 72
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 73
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 74
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 75
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 76
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 77
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 78
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 79
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 80
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 81
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 82
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 83
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 84
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 85
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 86
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 87
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 88
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 89
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 90
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 91
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 92
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 93
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 94
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 95
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 96
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 97
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 98
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 99
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 100
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 101
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 102
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 103
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 104
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 105
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 106
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 107
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 108
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 109
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 110
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 111
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 112
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 113
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 114
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 115
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 116
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 117
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 118
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 119
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 120
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 121
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 122
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 123
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 124
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 125
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 126
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 127
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# 128
+key 1 3 down
+wait 30
+measure
+wait 300
+expect rms > 15
+expect clip == 0
+key 1 3 up
+wait 30
+key 1 3 down
+key 1 5 down
+key 1 7 down
+wait 30
+measure
+wait 300
+expect clip == 0
+expect peak < 32000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 2500
+measure
+wait 200
+expect rms < 50
+turn 2 0.03125
+wait 50
+
+# ---- le motif : ACID 303 (n°6), 120 BPM, 4 notes enregistrées puis rejouées sans toucher aux touches ----
+fm1inst 6
+wait 50
+bpm 120
+btn 2 press
+btn 1 press
+expect playing == 1
+wait 20
+key 1 3 down
+wait 100
+key 1 3 up
+wait 400
+key 1 5 down
+wait 100
+key 1 5 up
+wait 900
+btn 2 press
+measure
+wait 2000
+expect rms > 100
+oled check golden/fm1_pattern.pbm
+# arrêt : silence
+btn 1 press
+expect playing == 0
+wait 2500
+measure
+wait 300
+expect rms < 50
+# B4 tenu + JY bas (depuis le 2026-11-18 ; B2 + B3 tenus avant) : « Effacer PAT ? OK <-> ANNULER », ANNULER d'abord ;
+# JX à gauche = OK, le clic valide : effacé, puis rejoué : silence
+btn 4 down
+joy 0 -1
+wait 50
+joy 0 0
+btn 4 up
+expect playing == 0
+oled check golden/fm1_clear_ask.pbm
+joy -1 0
+wait 50
+joy 0 0
+click
+wait 50
+expect menu == 0
+btn 1 press
+wait 100
+measure
+wait 2000
+expect rms < 50
+btn 1 press
+wait 300
+
+# ---- les 4 motifs (l'owner, 2026-11-13 : le joystick pour le séquenceur) : JX change de motif, le 2 d'usine joue ;
+# JY bas tenu l'efface ; le 1 effacé plus haut l'est resté ----
+btn 4 down
+joy 1 0
+wait 50
+joy 0 0
+btn 4 up
+btn 1 press
+wait 100
+measure
+wait 2000
+expect rms > 100
+btn 4 down
+joy 0 -1
+wait 700
+joy 0 0
+btn 4 up
+joy -1 0
+wait 50
+joy 0 0
+click
+wait 300
+measure
+wait 1500
+expect rms < 50
+btn 4 down
+joy -1 0
+wait 50
+joy 0 0
+btn 4 up
+measure
+wait 2000
+expect rms < 50
+# le motif 3 d'usine, intact
+btn 4 down
+joy 1 0
+wait 50
+joy 0 0
+btn 4 up
+wait 50
+btn 4 down
+joy 1 0
+wait 50
+joy 0 0
+btn 4 up
+wait 100
+measure
+wait 2000
+expect rms > 100
+btn 1 press
+wait 2500
+
+# ---- la fenêtre d'effacement : ANNULER par défaut (le clic garde le motif), un autre bouton annule aussi ----
+btn 1 press
+wait 100
+btn 4 down
+joy 0 -1
+wait 700
+joy 0 0
+btn 4 up
+click
+wait 50
+expect menu == 0
+measure
+wait 2000
+expect rms > 25
+btn 1 press
+wait 2500
+
+# ---- REC à l'arrêt : chaque note s'enregistre sur le pas suivant (pas à pas), puis Play la rejoue ----
+btn 4 down
+joy 1 0
+wait 50
+joy 0 0
+btn 4 up
+wait 50
+btn 4 down
+joy 0 -1
+wait 700
+joy 0 0
+btn 4 up
+joy -1 0
+wait 50
+joy 0 0
+click
+wait 50
+btn 2 press
+expect playing == 0
+tap 1 3 50
+wait 100
+tap 1 5 50
+wait 100
+oled check golden/fm1_step_rec.pbm
+btn 2 press
+btn 1 press
+wait 100
+measure
+wait 2000
+expect rms > 25
+btn 1 press
+wait 2500
+
+# ---- le clic du joystick sort de FM1 (le menu s'ouvre) ----
+click
+wait 50
+expect menu == 1

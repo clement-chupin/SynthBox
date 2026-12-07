@@ -1,3 +1,4 @@
+# (Jouées dans LPLY : ses touches jouent le moteur principal et les formes de SYNTH ; SYNS joue FM1 depuis le 2026-11-13.)
 # audioSetFilter() (39 appels : macros MOD2/FELU/PRESETS, potards EXP/GEN/POKEMON, remises
 # à zéro en sortie de mode) était vide depuis la migration. Il pilote maintenant le filtre
 # du graphe principal ; cutoff 0 = retour au filtre propre de la forme.
@@ -5,26 +6,8 @@
 
 fx REVERB off
 fx CHORUS off
-mode MOD2
-pot 4 0.05
-key 1 3 down
-wait 200
-measure
-wait 600
-expect bright < 0.06
-key 1 3 up
-pot 4 0.5
-pot 4 0.95
-key 1 3 down
-wait 200
-measure
-wait 600
-expect bright > 0.08
-key 1 3 up
-wait 1000
-
-# En quittant MOD2, le filtre revient à celui de la forme : SAW retrouve sa brillance (~0.066).
-mode SYNTH
+# Le filtre de la forme : SAW garde sa brillance (~0.066) (MOD2, qui le testait aussi, a été retiré le 2026-11-13).
+mode LPLY
 shape SAW
 key 1 3 down
 wait 200

@@ -1,0 +1,114 @@
+GRV·MINI (GrvEP-fusion) — LICENSE
+
+Copyright (c) 2026 Clement Chupin and the GRV·MINI contributors.
+Sound engine and hardware prototype (engine/, ritual/): Copyright (c) 2026 sevenist.
+
+The English text below is the license. A French summary follows it; in case of doubt, the English text prevails.
+
+
+1. BASE LICENSE
+
+Except where noted otherwise in THIRD_PARTY_NOTICES.md, the software, firmware, documentation, graphics and other
+material in this repository (the "Licensed Material") are licensed under the Creative Commons
+Attribution-NonCommercial-ShareAlike 4.0 International Public License ("CC BY-NC-SA 4.0"): full text in
+LICENSES/CC-BY-NC-SA-4.0.txt and at https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.
+
+The Licensor also grants the two additional permissions below. They are given outside of CC BY-NC-SA 4.0, in
+addition to it, and never restrict any right CC BY-NC-SA 4.0 grants. Capitalised terms not defined here have the
+meaning CC BY-NC-SA 4.0 gives them.
+
+
+2. ADDITIONAL PERMISSION A — PLAYING, TEACHING AND PERFORMING
+
+For the avoidance of doubt, the following uses are permitted even when they are paid or commercial, provided that
+the Licensed Material itself (or a product, kit, firmware or service containing it) is not sold, rented or
+licensed for a fee as part of them:
+  a. performing, recording and publishing music or sound made with the instrument; that music and those sounds
+     belong to their authors and are not Adapted Material;
+  b. teaching, workshops, artistic residencies and exhibitions that use, build or modify the instrument, including
+     building instruments with participants who keep them;
+  c. charging for the participants' own costs of components and materials, at cost, in such workshops.
+
+
+3. ADDITIONAL PERMISSION B — COMMERCIAL USE BY OPEN PRODUCTS
+
+You may exercise the Licensed Rights for commercial purposes, for an Open Product, if every condition below is met.
+
+  a. "Open Product" means any product, device, kit, software, firmware, service or work that You sell, distribute
+     or offer for a commercial purpose and that contains the Licensed Material, is derived from it, or is designed
+     to run it.
+
+  b. "Open License" means a license approved by the Open Source Initiative (https://opensource.org/licenses) or,
+     for hardware design files and documentation, the CERN Open Hardware Licence v2 (S, W or P), CC BY 4.0,
+     CC BY-SA 4.0 or CC0 1.0.
+
+  c. Complete source. The complete source of the Open Product is published, at no charge and without registration:
+     all of its software and firmware source code, including Your modifications of the Licensed Material; the
+     scripts and instructions needed to build its binaries; and, for a physical product, its hardware design files
+     (schematics, circuit board layouts, enclosure files) in the form preferred for modifying them.
+
+  d. Open licenses. Your own contributions, and every part of the Open Product that is not Licensed Material, are
+     published under one or more Open Licenses of Your choice: they do not have to use this License. No part of the
+     Open Product's software or firmware is distributed only in binary form or under terms other than an Open
+     License. Unmodified system components available from their own vendor (for example the ESP-IDF and
+     Arduino-ESP32 frameworks and their binary radio libraries) are exempt.
+
+  e. The Licensed Material stays under this License. The Licensed Material contained in the Open Product, and Your
+     modifications of it, remain under this License (CC BY-NC-SA 4.0 with these additional permissions), stated
+     next to them in the published source. This permission does not allow You to relicense the Licensed Material
+     itself under another license.
+
+  f. Timing and access. The complete source is public no later than the first sale or distribution of the Open
+     Product and stays public for as long as the Open Product is sold or distributed. The product, its packaging
+     or its documentation says where to find it.
+
+  g. Attribution. You comply with Section 3(a) of CC BY-NC-SA 4.0 in the Open Product's documentation and in its
+     published source: credit to the creators, a link to this project
+     (https://github.com/clement-chupin/SynthBox), and an indication of Your modifications.
+
+If You fail to meet one of these conditions, Additional Permission B ends for You automatically, and only
+CC BY-NC-SA 4.0 and Additional Permission A then apply. It is reinstated automatically if You meet every condition
+again within 30 days of discovering the failure.
+
+Any other commercial use (for example a product whose source is not entirely published) needs a separate written
+agreement with the Licensor.
+
+
+4. THIRD-PARTY MATERIAL
+
+Parts of this repository were written by other people and keep their own licenses, listed in
+THIRD_PARTY_NOTICES.md. This License does not restrict what their own licenses allow, and does not cover the
+material that file lists as excluded.
+
+
+5. NO WARRANTY
+
+The Licensed Material is provided as is, without any warranty, as stated in Sections 5 and 6 of CC BY-NC-SA 4.0.
+Building and using electronic devices is at Your own risk.
+
+
+=======================================================================================================================
+
+RÉSUMÉ EN FRANÇAIS (non contractuel ; le texte anglais ci-dessus fait foi)
+
+Licence de base : Creative Commons BY-NC-SA 4.0 (attribution, pas d'utilisation commerciale, partage dans les mêmes
+conditions).
+
+  - Tout le monde peut lire, copier, modifier, fabriquer et partager l'instrument, son code et sa documentation, en
+    citant ses auteurs. Les versions modifiées restent sous la même licence.
+
+  - Jouer, enregistrer, se produire en concert, enseigner, animer des ateliers ou des résidences avec l'instrument est
+    permis, même rémunéré, tant qu'on ne vend pas l'instrument, un kit ou le programme. La musique créée appartient
+    à ses auteurs. Les participants d'un atelier peuvent repartir avec leur instrument, en payant les composants à
+    prix coûtant.
+
+  - Vendre un produit (instrument, kit, programme, service) qui contient ou dérive du projet est permis SI tout le
+    produit est ouvert : son code complet, ses fichiers de fabrication et ses plans sont publiés gratuitement, sous
+    une licence libre reconnue (MIT, GPL, Apache, CERN-OHL, CC BY-SA...), dès la première vente. Le produit choisit
+    librement la licence de son propre code (elle n'a pas à être celle-ci) ; les parties reprises de GRV·MINI, elles,
+    restent sous cette licence.
+
+  - Tout autre usage commercial (un produit dont le code est fermé, par exemple) demande un accord écrit avec les
+    auteurs.
+
+Les éléments de tiers gardent leur propre licence : voir THIRD_PARTY_NOTICES.md.

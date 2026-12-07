@@ -1,3 +1,4 @@
+#ifndef GRVEP_HWV2   // HWV2: src/hwv2/board_hwv2.cpp implements keyboard.h
 #include "keyboard.h"
 #include "HWConfig.h"
 #include "logger.h"
@@ -204,9 +205,36 @@ void recoverKeyboard()
     recoverI2CBus();
 }
 
+// The hardware test bridge (src/hw_test.cpp): a key press / release injected from loop(), applied here on the
+// keyboard task as a real one (keyState, the loop()'s queue, the audio task's callback): one producer, one consumer.
+static struct { uint8_t r, c; bool down; } s_inj[16];
+static volatile uint8_t s_injHead = 0, s_injTail = 0;
+bool kbdInject(uint8_t row, uint8_t col, bool down)
+{
+    const uint8_t next = (uint8_t)((s_injHead + 1) % 16);
+    if (next == s_injTail || row >= KBD_ROWS || col >= KBD_COLS) return false;
+    s_inj[s_injHead].r = row; s_inj[s_injHead].c = col; s_inj[s_injHead].down = down;
+    s_injHead = next;
+    return true;
+}
+static void applyInjected(uint32_t now)
+{
+    while (s_injTail != s_injHead) {
+        const uint8_t r = s_inj[s_injTail].r, c = s_inj[s_injTail].c;
+        const bool d = s_inj[s_injTail].down;
+        s_injTail = (uint8_t)((s_injTail + 1) % 16);
+        if (keyState[r][c] == d) continue;
+        keyState[r][c] = d;
+        keyLastChangeTime[r][c] = now;
+        enqueueEvent(r, c, d);
+        if (s_noteKeyCb && r < KBD_NOTE_ROWS) s_noteKeyCb(r, c, d);
+    }
+}
+
 void pollKeyboard()
 {
     uint32_t now = millis();
+    applyInjected(now);
 
     // Track poll interval for external monitoring.
     if (s_kbdLastPollMs) {
@@ -293,3 +321,4 @@ void kbdGetStats(uint32_t& pollCount, uint32_t& maxIntervalMs)
 }
 
 void setNoteKeyCallback(NoteKeyCallback cb) { s_noteKeyCb = cb; }
+#endif

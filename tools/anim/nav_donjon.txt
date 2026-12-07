@@ -1,0 +1,53 @@
+# TITRE DONJON — des salles et des coffres
+# Vidéo de présentation d'une navigation du menu (tools/anim/grvanim.py video tools/anim/nav_donjon.txt).
+mode FM1
+wait 300
+outboost 6
+hwbtn B2 press
+wait 200
+hwfn 1 press
+wait 300
+ui dungeon
+wait 100
+film @FILM @FPS
+film note DONJON : une salle par onglet, reliées par des couloirs
+wait 700
+encpush A
+wait 1200
+film note Joystick : le héros va de salle en salle
+joy 1 0
+wait 140
+joy 0 0
+wait 1100
+joy 0 -1
+wait 140
+joy 0 0
+wait 1100
+joy -1 0
+wait 140
+joy 0 0
+wait 1100
+film note Encodeur B poussé : dans la salle, un coffre par mode
+encpush B
+wait 1400
+film note Le coffre choisi s'ouvre
+joy 1 0
+wait 140
+joy 0 0
+wait 900
+joy 1 0
+wait 140
+joy 0 0
+wait 900
+joy 0 -1
+wait 140
+joy 0 0
+wait 900
+joy -1 0
+wait 140
+joy 0 0
+wait 900
+film note Encodeur B poussé : le mode s'ouvre
+encpush B
+wait 2200
+film stop

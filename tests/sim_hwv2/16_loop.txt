@@ -1,0 +1,97 @@
+# LOOP, un looper de l'entrée (le propriétaire, 2026-12-02 : « brancher une guitare, de jouer des notes, de looper ce qu'on vient de
+# jouer, d'ajuster la taille et la vitesse ») : F2 enregistre, F2 encore boucle aussitôt ; F2 sur la boucle : une couche sur le tour
+# suivant ; les encodeurs la fenêtre, K1 la vitesse, B2 annule une couche, B3 deux fois efface. La carte du simulateur : temps réel.
+realtime on
+mode LOOP
+wait 300
+expect mode == LOOP
+expect loopstate == 0
+expect loopmon == 1
+# la « guitare » : un 220 Hz à l'entrée ; on l'entend (l'écoute)
+micin 220 0.3
+wait 100
+measure
+wait 300
+show ecoute
+expect rms > 1000
+# F2 : la prise ; 2 s plus tard F2 : elle boucle
+hwfn 2 press
+wait 100
+expect loopstate == 1
+wait 2000
+hwfn 2 press
+wait 600
+expect looplayers == 1
+expect loopstate == 2
+expect looplen > 1900
+expect looplen < 2300
+# l'entrée coupée : on n'entend plus que la boucle
+micin 220 0
+wait 300
+measure
+wait 1000
+show boucle
+expect rms > 1000
+expect clip == 0
+# une couche : F2 (armée), elle s'enregistre sur le tour suivant, puis joue avec la prise
+micin 330 0.3
+hwfn 2 press
+wait 100
+expect loopstate == 3
+wait 4600
+expect looplayers == 2
+micin 330 0
+wait 300
+measure
+wait 1500
+show deux_couches
+expect loopsounding == 3
+expect rms > 1000
+expect clip == 0
+# K1 : la vitesse (x1.41 à +6 demi-tons)
+knob K1 0.5
+wait 50
+knob K1 0.75
+wait 200
+expect loopspeed > 135
+expect loopspeed < 147
+# la rangée 2, 3e touche : vitesse x1
+hwpad 1 2 press
+wait 100
+expect loopspeed == 100
+# l'encodeur B : la fin plus tôt
+enc B -4
+wait 100
+enc B -4
+wait 100
+enc B -4
+wait 100
+enc B -4
+wait 100
+expect looplen < 1900
+expect looplen > 300
+# la rangée 2, 4e touche : toute la prise
+hwpad 1 3 press
+wait 200
+expect looplen > 1900
+# REV tenu (rangée 4, 4e touche)
+hwpad 3 3 down
+wait 200
+measure
+wait 800
+show rev
+expect rms > 1000
+expect clip == 0
+hwpad 3 3 up
+wait 100
+screen ppm /tmp/claude_loop.ppm
+# B2 : la couche retirée ; B3 deux fois : tout effacé
+hwbtn B2 press
+wait 200
+expect looplayers == 1
+hwbtn B3 press
+wait 100
+hwbtn B3 press
+wait 200
+expect looplayers == 0
+expect loopstate == 0

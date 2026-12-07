@@ -6,7 +6,8 @@
 
 namespace braids {
 
-#if ENGINE_SR == 32000
+// GrvEP-fusion: the 32 and 44.1 kHz sets both built (the rate is chosen at run time: ECO), picked by braids_set_rate()
+namespace sr32000 {
 const uint32_t lut_oscillator_increments[] = {
   1783720093, 1796645665, 1809664900, 1822778478, 1835987082, 1849291401, 1862692129, 1876189964,
   1889785610, 1903479775, 1917273174, 1931166526, 1945160555, 1959255990, 1973453567, 1987754025,
@@ -727,7 +728,8 @@ const int16_t wav_bandlimited_comb_14[] = {
   0,
 };
 
-#elif ENGINE_SR == 44100
+}  // namespace sr32000
+namespace sr44100 {
 const uint32_t lut_oscillator_increments[] = {
   1294309365, 1303688464, 1313135528, 1322651049, 1332235524, 1341889452, 1351613336, 1361407683,
   1371273005, 1381209814, 1391218630, 1401299974, 1411454371, 1421682351, 1431984447, 1442361197,
@@ -1448,7 +1450,8 @@ const int16_t wav_bandlimited_comb_14[] = {
   0,
 };
 
-#elif ENGINE_SR == 48000
+}  // namespace sr44100
+#if 0   // GrvEP-fusion: 48 / 96 kHz unused
 const uint32_t lut_oscillator_increments[] = {
   1189146729, 1197763776, 1206443266, 1215185652, 1223991388, 1232860934, 1241794752, 1250793309,
   1259857073, 1268986517, 1278182116, 1287444351, 1296773703, 1306170660, 1315635711, 1325169350,
@@ -2169,7 +2172,7 @@ const int16_t wav_bandlimited_comb_14[] = {
   0,
 };
 
-#elif ENGINE_SR == 96000
+#elif 0
 const uint32_t lut_oscillator_increments[] = {
   594573364, 598881888, 603221633, 607592826, 611995694, 616430467, 620897376, 625396654,
   629928536, 634493258, 639091058, 643722175, 648386851, 653085330, 657817855, 662584675,
@@ -2890,8 +2893,58 @@ const int16_t wav_bandlimited_comb_14[] = {
   0,
 };
 
-#else
-#error "Braids tables: no set for this ENGINE_SR (add it to RATES in framework/tools/gen_mi_tables.py)"
 #endif
+
+
+// GrvEP-fusion: the tables of the rate set at run time (sc::set_sample_rate(): 32000 or 44100)
+const uint32_t* lut_oscillator_increments = sr44100::lut_oscillator_increments;
+const uint32_t* lut_oscillator_delays = sr44100::lut_oscillator_delays;
+const uint16_t* lut_resonator_coefficient = sr44100::lut_resonator_coefficient;
+const uint16_t* lut_resonator_scale = sr44100::lut_resonator_scale;
+const uint16_t* lut_svf_cutoff = sr44100::lut_svf_cutoff;
+const uint16_t* lut_svf_damp = sr44100::lut_svf_damp;
+const uint16_t* lut_svf_scale = sr44100::lut_svf_scale;
+const int16_t* wav_bandlimited_comb_0 = sr44100::wav_bandlimited_comb_0;
+const int16_t* wav_bandlimited_comb_1 = sr44100::wav_bandlimited_comb_1;
+const int16_t* wav_bandlimited_comb_2 = sr44100::wav_bandlimited_comb_2;
+const int16_t* wav_bandlimited_comb_3 = sr44100::wav_bandlimited_comb_3;
+const int16_t* wav_bandlimited_comb_4 = sr44100::wav_bandlimited_comb_4;
+const int16_t* wav_bandlimited_comb_5 = sr44100::wav_bandlimited_comb_5;
+const int16_t* wav_bandlimited_comb_6 = sr44100::wav_bandlimited_comb_6;
+const int16_t* wav_bandlimited_comb_7 = sr44100::wav_bandlimited_comb_7;
+const int16_t* wav_bandlimited_comb_8 = sr44100::wav_bandlimited_comb_8;
+const int16_t* wav_bandlimited_comb_9 = sr44100::wav_bandlimited_comb_9;
+const int16_t* wav_bandlimited_comb_10 = sr44100::wav_bandlimited_comb_10;
+const int16_t* wav_bandlimited_comb_11 = sr44100::wav_bandlimited_comb_11;
+const int16_t* wav_bandlimited_comb_12 = sr44100::wav_bandlimited_comb_12;
+const int16_t* wav_bandlimited_comb_13 = sr44100::wav_bandlimited_comb_13;
+const int16_t* wav_bandlimited_comb_14 = sr44100::wav_bandlimited_comb_14;
+void braids_set_rate(int sr) {
+    const bool f = sr == 32000;
+    lut_oscillator_increments = f ? sr32000::lut_oscillator_increments : sr44100::lut_oscillator_increments;
+    lut_oscillator_delays = f ? sr32000::lut_oscillator_delays : sr44100::lut_oscillator_delays;
+    lut_resonator_coefficient = f ? sr32000::lut_resonator_coefficient : sr44100::lut_resonator_coefficient;
+    lut_resonator_scale = f ? sr32000::lut_resonator_scale : sr44100::lut_resonator_scale;
+    lut_svf_cutoff = f ? sr32000::lut_svf_cutoff : sr44100::lut_svf_cutoff;
+    lut_svf_damp = f ? sr32000::lut_svf_damp : sr44100::lut_svf_damp;
+    lut_svf_scale = f ? sr32000::lut_svf_scale : sr44100::lut_svf_scale;
+    wav_bandlimited_comb_0 = f ? sr32000::wav_bandlimited_comb_0 : sr44100::wav_bandlimited_comb_0;
+    wav_bandlimited_comb_1 = f ? sr32000::wav_bandlimited_comb_1 : sr44100::wav_bandlimited_comb_1;
+    wav_bandlimited_comb_2 = f ? sr32000::wav_bandlimited_comb_2 : sr44100::wav_bandlimited_comb_2;
+    wav_bandlimited_comb_3 = f ? sr32000::wav_bandlimited_comb_3 : sr44100::wav_bandlimited_comb_3;
+    wav_bandlimited_comb_4 = f ? sr32000::wav_bandlimited_comb_4 : sr44100::wav_bandlimited_comb_4;
+    wav_bandlimited_comb_5 = f ? sr32000::wav_bandlimited_comb_5 : sr44100::wav_bandlimited_comb_5;
+    wav_bandlimited_comb_6 = f ? sr32000::wav_bandlimited_comb_6 : sr44100::wav_bandlimited_comb_6;
+    wav_bandlimited_comb_7 = f ? sr32000::wav_bandlimited_comb_7 : sr44100::wav_bandlimited_comb_7;
+    wav_bandlimited_comb_8 = f ? sr32000::wav_bandlimited_comb_8 : sr44100::wav_bandlimited_comb_8;
+    wav_bandlimited_comb_9 = f ? sr32000::wav_bandlimited_comb_9 : sr44100::wav_bandlimited_comb_9;
+    wav_bandlimited_comb_10 = f ? sr32000::wav_bandlimited_comb_10 : sr44100::wav_bandlimited_comb_10;
+    wav_bandlimited_comb_11 = f ? sr32000::wav_bandlimited_comb_11 : sr44100::wav_bandlimited_comb_11;
+    wav_bandlimited_comb_12 = f ? sr32000::wav_bandlimited_comb_12 : sr44100::wav_bandlimited_comb_12;
+    wav_bandlimited_comb_13 = f ? sr32000::wav_bandlimited_comb_13 : sr44100::wav_bandlimited_comb_13;
+    wav_bandlimited_comb_14 = f ? sr32000::wav_bandlimited_comb_14 : sr44100::wav_bandlimited_comb_14;
+    const int16_t* combs[15] = {wav_bandlimited_comb_0, wav_bandlimited_comb_1, wav_bandlimited_comb_2, wav_bandlimited_comb_3, wav_bandlimited_comb_4, wav_bandlimited_comb_5, wav_bandlimited_comb_6, wav_bandlimited_comb_7, wav_bandlimited_comb_8, wav_bandlimited_comb_9, wav_bandlimited_comb_10, wav_bandlimited_comb_11, wav_bandlimited_comb_12, wav_bandlimited_comb_13, wav_bandlimited_comb_14};
+    for (int i = 0; i < 15; i++) waveform_table[WAV_BANDLIMITED_COMB_0 + i] = combs[i];
+}
 
 }  // namespace braids

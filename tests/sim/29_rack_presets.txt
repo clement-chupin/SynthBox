@@ -1,0 +1,668 @@
+# Les racks d'usine de RACK (famille PRESET du menu B3 ; 24 depuis le 2026-11-13, niveau -8 dB) : chacun se charge, sonne sur une note et sur un accord sans
+# saturer, et se tait au relâchement (l'owner, 2026-11-13 : des presets pour tester facilement plusieurs pipelines).
+# Le 2026-11-26, le RACK monte de 12 dB (« règle le rack à 0 dB par défaut ») : les plafonds des queues de relâchement x4 (80 -> 320).
+mode RACK
+wait 100
+
+# 1 DEMO
+rackpreset 1
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 30
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect rms > 45
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 3000
+measure
+wait 300
+expect rms < 320
+
+# 2 4 MOTEURS
+rackpreset 2
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 30
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect rms > 45
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 3000
+measure
+wait 300
+expect rms < 80
+
+# 3 ACID
+rackpreset 3
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 30
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect rms > 45
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 3000
+measure
+wait 300
+expect rms < 80
+
+# 4 SUPERSAW
+rackpreset 4
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 30
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect rms > 45
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 3000
+measure
+wait 300
+expect rms < 80
+
+# 5 PLUCK KARP
+rackpreset 5
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 30
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect rms > 45
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 3000
+measure
+wait 300
+expect rms < 80
+
+# 6 FM CLOCHE
+rackpreset 6
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 30
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect rms > 45
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 3000
+measure
+wait 300
+expect rms < 80
+
+# 7 2 BRANCHES
+rackpreset 7
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 30
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect rms > 45
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 3000
+measure
+wait 300
+expect rms < 80
+
+# 8 PAD LFO
+rackpreset 8
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 30
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect rms > 45
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 3000
+measure
+wait 300
+expect rms < 80
+
+# 9 MODAL RES
+rackpreset 9
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 30
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect rms > 45
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 3000
+measure
+wait 300
+expect rms < 80
+
+# 10 RING PHASER
+rackpreset 10
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 30
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect rms > 45
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 3000
+measure
+wait 300
+expect rms < 80
+
+# 11 VOYELLES
+rackpreset 11
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 30
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect rms > 45
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 3000
+measure
+wait 300
+expect rms < 80
+
+# 12 CRUSH CAB
+rackpreset 12
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 30
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect rms > 45
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 3000
+measure
+wait 300
+expect rms < 80
+
+# 13 FM2 LEAD
+rackpreset 13
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 20
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 4000
+measure
+wait 300
+expect rms < 80
+
+# 14 FOLD BASS
+rackpreset 14
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 20
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 4000
+measure
+wait 300
+expect rms < 80
+
+# 15 ORGUE ADD
+rackpreset 15
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 20
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 4000
+measure
+wait 300
+expect rms < 80
+
+# 16 PLUIE
+rackpreset 16
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 20
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 4000
+measure
+wait 300
+expect rms < 80
+
+# 17 CORDES
+rackpreset 17
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 20
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 4000
+measure
+wait 300
+expect rms < 80
+
+# 18 AMBIENT
+rackpreset 18
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 20
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 4000
+measure
+wait 300
+expect rms < 320
+
+# 19 WAVETABLE
+rackpreset 19
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 20
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 4000
+measure
+wait 300
+expect rms < 80
+
+# 20 SQUELCH
+rackpreset 20
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 20
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 4000
+measure
+wait 300
+expect rms < 80
+
+# 21 FLANGE PAD
+rackpreset 21
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 20
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 4000
+measure
+wait 300
+expect rms < 80
+
+# 22 TREM KEYS
+rackpreset 22
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 20
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 4000
+measure
+wait 300
+expect rms < 80
+
+# 23 PUNCH BASS
+rackpreset 23
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 20
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 4000
+measure
+wait 300
+expect rms < 80
+
+# 24 SPECTRAL
+rackpreset 24
+wait 200
+key 1 3 down
+measure
+wait 400
+expect rms > 20
+expect clip == 0
+key 1 3 up
+wait 50
+key 1 3 down
+key 1 5 down
+key 1 7 down
+measure
+wait 400
+expect clip == 0
+expect peak < 16000
+key 1 3 up
+key 1 5 up
+key 1 7 up
+wait 4000
+measure
+wait 300
+expect rms < 80
+
+# Le menu B3 : la famille PRESET (dernier onglet, JX à gauche depuis SOURCE) et sa liste
+btn 4 press
+wait 50
+joy -1 0
+wait 30
+joy 0 0
+wait 100
+oled check golden/rack_menu_preset.pbm
+btn 2 press
+
+# Les gros racks l'un après l'autre (DEMO a un délai et une réverbe en ligne M, ~270 KB) : sur la mémoire partagée
+# (g_arena, 879 KB comme la carte), un rechargement qui ne tient pas à côté de l'ancien graphe vide d'abord le rack.
+rackpreset 1
+wait 300
+rackpreset 2
+wait 300
+rackpreset 1
+wait 300
+key 1 3 down
+measure
+wait 400
+expect rms > 30
+expect clip == 0
+key 1 3 up
+wait 3000
+rackpreset 2
+wait 300
+key 1 3 down
+measure
+wait 400
+expect rms > 30
+expect clip == 0
+key 1 3 up
+wait 3000
+
+# Avec 130 KB de la mémoire partagée pris ailleurs (comme d'autres instruments chargés) : 4 MOTEURS (~210 KB) ne
+# tient plus à côté d'ACID (~90 KB), le rack passe par un graphe vide (journal "emptied first") et sonne quand même.
+rackpreset 3
+wait 300
+arenahold 130
+rackpreset 2
+wait 300
+key 1 3 down
+measure
+wait 400
+expect rms > 30
+expect clip == 0
+key 1 3 up
+wait 3000
+arenahold 0

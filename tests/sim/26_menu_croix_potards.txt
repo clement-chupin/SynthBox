@@ -1,8 +1,9 @@
 # Menu principal sans joystick, deux autres façons : la croix allumée sur les touches de notes (flèches à gauche,
-# rouge = retour, vert = entrer / ouvrir à droite) et les potards P2 (onglets) / P3 (modes de l'onglet).
+# centre bleu = entrer / ouvrir ; rouge = retour, bleu = entrer / ouvrir à droite) et les potards P2 (onglets) /
+# P3 (modes de l'onglet).
 # Onglet SYNTH : SYNTH, OMNI, MOD2, I303, SERUM, AMBNT, FELU, PRSET, RACK (3 colonnes).
 
-mode SYNTH
+mode SYNS
 wait 200
 menu tab 1
 # Croix (allumée) : bas = entrer, droite x2 -> MOD2, bas -> AMBNT, haut x2 -> barre, vert -> entrer
@@ -14,6 +15,7 @@ keyled 1 7 on
 keyled 1 5 on
 keyled 1 1 on
 keyled 1 0 on
+keyled 1 6 on
 keyled 3 3 off
 tap 1 5 50
 tap 1 5 50
@@ -22,22 +24,22 @@ tap 2 6 50
 tap 2 6 50
 tap 1 0 50
 expect menu == 1
-# Rouge : retour à la barre ; vert : entrer (SYNTH) ; bas -> I303 (2e ligne) ; vert l'ouvre
+# Rouge : retour à la barre ; bleu : entrer (SYNTH) ; bas -> RACK (2e ligne) ; le centre de la croix l'ouvre
 tap 1 1 50
 tap 1 0 50
 tap 0 6 50
-tap 1 0 50
+tap 1 6 50
 wait 300
 expect menu == 0
-expect mode == I303
+expect mode == RACK
 expect overlay == 0
 
-# Potards : P2 onglet suivant puis précédent (retour sur SYNTH) ; P3 : un cran entre dans la grille, 8 crans -> RACK,
-# un cran en arrière -> PRSET, un en avant -> RACK, B2 l'ouvre. En menu, P3 ne touche pas le BPM. Un cran = 0.08 ;
+# Potards : P2 onglet suivant puis précédent (retour sur SYNTH) ; P3 : un cran entre dans la grille (FM1), 4 crans ->
+# RACK (le dernier, on y reste), un cran en arrière -> I303, un en avant -> RACK, B2 l'ouvre. En menu, P3 ne touche pas le BPM. Un cran = 0.08 ;
 # les valeurs sont choisies pour ne jamais tomber pile sur un cran (le reste s'accumule d'un tour à l'autre).
 # (P2/P3 d'abord à 0.5 hors menu : P3 = BPM 40 + 0.5² x 560 = 180 ; ensuite chaque `pot` en menu est un cran
 # relatif à cette valeur, figée tant que le menu est ouvert.)
-mode SYNTH
+mode SYNS
 wait 200
 pot 2 0.5
 pot 3 0.5
@@ -48,14 +50,6 @@ pot 2 0.6
 wait 50
 pot 2 0.35
 wait 50
-pot 3 0.585
-wait 30
-pot 3 0.585
-wait 30
-pot 3 0.585
-wait 30
-pot 3 0.585
-wait 30
 pot 3 0.585
 wait 30
 pot 3 0.585

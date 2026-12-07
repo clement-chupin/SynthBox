@@ -39,6 +39,7 @@ static inline int xTaskCreate(
     return xTaskCreatePinnedToCore(fn, name, stack, param, prio, handle, 0);
 }
 
+static inline unsigned uxTaskGetStackHighWaterMark(TaskHandle_t) { return 0; }   // no stack to measure here
 static inline void vTaskDelay(uint32_t ticks) { usleep(ticks * 1000); }
 static inline void vTaskDelayUntil(uint32_t* prev, uint32_t inc) {
     *prev += inc;

@@ -1,0 +1,62 @@
+# 74 — DRUMS : la 2e rangée arme les altérations (2026-11-27, le propriétaire : « je n'aime pas le réglage de la deuxième
+# ligne de DRUMS en MUET, je préfère utiliser la deuxième ligne pour les altérations »), comme l'ancien DRUM2 : la touche
+# d'une partie arme 50 % -> RND -> DBL (affichée et jouée) ; les pas posés ensuite la portent (allumés de sa couleur) ; un
+# pas tenu + une touche de la 2e rangée fait tourner la sienne (NRM 50% RND DBL) ; la 1re rangée revient aux pas
+# normaux. Le muet : B4 tenu + la 2e rangée.
+bpm 120
+mode DRUMS
+tribe16   # (les motifs à 16 pas : le défaut avant le 2026-12-03, ce test a été écrit pour eux)
+wait 200
+# le motif 8 (vide d'usine), la grosse caisse
+btn 4 down
+tap 0 0
+btn 4 up
+wait 100
+expect tribepat == 8
+tap 0 7
+expect tribesteps == 0
+expect tribearm == 0
+# trois appuis : 50 %, RND, DBL
+tap 1 7
+expect tribearm == 1
+tap 1 7
+expect tribearm == 2
+tap 1 7
+expect tribearm == 3
+wait 1500
+oled check golden/drums_alteration.pbm
+# deux pas posés : doublés
+tap 3 7
+tap 3 3
+expect tribesteps == 2
+expect tribealts == 2
+# en lecture : chaque pas frappe deux fois, sans saturer
+btn 1 press
+wait 300
+measure
+wait 2000
+show dbl
+expect peak > 2000
+expect clip == 0
+btn 1 press
+wait 300
+# le pas 1 tenu + la 2e rangée : DBL -> NRM ; lâché, il reste allumé
+key 3 7 down
+tap 1 0
+key 3 7 up
+expect tribesteps == 2
+expect tribealts == 1
+# la 1re rangée : de nouveau des pas normaux
+tap 0 7
+tap 3 5
+expect tribesteps == 3
+expect tribealts == 1
+# le muet : B4 tenu + la 2e rangée
+btn 4 down
+tap 1 7
+btn 4 up
+expect tribemute == 1
+btn 4 down
+tap 1 7
+btn 4 up
+expect tribemute == 0

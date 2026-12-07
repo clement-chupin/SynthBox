@@ -124,9 +124,9 @@ template<typename T> static inline T min(T a, T b) { return a < b ? a : b; }
 template<typename T> static inline T max(T a, T b) { return a > b ? a : b; }
 template<typename T> static inline T abs(T v)       { return v < 0 ? -v : v; }
 template<typename T> static inline T sq(T v)        { return v * v; }
-template<typename T, typename L, typename H> static inline T constrain(T x, L lo, H hi) {
-    return x < (T)lo ? (T)lo : (x > (T)hi ? (T)hi : x);
-}
+// the board's Arduino.h macro, as is: it evaluates its value up to three times, so a value with a side effect behaves here as on
+// the board (NOISE's K2 crashed the board and not the simulator, 2026-12-03; src/main.cpp's grvClamp() evaluates it once)
+#define constrain(amt, low, high) ((amt) < (low) ? (low) : ((amt) > (high) ? (high) : (amt)))
 template<typename T, typename F, typename TL, typename TH, typename FL, typename FH>
 static inline F map(T x, TL inLo, TH inHi, FL outLo, FH outHi) {
     return (F)(outLo + ((long long)(x - inLo) * (outHi - outLo) / (inHi - inLo)));
@@ -321,6 +321,7 @@ extern EspClass ESP;
 static inline size_t heap_caps_get_free_size(uint32_t) { return 512u * 1024u * 1024u; }
 static inline size_t heap_caps_get_largest_free_block(uint32_t) { return 512u * 1024u * 1024u; }
 static inline void*  heap_caps_malloc(size_t sz, uint32_t) { return malloc(sz); }
+static inline size_t heap_caps_get_minimum_free_size(uint32_t) { return 512u * 1024u * 1024u; }
 static inline void   heap_caps_free(void* p) { free(p); }
 
 // ---- esp_get_free_heap stubs ----

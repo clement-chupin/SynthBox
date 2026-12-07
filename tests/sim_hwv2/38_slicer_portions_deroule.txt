@@ -1,0 +1,103 @@
+# SLICER (le propriétaire, 2026-12-07) : « modifier le start, end, speed et pitch de manière individuelle de chaque portion » ; B3 =
+# « laisser dérouler le sample avec différents paramètres permettant d'en faire un vrai rythme » ; « un pop up quand on maintient B2 ».
+sdbeat sl/k8.wav 4 120 100
+sleep 2000
+realtime on
+mode SLICER
+wait 200
+slicer /sl/k8.wav
+wait 3000
+expect slstate == 3
+# la portion 3 jouée : K1-K4 sont les siens (début, fin, vitesse, pitch), la portion 1 garde les siens
+hwpad 0 2 press
+wait 200
+expect slsel == 2
+expect slcut3 > 1095
+expect slend > 1590
+knob K2 0.3
+wait 100
+knob K2 0.35
+wait 100
+expect slend > 1300
+expect slend < 1450
+knob K3 0.5
+wait 100
+knob K3 0.75
+wait 100
+expect slspd >= 5
+expect slspd <= 7
+knob K4 0.5
+wait 100
+knob K4 0.25
+wait 100
+expect slpit <= -5
+expect slpit >= -7
+measure
+hwpad 0 2 press
+wait 250
+expect rms > 300
+expect clip == 0
+hwpad 0 0 press
+wait 100
+expect slsel == 0
+expect slspd == 0
+expect slpit == 0
+expect slend > 590
+expect slend < 610
+# B2 tenu : son explication, rien d'autre ; relâché, le popup part et CHOKE n'a pas changé
+expect slchoke == 0
+hwbtn B2 down
+wait 700
+expect slhelp == 1
+hwbtn B2 up
+wait 100
+expect slhelp == -1
+expect slchoke == 0
+# B3 : le déroulé (MANUEL > SUITE), F1 le lance : une portion par pas (1/8 à 120 BPM : 4 par seconde)
+bpm 120
+hwbtn B3 press
+wait 100
+expect slrun == 1
+expect slrunon == 0
+hwfn 1 press
+wait 50
+expect slrunon == 1
+measure
+wait 2000
+show deroule
+expect slsteps >= 7
+expect slsteps <= 10
+expect rms > 300
+expect clip == 0
+# F4 : la division (1/16 : 8 par seconde) et les chances
+hwfn 4 press
+wait 50
+enc B 1
+wait 50
+enc A 1
+wait 50
+expect sldiv == 2
+hwfn 4 press
+wait 50
+expect slopt == 0
+hwfn 1 press
+wait 50
+hwfn 1 press
+wait 50
+expect slrunon == 1
+wait 2000
+expect slsteps >= 15
+expect slsteps <= 19
+# ALEA, puis MANUEL : le déroulé s'arrête
+hwbtn B3 press
+wait 50
+hwbtn B3 press
+wait 50
+hwbtn B3 press
+wait 50
+expect slrun == 4
+expect slrunon == 1
+hwbtn B3 press
+wait 100
+expect slrun == 0
+expect slrunon == 0

@@ -1,0 +1,26 @@
+# DRIVE allumé pendant un accord : pas de bouffée à l'activation. Son compensateur de niveau (la sortie ramenée au
+# niveau de l'entrée) partait de x1 sur une courbe qui sort près du plein niveau : les ~50 premières ms sortaient à
+# +23 dB (crête 28000 pour un signal de 2000 ensuite). Depuis le 2026-11-17, il part du bon rapport.
+
+bpm 120
+mode FM1
+wait 100
+fm1inst 65
+key 1 3 down
+key 1 5 down
+wait 300
+measure
+wait 300
+show sans_drive
+fx DRIVE on
+measure
+wait 60
+show attaque
+expect peak < 4000
+measure
+wait 500
+show ensuite
+expect peak < 4000
+expect rms > 500
+key 1 3 up
+key 1 5 up
