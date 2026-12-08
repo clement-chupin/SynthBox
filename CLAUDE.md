@@ -796,7 +796,7 @@ NAV / ONGLET / COLONNES. Example theme `docs/themes/chateau/` (DONJON, 4 tabs, 4
 to the script), metrics `menutabs`, `menucols`, `themesprites`; test `sim_hwv2/30_themes_navigation`.
 
 **The website** (2026-12-08, the owner: "faire le site web, hébergé par github"): GitHub Pages from `main` / `docs/` (`docs/.nojekyll`).
-`docs/index.html` = the GRV-mini site (French, no build step: hero = the livret's plan, the controls, the modes' screens from
+`docs/index.html` = the GRV-mini site (French, no build step: hero = the press kit's 3D render (`docs/site/rendu-3d.jpg`, its black blended with `mix-blend-mode: lighten`), the controls, the modes' screens from
 `docs/livret/images/`, the web simulator `docs/grvmini/`, the videos with posters in `docs/site/`, downloads, docs, licence);
 the APK / .exe are NOT in the repo (the owner: "le repo le plus léger possible"): the buttons point to `releases/latest/download/GRV-mini.apk` / `.exe`, files to attach to a GitHub Release (`docs/telecharger/` is gitignored, a local copy); the first board's page moved to
 `docs/grvep-v1.html` (its simulator `docs/grvep.js` / `.wasm` where they were). The simulator needs cross-origin isolation:
@@ -1231,6 +1231,10 @@ default when touching related code:
 - (AMY-era classes — a full `amy_event` reconfigure killing a sounding voice, shared FX not
   reaching dedicated oscillator ranges — are gone with AMY: every sound now goes through
   `audioEngineRenderBlock()`'s single master FX chain.)
+- **The simulator lists a folder in name order** (`simulator/hal/SD.h`'s `nextEntryName()`, 2026-12-08): readdir() follows the
+  filesystem (ext4: a hash seeded per disk), so a draw among a folder's entries (ALEA) gave GitHub's CI other files than here and
+  52_alea's golden failed there only. A test whose result depends on a listing is then the same on every machine. (Check such a
+  test with its card on another filesystem: copy `tests/sim/assets/` to a `/dev/shm` dir, `GRVEP_SD_ROOT=` it.)
 - **A test that streams a sample from the SD must run `realtime on`** before waiting on the
   load: the sampler's loader task works in real time, the test runner renders ~50x faster.
   A test that passed by luck broke once rendering got cheaper (AMY's removal). (A `sleep` under
