@@ -7,7 +7,7 @@
 <meta name="description" content="GRV-mini : une groovebox / un synthé de poche sur ESP32-S3. 16 touches, écran couleur, 8 potards, 2 encodeurs, joystick, entrée micro. Plus de 30 modes. À essayer dans le navigateur, sur Android ou sur PC.">
 <meta property="og:title" content="GRV-mini — groovebox de poche open source">
 <meta property="og:description" content="Plus de 30 modes : boîte à rythmes, synthés FM, 303, sampler, slicer, granulaire, DJ... À essayer dans le navigateur.">
-<meta property="og:image" content="site/grv-mini.png">
+<meta property="og:image" content="site/rendu-3d.jpg">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%2323252f'/><rect x='3' y='3' width='4' height='4' rx='1' fill='%23ff5a6e'/><rect x='9' y='3' width='4' height='4' rx='1' fill='%23ffc94a'/><rect x='3' y='9' width='4' height='4' rx='1' fill='%234ade80'/><rect x='9' y='9' width='4' height='4' rx='1' fill='%235aa9ff'/></svg>">
 <style>
   :root {
@@ -48,7 +48,7 @@
 
   /* hero */
   .hero { padding: 64px 0 76px; background: radial-gradient(1000px 500px at 80% 10%, rgba(90,169,255,.12), transparent 60%), radial-gradient(800px 400px at 0% 100%, rgba(255,90,110,.10), transparent 60%); }
-  .hero .grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; }
+  .hero .grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 48px; align-items: center; }
   .hero p.lead { font-size: 18px; color: #c8ccd6; margin: 20px 0 0; max-width: 560px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; }
   .chip { font: 500 12.5px/1 var(--mono); padding: 8px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: #d5d8e0; }
@@ -57,9 +57,9 @@
   .btn:hover { text-decoration: none; border-color: #4a5060; }
   .btn.primary { background: var(--green); color: #07150c; border-color: var(--green); }
   .btn.primary:hover { filter: brightness(1.08); }
-  .hero-img { filter: drop-shadow(0 30px 60px rgba(0,0,0,.55)); }
+  .hero-img { width: 100%; height: auto; mix-blend-mode: lighten; }   /* (the render's black background becomes the page's) */
   .hero .grid > *, .try > * { min-width: 0; }
-  @media (max-width: 880px) { .hero .grid { grid-template-columns: minmax(0, 1fr); } .hero-img { width: 100%; max-width: 520px; margin: 0 auto; } }
+  @media (max-width: 880px) { .hero .grid { grid-template-columns: minmax(0, 1fr); } .hero-img { max-width: 640px; margin: 0 auto; } }
 
   /* controls legend */
   .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
@@ -148,7 +148,7 @@
         <a class="btn" href="#telecharger">Android · Windows · Linux</a>
       </div>
     </div>
-    <img class="hero-img" src="site/grv-mini.png" alt="Le plan du GRV-mini : l'écran, les 16 touches, F1 à F4, les potards colorés, les encodeurs et le joystick" width="1100" height="1021">
+    <img class="hero-img" src="site/rendu-3d.jpg" alt="Rendu 3D du GRV-mini : boîtier translucide, touches lumineuses, potards, encodeurs, joystick et écran" width="1344" height="800">
   </div>
 </section>
 

@@ -9,6 +9,8 @@
 #include <sys/types.h>
 #include <dirent.h>
 #include <string>
+#include <vector>
+#include <algorithm>
 #include "Arduino.h"
 #include "SPI.h"
 #ifdef __ANDROID__
@@ -120,12 +122,26 @@ public:
     bool isDirectory() const { return _isDir; }
     const char* name() const { return _path.c_str(); }
 
+    // A folder's entries in name order (2026-12-08): readdir() gives them in the filesystem's order, on ext4 a hash of the names
+    // seeded per filesystem, so a test drawing "a random entry" (ALEA) drew other files on GitHub's runner than here (52_alea's
+    // golden). Sorted, every machine sees the same card. (The board's FAT gives them in creation order: not emulated.)
+    const char* nextEntryName() {
+        if (!_listed) {
+            _listed = true;
+            struct dirent* ent;
+            while ((ent = readdir(_dir)) != nullptr)
+                if (strcmp(ent->d_name, ".") && strcmp(ent->d_name, "..")) _names.push_back(ent->d_name);
+            std::sort(_names.begin(), _names.end());
+        }
+        return _next < _names.size() ? _names[_next++].c_str() : nullptr;
+    }
+
     File openNextFile() {
         if (!_dir) return File();
-        struct dirent* ent;
-        while ((ent = readdir(_dir)) != nullptr) {
-            if (ent->d_name[0] == '.') continue;
-            std::string child = _path + "/" + ent->d_name;
+        const char* nm;
+        while ((nm = nextEntryName()) != nullptr) {
+            if (nm[0] == '.') continue;
+            std::string child = _path + "/" + nm;
             struct stat st;
             if (::stat(child.c_str(), &st) != 0) continue;
             if (S_ISDIR(st.st_mode)) {
@@ -141,10 +157,9 @@ public:
     // The next entry's path without opening it (Arduino-ESP32's FS: readdir only; openNextFile() opens every file).
     String getNextFileName(bool* isDir) {
         if (!_dir) return String("");
-        struct dirent* ent;
-        while ((ent = readdir(_dir)) != nullptr) {
-            if (!strcmp(ent->d_name, ".") || !strcmp(ent->d_name, "..")) continue;
-            std::string child = _path + "/" + ent->d_name;
+        const char* nm;
+        while ((nm = nextEntryName()) != nullptr) {
+            std::string child = _path + "/" + nm;
             struct stat st;
             if (::stat(child.c_str(), &st) != 0) continue;
             if (isDir) *isDir = S_ISDIR(st.st_mode);
@@ -195,6 +210,9 @@ private:
     size_t      _size;
     bool        _isDir;
     std::string _path;
+    std::vector<std::string> _names;   // (nextEntryName())
+    size_t      _next = 0;
+    bool        _listed = false;
 };
 
 class SDClass {
