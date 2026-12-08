@@ -1,5 +1,8 @@
 # GrvEP-fusion
 
+**Le site : https://clement-chupin.github.io/SynthBox/** — présentation du GRV-mini, simulateur à essayer dans le
+navigateur, vidéos, téléchargements (APK Android, Windows) et documentation.
+
 > **Fork de [GrvEP](https://github.com/clement-chupin/SynthBox), en cours de fusion avec le
 > moteur DSP (graphe, pas event-based) d'un projet d'ami, `SevenistSynth_RitualMachine`,
 > pour le même matériel.** Le but : garder l'UI/UX de GrvEP, remplacer AMY mode par mode
