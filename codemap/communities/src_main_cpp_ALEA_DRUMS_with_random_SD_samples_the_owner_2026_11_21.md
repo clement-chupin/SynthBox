@@ -1,6 +1,6 @@
 # src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)
 
-src/main.cpp, lines 5666-6095, 43 functions.
+src/main.cpp, lines 5669-6098, 43 functions.
 
 > « un mode drums mais avec des samples choisis aléatoirement sur la carte SD... La première rangée joue le sample, la deuxième sélectionne un sample aléatoire, la troisième revient en arrière, la quatrième est le séquenceur » (16 steps on 2 pages). 8 pads on the sampler's keys 32-39 (ALEA_KEY_BASE), their own 4 patterns, the SAMPL track's gain. A random pick walks the card from its root (a random entry per folder, folders and short audio files alike) a few entries per loop() pass (alPickTick()): never a long stall, never a listing of the whole card. "Short": what converts in a moment and fits a drum: under ALEA_MAX_SEC, read from the file's header (alAudioSeconds(): a WAV's data size over its byte rate, an MP3's Xing / Info frame count or else its bitrate), and checked again once loaded (the converted length). The first entry fills the 8 pads (2026-11-21, the owner: "init avec des sons...
 
@@ -10,46 +10,46 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (18), [src/main.cpp 
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 5666 | `alEnsure()` |  | smpBigAlloc |
-| 5674 | `alPatLen()` |  |  |
-| 5675 | `alPlayed()` |  | alPatLen |
-| 5676 | `alLenChange(bool twice)` | x2 / /2 (8 <-> 16): the 2nd half a copy, or what a /2 hid | alEnsure, alPatLen, seqLenLimit, seqLenPopup |
-| 5693 | `alStepUnlock(uint8_t pat, uint8_t pad, uint8_t step)` |  |  |
-| 5697 | `alLe32(const uint8_t* b)` | A WAV's / MP3's length in seconds from its header, or -1 when it cannot be read. |  |
-| 5698 | `alBe32(const uint8_t* b)` |  |  |
-| 5699 | `alAudioSeconds(File& f, bool mp3)` |  | alBe32, alEnsure, alLe32 |
-| 5747 | `alDecayMs(uint8_t p)` |  |  |
-| 5748 | `alGain(uint8_t p)` |  |  |
-| 5749 | `alFileName(uint8_t p)` |  |  |
-| 5753 | `alLenMs(float len)` |  |  |
-| 5754 | `alDbGain(float db)` |  |  |
-| 5756 | `alStepPitch(uint8_t pad, int step)` | A step's values: its own (lk) or else the pad's. |  |
-| 5760 | `alStepLen(uint8_t pad, int step)` |  |  |
-| 5764 | `alStepVol(uint8_t pad, int step)` |  |  |
-| 5775 | `alStreamOn(uint8_t q)` | A streamed pad sounding, or hit in the last 60 ms (its note not yet taken by the engine: several pads on one step) | audioKeySounding, audioKeyStreamed, millis |
-| 5779 | `alStreamRoom(uint8_t pad)` |  | alStreamOn, audioKeyStreamed, audioStopKey |
-| 5794 | `alPlay(uint8_t pad, float vel, int step = -1)` | step -1: the pad's own values (a key, a new pick); | alDbGain, alLenMs, alStepLen, alStepPitch, alStepVol, alStreamRoom, audioKeyLoaded, audioPlayKeyEx +1 |
-| 5803 | `alSetPath(uint8_t pad, const char* path)` |  | audioLoadKey |
-| 5810 | `alPush(char (*st)[128], uint8_t& n, const char* path)` | The 3rd row's "back": the pad's previous sample (the one replaced by the last pick). |  |
-| 5814 | `alNavPopup(uint8_t pad)` |  | alFileName, bigPopupShow |
-| 5820 | `alBack(uint8_t pad)` | the joystick's left: the sound before (the current one kept for the right) | alPush, alSetPath |
-| 5827 | `alForward(uint8_t pad)` | the joystick's right: back towards the last drawn | alPush, alSetPath |
-| 5834 | `alPickRequest(uint8_t pad)` |  | alEnsure |
-| 5836 | `alFillEmpty()` | The mode's entry: every empty pad gets a random sound, without playing it. | alEnsure |
-| 5855 | `alInDir(const char* path, const char* dir)` | (a card of long tracks and a few drum folders), the least used by the pads first (was: always the last one, so the 8 pads all came from one folder) |  |
-| 5861 | `alDirUses(const char* dir)` |  | alInDir |
-| 5866 | `alPathUsed(const char* path, uint8_t pad)` | on a pad already, or in this pad's history |  |
-| 5871 | `alDirLearn(const char* dir)` |  | random |
-| 5879 | `alDirPick()` | A retry's start: a learned folder (the least used by the pads, ties drawn), or one of its parents, drawn (the owner's card, 2026-11-22: 6 folders at the root... | alDirUses, random |
-| 5897 | `alDead(const char* path)` |  |  |
-| 5901 | `alDeadLearn(const char* path)` |  | alDead, random |
-| 5906 | `alSkipDir(const char* n)` |  |  |
-| 5909 | `alEligible(const char* n, bool isDir)` |  | alSkipDir, isAudioFile |
-| 5910 | `apOpen()` |  |  |
-| 5916 | `apRestart()` |  | apOpen |
-| 5917 | `apFail()` | this try found nothing: from the root again, or give up | alDirPick, apOpen, apRestart, bigPopupShow |
-| 5932 | `alPickDone(uint8_t pad, const String& full)` |  | alPush, alSetPath |
-| 5944 | `alPickTick()` |  | alAudioSeconds, alDead, alDeadLearn, alDirLearn, alDirUses, alEligible, alPathUsed, alPickDone +4 |
-| 6009 | `alLoopTick()` | Each loop() pass: the walk, the pads' load state, the hit asked while a file was loading. | alFillEmpty, alPickTick, alPlay, audioKeyError, audioKeyLengthMs, audioKeyLoaded, audioStopKey |
-| 6035 | `alPatClear()` |  | msgShow |
-| 6039 | `alCurPat()` |  |  |
+| 5669 | `alEnsure()` |  | smpBigAlloc |
+| 5677 | `alPatLen()` |  |  |
+| 5678 | `alPlayed()` |  | alPatLen |
+| 5679 | `alLenChange(bool twice)` | x2 / /2 (8 <-> 16): the 2nd half a copy, or what a /2 hid | alEnsure, alPatLen, seqLenLimit, seqLenPopup |
+| 5696 | `alStepUnlock(uint8_t pat, uint8_t pad, uint8_t step)` |  |  |
+| 5700 | `alLe32(const uint8_t* b)` | A WAV's / MP3's length in seconds from its header, or -1 when it cannot be read. |  |
+| 5701 | `alBe32(const uint8_t* b)` |  |  |
+| 5702 | `alAudioSeconds(File& f, bool mp3)` |  | alBe32, alEnsure, alLe32 |
+| 5750 | `alDecayMs(uint8_t p)` |  |  |
+| 5751 | `alGain(uint8_t p)` |  |  |
+| 5752 | `alFileName(uint8_t p)` |  |  |
+| 5756 | `alLenMs(float len)` |  |  |
+| 5757 | `alDbGain(float db)` |  |  |
+| 5759 | `alStepPitch(uint8_t pad, int step)` | A step's values: its own (lk) or else the pad's. |  |
+| 5763 | `alStepLen(uint8_t pad, int step)` |  |  |
+| 5767 | `alStepVol(uint8_t pad, int step)` |  |  |
+| 5778 | `alStreamOn(uint8_t q)` | A streamed pad sounding, or hit in the last 60 ms (its note not yet taken by the engine: several pads on one step) | audioKeySounding, audioKeyStreamed, millis |
+| 5782 | `alStreamRoom(uint8_t pad)` |  | alStreamOn, audioKeyStreamed, audioStopKey |
+| 5797 | `alPlay(uint8_t pad, float vel, int step = -1)` | step -1: the pad's own values (a key, a new pick); | alDbGain, alLenMs, alStepLen, alStepPitch, alStepVol, alStreamRoom, audioKeyLoaded, audioPlayKeyEx +1 |
+| 5806 | `alSetPath(uint8_t pad, const char* path)` |  | audioLoadKey |
+| 5813 | `alPush(char (*st)[128], uint8_t& n, const char* path)` | The 3rd row's "back": the pad's previous sample (the one replaced by the last pick). |  |
+| 5817 | `alNavPopup(uint8_t pad)` |  | alFileName, bigPopupShow |
+| 5823 | `alBack(uint8_t pad)` | the joystick's left: the sound before (the current one kept for the right) | alPush, alSetPath |
+| 5830 | `alForward(uint8_t pad)` | the joystick's right: back towards the last drawn | alPush, alSetPath |
+| 5837 | `alPickRequest(uint8_t pad)` |  | alEnsure |
+| 5839 | `alFillEmpty()` | The mode's entry: every empty pad gets a random sound, without playing it. | alEnsure |
+| 5858 | `alInDir(const char* path, const char* dir)` | (a card of long tracks and a few drum folders), the least used by the pads first (was: always the last one, so the 8 pads all came from one folder) |  |
+| 5864 | `alDirUses(const char* dir)` |  | alInDir |
+| 5869 | `alPathUsed(const char* path, uint8_t pad)` | on a pad already, or in this pad's history |  |
+| 5874 | `alDirLearn(const char* dir)` |  | random |
+| 5882 | `alDirPick()` | A retry's start: a learned folder (the least used by the pads, ties drawn), or one of its parents, drawn (the owner's card, 2026-11-22: 6 folders at the root... | alDirUses, random |
+| 5900 | `alDead(const char* path)` |  |  |
+| 5904 | `alDeadLearn(const char* path)` |  | alDead, random |
+| 5909 | `alSkipDir(const char* n)` |  |  |
+| 5912 | `alEligible(const char* n, bool isDir)` |  | alSkipDir, isAudioFile |
+| 5913 | `apOpen()` |  |  |
+| 5919 | `apRestart()` |  | apOpen |
+| 5920 | `apFail()` | this try found nothing: from the root again, or give up | alDirPick, apOpen, apRestart, bigPopupShow |
+| 5935 | `alPickDone(uint8_t pad, const String& full)` |  | alPush, alSetPath |
+| 5947 | `alPickTick()` |  | alAudioSeconds, alDead, alDeadLearn, alDirLearn, alDirUses, alEligible, alPathUsed, alPickDone +4 |
+| 6012 | `alLoopTick()` | Each loop() pass: the walk, the pads' load state, the hit asked while a file was loading. | alFillEmpty, alPickTick, alPlay, audioKeyError, audioKeyLengthMs, audioKeyLoaded, audioStopKey |
+| 6038 | `alPatClear()` |  | msgShow |
+| 6042 | `alCurPat()` |  |  |

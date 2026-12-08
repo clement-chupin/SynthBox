@@ -40,17 +40,20 @@ if [ ! -f "$SDL2_MINGW_DIR/lib/libSDL2.a" ]; then
     rm -rf "$TC_DIR/_sdl"
 fi
 
-BUILD_DIR="build-windows"
+# ./build_windows.sh hwv2: the GRV-mini (HWV2) simulator, drawn as the presentation videos (simulator/skin/) -> GRV-mini.exe
+BUILD_DIR="build-windows"; HW=OFF; OUT=GrvEP.exe
+if [ "$1" = "hwv2" ]; then BUILD_DIR="build-windows-hwv2"; HW=ON; OUT=GRV-mini.exe; fi
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR"
 cmake -S . -B "$BUILD_DIR" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$(pwd)/toolchain-mingw64.cmake" \
     -DMINGW_TC_DIR="$TC_DIR" \
-    -DSDL2_MINGW_DIR="$SDL2_MINGW_DIR"
+    -DSDL2_MINGW_DIR="$SDL2_MINGW_DIR" \
+    -DGRVEP_HWV2=$HW
 cmake --build "$BUILD_DIR" -j"$(nproc)"
 
-cp "$BUILD_DIR/grvep_sim.exe" ./GrvEP.exe
+cp "$BUILD_DIR/grvep_sim.exe" ./$OUT
 echo ""
-echo "Build done: simulator/GrvEP.exe"
+echo "Build done: simulator/$OUT"
 echo "Copy that one file to a Windows machine and double-click it — no install, no DLLs needed."

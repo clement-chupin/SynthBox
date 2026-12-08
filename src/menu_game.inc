@@ -179,6 +179,9 @@ static void gmGlyph(MenuItem it, int cx, int cy, unsigned long t) {
             for (int i = 0; i < 2; i++) for (int y = cy - 5; y <= cy + 5; y += 2) oled.drawPixel(cx - 2 + i * 6, y);
             break;
         }
+        case MENU_BEAT:                                                                   // 4 pads, one hit
+            for (int i = 0; i < 4; i++) { const int x = cx - 5 + (i & 1) * 6, y = cy - 5 + (i >> 1) * 6; if (((int)(t / 180) & 3) == i) oled.drawBox(x, y, 5, 5); else oled.drawFrame(x, y, 5, 5); }
+            break;
         case MENU_DUO:                                                                    // two faders and a crossfader
             oled.drawVLine(cx - 4, cy - 5, 7); oled.drawBox(cx - 5, cy - 2, 3, 2); oled.drawVLine(cx + 4, cy - 5, 7); oled.drawBox(cx + 3, cy - 4, 3, 2);
             oled.drawHLine(cx - 5, cy + 4, 11); oled.drawBox(cx - 1, cy + 3, 3, 3);

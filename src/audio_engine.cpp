@@ -3819,6 +3819,7 @@ bool audioDuoHist(int c, float seconds, uint8_t* out, int bins) {   // the last 
 }
 int  audioDuoPeak(int c) { return c < 0 || c > 1 ? 0 : (int)g_duoPk[c].exchange(0, std::memory_order_relaxed); }
 
+void grnRecBlock(const int16_t* in, int n);   // GRANU (below)
 extern "C" void audioInputBlock(const int16_t *in, int frames) {
     PR_BEGIN;
     struct PrEnd { uint32_t &t; ~PrEnd() { g_prCyc[PR_IN] += prNow() - t; } } prEnd{prT};
@@ -3897,6 +3898,7 @@ extern "C" void audioInputBlock(const int16_t *in, int frames) {
         g_nzPre = g_nzPost = 0.0; g_nzN = 0;
     }
     g_inFrames = frames;
+    grnRecBlock(g_inBlk, frames);   // GRANU: the input into its buffer (REC)
     g_scopeW.store(sw + (uint32_t)frames, std::memory_order_release);
     g_inPeak.store(pk, std::memory_order_relaxed);
     if (rec) g_recHead.store(h, std::memory_order_release);
@@ -3985,6 +3987,8 @@ int audioRecTake(int16_t *out, int max) {   // loop(): the samples recorded sinc
 // by spinning on a flag. Core 0's own tasks (loop(), kbd, disp, smpLoad) and its idle task (the task watchdog watches it: an FM chord
 // rendered there starved it and the board rebooted) keep what the job leaves: the governor takes FM voices away past 60 % of core 0.
 // The simulator runs the job at once, on the audio thread.
+bool grnRender(q15* L, q15* R, int n);   // GRANU (below)
+static q15 grnL[kBlock], grnR[kBlock];
 static q15 feL[kBlock];
 static q15 sirL[kBlock], sirR[kBlock];
 static q15 metL[kBlock], metR[kBlock];
@@ -4010,6 +4014,9 @@ static void renderOthers() {
     // MACHINE: its synthesized drums, on the DRUMS bus
     if (machineRender(macL, macR, kBlock)) mixBusScale(macL, macR, MIX_DRUMS);
     else { memset(macL, 0, sizeof(macL)); memset(macR, 0, sizeof(macR)); }
+    // GRANU: its grains, on the SAMPLES bus
+    if (grnRender(grnL, grnR, kBlock)) mixBusScale(grnL, grnR, MIX_SAMPLES);
+    else { memset(grnL, 0, sizeof(grnL)); memset(grnR, 0, sizeof(grnR)); }
 }
 static void sideRunJob() {   // audio2 (the simulator: the audio task itself, at once). (felucca_host.c's part is per thread: no race)
     SideJob &j = g_sideJob;
@@ -4321,8 +4328,8 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
         }
         int32_t strum = strumOn ? (int32_t)(strumTick() * 32767.0f) : 0;
         if (strum) strum = (strum * g_busGainQ12[MIX_SYNTH].load(std::memory_order_relaxed)) >> 12;
-        int32_t l = (int32_t)blockL[blockPos] + (int32_t)padL[blockPos] + (int32_t)t3L[blockPos] + (int32_t)modL[blockPos] + (int32_t)rkL[blockPos] + (int32_t)feL[blockPos] + (int32_t)sirL[blockPos] + (int32_t)metL[blockPos] + (int32_t)macL[blockPos] + strum;
-        int32_t r = (int32_t)blockR[blockPos] + (int32_t)padR[blockPos] + (int32_t)t3R[blockPos] + (int32_t)modR[blockPos] + (int32_t)rkR[blockPos] + (int32_t)feL[blockPos] + (int32_t)sirR[blockPos] + (int32_t)metR[blockPos] + (int32_t)macR[blockPos] + strum;
+        int32_t l = (int32_t)blockL[blockPos] + (int32_t)padL[blockPos] + (int32_t)t3L[blockPos] + (int32_t)modL[blockPos] + (int32_t)rkL[blockPos] + (int32_t)feL[blockPos] + (int32_t)sirL[blockPos] + (int32_t)metL[blockPos] + (int32_t)macL[blockPos] + (int32_t)grnL[blockPos] + strum;
+        int32_t r = (int32_t)blockR[blockPos] + (int32_t)padR[blockPos] + (int32_t)t3R[blockPos] + (int32_t)modR[blockPos] + (int32_t)rkR[blockPos] + (int32_t)feL[blockPos] + (int32_t)sirR[blockPos] + (int32_t)metR[blockPos] + (int32_t)macR[blockPos] + (int32_t)grnR[blockPos] + strum;
         if (inMon && i < g_inFrames) { const int32_t m = ((int32_t)g_inMonBlk[i] * inMon) >> 12; l += m; r += m; }   // MICRO's monitor
         if (duoOn && i < g_inFrames) { l += g_duoOut[i]; r += g_duoOut[i]; }                                       // DUO's mix
         if (l > 32767) l = 32767; else if (l < -32768) l = -32768;
@@ -5298,6 +5305,8 @@ void audioModularSetPitchBend(float ratio) {
 // more — every key streams through audioPlayKey()/audioPlayKeyRev(); MODE_DJ holds the whole track, not ~30 s chunks, so its single "chunk" is
 // the whole track (touches both ends; the waveform covers all of it).
 
+void grnService();   // GRANU's buffer (below)
+
 namespace {
 
 constexpr int kPadKeyBase  = 16;                                 // 0..15 are the drum pads (kPadSetup)
@@ -5619,6 +5628,7 @@ void smpLoaderTask(void *) {
             if (g_fine) fineViewStep();
             djPeaksStep();
             slicerStep();
+            grnService();   // GRANU's buffer
             converting = g_convSrc >= 0;
         }
         vTaskDelay(pdMS_TO_TICKS(converting ? 1 : 2));
@@ -6116,6 +6126,367 @@ bool smpViewWave(uint8_t s1, float f0, float f1, uint8_t *out, int bins) {
 
 bool smpLoaderBusy() { return g_convSrc >= 0; }
 }  // namespace
+
+// ==================== GRANU: a granular sampler on one buffer in memory (2026-12-08) ====================
+// The owner: "je veux repenser le mode GRANU : manipulation d'un seul sample, le tout sur une même page, un vrai sampler granulaire, tu
+// peux t'inspirer du EVIL PET" (Endorphin.es's granular box: design only). One buffer of mono 16-bit frames in the Pads heap (the
+// PSRAM has no room left; the Pads heap neither: its voices' rings take ~614 of its 768 KB): from the shared arena (~480 KB free
+// with RACK's default rack), what it gives past kGrnArenaKeep (RACK's reloads), up to kGrnMaxSec: ~3 s at 44.1 kHz, ~6 s in LONG
+// (the frames averaged by pairs: 22.05 kHz), filled from a card's file
+// (its .smp cache, read by the loader task) or from the input (audioInputBlock(): once from the start, or LIVE: a ring always
+// recording, the grains reading behind the write head, with an overdub feedback: Evil Pet as an effect). Grains: kGrnGrains at most,
+// each a window (attack / decay split by SHAPE over a sin^2 table) read at its pitch with linear interpolation, panned (SPREAD);
+// spawned by 7 voices (6 keys and the drone, each its envelope) at DENSITY a second (randomised intervals: a regular train is a comb),
+// from POSITION + the scan (SPEED: 0 = frozen) + SPRAY, DETUNE cents at random, a share reversed. SAMPLES bus. All in floats: the S3's
+// single-precision FPU; no division or libm call a sample.
+static constexpr int   kGrnGrains = 24, kGrnVoices = 7;   // (voice 6: the drone)
+static constexpr float kGrnMaxSec = 20.0f;
+static constexpr uint32_t kGrnArenaKeep = 64 * 1024;      // the arena left to the parts (nothing reloads a graph while GRANU is open; freed at its exit)
+struct GrnParams {
+    float pos = 0.25f, sizeMs = 90.0f, dens = 24.0f, pitch = 0.0f, spray = 0.05f, spread = 0.3f, detune = 0.0f, shape = 0.0f;
+    float rev = 0.0f, speed = 0.0f, level = 0.8f, fb = 0.5f, attackMs = 30.0f, releaseMs = 600.0f, bend = 0.0f, scrub = 0.0f;
+};
+static GrnParams g_grnP;                                    // the UI's copy, published through a sequence lock
+static std::atomic<uint32_t> g_grnPSeq{0};
+static int16_t* g_grnBuf = nullptr;                         // the buffer (Pads heap; loader task alloc / free)
+static uint32_t g_grnCap = 0;
+static std::atomic<uint32_t> g_grnLen{0}, g_grnW{0};       // the frames that hold sound, the write head (recording)
+static std::atomic<uint32_t> g_grnRate{44100};
+static std::atomic<uint8_t>  g_grnRec{0};                   // 0 off, 1 once from the start, 2 LIVE (a ring)
+static std::atomic<bool>     g_grnLong{false};              // LONG: the frames averaged by pairs (half the rate, twice the time)
+static int32_t g_grnHalf = 0; static bool g_grnHalfHave = false;   // (the input's pair in progress)
+static std::atomic<bool>     g_grnWant{false};              // GRANU open: the buffer wanted (false: the render stops reading, then it is freed)
+static std::atomic<bool>     g_grnReadOk{false};            // the render may read it (set by the loader once allocated)
+static std::atomic<bool>     g_grnReading{false};           // the render is reading it (the loader frees only when not)
+static std::atomic<uint8_t>  g_grnState{0};                 // 0 none, 1 empty, 2 loading, 3 ready, 4 failed, 5 no memory
+static std::atomic<int8_t>   g_grnNote[kGrnVoices];          // a voice's note (semitones + 64), -1 released
+static std::atomic<uint32_t> g_grnLoadFrames{0}, g_grnFileFrames{0};
+static char     g_grnPath[128];
+static std::atomic<bool> g_grnLoadReq{false};
+static std::atomic<uint32_t> g_grnGrainsMax{0};             // the most grains at once (the tests)
+static std::atomic<uint32_t> g_grnSpawned{0};
+static std::atomic<uint16_t> g_grnVis[kGrnGrains];           // where each grain reads (x 65535 of the buffer) | 0xFFFF none (the screen)
+static std::atomic<uint8_t>  g_grnVisA[kGrnGrains];
+struct GrnGrain { float pos, inc, age, len, ia, ib, a, gl, gr; uint8_t v; bool on; };
+struct GrnVoice { float env = 0.0f, semis = 0.0f, timer = 0.0f; bool gate = false; };
+static GrnGrain g_grn[kGrnGrains];
+static GrnVoice g_grnVo[kGrnVoices];
+static float    g_grnScan = 0.0f;
+static uint32_t g_grnRnd = 0x2545F491u;
+static float    g_grnSin2[258];
+static inline float grnRand() { g_grnRnd ^= g_grnRnd << 13; g_grnRnd ^= g_grnRnd >> 17; g_grnRnd ^= g_grnRnd << 5; return (float)(g_grnRnd >> 8) * (1.0f / 16777216.0f); }   // 0..1
+static void grnTables() {
+    if (g_grnSin2[256] > 0.5f) return;
+    for (int i = 0; i <= 257; i++) { const float s = sinf(1.5707963f * (float)(i > 256 ? 256 : i) / 256.0f); g_grnSin2[i] = s * s; }
+}
+// the audio task: the input's block into the buffer (REC), before the render
+void grnRecBlock(const int16_t* in, int n) {
+    const uint8_t rec = g_grnRec.load(std::memory_order_relaxed);
+    if (!rec || !g_grnReadOk.load(std::memory_order_acquire) || !g_grnBuf || !g_grnCap) return;
+    uint32_t w = g_grnW.load(std::memory_order_relaxed);
+    static int16_t half[128];
+    const bool lg = g_grnLong.load(std::memory_order_relaxed);
+    if (lg) {                                               // LONG: a frame for two (their mean)
+        int m = 0;
+        for (int i = 0; i < n; i++) {
+            if (!g_grnHalfHave) { g_grnHalf = in[i]; g_grnHalfHave = true; }
+            else { half[m++] = (int16_t)((g_grnHalf + in[i]) >> 1); g_grnHalfHave = false; }
+        }
+        in = half; n = m;
+    }
+    if (rec == 1) {                                         // once: from the start, until the buffer is full
+        for (int i = 0; i < n && w < g_grnCap; i++) g_grnBuf[w++] = in[i];
+        g_grnLen.store(w, std::memory_order_release);
+        if (w >= g_grnCap) g_grnRec.store(0, std::memory_order_relaxed);
+    } else {                                                // LIVE: the ring, the old sound kept x feedback (overdub)
+        const int32_t fb = (int32_t)(g_grnP.fb * 32767.0f);
+        for (int i = 0; i < n; i++) {
+            int32_t s = in[i] + ((g_grnBuf[w] * fb) >> 15);
+            g_grnBuf[w] = (int16_t)(s > 32767 ? 32767 : s < -32768 ? -32768 : s);
+            if (++w >= g_grnCap) w = 0;
+        }
+        g_grnLen.store(g_grnCap, std::memory_order_release);
+    }
+    g_grnW.store(w, std::memory_order_relaxed);
+    g_grnRate.store((uint32_t)kSampleRate / (lg ? 2u : 1u), std::memory_order_relaxed);
+}
+// the audio task (or audio2): the grains, false when silent
+bool grnRender(q15* L, q15* R, int n) {
+    if (!g_grnWant.load(std::memory_order_relaxed) || !g_grnReadOk.load(std::memory_order_acquire)) {
+        for (auto& g : g_grn) g.on = false;
+        for (int i = 0; i < kGrnGrains; i++) g_grnVis[i].store(0xFFFF, std::memory_order_relaxed);
+        return false;
+    }
+    g_grnReading.store(true, std::memory_order_release);
+    if (!g_grnReadOk.load(std::memory_order_acquire)) { g_grnReading.store(false, std::memory_order_release); return false; }
+    GrnParams p;
+    for (int t = 0; t < 4; t++) {                           // the UI's settings (a sequence lock: retried while written)
+        const uint32_t s0 = g_grnPSeq.load(std::memory_order_acquire);
+        if (s0 & 1u) continue;
+        p = g_grnP;
+        if (g_grnPSeq.load(std::memory_order_acquire) == s0) break;
+    }
+    const uint32_t len = g_grnLen.load(std::memory_order_acquire);
+    const uint8_t rec = g_grnRec.load(std::memory_order_relaxed);
+    const float ratio = (float)g_grnRate.load(std::memory_order_relaxed) / (float)kSampleRate;
+    const float blkMs = 1000.0f * (float)n / (float)kSampleRate;
+    bool any = false;
+    // the voices: their envelopes (a block at a time), a grain train each
+    const float glen = fmaxf(16.0f, p.sizeMs * 0.001f * (float)kSampleRate);
+    const float interval = (float)kSampleRate / fmaxf(0.5f, p.dens);
+    const float overlap = fmaxf(1.0f, p.dens * p.sizeMs * 0.001f);
+    const float norm = 1.0f / sqrtf(overlap);
+    const float a = 0.5f - 0.47f * p.shape;                 // SHAPE: the window's attack share (0.5 a Hann .. 0.03 a hit)
+    for (int v = 0; v < kGrnVoices; v++) {
+        GrnVoice& vo = g_grnVo[v];
+        const int8_t nt = g_grnNote[v].load(std::memory_order_relaxed);
+        if (nt >= 0) { if (!vo.gate) vo.timer = 0.0f; vo.gate = true; vo.semis = (float)(nt - 64); }
+        else vo.gate = false;
+        if (vo.gate) vo.env = fminf(1.0f, vo.env + blkMs / fmaxf(1.0f, p.attackMs));
+        else vo.env = fmaxf(0.0f, vo.env - blkMs / fmaxf(1.0f, p.releaseMs));
+        if (vo.env <= 0.0f || len < 256) continue;
+        any = true;
+        vo.timer -= (float)n;
+        int guard = 0;
+        while (vo.timer <= 0.0f && guard++ < 8) {           // spawn: a free grain (none: skipped)
+            vo.timer += interval * (0.5f + grnRand());
+            int k = 0; while (k < kGrnGrains && g_grn[k].on) k++;
+            if (k == kGrnGrains) break;
+            GrnGrain& g = g_grn[k];
+            const bool back = grnRand() < p.rev;
+            const float semis = p.pitch + vo.semis + p.bend + p.detune * 0.01f * (grnRand() * 2.0f - 1.0f);
+            const float inc = ratio * exp2f(semis * (1.0f / 12.0f)) * (back ? -1.0f : 1.0f);
+            const float span = glen * fabsf(inc) + 4.0f;
+            float st;
+            if (rec == 2) {                                 // LIVE: behind the write head, POSITION the delay
+                const float w = (float)g_grnW.load(std::memory_order_relaxed);
+                st = w - span - fminf(1.0f, p.pos + p.spray * grnRand()) * ((float)len - 3.0f * span);   // (never across the head)
+                if (back) st += span - 4.0f;
+            } else {
+                st = (p.pos + p.scrub) * (float)len + g_grnScan + p.spray * (grnRand() * 2.0f - 1.0f) * 0.5f * (float)len;
+            }
+            while (st < 0.0f) st += (float)len;
+            while (st >= (float)len) st -= (float)len;
+            if (rec != 2) {                                 // a sample: the grain within its frames (its end and start do not join: a click)
+                const float room = (float)len - 2.0f;
+                if (span >= room) st = back ? room : 0.0f;
+                else if (back) st = fmaxf(st, span);
+                else st = fminf(st, room - span);
+            }
+            const float pan = 0.5f + p.spread * (grnRand() - 0.5f);
+            g.pos = st; g.inc = inc; g.age = 0.0f; g.len = glen; g.a = a;
+            g.ia = 256.0f / (a * glen); g.ib = 256.0f / ((1.0f - a) * glen);
+            const float amp = vo.env * norm * p.level;
+            g.gl = amp * sqrtf(1.0f - pan); g.gr = amp * sqrtf(pan);
+            g.v = (uint8_t)v; g.on = true;
+            g_grnSpawned.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
+    // the scan (SPEED x real time through the buffer; 0 = frozen)
+    if (len >= 256 && rec != 2) {
+        g_grnScan += p.speed * ratio * (float)n;
+        const float fl = (float)len;
+        while (g_grnScan >= fl) g_grnScan -= fl;
+        while (g_grnScan < 0.0f) g_grnScan += fl;
+    }
+    if (n > kBlock) n = kBlock;
+    static float accL[kBlock], accR[kBlock];
+    for (int i = 0; i < n; i++) { accL[i] = 0.0f; accR[i] = 0.0f; }
+    uint32_t live = 0;
+    const float fl = (float)len;
+    for (int k = 0; k < kGrnGrains; k++) {
+        GrnGrain& g = g_grn[k];
+        if (!g.on) { g_grnVis[k].store(0xFFFF, std::memory_order_relaxed); continue; }
+        if (len < 256) { g.on = false; continue; }
+        live++;
+        any = true;
+        const float env = g_grnVo[g.v].env;               // (the voice's release fades its grains too)
+        const float gl = g.gl * (env > 0.0f ? 1.0f : 0.0f), gr = g.gr * (env > 0.0f ? 1.0f : 0.0f);
+        const float edge = g.a * g.len;
+        float pos = g.pos, age = g.age;
+        for (int i = 0; i < n; i++) {
+            if (age >= g.len) { g.on = false; break; }
+            const float x = age < edge ? age * g.ia : (g.len - age) * g.ib;   // 0..256 on each side
+            const int xi = (int)x;
+            const float w = g_grnSin2[xi > 256 ? 256 : xi];
+            int i0 = (int)pos;
+            const float fr = pos - (float)i0;
+            if (i0 >= (int)len) i0 -= (int)len; else if (i0 < 0) i0 += (int)len;
+            int i1 = i0 + 1; if (i1 >= (int)len) i1 = 0;
+            const float s = ((float)g_grnBuf[i0] + fr * (float)(g_grnBuf[i1] - g_grnBuf[i0])) * w;
+            accL[i] += s * gl; accR[i] += s * gr;
+            pos += g.inc; age += 1.0f;
+            if (pos >= fl) pos -= fl; else if (pos < 0.0f) pos += fl;
+        }
+        g.pos = pos; g.age = age;
+        g_grnVis[k].store(g.on ? (uint16_t)(pos / fl * 65534.0f) : 0xFFFF, std::memory_order_relaxed);
+        g_grnVisA[k].store((uint8_t)fminf(255.0f, 255.0f * (g.gl + g.gr) * 2.0f), std::memory_order_relaxed);
+    }
+    g_grnReading.store(false, std::memory_order_release);
+    if (live > g_grnGrainsMax.load(std::memory_order_relaxed)) g_grnGrainsMax.store(live, std::memory_order_relaxed);
+    if (!any) return false;
+    const float out = g_masterVolume * kPadBaseLevel * g_sampleVolume;
+    for (int i = 0; i < n; i++) {
+        int32_t l = (int32_t)(accL[i] * out), r = (int32_t)(accR[i] * out);
+        L[i] = (q15)(l > 32767 ? 32767 : l < -32768 ? -32768 : l);
+        R[i] = (q15)(r > 32767 ? 32767 : r < -32768 ? -32768 : r);
+    }
+    return true;
+}
+// the loader task: the buffer taken / given back, a file's .smp read into it
+void grnService() {
+    static uint8_t src = 0;
+    static File f;
+    static uint32_t frames = 0;
+    if (!g_grnWant.load(std::memory_order_acquire)) {
+        if (g_grnBuf) {                                     // given back once the render no longer reads it
+            g_grnReadOk.store(false, std::memory_order_release);
+            if (g_grnReading.load(std::memory_order_acquire)) return;
+            if (f) f.close();
+            if (src) { smpRelease(src); src = 0; }
+            { std::unique_lock<ArenaLock> al(g_arenaMtx); g_arena.free(g_grnBuf); }
+            g_grnBuf = nullptr; g_grnCap = 0;
+            g_grnLen.store(0); g_grnW.store(0); g_grnRec.store(0);
+            g_grnState.store(0);
+        }
+        return;
+    }
+    if (!g_grnBuf) {                                        // taken: what the arena gives past the parts' share
+        size_t bytes;
+        {
+            std::unique_lock<ArenaLock> al(g_arenaMtx);
+            const size_t fr = g_arena.largest_free();
+            bytes = fr > kGrnArenaKeep + 32768 ? fr - kGrnArenaKeep : 0;
+            const size_t mx = (size_t)(kGrnMaxSec * (float)kMaxSampleRate) * 2;
+            if (bytes > mx) bytes = mx;
+            bytes &= ~(size_t)3;
+            g_grnBuf = bytes >= 44100 ? (int16_t*)g_arena.alloc(bytes) : nullptr;
+        }
+        if (!g_grnBuf) { g_grnState.store(5); g_grnWant.store(false); Serial.printf("[GRANU] no memory (arena largest free %u)\n", (unsigned)g_arena.largest_free()); return; }
+        g_grnCap = (uint32_t)(bytes / 2);
+        memset(g_grnBuf, 0, bytes);
+        g_grnLen.store(0); g_grnW.store(0);
+        g_grnState.store(1);
+        g_grnReadOk.store(true, std::memory_order_release);
+        Serial.printf("[GRANU] buffer %u KB (%.1f s at 44.1 kHz), arena largest free %u KB\n", (unsigned)(bytes / 1024), g_grnCap / 44100.0f, (unsigned)(g_arena.largest_free() / 1024));
+    }
+    if (g_grnLoadReq.exchange(false)) {                     // a file asked: its .smp made (the loader converts it), then read
+        if (f) f.close();
+        if (src) { smpRelease(src); src = 0; }
+        g_grnRec.store(0);
+        src = smpAcquire(g_grnPath, true, kKeyHeadMs);
+        frames = 0;
+        g_grnLoadFrames.store(0); g_grnFileFrames.store(0);
+        g_grnState.store(src ? 2 : 4);
+    }
+    if (g_grnState.load() != 2 || !src) return;
+    SmpSource* s = src1(src);
+    if (!s) { g_grnState.store(4); return; }
+    const uint8_t st = s->state.load();
+    if (st == SRC_FAILED) { smpRelease(src); src = 0; g_grnState.store(4); return; }
+    if (st != SRC_READY) return;
+    if (!f) {
+        f = SD.open(s->cache, FILE_READ);
+        uint8_t hdr[64];
+        if (!f || f.read(hdr, sizeof hdr) != (int)sizeof hdr) { if (f) f.close(); smpRelease(src); src = 0; g_grnState.store(4); return; }
+        frames = s->frames;
+        g_grnFileFrames.store(frames);
+        g_grnRate.store((s->rate ? s->rate : 44100) / (g_grnLong.load() ? 2u : 1u));
+        g_grnReadOk.store(false, std::memory_order_release);   // (the render stops while the buffer changes)
+        while (g_grnReading.load(std::memory_order_acquire)) vTaskDelay(1);
+        g_grnLen.store(0);
+        f.seek(kSmpBlockBytes);
+        g_grnReadOk.store(true, std::memory_order_release);
+    }
+    const bool lg = g_grnLong.load();
+    const uint32_t fit = lg ? g_grnCap * 2 : g_grnCap;     // (source frames)
+    const uint32_t want = frames < fit ? frames : fit;
+    uint32_t got = g_grnLoadFrames.load();
+    for (int b = 0; b < 4 && got < want; b++) {             // 4 blocks a pass (the streams keep their reads)
+        uint32_t n = want - got < kSmpBlockFrames ? want - got : kSmpBlockFrames;
+        if (!lg) {                                          // straight into the buffer
+            const int r = f.read((uint8_t*)(g_grnBuf + got), n * 2);
+            if (r <= 0) { got = want; break; }
+            got += (uint32_t)r / 2;
+            continue;
+        }
+        bool end = false;
+        for (uint32_t k = 0; k < n; k += 256) {             // LONG: by 256 frames (on the stack), averaged by pairs
+            int16_t tmp[256];
+            const uint32_t m = n - k < 256 ? n - k : 256;
+            const int r = f.read((uint8_t*)tmp, m * 2);
+            if (r <= 0) { end = true; break; }
+            const uint32_t q = (uint32_t)r / 2;
+            for (uint32_t i = 0; i + 1 < q; i += 2) g_grnBuf[(got + i) / 2] = (int16_t)((tmp[i] + tmp[i + 1]) >> 1);
+            got += q;
+        }
+        if (end) { got = want; break; }
+    }
+    g_grnLoadFrames.store(got);
+    g_grnLen.store(lg ? got / 2 : got, std::memory_order_release);
+    if (got >= want) {
+        f.close(); smpRelease(src); src = 0;
+        g_grnState.store(3);
+        Serial.printf("[GRANU] %s: %u frames in memory (of %u)\n", g_grnPath, (unsigned)got, (unsigned)frames);
+    }
+}
+// ---- the UI's side ----
+void audioGrainOpen(bool on) {
+    if (on) { grnTables(); for (auto& n : g_grnNote) n.store(-1); }
+    else { for (auto& n : g_grnNote) n.store(-1); g_grnRec.store(0); }
+    g_grnWant.store(on, std::memory_order_release);
+    if (!on) g_grnLoadReq.store(false);
+}
+void audioGrainLong(bool on) { g_grnLong.store(on); }
+bool audioGrainIsLong() { return g_grnLong.load(); }
+void audioGrainLoad(const char* path) { snprintf(g_grnPath, sizeof g_grnPath, "%s", path); g_grnLoadReq.store(true, std::memory_order_release); }
+void audioGrainParams(float pos, float sizeMs, float dens, float pitch, float spray, float spread, float detune, float shape, float rev,
+                      float speed, float level, float fb, float attackMs, float releaseMs, float bend, float scrub) {
+    g_grnPSeq.fetch_add(1, std::memory_order_acq_rel);
+    g_grnP = GrnParams{pos, sizeMs, dens, pitch, spray, spread, detune, shape, rev, speed, level, fb, attackMs, releaseMs, bend, scrub};
+    g_grnPSeq.fetch_add(1, std::memory_order_acq_rel);
+}
+void audioGrainNote(int voice, int semis) { if (voice >= 0 && voice < kGrnVoices) g_grnNote[voice].store(semis < -64 ? (int8_t)-1 : (int8_t)(semis + 64 > 127 ? 127 : semis + 64)); }
+void audioGrainRec(uint8_t mode) {                          // 0 stop, 1 once from the start, 2 LIVE
+    if (mode == 1) { g_grnW.store(0); g_grnLen.store(0); g_grnScan = 0.0f; }
+    if (mode == 2 && g_grnRec.load() != 2) { g_grnW.store(0); }
+    g_grnRec.store(mode, std::memory_order_release);
+}
+uint8_t  audioGrainRecMode() { return g_grnRec.load(); }
+uint8_t  audioGrainState() { return g_grnState.load(); }
+uint32_t audioGrainLen() { return g_grnLen.load(); }
+uint32_t audioGrainCap() { return g_grnCap; }
+uint32_t audioGrainRate() { return g_grnRate.load(); }
+uint32_t audioGrainWrite() { return g_grnW.load(); }
+float    audioGrainScan() { const uint32_t l = g_grnLen.load(); return l ? g_grnScan / (float)l : 0.0f; }
+float    audioGrainLoadFrac() { const uint32_t f = g_grnFileFrames.load(); return f ? (float)g_grnLoadFrames.load() / (float)f : 0.0f; }
+uint32_t audioGrainSpawned() { return g_grnSpawned.load(); }
+uint32_t audioGrainMaxGrains(bool reset) { const uint32_t m = g_grnGrainsMax.load(); if (reset) g_grnGrainsMax.store(0); return m; }
+int audioGrainVis(uint16_t* pos, uint8_t* amp, int max) {   // the sounding grains' places (x 65534) and levels: the screen's dots
+    int n = 0;
+    for (int k = 0; k < kGrnGrains && n < max; k++) { const uint16_t p = g_grnVis[k].load(std::memory_order_relaxed); if (p != 0xFFFF) { pos[n] = p; amp[n] = g_grnVisA[k].load(std::memory_order_relaxed); n++; } }
+    return n;
+}
+// the buffer's waveform: 128 columns' peaks of [0, len) (0..255), from the frames (a stride of them: cheap)
+void audioGrainWave(uint8_t* out, int cols) {
+    const uint32_t len = g_grnLen.load(std::memory_order_acquire);
+    if (!g_grnBuf || !g_grnReadOk.load() || len < (uint32_t)cols) { memset(out, 0, (size_t)cols); return; }
+    for (int c = 0; c < cols; c++) {
+        const uint32_t a = (uint32_t)((uint64_t)len * c / cols), b = (uint32_t)((uint64_t)len * (c + 1) / cols);
+        const uint32_t step = (b - a) / 48 + 1;
+        int pk = 0;
+        for (uint32_t i = a; i < b; i += step) { const int s = g_grnBuf[i]; const int x = s < 0 ? -s : s; if (x > pk) pk = x; }
+        out[c] = (uint8_t)(pk >> 7);
+    }
+}
+// the buffer to a WAV (SAUVER): copies 4 KB at a time into `dst` (loop() writes them): returns the frames copied, 0 at the end
+uint32_t audioGrainCopy(uint32_t from, int16_t* dst, uint32_t n) {
+    const uint32_t len = g_grnLen.load();
+    if (!g_grnBuf || from >= len) return 0;
+    if (n > len - from) n = len - from;
+    memcpy(dst, g_grnBuf + from, n * 2);
+    return n;
+}
 // The sampler's underruns so far (the test runner's "underruns").
 uint32_t audioSmpUnderruns() { return g_sampleBank.stats.underruns.load(std::memory_order_relaxed); }
 void audioSmpReadCost(uint32_t *n, uint32_t *us, uint32_t *maxUs, bool resetMax) {   // the stream reads' count and time since boot
@@ -6338,7 +6709,7 @@ struct GranSample {
     int32_t s0[GRAN2_MAX_SLICES] = {}, e0[GRAN2_MAX_SLICES] = {};
     float boost = 1.0f;                 // its voices raised (SLICER's recorded input, 2026-12-05: a quiet take at -1 dBFS); <= 1: none
 };
-enum GranOp : uint8_t { GOP_PLAY, GOP_FUL, GOP_STOP };
+enum GranOp : uint8_t { GOP_PLAY, GOP_FUL, GOP_STOP, GOP_LIVE };
 struct GranCmd {
     std::atomic<uint8_t> state{0};      // 0 free, 2 pending (filled under g_granPushMux)
     uint8_t op = 0, osc = 0, sample = 0, slice = 0, mode = 0, note = 69;
@@ -6420,10 +6791,17 @@ void granExec(const GranCmd &c) {
         else { st = e0 - 1; en = s0 > 0 ? s0 : 1; }
         loop = c.mode == 1 ? 1 : 0;
     }
-    const int slot = granPadFor(c.osc);
-    if (slot < 0) return;
+    int slot;
+    if (c.op == GOP_LIVE) {                        // only the voice that sounds (its window / speed now, no new start)
+        if (c.osc >= kGranOscMax || g_gs->oscPad[c.osc] < 0) return;
+        slot = g_gs->oscPad[c.osc];
+        if (!padSounding(kPadGranBase + slot)) return;
+    } else {
+        slot = granPadFor(c.osc);
+        if (slot < 0) return;
+        g_gs->padUse[slot] = ++g_gs->use;
+    }
     const int pad = kPadGranBase + slot;
-    g_gs->padUse[slot] = ++g_gs->use;
     PadBlob b;
     b.pad = (uint8_t)pad;
     b.mode = PADM_GATE;
@@ -6441,8 +6819,9 @@ void granExec(const GranCmd &c) {
         b.boost = sh;
         b.gain_l = b.gain_r = smpGain(bo < 1.0f ? bo : 1.0f);
     }
+    b.live_window = c.op == GOP_LIVE ? 1 : 0;
     padsSetBlob(&b, sizeof b);
-    smpPadEvent(pad, c.vel, false);
+    if (c.op != GOP_LIVE) smpPadEvent(pad, c.vel, false);
 }
 }  // namespace
 
@@ -6556,24 +6935,25 @@ namespace {
 constexpr uint32_t kSlcHop = 256, kSlcMaxSec = 30;
 struct SlcJob {
     std::atomic<uint8_t> state{0};      // 0 idle, 1 asked, 2 being read (loader), 3 done, 4 failed
-    uint8_t s1 = 0;
-    float cuts[9] = {};
+    uint8_t s1 = 0, n = 8;              // 8 or 16 slices
+    float cuts[17] = {};
 };
 SlcJob g_slc;
 }
-void audioSlicerDetect(uint8_t sampleIdx) {
+void audioSlicerDetect(uint8_t sampleIdx, int nCuts) {
     if (!g_gs || sampleIdx >= GRAN2_ENGINE_SAMPLES) return;
     g_slc.s1 = g_gs->sample[sampleIdx].src1;
+    g_slc.n = nCuts == 16 ? 16 : 8;
     g_slc.state.store(1);
 }
-int audioSlicerResult(float* cuts9) {
+int audioSlicerResult(float* cuts) {
     const uint8_t s = g_slc.state.load();
-    if (s == 3) { memcpy(cuts9, g_slc.cuts, sizeof g_slc.cuts); g_slc.state.store(0); return 1; }
+    if (s == 3) { memcpy(cuts, g_slc.cuts, (g_slc.n + 1) * sizeof(float)); g_slc.state.store(0); return 1; }
     if (s == 4) { g_slc.state.store(0); return -1; }
     return 0;
 }
 // The cuts from the envelope (hops of kSlcHop frames); f reads the frames to refine them. false: nothing to cut.
-static bool slcAnalyse(const uint16_t* env, uint32_t H, uint32_t frames, File& f, float* cuts) {
+static bool slcAnalyse(const uint16_t* env, uint32_t H, uint32_t frames, File& f, float* cuts, int N) {   // N slices: cuts[0..N]
     uint32_t emax = 0;
     for (uint32_t h = 0; h < H; h++) if (env[h] > emax) emax = env[h];
     if (emax < 8 || H < 16) return false;
@@ -6588,7 +6968,7 @@ static bool slcAnalyse(const uint16_t* env, uint32_t H, uint32_t frames, File& f
         const float d = (float)env[h] - base;
         return d <= 0.0f ? 0.0f : d * (1.0f + d / (base + 0.05f * (float)emax));
     };
-    constexpr int kCand = 32;
+    constexpr int kCand = 48;
     uint32_t ch[kCand]; float cs[kCand]; int nc = 0;
     for (uint32_t h = h0 + 2; h < hEnd; h++) {
         const float sc = score(h);
@@ -6601,25 +6981,25 @@ static bool slcAnalyse(const uint16_t* env, uint32_t H, uint32_t frames, File& f
         while (at > 0 && cs[at - 1] < sc) { ch[at] = ch[at - 1]; cs[at] = cs[at - 1]; at--; }
         ch[at] = h; cs[at] = sc;
     }
-    uint32_t gap = (hEnd - h0) / 48; if (gap < 4) gap = 4;
-    uint32_t cut[8]; int n = 0;
+    uint32_t gap = (hEnd - h0) / (uint32_t)(6 * N); if (gap < 4) gap = 4;
+    uint32_t cut[16]; int n = 0;
     cut[n++] = h0;
-    for (int i = 0; i < nc && n < 8; i++) {
+    for (int i = 0; i < nc && n < N; i++) {
         bool ok = ch[i] >= h0 + gap;
         for (int j = 0; j < n && ok; j++) ok = (ch[i] > cut[j] ? ch[i] - cut[j] : cut[j] - ch[i]) >= gap;
         if (ok) cut[n++] = ch[i];
     }
     for (int i = 1; i < n; i++) for (int j = i; j > 0 && cut[j] < cut[j - 1]; j--) { const uint32_t t = cut[j]; cut[j] = cut[j - 1]; cut[j - 1] = t; }
-    while (n < 8) {                                           // fewer rises: the longest slice halved
+    while (n < N) {                                           // fewer rises: the longest slice halved
         int w = 0; uint32_t wl = 0;
         for (int i = 0; i < n; i++) { const uint32_t l = (i + 1 < n ? cut[i + 1] : hEnd) - cut[i]; if (l > wl) { wl = l; w = i; } }
         if (wl < 2) break;
         for (int i = n; i > w + 1; i--) cut[i] = cut[i - 1];
         cut[w + 1] = cut[w] + wl / 2; n++;
     }
-    if (n < 8) return false;
+    if (n < N) return false;
     int16_t win[2 * kSlcHop];
-    for (int i = 0; i < 8; i++) {                             // each cut on its frames
+    for (int i = 0; i < N; i++) {                             // each cut on its frames
         const uint32_t h = cut[i];
         uint32_t fr = (h ? h - 1 : 0) * kSlcHop;
         if (i == 0 && h0 == 0) { cuts[0] = 0.0f; continue; }
@@ -6634,11 +7014,11 @@ static bool slcAnalyse(const uint16_t* env, uint32_t H, uint32_t frames, File& f
         const int32_t c = (int32_t)fr + k - 32;
         cuts[i] = (float)(c > 0 ? c : 0) / (float)frames;
     }
-    for (int i = 1; i < 8; i++) if (cuts[i] <= cuts[i - 1]) cuts[i] = cuts[i - 1] + 64.0f / frames;
+    for (int i = 1; i < N; i++) if (cuts[i] <= cuts[i - 1]) cuts[i] = cuts[i - 1] + 64.0f / frames;
     uint64_t e = (uint64_t)hEnd * kSlcHop + 2205;
     if (hEnd >= H) e = (uint64_t)(H + 1) * kSlcHop >= frames ? frames : (uint64_t)H * kSlcHop;   // (a long file: the part analysed)
-    cuts[8] = (float)(e < frames ? e : frames) / (float)frames;
-    if (cuts[8] <= cuts[7]) cuts[8] = 1.0f;
+    cuts[N] = (float)(e < frames ? e : frames) / (float)frames;
+    if (cuts[N] <= cuts[N - 1]) cuts[N] = 1.0f;
     return true;
 }
 // Loader task: a few blocks a pass (one every 15 ms while a pad sounds: the card is the streams' first).
@@ -6692,8 +7072,8 @@ void slicerStep() {
     }
     nextUs = micros() + 15000;
     if (done < H) return;
-    float cuts[9];
-    if (!slcAnalyse(env, H, frames, f, cuts)) { finish(4); return; }
+    float cuts[17];
+    if (!slcAnalyse(env, H, frames, f, cuts, g_slc.n)) { finish(4); return; }
     memcpy(g_slc.cuts, cuts, sizeof cuts);
     finish(3);
 }
@@ -6705,6 +7085,13 @@ void audioPlayGranular2(uint8_t oscIdx, uint8_t sampleIdx, uint8_t sliceIdx, boo
     c.op = GOP_PLAY; c.osc = oscIdx; c.sample = sampleIdx; c.slice = sliceIdx; c.reverse = reverse;
     c.vel = vel; c.mode = playMode; c.note = midiNote;
     c.atMs = amyTime == UINT32_MAX ? audioClockMs() : amyTime;
+    granPush(c);
+}
+
+void audioGranular2Live(uint8_t oscIdx, uint8_t sampleIdx, uint8_t sliceIdx, bool reverse, uint8_t playMode, uint8_t midiNote) {
+    GranCmd c;
+    c.op = GOP_LIVE; c.osc = oscIdx; c.sample = sampleIdx; c.slice = sliceIdx; c.reverse = reverse;
+    c.mode = playMode; c.note = midiNote; c.atMs = audioClockMs();
     granPush(c);
 }
 

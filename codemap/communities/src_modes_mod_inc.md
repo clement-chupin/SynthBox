@@ -6,7 +6,7 @@ src/modes/mod.inc, lines 43-240, 19 functions.
 
 Calls into: [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (4), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (4), [src/main.cpp § MODULATION-SLOT ENGINE](./src_main_cpp_MODULATION_SLOT_ENGINE.md) (4), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (3), [include/grv_color.h](./include_grv_color_h.md) (3), [src/main.cpp § OVERLAY KEY HANDLER](./src_main_cpp_OVERLAY_KEY_HANDLER.md) (2), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (2), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (2), [src/main.cpp](./src_main_cpp.md) (2), [src/main.cpp § FX STATE](./src_main_cpp_FX_STATE.md) (1), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (1), [src/Leds.cpp](./src_Leds_cpp.md) (1)
 
-Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (6), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (2), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (2)
+Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (7), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (2), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (2)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

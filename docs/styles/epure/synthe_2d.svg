@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- GRV-mini, style Épuré : généré par tools/styles/styles.py (le modifier là). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="520" viewBox="0 0 560 520" font-family="Helvetica Neue, Inter, Arial, sans-serif">
+<defs></defs>
+
+<rect width="560" height="520" fill="#f6f5f2"/>
+<g id="body"><rect x="10" y="10" width="540" height="500" rx="26" fill="#fbfaf7" stroke="#d6d4ce" stroke-width="1"/></g>
+<g id="screen"><rect x="390" y="34" width="148" height="180" rx="8" fill="#ffffff" stroke="#d6d4ce"/><g transform="translate(400,44) scale(1.0)" font-family="Helvetica Neue, Inter, Arial, sans-serif"><rect width="128" height="160" fill="#fbfbf9"/><rect x="0" y="0" width="128" height="12" rx="0" fill="#fbfbf9" fill-opacity="1.0"/>
+<text x="4" y="8.6" font-size="7" fill="#1d1d1d" text-anchor="start" font-weight="bold">FM1  BASS</text>
+<text x="124" y="8.6" font-size="6" fill="#1d1d1d" text-anchor="end">6/131</text>
+<text x="4" y="33" font-size="15" fill="#1d1d1d" text-anchor="start" font-weight="bold">ACID 303</text>
+<text x="124" y="22" font-size="5.5" fill="#9a9a9a" text-anchor="end">GLIDE</text>
+<text x="124" y="29" font-size="5.5" fill="#9a9a9a" text-anchor="end">VA</text>
+<text x="4" y="47" font-size="5.5" fill="#e4572e" text-anchor="start">K1 CUT</text>
+<text x="48" y="47" font-size="5.5" fill="#e4572e" text-anchor="start">20</text>
+<rect x="64" y="42" width="60" height="5.5" rx="2.75" fill="#e4e3df" fill-opacity="1.0"/>
+<rect x="64" y="42" width="12.0" height="5.5" rx="2.75" fill="#e4572e" fill-opacity="1.0"/>
+<text x="4" y="56" font-size="5.5" fill="#d9a400" text-anchor="start">K2 RES</text>
+<text x="48" y="56" font-size="5.5" fill="#d9a400" text-anchor="start">88</text>
+<rect x="64" y="51" width="60" height="5.5" rx="2.75" fill="#e4e3df" fill-opacity="1.0"/>
+<rect x="64" y="51" width="52.8" height="5.5" rx="2.75" fill="#d9a400" fill-opacity="1.0"/>
+<text x="4" y="65" font-size="5.5" fill="#2a9d5c" text-anchor="start">K3 ENV</text>
+<text x="48" y="65" font-size="5.5" fill="#2a9d5c" text-anchor="start">55</text>
+<rect x="64" y="60" width="60" height="5.5" rx="2.75" fill="#e4e3df" fill-opacity="1.0"/>
+<rect x="64" y="60" width="33.0" height="5.5" rx="2.75" fill="#2a9d5c" fill-opacity="1.0"/>
+<text x="4" y="74" font-size="5.5" fill="#2f6fdb" text-anchor="start">K4 DCY</text>
+<text x="48" y="74" font-size="5.5" fill="#2f6fdb" text-anchor="start">60</text>
+<rect x="64" y="69" width="60" height="5.5" rx="2.75" fill="#e4e3df" fill-opacity="1.0"/>
+<rect x="64" y="69" width="36.0" height="5.5" rx="2.75" fill="#2f6fdb" fill-opacity="1.0"/>
+<line x1="0" y1="80" x2="128" y2="80" stroke="#9a9a9a" stroke-width="0.5" stroke-opacity="1.0" stroke-linecap="round"/>
+<rect x="2.0" y="84" width="7" height="7" rx="1.5" fill="none" stroke="#ff5a36" stroke-width="0.9" stroke-opacity="1.0"/>
+<rect x="3.6" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#ff5a36" fill-opacity="1.0"/>
+<rect x="11.299999999999999" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#e4e3df" fill-opacity="1.0"/>
+<rect x="19.0" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#e4e3df" fill-opacity="1.0"/>
+<rect x="26.700000000000003" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#ff5a36" fill-opacity="1.0"/>
+<rect x="34.4" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#e4e3df" fill-opacity="1.0"/>
+<rect x="42.1" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#e4e3df" fill-opacity="1.0"/>
+<rect x="49.800000000000004" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#ff5a36" fill-opacity="1.0"/>
+<rect x="57.5" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#e4e3df" fill-opacity="1.0"/>
+<rect x="65.19999999999999" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#ff5a36" fill-opacity="1.0"/>
+<rect x="72.89999999999999" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#e4e3df" fill-opacity="1.0"/>
+<rect x="80.6" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#ff5a36" fill-opacity="1.0"/>
+<rect x="88.3" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#e4e3df" fill-opacity="1.0"/>
+<rect x="96.0" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#e4e3df" fill-opacity="1.0"/>
+<rect x="103.7" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#ff5a36" fill-opacity="1.0"/>
+<rect x="111.39999999999999" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#e4e3df" fill-opacity="1.0"/>
+<rect x="119.1" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#e4e3df" fill-opacity="1.0"/>
+<line x1="3" y1="94" x2="9" y2="94" stroke="#ff5a36" stroke-width="0.9" stroke-opacity="1.0" stroke-linecap="round"/>
+<text x="4" y="104" font-size="5.5" fill="#9a9a9a" text-anchor="start">STOP  P1  8 PAS  100 BPM</text>
+<text x="4" y="114" font-size="5.5" fill="#9a9a9a" text-anchor="start">PAS 1 : -     JOY &lt;&gt; PAS</text>
+<line x1="0" y1="131" x2="128" y2="131" stroke="#9a9a9a" stroke-width="0.6" stroke-opacity="1.0" stroke-linecap="round"/>
+<text x="4" y="142" font-size="6.5" fill="#1d1d1d" text-anchor="start">100 BPM</text>
+<polygon points="46.0,136.0 46.0,144.0 52.0,140.0" fill="#ff5a36" fill-opacity="1.0"/>
+<text x="4" y="155" font-size="5.5" fill="#e4572e" text-anchor="start">B1 &lt;PAT</text>
+<text x="46" y="155" font-size="5.5" fill="#2f6fdb" text-anchor="start">B2 PAT&gt;</text>
+<text x="88" y="155" font-size="5.5" fill="#d9a400" text-anchor="start">B3 SUPPR</text></g></g>
+<g id="vu"><rect x="28" y="44" width="14" height="104" rx="4" fill="#ebeae6"/><circle cx="35.0" cy="56" r="3.2" fill="#dcdad4"/><circle cx="35.0" cy="72" r="3.2" fill="#dcdad4"/><circle cx="35.0" cy="88" r="3.2" fill="#dcdad4"/><circle cx="35.0" cy="104" r="3.2" fill="#7cb518"/><circle cx="35.0" cy="120" r="3.2" fill="#7cb518"/><circle cx="35.0" cy="136" r="3.2" fill="#7cb518"/><text x="35.0" y="161" font-size="8" fill="#8a8a8a" text-anchor="middle">VU</text></g>
+<g id="VOLUME"><circle cx="98" cy="92" r="22" fill="#ffffff" stroke="#cfcdc6"/><line x1="98" y1="84.3" x2="98" y2="73" stroke="#1d1d1d" stroke-width="1.6" stroke-linecap="round" transform="rotate(-30 98 92)"/><circle cx="98" cy="123" r="2.2" fill="#1d1d1d"/><text x="98" y="135" font-size="7" fill="#8a8a8a" text-anchor="middle">VOLUME</text></g>
+<g id="K1"><circle cx="176" cy="84" r="17" fill="#ffffff" stroke="#cfcdc6"/><line x1="176" y1="78.05" x2="176" y2="70" stroke="#1d1d1d" stroke-width="1.6" stroke-linecap="round" transform="rotate(-30 176 84)"/><circle cx="176" cy="110" r="2.2" fill="#e4572e"/><text x="176" y="122" font-size="8" fill="#8a8a8a" text-anchor="middle">K1</text></g>
+<g id="K2"><circle cx="219" cy="138" r="17" fill="#ffffff" stroke="#cfcdc6"/><line x1="219" y1="132.05" x2="219" y2="124" stroke="#1d1d1d" stroke-width="1.6" stroke-linecap="round" transform="rotate(-30 219 138)"/><circle cx="219" cy="164" r="2.2" fill="#d9a400"/><text x="219" y="176" font-size="8" fill="#8a8a8a" text-anchor="middle">K2</text></g>
+<g id="K3"><circle cx="262" cy="84" r="17" fill="#ffffff" stroke="#cfcdc6"/><line x1="262" y1="78.05" x2="262" y2="70" stroke="#1d1d1d" stroke-width="1.6" stroke-linecap="round" transform="rotate(-30 262 84)"/><circle cx="262" cy="110" r="2.2" fill="#2a9d5c"/><text x="262" y="122" font-size="8" fill="#8a8a8a" text-anchor="middle">K3</text></g>
+<g id="K4"><circle cx="305" cy="138" r="17" fill="#ffffff" stroke="#cfcdc6"/><line x1="305" y1="132.05" x2="305" y2="124" stroke="#1d1d1d" stroke-width="1.6" stroke-linecap="round" transform="rotate(-30 305 138)"/><circle cx="305" cy="164" r="2.2" fill="#2f6fdb"/><text x="305" y="176" font-size="8" fill="#8a8a8a" text-anchor="middle">K4</text></g>
+<g id="R1"><circle cx="418" cy="266" r="15" fill="#ffffff" stroke="#cfcdc6"/><line x1="418" y1="260.75" x2="418" y2="254" stroke="#1d1d1d" stroke-width="1.6" stroke-linecap="round" transform="rotate(-30 418 266)"/><circle cx="418" cy="290" r="2.2" fill="#20a39e"/><text x="418" y="302" font-size="8" fill="#8a8a8a" text-anchor="middle">R1</text></g>
+<g id="R2"><circle cx="461" cy="240" r="15" fill="#ffffff" stroke="#cfcdc6"/><line x1="461" y1="234.75" x2="461" y2="228" stroke="#1d1d1d" stroke-width="1.6" stroke-linecap="round" transform="rotate(-30 461 240)"/><circle cx="461" cy="264" r="2.2" fill="#7b5cd6"/><text x="461" y="276" font-size="8" fill="#8a8a8a" text-anchor="middle">R2</text></g>
+<g id="R3"><circle cx="504" cy="266" r="15" fill="#ffffff" stroke="#cfcdc6"/><line x1="504" y1="260.75" x2="504" y2="254" stroke="#1d1d1d" stroke-width="1.6" stroke-linecap="round" transform="rotate(-30 504 266)"/><circle cx="504" cy="290" r="2.2" fill="#d6457a"/><text x="504" y="302" font-size="8" fill="#8a8a8a" text-anchor="middle">R3</text></g>
+<g id="ENC0"><circle cx="72" cy="292" r="21" fill="#ffffff" stroke="#cfcdc6"/><circle cx="72" cy="292" r="12" fill="none" stroke="#e4e3df"/><circle cx="72" cy="279" r="1.6" fill="#1d1d1d"/><text x="72" y="326" font-size="8" fill="#8a8a8a" text-anchor="middle">ENC A</text></g>
+<g id="ENC1"><circle cx="72" cy="372" r="21" fill="#ffffff" stroke="#cfcdc6"/><circle cx="72" cy="372" r="12" fill="none" stroke="#e4e3df"/><circle cx="72" cy="359" r="1.6" fill="#1d1d1d"/><text x="72" y="406" font-size="8" fill="#8a8a8a" text-anchor="middle">ENC B</text></g>
+<g id="PLAY"><rect x="52" y="438" width="40" height="22" rx="11.0" fill="#1d1d1d" stroke="#cfcdc6"/><text x="72.0" y="452.0" font-size="8" fill="#ffffff" text-anchor="middle">PLAY</text></g>
+<g id="B1"><rect x="404" y="404" width="36" height="22" rx="11.0" fill="#ffffff" stroke="#cfcdc6"/><text x="422.0" y="418.0" font-size="8" fill="#1d1d1d" text-anchor="middle">B1</text></g>
+<g id="B2"><rect x="446" y="404" width="36" height="22" rx="11.0" fill="#ffffff" stroke="#cfcdc6"/><text x="464.0" y="418.0" font-size="8" fill="#1d1d1d" text-anchor="middle">B2</text></g>
+<g id="B3"><rect x="488" y="404" width="36" height="22" rx="11.0" fill="#ffffff" stroke="#cfcdc6"/><text x="506.0" y="418.0" font-size="8" fill="#1d1d1d" text-anchor="middle">B3</text></g>
+<g id="joy"><circle cx="461" cy="340" r="38" fill="#f0efeb" stroke="#d6d4ce"/><circle cx="461" cy="340" r="14" fill="#ffffff" stroke="#cfcdc6"/><circle cx="461" cy="340" r="3" fill="#ff5a36"/></g>
+<g id="F1"><rect x="163" y="226" width="48" height="26" rx="4.68" fill="#ffffff" stroke="#d6d4ce"/><text x="187.0" y="242.5" font-size="9" fill="#1d1d1d" text-anchor="middle">F1</text></g>
+<g id="F2"><rect x="216" y="226" width="48" height="26" rx="4.68" fill="#ffffff" stroke="#d6d4ce"/><text x="240.0" y="242.5" font-size="9" fill="#1d1d1d" text-anchor="middle">F2</text></g>
+<g id="F3"><rect x="269" y="226" width="48" height="26" rx="4.68" fill="#ffffff" stroke="#d6d4ce"/><text x="293.0" y="242.5" font-size="9" fill="#1d1d1d" text-anchor="middle">F3</text></g>
+<g id="F4"><rect x="322" y="226" width="48" height="26" rx="4.68" fill="#ffffff" stroke="#d6d4ce"/><text x="346.0" y="242.5" font-size="9" fill="#1d1d1d" text-anchor="middle">F4</text></g>
+<g id="pad00"><rect x="163" y="262" width="48" height="48" rx="8.64" fill="#ffffff" stroke="#d6d4ce"/></g>
+<g id="pad01"><rect x="216" y="262" width="48" height="48" rx="8.64" fill="#ffffff" stroke="#d6d4ce"/></g>
+<g id="pad02"><rect x="269" y="262" width="48" height="48" rx="8.64" fill="#e4572e" stroke="none"/></g>
+<g id="pad03"><rect x="322" y="262" width="48" height="48" rx="8.64" fill="#ffffff" stroke="#d6d4ce"/></g>
+<g id="pad10"><rect x="163" y="315" width="48" height="48" rx="8.64" fill="#ffffff" stroke="#d6d4ce"/></g>
+<g id="pad11"><rect x="216" y="315" width="48" height="48" rx="8.64" fill="#ffffff" stroke="#d6d4ce"/></g>
+<g id="pad12"><rect x="269" y="315" width="48" height="48" rx="8.64" fill="#e4572e" stroke="none"/></g>
+<g id="pad13"><rect x="322" y="315" width="48" height="48" rx="8.64" fill="#ffffff" stroke="#d6d4ce"/></g>
+<g id="pad20"><rect x="163" y="368" width="48" height="48" rx="8.64" fill="#20a39e" stroke="none"/></g>
+<g id="pad21"><rect x="216" y="368" width="48" height="48" rx="8.64" fill="#ffffff" stroke="#d6d4ce"/></g>
+<g id="pad22"><rect x="269" y="368" width="48" height="48" rx="8.64" fill="#ffffff" stroke="#d6d4ce"/></g>
+<g id="pad23"><rect x="322" y="368" width="48" height="48" rx="8.64" fill="#d9a400" stroke="none"/></g>
+<g id="pad30"><rect x="163" y="421" width="48" height="48" rx="8.64" fill="#ffffff" stroke="#d6d4ce"/></g>
+<g id="pad31"><rect x="216" y="421" width="48" height="48" rx="8.64" fill="#7b5cd6" stroke="none"/></g>
+<g id="pad32"><rect x="269" y="421" width="48" height="48" rx="8.64" fill="#ffffff" stroke="#d6d4ce"/></g>
+<g id="pad33"><rect x="322" y="421" width="48" height="48" rx="8.64" fill="#ffffff" stroke="#d6d4ce"/></g>
+<g id="logo"><text x="32" y="492" font-size="13" font-weight="300" letter-spacing="6" fill="#1d1d1d">grv mini</text><circle cx="136" cy="488" r="3" fill="#ff5a36"/></g>
+</svg>

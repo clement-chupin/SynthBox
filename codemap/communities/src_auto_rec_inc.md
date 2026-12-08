@@ -4,7 +4,7 @@ src/auto_rec.inc, lines 41-280, 13 functions.
 
 Calls into: [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (7), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (2), [src/smp_import.cpp](./src_smp_import_cpp.md) (1), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (1), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (1), [src/main.cpp § MIDI CLOCK (proposition 07)](./src_main_cpp_MIDI_CLOCK_proposition_07.md) (1), [src/hwv2/hwv2_map.cpp](./src_hwv2_hwv2_map_cpp.md) (1), [src/modes/metal.inc](./src_modes_metal_inc.md) (1)
 
-Called from: [src/hw_test.cpp](./src_hw_test_cpp.md) (10), [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (7), [src/main.cpp § SETUP](./src_main_cpp_SETUP.md) (1), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (1)
+Called from: [src/hw_test.cpp](./src_hw_test_cpp.md) (10), [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (8), [src/main.cpp § SETUP](./src_main_cpp_SETUP.md) (1), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

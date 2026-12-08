@@ -386,6 +386,7 @@ static const char* kSeqPlayModes[] = {"Full","CBar","CNot"};
 
 // Smoothed battery voltage (EMA updated every 10ms tick)
 static float s_battVSmooth = 8.0f;
+float g_testBattV = 0.0f;   // the tests' battery (V; 0: the real reading), the runner's / bridge's "batt V"
 
 // MODULAR state — wavetable dual-oscillator synth (Serum-inspired MVP): OSC A + OSC B
 // (AMY's WAVETABLE wave, independent morph position each, shared table + a small fixed
@@ -4055,9 +4056,9 @@ static const MenuItem kMenuCatSynth[] = {
 };
 static const MenuItem kMenuCatSampl[] = {
 #ifdef GRVEP_HWV2   // (MICRO is SAMPL's: 2026-12-06)
-    MENU_SAMPLE, MENU_STONE, MENU_GRANULAR2, MENU_DJ, MENU_BREAK, MENU_SLICER, MENU_LOOP, MENU_DUO
+    MENU_SAMPLE, MENU_STONE, MENU_GRANULAR2, MENU_DJ, MENU_BREAK, MENU_SLICER, MENU_BEAT, MENU_LOOP, MENU_DUO
 #else
-    MENU_SAMPLE, MENU_STONE, MENU_GRANULAR2, MENU_DJ, MENU_BREAK, MENU_SLICER, MENU_MICRO, MENU_LOOP, MENU_DUO
+    MENU_SAMPLE, MENU_STONE, MENU_GRANULAR2, MENU_DJ, MENU_SLICER, MENU_BEAT, MENU_MICRO, MENU_LOOP, MENU_DUO   // (BREAK: in SLICER's B3 since 2026-12-08)
 #endif
 };
 static const MenuItem kMenuCatGener[] = {
@@ -5391,6 +5392,8 @@ static int8_t fxTriggerBtn(AppMode m) {
         case MODE_LOOP:    // (MICRO's since 2026-12-02: a looper of the input)
         case MODE_MOD:
         case MODE_SLICER:  // F3: FX (F2 its files, F4 its cuts)
+        case MODE_BEAT:    // F3: FX (F2 REC, F4 its options)
+        case MODE_GRAIN:   // F3: FX (F2 its files, F4 its options)
             return 2;  // B3
         default:
             return -1; // no FX overlay in this mode
@@ -7931,7 +7934,7 @@ static int modeBus(AppMode m) {
         case MODE_303S: case MODE_303S2: case MODE_I303:                           return MIX_303;
         case MODE_FELUCA:                                                          return fmEd ? MIX_FM2 : MIX_FM1;
         case MODE_SS2: case MODE_SAMPLE: case MODE_STONE: case MODE_GRANULAR2:
-        case MODE_BREAK: case MODE_DJ: case MODE_ALEA: case MODE_LOOP: case MODE_SLICER: return MIX_SAMPLES;
+        case MODE_BREAK: case MODE_DJ: case MODE_ALEA: case MODE_LOOP: case MODE_SLICER: case MODE_BEAT: case MODE_GRAIN: return MIX_SAMPLES;
         case MODE_RACK:                                                            return MIX_RACK;
         case MODE_SIREN:                                                           return MIX_SIREN;
         case MODE_NOOB: case MODE_NOOB2: case MODE_LIGHTPLAY:                      return MIX_SYNTH;
@@ -9006,9 +9009,10 @@ static void dispatchMenuItem(MenuItem item) {
         case MENU_NOISE:     switchMode(MODE_NOISE);     break;
         case MENU_SLICER:    switchMode(MODE_SLICER);    break;
         case MENU_LOAD:      switchMode(MODE_LOAD);      break;
+        case MENU_BEAT:      switchMode(MODE_BEAT);      break;
         case MENU_LOOP:      switchMode(MODE_LOOP);      break;
         case MENU_MASTER:    switchMode(MODE_MASTER);    break;
-        case MENU_GRANULAR2: switchMode(MODE_GRANULAR2);  break;
+        case MENU_GRANULAR2: switchMode(MODE_GRAIN);       break;   // (2026-12-08: the new GRANU, src/modes/grain.inc; MODE_GRANULAR2 off the menu)
         case MENU_MIDI:      switchMode(MODE_MIDI);       break;
         case MENU_DRUM2:     switchMode(MODE_DRUM2);       break;
         case MENU_SYSEQ:     switchMode(MODE_SYSEQ);       break;
@@ -10928,6 +10932,10 @@ static void handleButtonLogical(uint8_t btn, bool pressed) {
 // ==================== ENCODER READING ====================
 static uint8_t s_potEnumN = 0;   // (potEnum(): HWV2's catch, below; set on both boards by the modes' potLive())
 static inline void potEnum(int n) { s_potEnumN = (uint8_t)(n > 1 && n < 256 ? n : 0); }
+static bool btPotLive(int i, char* out, size_t n, float* norm);   // BEAT / GRANU (both boards)
+static void btEncPush();
+static bool grPotLive(int i, char* out, size_t n, float* norm);
+static void grPush();
 #ifdef GRVEP_HWV2
 // HWV2's knobs (the owner, 2026-11-29: K1-K4 absolute with a catch, R1-R3 global macros; include/board_hwv2.h). They have end stops:
 // - VOLUME is the master volume, where it sits (gVolGlobal = 2 x pos^2: unity at 59 %, 200 % at the end), always: no catch, from the
@@ -11086,7 +11094,13 @@ static void lpEnc(int ea, int eb);               // src/modes/loop.inc
 static void lpPush();
 static bool slEnc(int ea, int eb);
 static bool slModeBtn(int i, char* lbl, size_t n, bool act);
-static void slBtnHold(int i, bool on);   // SLICER / SAMPL: B1..B3 held 0.5 s (on), then released (off)
+static void slBtnHold(int i, bool on);
+static bool btEnc(int ea, int eb);           // BEAT (beat.inc)
+static bool btModeBtn(int i, char* lbl, size_t n, bool act);
+static void btBtnHold(int i, bool on);
+static void grEnc(int ea, int eb);           // GRANU (grain.inc)
+static bool grModeBtn(int i, char* lbl, size_t n, bool act);
+// SLICER / SAMPL: B1..B3 held 0.5 s (on), then released (off)
 static void micBtnHold(int i, bool on);
 static bool lpModeBtn(int i, char* lbl, size_t n, bool act);
 static bool moModeBtn(int i, char* lbl, size_t n, bool act);   // src/modes/mod.inc
@@ -11136,12 +11150,12 @@ static void hwv2PotsToAccum() {
         // qu'il arrive la valeur du potard"): set every pass from its last counted place (the settings' default or a test's "vol" overridden)
         if (k == 0) gVolGlobal = 2.0f * last[0] * last[0];
         const int en = k >= 1 && k <= 4 ? s_hwEnumN[k - 1] : 0;      // a value with en values (0: continuous)
-        const float near = en ? 0.5f / (en - 1) + kNear : kNear;       // (an enumeration: the knob anywhere on its value's share)
+        const float nearTol = en ? 0.5f / (en - 1) + kNear : kNear;       // (an enumeration: the knob anywhere on its value's share)
         if (k > 0) {
             const bool idle = now - lastMs[k] >= kIdleMs;
             // a value changed under the knob (another pad, part, mode) or a knob that drifted from its value: let it go
-            if (s_hwCaught[k] && (modeChanged || (idle && !enDriving[k] && (fabsf(t - tLast[k]) > kTargetMoved || fabsf(last[k] - t) > (en ? near : kDrift)))))
-                s_hwCaught[k] = fabsf(last[k] - t) < near;
+            if (s_hwCaught[k] && (modeChanged || (idle && !enDriving[k] && (fabsf(t - tLast[k]) > kTargetMoved || fabsf(last[k] - t) > (en ? nearTol : kDrift)))))
+                s_hwCaught[k] = fabsf(last[k] - t) < nearTol;
             tLast[k] = t;
             s_hwLedVal[k] = t;
         }
@@ -11166,7 +11180,7 @@ static void hwv2PotsToAccum() {
             continue;
         }
         if (!s_hwCaught[k]) {   // caught once the knob reaches or crosses its value
-            if (fabsf(pos - t) < near || (prev - t) * (pos - t) <= 0.0f) s_hwCaught[k] = true;
+            if (fabsf(pos - t) < nearTol || (prev - t) * (pos - t) <= 0.0f) s_hwCaught[k] = true;
             else continue;
         }
         if (en) continue;   // (an enumeration: the steps above)
@@ -11191,6 +11205,8 @@ static void hwv2PotsToAccum() {
     if (currentMode == MODE_DJ && s_overlay == OVERLAY_NONE) { if (ea || eb) djEnc(ea, eb); return; }       // DJ: decks A / B, or its browser
     if (currentMode == MODE_STONE && s_overlay == OVERLAY_NONE && !stoneList) { if (ea || eb) stoneEnc(ea, eb); return; }   // STONE: position / zoom
     if (currentMode == MODE_SLICER && s_overlay == OVERLAY_NONE && (ea || eb)) { if (slEnc(ea, eb)) ea = 0; eb = 0; }   // SLICER: B its files / the slice's start / F4's lines (A their values)
+    if (currentMode == MODE_GRAIN && s_overlay == OVERLAY_NONE) { if (ea || eb) grEnc(ea, eb); return; }   // GRANU: A the position, B the scan's speed (the files / options: their lines)
+    if (currentMode == MODE_BEAT && s_overlay == OVERLAY_NONE && (ea || eb)) { if (btEnc(ea, eb)) ea = 0; eb = 0; }   // BEAT: B the sequence / F4's lines (A their values)
     if (currentMode == MODE_LOAD && s_overlay == OVERLAY_NONE && eb) { ldMove(eb); eb = 0; }                  // LOAD: B the list                 // SLICER: B its files / a slice's start (A the tempo)
     if (eb) { const int vl = hwv2SdBrowserLines(); if (vl) { hwv2SdCursorMove(eb, vl); eb = 0; } }             // a file browser: B its cursor
     if (ea) {
@@ -11249,7 +11265,7 @@ int hwv2LayoutFor(AppMode m) {
 // old click; in the menu: select). Each button's label is in the strip (hwv2DrawStrip()).
 static bool hwv2ColsUsesHalf(AppMode m) {   // a COLS mode whose keys' right half does something
     switch (m) {
-    case MODE_SAMPLE: case MODE_MICRO: case MODE_LOOP: case MODE_DUO: case MODE_MOD: case MODE_NOISE: case MODE_DJ: case MODE_SLICER: case MODE_LOAD: case MODE_PARAM: case MODE_INPUT: case MODE_BATTERY: case MODE_SYSINFO: case MODE_VID: case MODE_LIGHT: case MODE_LIGHTPLAY:
+    case MODE_SAMPLE: case MODE_MICRO: case MODE_LOOP: case MODE_DUO: case MODE_MOD: case MODE_NOISE: case MODE_DJ: case MODE_SLICER: case MODE_BEAT: case MODE_GRAIN: case MODE_LOAD: case MODE_PARAM: case MODE_INPUT: case MODE_BATTERY: case MODE_SYSINFO: case MODE_VID: case MODE_LIGHT: case MODE_LIGHTPLAY:
     case MODE_LANIM: case MODE_ANIM: case MODE_PCMCLEAN: case MODE_USB: case MODE_IMPORT:
         return false;
     default: return true;
@@ -11278,6 +11294,8 @@ static bool hwv2ModeBtn(int i, char* lbl, size_t n, bool act) {
     if (currentMode == MODE_LOOP && s_overlay == OVERLAY_NONE) return lpModeBtn(i, lbl, n, act);
     if (currentMode == MODE_DUO && s_overlay == OVERLAY_NONE) return duoModeBtn(i, lbl, n, act);
     if (currentMode == MODE_SLICER && s_overlay == OVERLAY_NONE) return slModeBtn(i, lbl, n, act);
+    if (currentMode == MODE_BEAT && s_overlay == OVERLAY_NONE) return btModeBtn(i, lbl, n, act);
+    if (currentMode == MODE_GRAIN && s_overlay == OVERLAY_NONE) return grModeBtn(i, lbl, n, act);
     if (currentMode == MODE_LOAD && s_overlay == OVERLAY_NONE) return ldModeBtn(i, lbl, n, act);
     if (hwv2Fm1Inst()) {   // FM1 / FM2: the patterns
         const bool ask = fm1ClearAsk && fm1ClearByEnc;
@@ -11371,14 +11389,14 @@ static void hwv2QuickTick() {
     // a long press (2026-12-07, the owner: SAMPL's "retirer tous les samples en maintenant B3", SLICER's "un pop up quand on maintient
     // B2"): in those modes B1..B3 act at their release, and held 0.5 s they call the mode's hold instead (its release then does nothing)
     static uint8_t s_bh = 0, s_bhFired = 0; static uint32_t s_bhAt[3] = {};
-    const bool holdMode = !menuOpen && s_overlay == OVERLAY_NONE && (currentMode == MODE_MICRO || currentMode == MODE_SLICER);
+    const bool holdMode = !menuOpen && s_overlay == OVERLAY_NONE && (currentMode == MODE_MICRO || currentMode == MODE_SLICER || currentMode == MODE_BEAT);
     for (int i = 0; i < 3; i++) if (q & (1 << i)) {
         if (holdMode) { s_bh |= (uint8_t)(1 << i); s_bhFired &= (uint8_t)~(1 << i); s_bhAt[i] = nowQ; }
         else hwv2ModeBtn(i, lbl, sizeof lbl, true);
     }
     for (int i = 0; i < 3; i++) if (s_bh & (1 << i)) {
         const bool fired = s_bhFired & (1 << i);
-        auto hold = [&](bool on) { if (currentMode == MODE_MICRO) micBtnHold(i, on); else if (currentMode == MODE_SLICER) slBtnHold(i, on); };
+        auto hold = [&](bool on) { if (currentMode == MODE_MICRO) micBtnHold(i, on); else if (currentMode == MODE_SLICER) slBtnHold(i, on); else if (currentMode == MODE_BEAT) btBtnHold(i, on); };
         if (!hwv2ButtonHeld(i + 1)) {
             s_bh &= (uint8_t)~(1 << i);
             if (fired) hold(false);
@@ -11407,26 +11425,42 @@ uint8_t modeAccent(AppMode m) {
         case MODE_FELUCA:                                                                  return GC_CYAN;
         case MODE_303S: case MODE_303S2: case MODE_I303:                                   return GC_YELLOW;
         case MODE_GEST: case MODE_SYSEQ:                                  return GC_ORANGE;
-        case MODE_SAMPLE: case MODE_STONE: case MODE_GRANULAR2: case MODE_BREAK: case MODE_DJ: case MODE_MICRO: case MODE_LOOP: case MODE_DUO: case MODE_SLICER: return GC_GREEN;
+        case MODE_SAMPLE: case MODE_STONE: case MODE_GRANULAR2: case MODE_BREAK: case MODE_DJ: case MODE_MICRO: case MODE_LOOP: case MODE_DUO: case MODE_SLICER: case MODE_BEAT: case MODE_GRAIN: return GC_GREEN;
         case MODE_RACK:                                                                    return GC_TEAL;
         case MODE_LIFE: case MODE_SWARM: case MODE_GEN: case MODE_EXP: case MODE_EXP2: case MODE_EXP3: return GC_VIOLET;
         case MODE_MASTER: case MODE_PARAM: case MODE_SYSINFO: case MODE_BATTERY: case MODE_MIDI: return GC_YELLOW;
         default:                                                                           return GC_CYAN;
     }
 }
-// Before a frame is sent (the display task): the tiles the drawing left unset get the theme, the mode's colour on its header's row
-// (8 rows: its title), white on black below. The menu colours itself (its own code).
+// Before a frame is sent (the display task): the strips the drawing left unset get the theme, the mode's colour on its header's rows
+// (10: its title and the line under it), white on black below. The menu colours itself (its own code).
 static void indusColTheme();
 static void indusStrip();
 static void hwv2ColTheme() {
     if (uiIndus()) { indusColTheme(); return; }
-    if (!menuOpen) colFillUnset(0, 7, modeAccent(currentMode), GC_UNSET);
+    if (!menuOpen) colFillUnset(0, 9, modeAccent(currentMode), GC_UNSET);   // (its title and the line under it, y 9)
     colFillUnset(0, 127, GC_WHITE, GC_UNSET);   // (the background left to the theme: black, or a card theme's image)
 }
 
 static bool hwv2FullScreen() { return currentMode == MODE_NOISE && !menuOpen && s_overlay == OVERLAY_NONE; }
+// The battery in the menus (2026-12-08, the owner: "une icone indiquant le niveau de la batterie sur l'ecran dans les menu, mais pas touché
+// aux modes"): an icon and its % at the strip's right, MODE_BATTERY's scale (6.0 V empty .. 8.4 V full, 2 cells); green, yellow under 50 %,
+// red under 20 %; the fill blinks under 10 %.
+static void hwv2BattIcon(int x, int y) {          // x, y: the icon's top left (20 x 9, then the % on its left)
+    const float pct = grvClamp((s_battVSmooth - 6.0f) / 2.4f * 100.0f, 0.0f, 100.0f);
+    const uint8_t col = pct < 20.0f ? GC_RED : pct < 50.0f ? GC_YELLOW : GC_GREEN;
+    oled.setDrawColor(0); oled.drawBox(x - 22, y, 44, 9); oled.setDrawColor(1);
+    oled.drawFrame(x, y, 18, 9);
+    oled.drawBox(x + 18, y + 3, 2, 3);
+    const int w = (int)lroundf(pct / 100.0f * 14.0f);
+    if (w > 0 && (pct >= 10.0f || (millis() / 500) & 1)) oled.drawBox(x + 2, y + 2, w, 5);
+    char b[8]; snprintf(b, sizeof b, "%d%%", (int)lroundf(pct));
+    oled.setFont(u8g2_font_4x6_tf);
+    oled.drawStr(x - 2 - oled.getStrWidth(b), y + 7, b);
+    colRect(x - 22, y, 44, 9, col, GC_BLACK);
+}
 static void hwv2DrawStrip() {
-    if (uiIndus()) { indusStrip(); return; }
+    if (uiIndus()) { indusStrip(); if (menuOpen) hwv2BattIcon(104, 134); return; }
     hwv2ColTheme();
     oled.setDrawColor(0); oled.drawBox(0, 128, 128, 32); oled.setDrawColor(1);
     colRect(0, 128, 128, 32, GC_GREY, GC_BLACK);
@@ -11437,6 +11471,7 @@ static void hwv2DrawStrip() {
     snprintf(b, sizeof b, "%3d BPM", (int)lroundf(bpmF()));
     oled.drawStr(2, 142, b);
     if (drum2Playing) oled.drawTriangle(48, 134, 48, 144, 56, 139); else oled.drawBox(48, 135, 8, 8);
+    if (menuOpen) hwv2BattIcon(104, 134);   // (the menus only: the modes keep their strip)
     // B1..B3: the mode's buttons (hwv2ModeBtn()), each in its colour (on whole tiles: x 0 / 44 / 88)
     static const uint8_t kBtnCol[3] = {GC_ORANGE, GC_CYAN, GC_YELLOW};
     for (int i = 0; i < 3; i++) {
@@ -11805,6 +11840,8 @@ static bool potLive(int i, char* out, size_t n, float* norm) {
         case MODE_MOD:   return moPotLive(i, out, n, norm);
         case MODE_NOISE: return noPotLive(i, out, n, norm);
         case MODE_SLICER: return slPotLive(i, out, n, norm);
+        case MODE_BEAT: return btPotLive(i, out, n, norm);
+        case MODE_GRAIN: return grPotLive(i, out, n, norm);
         case MODE_303S2:   // (2026-12-04, the owner: the automation in 303S too) RESO ENVMOD DECAY CUTOFF, their places from the values
             switch (i) {
                 case 0: snprintf(out, n, "%.1f", t303Reso); *norm = constrain((t303Reso - 1.0f) * 0.5f, 0.0f, 1.0f); return true;
@@ -17270,8 +17307,8 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
                 alPlay(pad, 0.8f);
                 if (alRecArmed && drum2Playing) {
                     const unsigned long stepMs = (unsigned long)(60000.0f / bpmF()) / 4;
-                    const uint8_t near = (uint8_t)(((millis() - drum2LastStepMs > stepMs / 2) ? drum2Step + 1 : drum2Step) % alPatLen());
-                    alMem->seq[alPat][pad][near] = 1;
+                    const uint8_t nearSt = (uint8_t)(((millis() - drum2LastStepMs > stepMs / 2) ? drum2Step + 1 : drum2Step) % alPatLen());   // (not "near": a macro on Windows)
+                    alMem->seq[alPat][pad][nearSt] = 1;
                 }
             } else {
                 alDiceHeld = (int8_t)pad; alDiceJoy = false;   // the draw waits for the release (the joystick may browse)
@@ -20629,6 +20666,12 @@ void loop() {
         } else if (currentMode == MODE_SLICER && s_overlay == OVERLAY_NONE) {   // SLICER: its files (open / load), else they open
             slPush();
             joyLongFired = true;
+        } else if (currentMode == MODE_GRAIN && s_overlay == OVERLAY_NONE) {    // GRANU: FREEZE (its files: pick, its options: the value)
+            grPush();
+            joyLongFired = true;
+        } else if (currentMode == MODE_BEAT && s_overlay == OVERLAY_NONE) {     // BEAT: the keys' page (the options: the value)
+            btEncPush();
+            joyLongFired = true;
         } else if (currentMode==MODE_BREAK && sdReady) {
             // Same joystick-click-to-confirm convention as every other SD browser above
             // (SAMPLE/STONE/SS2/VID/GRANULAR2/DJ) — a key press on the grid is NOT how any
@@ -21982,6 +22025,7 @@ void loop() {
         hwv2QuickTick();
         // HWV2: 2 cells, on mux channel 7 through R20 + R21 over R22: 3300 mV on the pin = 11.065 V (computed from the parts, not metered)
         s_battVSmooth += (hwv2BattMv() * (11.065f / 3300.0f) - s_battVSmooth) * 0.05f;
+        if (g_testBattV > 0.0f) s_battVSmooth = g_testBattV;
 #else
         s_battVSmooth += (muxCache[1] / 4095.0f * 10.4f - s_battVSmooth) * 0.05f;
 #endif
@@ -22926,7 +22970,7 @@ void loop() {
 // handleButton(), the FX grid's toggle — so a test exercises the real code, not a copy.
 bool simtSetMode(const char* name) {
     static const struct { const char* n; AppMode m; } kAlias[] = {
-        {"303S2", MODE_303S2}, {"TRIBE", MODE_TRIBE}, {"FM2", MODE_FELUCA},
+        {"303S2", MODE_303S2}, {"TRIBE", MODE_TRIBE}, {"FM2", MODE_FELUCA}, {"GRAIN", MODE_GRAIN},
     };
     int found = -1;
     for (auto& a : kAlias) if (!strcasecmp(a.n, name)) found = a.m;
@@ -23311,6 +23355,8 @@ static int16_t g_ioScratch[1024];
 #include "modes/duo.inc"
 #include "modes/machine.inc"
 #include "modes/mod.inc"
+#include "modes/beat.inc"   // (after micro.inc: SAMPL's kit)
+#include "modes/grain.inc"  // (after browser.inc / micro.inc: the files, the input's settings)
 #include "theme_sprites.inc"   // a theme's sprites (sprites.bin), before the menus that draw them
 #include "menu_game.inc"
 #include "skin_indus.inc"

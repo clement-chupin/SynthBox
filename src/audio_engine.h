@@ -506,7 +506,10 @@ void audioGranular2SetBoost(uint8_t sampleIdx, float boost);   // that sample's 
 void audioPlayGranular2(uint8_t oscIdx, uint8_t sampleIdx, uint8_t sliceIdx, bool reverse, float vel, uint8_t playMode = 0, uint16_t attackMs = 5, uint32_t amyTime = UINT32_MAX, uint8_t midiNote = 69);
 // FUL mode: startFrac = splits[sliceIdx] (fwd) or 1-splits[sliceIdx+1] (rev)
 void audioPlayGranular2Ful(uint8_t oscIdx, uint8_t sampleIdx, bool reverse, float vel, float startFrac);
-void audioStopGranular2(uint8_t oscIdx, uint32_t atMs = UINT32_MAX);   // (atMs: on the audio clock, audioClockMs(); default now)
+void audioStopGranular2(uint8_t oscIdx, uint32_t atMs = UINT32_MAX);
+// A sounding voice (oscIdx) takes its slice's window and the note's speed again, without restarting (SLICER's edits while it plays);
+// nothing when that voice is silent.
+void audioGranular2Live(uint8_t oscIdx, uint8_t sampleIdx, uint8_t sliceIdx, bool reverse, uint8_t playMode, uint8_t midiNote);   // (atMs: on the audio clock, audioClockMs(); default now)
 // The granular voices' Pads bus (0 dry, 3 MICRO's pitch shifter, audioKeyPitchShift()): SLICER's slices' pitch (2026-12-07)
 void audioGranular2SetBus(uint8_t bus);
 bool audioGranular2HasReverse(uint8_t sampleIdx);  // false if PSRAM exhausted during load
@@ -514,8 +517,32 @@ uint32_t audioGranular2SampleLenMs(uint8_t sampleIdx);
 // MODE_SLICER (2026-12-04): any windows (fractions), the transients looked for on the loader task, then polled (1 done: 9 cuts, the
 // last the sound's end; -1 failed; 0 not yet)
 void audioSetGranular2Windows(uint8_t sampleIdx, const float* f0, const float* f1, int n);
-void audioSlicerDetect(uint8_t sampleIdx);
-int  audioSlicerResult(float* cuts9);  // total sample duration in ms (0 if not loaded)
+void audioSlicerDetect(uint8_t sampleIdx, int nCuts = 8);   // 8 or 16 slices
+
+int  audioSlicerResult(float* cuts);   // nCuts + 1 fractions (the last: the end)  // total sample duration in ms (0 if not loaded)
+
+// ---- GRANU (2026-12-08): a granular sampler on one buffer in memory (audio_engine.cpp's "GRANU" section) ----
+void audioGrainOpen(bool on);                     // the mode entered / left: its buffer taken (the loader task) / given back
+void audioGrainLoad(const char* path);            // a card's file into the buffer (its .smp: converted once)
+void audioGrainLong(bool on);                     // LONG: the buffer at half the rate (twice the time), for the next load / REC
+bool audioGrainIsLong();
+void audioGrainParams(float pos, float sizeMs, float dens, float pitch, float spray, float spread, float detune, float shape, float rev,
+                      float speed, float level, float fb, float attackMs, float releaseMs, float bend, float scrub);
+void audioGrainNote(int voice, int semis);        // voices 0..5 the keys, 6 the drone; semis < -64: released
+void audioGrainRec(uint8_t mode);                 // 0 stop, 1 the input once from the start, 2 LIVE (a ring, overdub x fb)
+uint8_t  audioGrainRecMode();
+uint8_t  audioGrainState();                       // 0 none, 1 empty, 2 loading, 3 ready, 4 failed, 5 no memory
+uint32_t audioGrainLen();                         // frames holding sound
+uint32_t audioGrainCap();
+uint32_t audioGrainRate();
+uint32_t audioGrainWrite();
+float    audioGrainScan();                        // the scan's place (fraction)
+float    audioGrainLoadFrac();
+uint32_t audioGrainSpawned();
+uint32_t audioGrainMaxGrains(bool reset);
+int      audioGrainVis(uint16_t* pos, uint8_t* amp, int max);
+void     audioGrainWave(uint8_t* out, int cols);
+uint32_t audioGrainCopy(uint32_t from, int16_t* dst, uint32_t n);
 
 // ---- Long SD samples (GRANU, STONE): load progress and zoomed waveforms, like MODE_DJ ----
 // The state of a sample's background load. `decodedSec` (optional): seconds converted so far while LOADING;

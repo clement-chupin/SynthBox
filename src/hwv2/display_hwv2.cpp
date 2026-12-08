@@ -20,7 +20,7 @@ constexpr uint8_t kMadctl = 0x00;               // upright as mounted, RGB order
 
 uint8_t frameBuf[kW * kTilesY];                 // u8g2's frame (vertical bytes, a tile row = 128 bytes)
 uint8_t shown[kW * kTilesY];                    // what the panel shows
-uint8_t shownAttr[kTilesY][kTilesX];            // ...and in which colours (include/grv_color.h)
+uint32_t shownAttr[kTilesY][kTilesX];           // ...and in which colours (a checksum of its strips, include/grv_color.h)
 uint32_t shownBg[kTilesY][kTilesX];             // ...and its canvas (a checksum a tile; 0: no canvas)
 uint32_t bgSum(int tx, int ty) {
     const uint8_t* src = g_colBgOn ? g_colBg : g_colThemeBg;
@@ -157,7 +157,7 @@ void hwv2DisplaySend(const uint8_t* frame) {
         const uint8_t* old = shown + ty * kW;
         int tx = 0;
         while (tx < kTilesX) {
-            auto same = [&](int t) { return shownValid && !memcmp(row + t * 8, old + t * 8, 8) && shownAttr[ty][t] == g_colAttr[ty][t]
+            auto same = [&](int t) { return shownValid && !memcmp(row + t * 8, old + t * 8, 8) && shownAttr[ty][t] == colTileSum(t, ty)
                                             && shownBg[ty][t] == bgSum(t, ty); };
             if (same(tx)) { tx++; continue; }
             int end = tx + 1;                   // a run of changed tiles; one unchanged tile inside it is sent too (cheaper than 3 commands)
@@ -168,8 +168,7 @@ void hwv2DisplaySend(const uint8_t* frame) {
         }
     }
     memcpy(shown, frame, sizeof shown);
-    memcpy(shownAttr, g_colAttr, sizeof shownAttr);
-    for (int ty = 0; ty < kTilesY; ty++) for (int tx = 0; tx < kTilesX; tx++) shownBg[ty][tx] = bgSum(tx, ty);
+    for (int ty = 0; ty < kTilesY; ty++) for (int tx = 0; tx < kTilesX; tx++) { shownBg[ty][tx] = bgSum(tx, ty); shownAttr[ty][tx] = colTileSum(tx, ty); }
     shownValid = true;
 }
 #endif

@@ -18,6 +18,12 @@
 #include <vector>
 #include <chrono>
 #include <sys/stat.h>
+#ifdef _WIN32
+#include <direct.h>
+static int simMkdir(const char* p, int) { return _mkdir(p); }   // (Windows: no mode)
+#else
+static int simMkdir(const char* p, int m) { return mkdir(p, (mode_t)m); }
+#endif
 #include "hal/U8g2lib.h"
 #include "keyboard.h"
 #include "Leds.h"
@@ -96,6 +102,14 @@ int32_t     simtSlicer(int k);
 void        simtSlicerLoad(const char* path);
 void        simtSlicerEnc(int n);
 void        simtSlicerPush();
+int32_t     simtBeat(int k);
+int32_t     simtGrain(int k);
+void        simtGrainLoad(const char* path);
+void        simtGrainPush();
+void        simtGrainOpt(int line, int d);
+void        simtBeatKit(int k, const char* path);
+void        simtBeatEnc(int n);
+void        simtBeatPush();
 int         simtZoom(int k);
 void        simtStoneLoad(const char* path);
 void        simtStoneEnc(int e, int n);
@@ -182,6 +196,8 @@ int simtSeqLen();
 bool simtFxLfo(const char* name);
 uint32_t simtFxLfoParam();
 uint32_t simtNoise(int k);
+extern float g_testBattV;   // main.cpp: the tests' battery (V; 0 the real reading)
+extern "C" const char* fe_inst_name(int i);   // felucca_host.c (an FM1 bank instrument's name; "" past the bank)
 namespace {
 
 constexpr int kFrames = 128;      // per rendered block (the period the output asks for)
@@ -374,6 +390,7 @@ void report(bool ok, int line, const std::string& what) {
 }
 
 std::string g_scriptDir = ".";
+std::string g_scriptName = "s";   // (the script's file name without its folder: GRV_COLDUMP's files)
 
 // The OLED framebuffer as a plain-text PBM (P1): diffable, viewable, one char per pixel.
 // rows = 128: the modes' screen (the first board's whole OLED, the top of HWV2's); "screen" asks for all of it (HWV2: 160, the status strip).
@@ -503,6 +520,7 @@ bool run(const Line& L) {
     if (c == "fm1inst") {      // FM1: instrument N (1-based, as the screen numbers them)
         if (!need(2)) return false;
         if (!simtFm1Inst(atoi(a[1].c_str()) - 1)) { printf("  !!   l.%d: fm1inst %s refused (not in FM1, or no such instrument)\n", L.no, a[1].c_str()); return false; }
+        printf("  ..   l.%-3d fm1inst %s = %s\n", L.no, a[1].c_str(), fe_inst_name(atoi(a[1].c_str()) - 1));   // (web/grvmini/make_sd.py names its files so)
         return true;
     }
     if (c == "rackpreset") {   // RACK: factory rack N (1-based, as the menu numbers them)
@@ -665,7 +683,7 @@ bool run(const Line& L) {
         if (!root) { printf("  !!   l.%d: sdmp3 needs the test SD card\n", L.no); return false; }
         std::string fn = std::string(root) + "/" + a[1];
         for (size_t k = fn.find('/', strlen(root) + 1); k != std::string::npos; k = fn.find('/', k + 1))
-            mkdir(fn.substr(0, k).c_str(), 0755);
+            simMkdir(fn.substr(0, k).c_str(), 0755);
         FILE* w = fopen(fn.c_str(), "wb");
         if (!w) { printf("  !!   l.%d: cannot write %s\n", L.no, fn.c_str()); return false; }
         const bool xing = a.size() > 3 && a[3] == "xing";
@@ -691,6 +709,12 @@ bool run(const Line& L) {
     if (c == "dj")      { if (!need(3)) return false; if (!simtDjAct(a[1].c_str(), atoi(a[2].c_str()), a.size() > 3 ? atoi(a[3].c_str()) : 0)) { printf("  !!   l.%d: dj load|play|sync|scroll|start D [N]\n", L.no); return false; } return true; }
     if (c == "slicer")  { if (!need(2)) return false; std::string p = a[1]; for (char &ch : p) if (ch == '|') ch = ' '; simtSlicerLoad(p.c_str()); return true; }   // MODE_SLICER: that file
     if (c == "slicerenc") { if (!need(2)) return false; simtSlicerEnc(atoi(a[1].c_str())); waitMs(20); return true; }   // encoder B turned
+    if (c == "grainfile") { if (!need(2)) return false; std::string p = a[1]; for (char &ch : p) if (ch == '|') ch = ' '; simtGrainLoad(p.c_str()); return true; }   // GRANU: that file into its buffer
+    if (c == "grainpush") { simtGrainPush(); waitMs(20); return true; }                                                          // GRANU: encoder B pushed (FREEZE)
+    if (c == "grainopt")  { if (!need(3)) return false; simtGrainOpt(atoi(a[1].c_str()), atoi(a[2].c_str())); waitMs(20); return true; }   // GRANU: F4's line N changed by D
+    if (c == "beatkit") { if (!need(3)) return false; std::string p = a[2]; for (char &ch : p) if (ch == '|') ch = ' '; simtBeatKit(atoi(a[1].c_str()), p.c_str()); return true; }   // BEAT: that file on SAMPL's key K
+    if (c == "beatenc")  { if (!need(2)) return false; simtBeatEnc(atoi(a[1].c_str())); waitMs(20); return true; }   // BEAT: encoder B turned
+    if (c == "beatpush") { simtBeatPush(); waitMs(20); return true; }                                                  // BEAT: encoder B pushed
     if (c == "slicerpush") { simtSlicerPush(); waitMs(20); return true; }                                                  // encoder B pushed
     if (c == "djdir")   { if (!need(2)) return false; simtDjDir(a[1].c_str()); return true; }   // MODE_DJ's browser in that folder
     if (c == "recline") { if (!need(2)) return false; simtRecLine(atoi(a[1].c_str()) != 0); return true; }   // HWV2's RECORD INPUT line in the sample browsers (0: off)
@@ -701,7 +725,7 @@ bool run(const Line& L) {
         const char* root = getenv("GRVEP_SD_ROOT");
         if (!root) { printf("  !!   l.%d: sdbeat needs the test SD card\n", L.no); return false; }
         std::string fn = std::string(root) + "/" + a[1];
-        for (size_t k = fn.find('/', strlen(root) + 1); k != std::string::npos; k = fn.find('/', k + 1)) mkdir(fn.substr(0, k).c_str(), 0755);
+        for (size_t k = fn.find('/', strlen(root) + 1); k != std::string::npos; k = fn.find('/', k + 1)) simMkdir(fn.substr(0, k).c_str(), 0755);
         FILE* w = fopen(fn.c_str(), "wb");
         if (!w) { printf("  !!   l.%d: cannot write %s\n", L.no, fn.c_str()); return false; }
         const uint32_t rate = 44100, n = (uint32_t)(atof(a[2].c_str()) * rate), bytes = n * 2;
@@ -726,7 +750,7 @@ bool run(const Line& L) {
         const char* root = getenv("GRVEP_SD_ROOT");
         if (!root) { printf("  !!   l.%d: sdjunk needs the test SD card\n", L.no); return false; }
         std::string fn = std::string(root) + "/" + a[1];
-        for (size_t k = fn.find('/', strlen(root) + 1); k != std::string::npos; k = fn.find('/', k + 1)) mkdir(fn.substr(0, k).c_str(), 0755);
+        for (size_t k = fn.find('/', strlen(root) + 1); k != std::string::npos; k = fn.find('/', k + 1)) simMkdir(fn.substr(0, k).c_str(), 0755);
         FILE* w = fopen(fn.c_str(), "wb");
         if (!w) return false;
         for (int i = 0; i < 3000; i++) fputc((i * 37 + 11) & 0xFF, w);
@@ -739,7 +763,7 @@ bool run(const Line& L) {
         if (!root) { printf("  !!   l.%d: sdgen needs the test SD card\n", L.no); return false; }
         std::string fn = std::string(root) + "/" + a[1];
         for (size_t k = fn.find('/', strlen(root) + 1); k != std::string::npos; k = fn.find('/', k + 1))
-            mkdir(fn.substr(0, k).c_str(), 0755);   // NAME may be in folders (sample/KIT/a.wav)
+            simMkdir(fn.substr(0, k).c_str(), 0755);   // NAME may be in folders (sample/KIT/a.wav)
         FILE* w = fopen(fn.c_str(), "wb");
         if (!w) { printf("  !!   l.%d: cannot write %s\n", L.no, fn.c_str()); return false; }
         const uint32_t rate = a.size() > 4 ? (uint32_t)atoi(a[4].c_str()) : 44100, n = (uint32_t)(atof(a[2].c_str()) * rate);
@@ -772,6 +796,7 @@ bool run(const Line& L) {
     if (c == "micwhite") { if (!need(2)) return false; g_micWhite = atof(a[1].c_str()); g_micUsed = true; return true; }   // micwhite AMP (RMS, 0: off)
     if (c == "micspike") { if (!need(3)) return false; g_micSpike = atof(a[1].c_str()); g_micSpikeHz = atof(a[2].c_str()); g_micUsed = true; return true; }
     if (c == "micdrop")  { if (!need(2)) return false; g_micDrop = atoi(a[1].c_str()); return true; }                        // micdrop N (0: off)
+    if (c == "batt")    { if (!need(2)) return false; g_testBattV = (float)atof(a[1].c_str()); return true; }   // batt V: the battery's voltage (0: the real reading)
     if (c == "micin")   { if (!need(3)) return false; g_micHz = atof(a[1].c_str()); g_micAmp = atof(a[2].c_str()); g_micUsed = true; return true; }   // micin FREQ AMP (0: off)
     if (c == "wait")    { if (!need(2)) return false; waitMs(atof(a[1].c_str())); return true; }
     if (c == "sdlatency") { if (!need(2)) return false; g_simSdReadUs = (uint32_t)atoi(a[1].c_str()); return true; }
@@ -787,7 +812,7 @@ bool run(const Line& L) {
         }
         if (!need(3)) return false;
         g_filmDir = a[1][0] == '/' ? a[1] : g_scriptDir + "/" + a[1];
-        mkdir(g_filmDir.c_str(), 0755);
+        simMkdir(g_filmDir.c_str(), 0755);
         g_filmIdx = fopen((g_filmDir + "/frames.txt").c_str(), "w");
         if (!g_filmIdx) { printf("  !!   l.%d: cannot write %s\n", L.no, g_filmDir.c_str()); return false; }
         g_filmN = 0; g_filmEveryUs = 1e6 / atof(a[2].c_str()); g_filmNextUs = (double)g_simVirtualUs;
@@ -820,6 +845,21 @@ bool run(const Line& L) {
         const int rows = c == "screen" ? (int)oled.getBufferTileHeight() * 8 : 128;
         std::string path = a[2][0] == '/' ? a[2] : g_scriptDir + "/" + a[2];
 #ifdef GRVEP_HWV2
+        if (const char* dd = getenv("GRV_COLDUMP")) {   // the screen in its colours at each golden, for comparing two builds' colours
+            static int n = 0;
+            const uint8_t* b = oled.getBufferPtr();
+            std::string nm = a[2]; for (char& ch : nm) if (ch == '/') ch = '_';
+            char fn[512]; snprintf(fn, sizeof fn, "%s/%s_%03d_%s.ppm", dd, g_scriptName.c_str(), n++, nm.c_str());
+            if (FILE* f = fopen(fn, "wb")) {
+                fprintf(f, "P6\n128 160\n255\n");
+                for (int y = 0; y < 160; y++) for (int x = 0; x < 128; x++) {
+                    const uint32_t rgb = g_grvPal[colPixel(x, y, (b[(y / 8) * 128 + x] >> (y & 7)) & 1)];
+                    const uint8_t px[3] = {(uint8_t)(rgb >> 16), (uint8_t)(rgb >> 8), (uint8_t)rgb};
+                    fwrite(px, 1, 3, f);
+                }
+                fclose(f);
+            }
+        }
         {   // a screen that differs on HWV2 by design (its battery, its board's lines) has its own golden: golden/hwv2/NAME next to NAME
             const size_t sl = path.rfind('/');
             const std::string alt = path.substr(0, sl + 1) + "hwv2/" + path.substr(sl + 1);
@@ -1137,6 +1177,70 @@ bool run(const Line& L) {
         else if (what == "slpit") v = simtSlicer(27);
         else if (what == "slend") v = simtSlicer(28);
         else if (what == "sldiv") v = simtSlicer(29);
+        else if (what == "grainstate") v = simtGrain(0);
+        else if (what == "grainlen") v = simtGrain(1);
+        else if (what == "graincap") v = simtGrain(2);
+        else if (what == "grainrec") v = simtGrain(3);
+        else if (what == "grainspawned") v = simtGrain(4);
+        else if (what == "grainmax") v = simtGrain(5);
+        else if (what == "graindrone") v = simtGrain(6);
+        else if (what == "grainalt") v = simtGrain(7);
+        else if (what == "grainpos") v = simtGrain(8);
+        else if (what == "grainsize") v = simtGrain(9);
+        else if (what == "graindens") v = simtGrain(10);
+        else if (what == "grainpitch") v = simtGrain(11);
+        else if (what == "grainspeed") v = simtGrain(12);
+        else if (what == "grainhold") v = simtGrain(13);
+        else if (what == "grainvoices") v = simtGrain(14);
+        else if (what == "grainbrowse") v = simtGrain(15);
+        else if (what == "grainoptopen") v = simtGrain(16);
+        else if (what == "grainsaving") v = simtGrain(17);
+        else if (what == "grainsaved") v = simtGrain(18);
+        else if (what == "grainload") v = simtGrain(19);
+        else if (what == "grainspray") v = simtGrain(20);
+        else if (what == "grainshape") v = simtGrain(21);
+        else if (what == "grainscan") v = simtGrain(22);
+        else if (what == "beatplay") v = simtBeat(0);
+        else if (what == "beatrec") v = simtBeat(1);
+        else if (what == "beatseq") v = simtBeat(2);
+        else if (what == "beatev") v = simtBeat(3);
+        else if (what == "beatbars") v = simtBeat(4);
+        else if (what == "beatpage") v = simtBeat(5);
+        else if (what == "beatrep") v = simtBeat(6);
+        else if (what == "beatflex") v = simtBeat(7);
+        else if (what == "beatplays") v = simtBeat(8);
+        else if (what == "beatrecalls") v = simtBeat(9);
+        else if (what == "beatmutes") v = simtBeat(10);
+        else if (what == "beatsel") v = simtBeat(11);
+        else if (what == "beatswing") v = simtBeat(12);
+        else if (what == "beatq") v = simtBeat(13);
+        else if (what == "beatpos") v = simtBeat(14);
+        else if (what == "beatopt") v = simtBeat(15);
+        else if (what == "beatoptcur") v = simtBeat(16);
+        else if (what == "beatflexsteps") v = simtBeat(17);
+        else if (what == "punchmodeb") v = simtBeat(18);
+        else if (what == "beaterase") v = simtBeat(19);
+        else if (what == "beatlvtype") v = simtBeat(20);
+        else if (what == "beatqueued") v = simtBeat(21);
+        else if (what == "beatfirst") v = simtBeat(22);
+        else if (what == "beatgrid") v = simtBeat(23);
+        else if (what == "beatvars") v = simtBeat(24);
+        else if (what == "beatlvl") v = simtBeat(25);
+        else if (what == "beattune") v = simtBeat(26);
+        else if (what == "beatlen") v = simtBeat(27);
+        else if (what == "beatkitn") v = simtBeat(28);
+        else if (what == "sln") v = simtSlicer(30);              // SLICER: 8 or 16 slices
+        else if (what == "slbend") v = simtSlicer(31);           // the joystick X's semitones
+        else if (what == "slroll") v = simtSlicer(32);           // the joystick Y's roll hits
+        else if (what == "slbrk") v = simtSlicer(33);            // SLICER's BREAK (B3) on
+        else if (what == "slbrksync") v = simtSlicer(34);
+        else if (what == "slbrkseed") v = simtSlicer(35);
+        else if (what == "slbrkloop") v = simtSlicer(36);
+        else if (what == "slbrkretrig") v = simtSlicer(37);      // the RETRIG's extra hits
+        else if (what == "slbrkcx") v = simtSlicer(38);          // COMPLEXITE (%)
+        else if (what == "slbrkcur") v = simtSlicer(39);         // the slice the generator holds
+        else if (what == "slstepms") v = simtSlicer(40);         // the run's step (ms)
+        else if (what.rfind("slstart", 0) == 0) v = simtSlicer(100 + atoi(what.c_str() + 7) - 1);   // slstartN: slice N's start (ms)
         else if (what == "slrec")    v = simtSlicer(17);   // recording the input / the browser on "ENREGISTRER" / the take's boost x 100
         else if (what == "slrecline") v = simtSlicer(18);
         else if (what == "slboost")  v = simtSlicer(19);
@@ -1206,7 +1310,7 @@ int simTestMain(const char* path) {
 
     // Never touch the user's real SD folder/preferences: a fresh scratch root per run.
     std::string scratchRoot;
-    { std::string p(path); size_t sl = p.find_last_of('/'); g_scriptDir = sl == std::string::npos ? "." : p.substr(0, sl); }
+    { std::string p(path); size_t sl = p.find_last_of('/'); g_scriptDir = sl == std::string::npos ? "." : p.substr(0, sl); g_scriptName = sl == std::string::npos ? p : p.substr(sl + 1); }
 #ifndef _WIN32
     if (!getenv("GRVEP_SD_ROOT")) {
         char tmpl[] = "/tmp/grvep_test_XXXXXX";

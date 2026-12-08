@@ -77,10 +77,10 @@ static void smDraw() {   // drawScreen(), over the mode
     oled.drawStr(x + 4, y + 62, b);
     oled.drawStr(x + 4, y + 76, "B: LIGNE  A: VALEUR");
     oled.drawStr(x + 4, y + 86, "FX: FERMER");
-    colRect(x, y, w, h, GC_WHITE);
-    colRect(x, y, w, 16, GC_VIOLET);
-    colRect(x, y + 16 + s_smCur * 14, w, 8, GC_YELLOW);
-    colRect(x, y + 56, w, 8, GC_CYAN);
+    colRect(x, y, w, h, GC_WHITE);                // (exact rows since the colours are 4 x 1 strips, 2026-12-08)
+    colRect(x, y, w, 12, GC_VIOLET);
+    colRect(x + 2, y + 26 + s_smCur * 14 - 9, w - 4, 12, GC_YELLOW);
+    colRect(x, y + 55, w, 8, GC_CYAN);
 }
 
 // Tests (the simulator's runner, the board's bridge): 0 the scale, 1 the tonic, 2 the panel open, 3 its line

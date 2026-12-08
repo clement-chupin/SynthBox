@@ -1,0 +1,108 @@
+# SLICER (le propriétaire, 2026-12-08) : « modifier une section en même temps qu'on la joue » ; « B2 = choix de découpage du
+# sample, (8/8 en normal/reverse ou 16 normal) » ; « utiliser le joystick en SLICER, ainsi que dans le menu F4 ».
+sdgen sl/ton.wav 4
+sdbeat sl/k8.wav 4 120 100
+sleep 2000
+realtime on
+mode SLICER
+wait 200
+slicer /sl/ton.wav
+wait 3000
+expect slstate == 3
+expect sln == 8
+# B2 : 16 portions égales (F4 > COUPES : égales), sur les 16 touches à l'endroit
+hwfn 4 press
+wait 50
+enc B 5
+wait 50
+slicerpush
+wait 100
+hwfn 4 press
+wait 50
+expect slauto == 0
+hwbtn B2 press
+wait 100
+expect sln == 16
+expect slstart2 > 245
+expect slstart2 < 255
+expect slstart16 > 3745
+expect slstart16 < 3755
+# la touche du bas à droite : la portion 16
+hwpad 3 3 press
+wait 100
+expect slsel == 15
+# B1 deux fois : BOUCLE ; une portion tenue, K3 (sa vitesse) monte d'une octave pendant qu'elle sonne : la note suit, sans relance
+hwbtn B1 press
+wait 50
+hwbtn B1 press
+wait 50
+expect slmode == 2
+hwpad 0 0 down
+wait 300
+measure
+wait 400
+show avant
+expect hz > 190
+expect hz < 210
+knob K3 0.5
+wait 100
+knob K3 1.0
+wait 300
+measure
+wait 400
+show apres
+expect slspd == 12
+expect hz > 380
+expect hz < 420
+expect rms > 300
+expect clip == 0
+# le joystick X : la vitesse pliée en direct (-12 tout à gauche), revenue au centre
+joy -1 0
+wait 300
+measure
+wait 400
+show joy
+expect slbend == -12
+expect hz > 190
+expect hz < 210
+joy 0 0
+wait 300
+expect slbend == 0
+hwpad 0 0 up
+wait 200
+# le joystick Y : un roulement de la dernière portion (vers le haut ; 1/8, 1/16, 1/32 au fond : à 120 BPM, 16 par seconde)
+bpm 120
+joy 0 1
+wait 1000
+joy 0 0
+expect slroll >= 14
+expect slroll <= 19
+# B2 encore : 8 + 8 inversées
+hwbtn B2 press
+wait 100
+expect sln == 8
+# les coupes détectées en 16 sur 8 kicks (120 BPM, 4 s, le 1er à 100 ms) : chaque kick a la sienne
+slicer /sl/k8.wav
+wait 200
+hwbtn B2 press
+wait 100
+expect sln == 16
+hwfn 4 press
+wait 50
+enc B -12
+wait 50
+enc B 5
+wait 50
+slicerpush
+wait 100
+hwfn 4 press
+wait 3000
+expect slauto == 1
+expect slstate == 3
+show coupes16
+expect slstart1 < 110
+# (les 8 kicks parmi les 16 coupes : 99 218 270 599 700 1099 ... 3599 3718)
+expect slstart4 > 595
+expect slstart4 < 602
+expect slstart15 > 3595
+expect slstart15 < 3602

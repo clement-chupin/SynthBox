@@ -4,7 +4,7 @@ engine/core/sequencer.cpp, lines 5-323, 26 functions (vendored: keep changes min
 
 Calls into: [src/hw_test.cpp](./src_hw_test_cpp.md) (2)
 
-Called from: [ritual/platform/engine/rack_graph.cpp](./ritual_platform_engine_rack_graph_cpp.md) (32), [engine/offline/process.cpp](./engine_offline_process_cpp.md) (22), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (4), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (2), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (2), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (2), [engine/modules/mi_osc.cpp](./engine_modules_mi_osc_cpp.md) (1), [engine/modules/motion_seq.cpp](./engine_modules_motion_seq_cpp.md) (1)
+Called from: [ritual/platform/engine/rack_graph.cpp](./ritual_platform_engine_rack_graph_cpp.md) (32), [engine/offline/process.cpp](./engine_offline_process_cpp.md) (22), [src/modes/beat.inc](./src_modes_beat_inc.md) (9), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (4), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (2), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (2), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (2), [engine/modules/mi_osc.cpp](./engine_modules_mi_osc_cpp.md) (1), [engine/modules/motion_seq.cpp](./engine_modules_motion_seq_cpp.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

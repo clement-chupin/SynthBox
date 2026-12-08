@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Son aiguille, vers le haut (tournée de -135 à +135 degrés). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40" preserveAspectRatio="none" font-family="DejaVu Sans, sans-serif">
+<defs><linearGradient id="key" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c3f50"/><stop offset="1" stop-color="#2d2f3c"/></linearGradient><radialGradient id="cap" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#5a5d6c"/><stop offset="1" stop-color="#2a2c36"/></radialGradient></defs>
+<line x1="20" y1="16" x2="20" y2="7" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

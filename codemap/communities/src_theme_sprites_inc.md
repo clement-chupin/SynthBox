@@ -6,7 +6,7 @@ src/theme_sprites.inc, lines 15-103, 10 functions.
 
 Calls into: [engine/core/heap.cpp](./engine_core_heap_cpp.md) (2), [include/grv_color.h](./include_grv_color_h.md) (2), [src/smp_import.cpp](./src_smp_import_cpp.md) (1), [src/main.cpp § INSTRUMENT BROWSER](./src_main_cpp_INSTRUMENT_BROWSER.md) (1)
 
-Called from: [src/menu_games.inc](./src_menu_games_inc.md) (27), [src/menu_game.inc](./src_menu_game_inc.md) (6), [src/menu_styles.inc](./src_menu_styles_inc.md) (4), [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (2), [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (1), [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (1)
+Called from: [src/menu_games.inc](./src_menu_games_inc.md) (27), [src/menu_game.inc](./src_menu_game_inc.md) (6), [src/menu_styles.inc](./src_menu_styles_inc.md) (4), [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (2), [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (2), [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

@@ -1,0 +1,52 @@
+# the GRV-mini simulator's skin (tools/anim/grvanim.py simpack; scale 3.0): every place in base.png's pixels
+base base.png 1080 2496
+screen 240 72 600 750
+pad 0 42 1650 231 186 22 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+pad 1 297 1650 231 186 21 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+pad 2 552 1650 231 186 20 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+pad 3 807 1650 231 186 19 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+pad 4 42 1860 231 186 23 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+pad 5 297 1860 231 186 24 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+pad 6 552 1860 231 186 25 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+pad 7 807 1860 231 186 26 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+pad 8 42 2070 231 186 30 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+pad 9 297 2070 231 186 29 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+pad 10 552 2070 231 186 28 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+pad 11 807 2070 231 186 27 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+pad 12 42 2280 231 186 31 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+pad 13 297 2280 231 186 32 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+pad 14 552 2280 231 186 33 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+pad 15 807 2280 231 186 34 touche_lumiere_231x186.png touche_appuyee_231x186.png glow_231x186_m36.png -
+fn 0 42 1500 231 120 12 fonction_lumiere_231x120.png fonction_appuyee_231x120.png glow_231x120_m36.png fonction_texte_0.png
+fn 1 297 1500 231 120 13 fonction_lumiere_231x120.png fonction_appuyee_231x120.png glow_231x120_m36.png fonction_texte_1.png
+fn 2 552 1500 231 120 14 fonction_lumiere_231x120.png fonction_appuyee_231x120.png glow_231x120_m36.png fonction_texte_2.png
+fn 3 807 1500 231 120 15 fonction_lumiere_231x120.png fonction_appuyee_231x120.png glow_231x120_m36.png fonction_texte_3.png
+led vu_0 88 140 34 32 5 led_34.png glow_30x30_m36.png
+led vu_1 88 188 34 32 6 led_34.png glow_30x30_m36.png
+led vu_2 88 236 34 32 7 led_34.png glow_30x30_m36.png
+led vu_3 88 284 34 32 8 led_34.png glow_30x30_m36.png
+led vu_4 88 332 34 32 9 led_34.png glow_30x30_m36.png
+led vu_5 88 380 34 32 10 led_34.png glow_30x30_m36.png
+knob 0 894 99 162 162 aiguille_162.png VOLUME
+led led_VOLUME 963 267 24 24 4 led_24.png glow_30x30_m36.png
+knob 1 63 927 186 186 aiguille_186.png K1
+led led_K1 144 1119 24 24 3 led_24.png glow_30x30_m36.png
+knob 2 315 927 186 186 aiguille_186.png K2
+led led_K2 396 1119 24 24 2 led_24.png glow_30x30_m36.png
+knob 3 567 927 186 186 aiguille_186.png K3
+led led_K3 648 1119 24 24 1 led_24.png glow_30x30_m36.png
+knob 4 819 927 186 186 aiguille_186.png K4
+led led_K4 900 1119 24 24 0 led_24.png glow_30x30_m36.png
+knob 5 57 1239 150 150 aiguille_150.png R1
+led led_R1 120 1395 24 24 18 led_24.png glow_30x30_m36.png
+knob 6 261 1239 150 150 aiguille_150.png R2
+led led_R2 324 1395 24 24 16 led_24.png glow_30x30_m36.png
+knob 7 465 1239 150 150 aiguille_150.png R3
+led led_R3 528 1395 24 24 17 led_24.png glow_30x30_m36.png
+enc 0 891 372 168 168 encodeur_repere_168.png encodeur_pousse_168.png
+enc 1 891 630 168 168 encodeur_repere_168.png encodeur_pousse_168.png
+btn 0 30 474 156 90 bouton_appuye_156x90.png PLAY
+btn 1 30 582 156 90 bouton_appuye_156x90.png B1
+btn 2 30 690 156 90 bouton_appuye_156x90.png B2
+btn 3 30 798 156 90 bouton_appuye_156x90.png B3
+joy 702 1182 300 300 63 joystick.png joystick_clic.png

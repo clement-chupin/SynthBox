@@ -16,6 +16,10 @@ if(WIN32)
     endif()
     set(SDL2_INC ${SDL2_MINGW_DIR}/include)
     set(SDL2_LIB ${SDL2_MINGW_DIR}/lib)
+elseif(EMSCRIPTEN)
+    # The browser (web/grvmini/build.sh): Emscripten's own SDL2 port (-sUSE_SDL=2), no local headers
+    set(SDL2_INC ${CMAKE_SOURCE_DIR}/hal)
+    set(SDL2_LIB "")
 else()
     set(SDL2_INC  ${CMAKE_SOURCE_DIR}/sdl2_local/usr/include)
     set(SDL2_LIB  ${CMAKE_SOURCE_DIR}/sdl2_local/usr/lib/x86_64-linux-gnu)
@@ -71,12 +75,17 @@ set(SIM_SOURCES
     ${CMAKE_SOURCE_DIR}/sim_state.cpp
     ${SIM_WINDOW}
     ${CMAKE_SOURCE_DIR}/sim_mp3dec.cpp
-    ${CMAKE_SOURCE_DIR}/sim_spectrogram.cpp
-    ${CMAKE_SOURCE_DIR}/sim_eq.cpp
     ${CMAKE_SOURCE_DIR}/sim_test.cpp
     # The audio output (engine/hal/hal_audio_out.h), shared with the Android and Web builds
     ${CMAKE_SOURCE_DIR}/audio_out_miniaudio.c
 )
+
+if(NOT EMSCRIPTEN)   # (the spectrogram and EQ windows: the desktop's)
+    list(APPEND SIM_SOURCES ${CMAKE_SOURCE_DIR}/sim_spectrogram.cpp ${CMAKE_SOURCE_DIR}/sim_eq.cpp)
+else()               # (the browser: its own output, opened from the main thread: audio_out_web.c)
+    list(REMOVE_ITEM SIM_SOURCES ${CMAKE_SOURCE_DIR}/audio_out_miniaudio.c)
+    list(APPEND SIM_SOURCES ${CMAKE_SOURCE_DIR}/audio_out_web.c)
+endif()
 
 add_executable(grvep_sim
     ${GRVEP_SOURCES}
@@ -163,6 +172,23 @@ if(WIN32)
         m dinput8 dxguid dxerr8 user32 gdi32 winmm imm32 ole32 oleaut32 shell32 setupapi version uuid
     )
     target_link_directories(grvep_sim PRIVATE ${SDL2_LIB})
+elseif(EMSCRIPTEN)
+    # The browser (web/grvmini/build.sh -> docs/grvmini/): the same sources, setup() / loop() and the tasks on pthreads (a pool:
+    # the browser starts a worker per thread ahead), miniaudio's Web Audio worklet (its only Emscripten backend), the page served
+    # cross-origin isolated (docs/coi-serviceworker.js). The card (/home/web_user/Music, in memory): web/grvmini/sd/ + the files dropped on the page.
+    target_compile_options(grvep_sim PRIVATE -pthread -sUSE_SDL=2)
+    target_link_options(grvep_sim PRIVATE
+        -pthread -sUSE_SDL=2 -sAUDIO_WORKLET=1 -sWASM_WORKERS=1
+        -sPTHREAD_POOL_SIZE=24 -sDEFAULT_PTHREAD_STACK_SIZE=1048576 -sSTACK_SIZE=1048576
+        -sINITIAL_MEMORY=268435456 -sALLOW_MEMORY_GROWTH=0
+        -sEXIT_RUNTIME=0 -sENVIRONMENT=web,worker
+        --shell-file ${ROOT}/web/grvmini/shell.html
+        # the card: the samples of web/grvmini/make_sd.py (index.data), the files dropped on the page written by the page's JS (FS)
+        --preload-file ${ROOT}/web/grvmini/sd@/home/web_user/Music
+        -sFORCE_FILESYSTEM=1 "-sEXPORTED_RUNTIME_METHODS=['FS']"
+        -lm)
+    set_target_properties(grvep_sim PROPERTIES SUFFIX ".html" OUTPUT_NAME "index"
+        RUNTIME_OUTPUT_DIRECTORY "${ROOT}/docs/grvmini")
 else()
     target_link_libraries(grvep_sim PRIVATE
         # SDL2 — link to the system runtime directly (the local .so is a dangling symlink)
@@ -179,4 +205,27 @@ else()
         BUILD_RPATH "${SDL2_LIB};/usr/lib/x86_64-linux-gnu"
         INSTALL_RPATH "${SDL2_LIB}"
     )
+endif()
+
+# ---- The core as a shared library for tools/grvsim.py (HWV2 only, 2026-12-08): every source but the window and main(), plus
+# sim_capi.cpp's C API. Not built by default (`cmake --build build_hwv2 --target grvsim`, done by tools/grvsim.py when missing). ----
+if(GRVEP_HWV2)
+    set(GRVSIM_SOURCES ${SIM_SOURCES})
+    list(REMOVE_ITEM GRVSIM_SOURCES ${CMAKE_SOURCE_DIR}/sim_main.cpp ${SIM_WINDOW})
+    add_library(grvsim SHARED EXCLUDE_FROM_ALL
+        ${GRVEP_SOURCES} ${GRVSIM_SOURCES} ${CMAKE_SOURCE_DIR}/sim_capi.cpp ${ENGINE_SOURCES} ${U8G2_SOURCES})
+    get_target_property(_inc grvep_sim INCLUDE_DIRECTORIES)
+    get_target_property(_def grvep_sim COMPILE_DEFINITIONS)
+    get_target_property(_opt grvep_sim COMPILE_OPTIONS)
+    target_include_directories(grvsim PRIVATE ${_inc})
+    target_compile_definitions(grvsim PRIVATE ${_def})
+    target_compile_options(grvsim PRIVATE ${_opt})
+    set_target_properties(grvsim PROPERTIES POSITION_INDEPENDENT_CODE ON PREFIX "lib")
+    if(WIN32)
+        target_link_libraries(grvsim PRIVATE -static-libgcc -static-libstdc++ -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic
+            mingw32 SDL2 m dinput8 dxguid user32 gdi32 winmm imm32 ole32 oleaut32 shell32 setupapi version uuid)
+        target_link_directories(grvsim PRIVATE ${SDL2_LIB})
+    else()
+        target_link_libraries(grvsim PRIVATE /usr/lib/x86_64-linux-gnu/libSDL2-2.0.so.0.3000.0 pthread m dl)
+    endif()
 endif()

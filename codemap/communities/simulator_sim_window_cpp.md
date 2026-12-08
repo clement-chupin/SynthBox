@@ -6,7 +6,7 @@ simulator/sim_window.cpp, lines 32-1105, 30 functions.
 
 Calls into: [simulator/sim_hwv2.cpp](./simulator_sim_hwv2_cpp.md) (11), [simulator/sim_keyboard.cpp](./simulator_sim_keyboard_cpp.md) (11)
 
-Called from: [simulator/sim_main.cpp](./simulator_sim_main_cpp.md) (4)
+Called from: [simulator/sim_main.cpp](./simulator_sim_main_cpp.md) (6)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

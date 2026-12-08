@@ -6,7 +6,7 @@ src/modes/noise.inc, lines 36-288, 24 functions.
 
 Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (8), [include/grv_color.h](./include_grv_color_h.md) (8), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (5), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (3), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (2), [src/smp_import.cpp](./src_smp_import_cpp.md) (1), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (1), [src/main.cpp](./src_main_cpp.md) (1), [src/Leds.cpp](./src_Leds_cpp.md) (1), [src/hwv2/leds_hwv2.cpp](./src_hwv2_leds_hwv2_cpp.md) (1), [simulator/sim_leds.cpp](./simulator_sim_leds_cpp.md) (1)
 
-Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (7), [src/hw_test.cpp](./src_hw_test_cpp.md) (6), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (2), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (2)
+Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (8), [src/hw_test.cpp](./src_hw_test_cpp.md) (6), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (2), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (2)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

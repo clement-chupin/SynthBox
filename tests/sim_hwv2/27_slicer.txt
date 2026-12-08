@@ -43,11 +43,14 @@ wait 100
 slicerenc 1
 expect slcut8 > 3599
 expect slcut8 < 3602
-# F4 : les options ; leur première ligne, les coupes : égales, puis détectées à nouveau (poussoir B)
+# F4 : les options ; leur 6e ligne (après DEROULE, les 3 de BREAK et CHOKE), les coupes : égales, puis détectées à nouveau (poussoir B)
 hwfn 4 press
 wait 100
 expect slopt == 1
 expect sloptcur == 0
+enc B 5
+wait 50
+expect sloptcur == 5
 slicerpush
 wait 100
 expect slauto == 0
@@ -60,13 +63,10 @@ expect slopt == 0
 expect slauto == 1
 expect slcut2 > 595
 expect slcut2 < 601
-# B1 : le mode de jeu ; B2 : choke
+# B1 : le mode de jeu
 hwbtn B1 press
 wait 50
 expect slmode == 1
-hwbtn B2 press
-wait 50
-expect slchoke == 1
 # F2 : les fichiers, dans le dossier du sample (« .. » en 1re ligne), le curseur sur lui ; le poussoir B le recharge
 hwfn 2 press
 wait 100

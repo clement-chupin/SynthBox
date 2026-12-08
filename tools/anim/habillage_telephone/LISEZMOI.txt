@@ -1,0 +1,14 @@
+L'habillage du simulateur TELEPHONE (l'APK Android)
+=====================================================
+
+Comme tools/anim/habillage/ (voir son LISEZMOI.txt), mais la planche est en portrait (360 x 832) : l'écran en haut, les
+commandes plus grosses. Les autres éléments (touche, potard...) sont des copies de ceux de habillage/ : les modifier ici ne change
+que le téléphone.
+
+Déplacer / agrandir une commande : ouvrir planche.svg dans Inkscape, afficher le groupe caché "reperes", bouger ses rectangles /
+cercles (pos_K1, pos_pad_0_0, pos_F1, pos_ENC_A, pos_joystick, pos_ecran...), recacher le groupe. Puis :
+
+  python3 tools/anim/grvanim.py simpack simulator/skin_tel --habillage tools/anim/habillage_telephone --scale 3 --sans-bandeau
+  ./build_native_apk.sh
+
+La planche refaite par défaut (efface vos changements) : python3 tools/anim/grvanim.py telephone --force

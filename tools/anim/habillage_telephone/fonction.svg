@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Une touche F1-F4, éteinte (48 x 26). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="26" viewBox="0 0 48 26" preserveAspectRatio="none" font-family="DejaVu Sans, sans-serif">
+<defs><linearGradient id="key" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c3f50"/><stop offset="1" stop-color="#2d2f3c"/></linearGradient><radialGradient id="cap" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#5a5d6c"/><stop offset="1" stop-color="#2a2c36"/></radialGradient></defs>
+<rect x="1" y="1" width="46" height="24" rx="6" fill="url(#key)" stroke="#4a4d5e" stroke-width="1.5"/>
+</svg>

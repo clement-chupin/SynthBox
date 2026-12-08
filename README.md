@@ -73,6 +73,26 @@ Le même code applicatif (`src/` + le moteur vendu dans `engine/`) tourne sur qu
 - Détails complets dans [structure/SOFTWARE.md](structure/SOFTWARE.md) (architecture) et
   [docs/GUIDE_UTILISATEUR.md](docs/GUIDE_UTILISATEUR.md) (utilisation).
 
+## Le simulateur du GRV-mini (HWV2), habillé comme les vidéos
+
+Le même habillage que les vidéos de `tools/anim/grvanim.py` (planche, touches éclairées, potards, encodeurs, joystick), sous cinq formes :
+
+| Forme | Construire | Lancer |
+|---|---|---|
+| Linux | `cd simulator && ./build.sh hwv2` | `simulator/build_hwv2/grvep_sim` |
+| Python | `python3 -m venv ~/.venvs/grvsim && ~/.venvs/grvsim/bin/pip install pygame` | `~/.venvs/grvsim/bin/python tools/grvsim.py [--carte DOSSIER]` |
+| Windows | `cd simulator && ./build_windows.sh hwv2` | `simulator/GRV-mini.exe` |
+| Web | `web/grvmini/build.sh` (la carte : `web/grvmini/make_sd.py`, des samples joués par le synthé) | `python3 -m http.server 8080` à la racine, puis http://localhost:8080/docs/grvmini/ (glisser-déposer des .wav / .mp3 : ils vont dans /IMPORT) |
+| Android | `./build_native_apk.sh` (première fois : `android-native/setup_android.sh`) | `adb install -r android-native/app/build/outputs/apk/debug/app-debug.apk` |
+
+Souris / doigts : une touche tenue tant qu'on appuie ; un potard tiré vers le haut / le bas (ou la molette) ; un encodeur tiré (un cran
+par 24 px) ou la molette, un appui sans tirer = son poussoir ; le joystick tiré, un appui sur son chapeau = son poussoir. Clavier : les
+4 x 4 = `1234 / QWER / ASDF / ZXCV`, F1-F4, PLAY B1 B2 B3 = `7890`, le joystick = les flèches, son poussoir = Entrée, l'encodeur A = `[ ]`,
+l'encodeur B = `; '`. Après une modification de `tools/anim/habillage/` : `python3 tools/anim/grvanim.py simpack`.
+L'APK a son propre habillage en portrait (`tools/anim/habillage_telephone/`, planche 360 x 832, commandes agrandies) : après une
+modification, `python3 tools/anim/grvanim.py simpack simulator/skin_tel --habillage tools/anim/habillage_telephone --scale 3
+--sans-bandeau` puis `./build_native_apk.sh` (voir le LISEZMOI.txt du dossier).
+
 ## Build pour l'ESP32
 
 Prérequis : [PlatformIO](https://platformio.org/install/cli) (`pip install platformio` ou l'extension VSCode).

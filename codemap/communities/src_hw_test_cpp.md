@@ -1,10 +1,10 @@
 # src/hw_test.cpp
 
-src/hw_test.cpp, lines 168-832, 6 functions.
+src/hw_test.cpp, lines 168-834, 6 functions.
 
 > The USB test bridge (GRVEP_HW_TEST, the owner 2026-11-22: "fais en sorte de pouvoir tester par toi-même via l'usb le clavier ... un peu comme tester avec le simulateur, mais directement sur la plateforme hardware"). tools/hw_test.py plays a tests/sim script on the board: it sends one command a line on the serial port, "T> VERB ARGS", and reads one answer, "T< ok [VALUE]" or "T< err WHY" ("T> #N ..." is answered "T< #N ...": an answer is matched to its command; the rest of the port's output, the [AUDIO] lines..., is left alone). The verbs call the simulator runner's own entry points (main.cpp's simt*: the real code paths; a key goes through the keyboard task, kbdInject()), on loop()'s task where the physical inputs are handled. Timing (wait, tap, a slow turn) stays on the computer's side.
 
-Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (55), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (22), [src/modes/duo.inc](./src_modes_duo_inc.md) (18), [src/modes/slicer.inc](./src_modes_slicer_inc.md) (18), [src/modes/dj.inc](./src_modes_dj_inc.md) (17), [src/hwv2/hwv2_map.cpp](./src_hwv2_hwv2_map_cpp.md) (14), [src/modes/micro.inc](./src_modes_micro_inc.md) (10), [src/modes/metal.inc](./src_modes_metal_inc.md) (10), [src/auto_rec.inc](./src_auto_rec_inc.md) (10), [src/modes/loop.inc](./src_modes_loop_inc.md) (9), [src/modes/loop_slices_old.inc](./src_modes_loop_slices_old_inc.md) (9), [engine/core/heap.cpp](./engine_core_heap_cpp.md) (9)
+Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (55), [src/modes/slicer.inc](./src_modes_slicer_inc.md) (24), [src/modes/duo.inc](./src_modes_duo_inc.md) (18), [src/modes/dj.inc](./src_modes_dj_inc.md) (17), [src/hwv2/hwv2_map.cpp](./src_hwv2_hwv2_map_cpp.md) (14), [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](./src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) (12), [src/modes/micro.inc](./src_modes_micro_inc.md) (10), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (10), [src/modes/metal.inc](./src_modes_metal_inc.md) (10), [src/auto_rec.inc](./src_auto_rec_inc.md) (10), [src/modes/loop.inc](./src_modes_loop_inc.md) (9), [src/modes/loop_slices_old.inc](./src_modes_loop_slices_old_inc.md) (9)
 
 Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (4), [engine/core/engine.cpp](./engine_core_engine_cpp.md) (3), [engine/core/sequencer.cpp](./engine_core_sequencer_cpp.md) (2), [ritual/platform/engine/rack_graph.cpp](./ritual_platform_engine_rack_graph_cpp.md) (2), [src/main.cpp § GLOBALS](./src_main_cpp_GLOBALS.md) (1), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (1)
 
@@ -13,6 +13,6 @@ Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (4), [engine/
 | 168 | `reply(const char* fmt, ...)` |  |  |
 | 174 | `endSession()` |  | audioTestMute, hwv2InEncPush, hwv2InFn, hwv2InPad, hwv2TestKnob, simtUiKeep |
 | 192 | `metric(const char* w, double& v)` | A metric by the runner's name; | audioDualCore, audioFeVoiceCap, audioKeysWhole, audioKeysWithHeads, audioLoad, audioPadsHeapFree, audioPunchLoopFrames, audioPunchMode +28 |
-| 418 | `split(char* s, char** a, int max)` |  |  |
-| 423 | `run(char* line)` |  | audioDualCoreSet, audioFeSplitTake, audioProfTake, audioSSCloseFiles, audioSmpReadCost, audioSmpReads, audioSmpUnderruns, audioTestMeasure +39 |
-| 808 | `hwTestPoll()` | Each loop() pass: the port's pending characters, one command a line (only the lines starting with "T> "). | endSession, millis, run |
+| 420 | `split(char* s, char** a, int max)` |  |  |
+| 425 | `run(char* line)` |  | audioDualCoreSet, audioFeSplitTake, audioProfTake, audioSSCloseFiles, audioSmpReadCost, audioSmpReads, audioSmpUnderruns, audioTestMeasure +39 |
+| 810 | `hwTestPoll()` | Each loop() pass: the port's pending characters, one command a line (only the lines starting with "T> "). | endSession, millis, run |

@@ -7,7 +7,7 @@
 #endif
 #include "grv_color.h"
 
-uint8_t g_colAttr[GRV_COL_TY][GRV_COL_TX];
+uint8_t* g_colAttr = nullptr;
 uint8_t g_grvBrightPct = 100;
 uint32_t g_hwv2KnobRgb[8];
 uint8_t g_hwv2KnobRgbMask = 0;
@@ -44,7 +44,24 @@ static struct PalInit { PalInit() { memcpy(g_grvPal, kGrvPalette, sizeof g_grvPa
 uint8_t* g_colBg = nullptr;
 bool g_colBgOn = false;
 
-void colClear() { memset(g_colAttr, 0, sizeof g_colAttr); g_colBgOn = false; }
+void colClear() {
+    if (!g_colAttr) {
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+        g_colAttr = (uint8_t*)heap_caps_malloc(GRV_COL_SX * GRV_COL_SY, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!g_colAttr) g_colAttr = (uint8_t*)malloc(GRV_COL_SX * GRV_COL_SY);   // (no PSRAM left: 5 KB of internal RAM)
+#else
+        g_colAttr = (uint8_t*)malloc(GRV_COL_SX * GRV_COL_SY);
+#endif
+    }
+    if (g_colAttr) memset(g_colAttr, 0, GRV_COL_SX * GRV_COL_SY);
+    g_colBgOn = false;
+}
+uint32_t colTileSum(int tx, int ty) {
+    if (!g_colAttr) return 0;
+    uint32_t h = 2166136261u;
+    for (int j = 0; j < 8; j++) for (int i = 0; i < 2; i++) h = (h ^ g_colAttr[(ty * 8 + j) * GRV_COL_SX + tx * 2 + i]) * 16777619u;
+    return h;
+}
 
 bool colBgBegin() {
     if (!g_colBg) {
@@ -97,26 +114,30 @@ void colBgSprite(int x, int y, const char* const* rows, int n, const uint8_t* pa
 }
 
 void colRect(int x, int y, int w, int h, uint8_t fg, uint8_t bg) {
-    if (w <= 0 || h <= 0) return;
-    int tx0 = x / 8, ty0 = y / 8, tx1 = (x + w - 1) / 8, ty1 = (y + h - 1) / 8;
-    if (tx0 < 0) tx0 = 0;
-    if (ty0 < 0) ty0 = 0;
-    if (tx1 >= GRV_COL_TX) tx1 = GRV_COL_TX - 1;
-    if (ty1 >= GRV_COL_TY) ty1 = GRV_COL_TY - 1;
-    for (int ty = ty0; ty <= ty1; ty++)
-        for (int tx = tx0; tx <= tx1; tx++) {
-            uint8_t& a = g_colAttr[ty][tx];
+    if (w <= 0 || h <= 0 || !g_colAttr) return;
+    int sx0 = x >> 2, sy0 = y, sx1 = (x + w - 1) >> 2, sy1 = y + h - 1;
+#ifdef GRV_COL_TILES                                 // (a comparison build: the 8 x 8 tiles as before 2026-12-08)
+    sx0 = (x & ~7) >> 2; sy0 = y & ~7; sx1 = (((x + w - 1) | 7)) >> 2; sy1 = (y + h - 1) | 7;
+#endif
+    if (x < 0) sx0 = 0;
+    if (sy0 < 0) sy0 = 0;
+    if (sx1 >= GRV_COL_SX) sx1 = GRV_COL_SX - 1;
+    if (sy1 >= GRV_COL_SY) sy1 = GRV_COL_SY - 1;
+    for (int sy = sy0; sy <= sy1; sy++)
+        for (int sx = sx0; sx <= sx1; sx++) {
+            uint8_t& a = g_colAttr[sy * GRV_COL_SX + sx];
             a = (uint8_t)((fg & 15) | (bg != GC_UNSET ? (bg << 4) : (a & 0xF0)));
         }
 }
 
-void colFillUnset(int y0, int y1, uint8_t fg, uint8_t bg) {
-    int ty0 = y0 / 8, ty1 = y1 / 8;
-    if (ty0 < 0) ty0 = 0;
-    if (ty1 >= GRV_COL_TY) ty1 = GRV_COL_TY - 1;
-    for (int ty = ty0; ty <= ty1; ty++)
-        for (int tx = 0; tx < GRV_COL_TX; tx++) {
-            uint8_t& a = g_colAttr[ty][tx];
+void colFillUnset(int y0, int y1, uint8_t fg, uint8_t bg) {   // rows y0..y1, exact
+    if (!g_colAttr) return;
+    int sy0 = y0, sy1 = y1;
+    if (sy0 < 0) sy0 = 0;
+    if (sy1 >= GRV_COL_SY) sy1 = GRV_COL_SY - 1;
+    for (int sy = sy0; sy <= sy1; sy++)
+        for (int sx = 0; sx < GRV_COL_SX; sx++) {
+            uint8_t& a = g_colAttr[sy * GRV_COL_SX + sx];
             if (!(a & 15)) a = (uint8_t)(a | (fg & 15));
             if (!(a >> 4)) a = (uint8_t)(a | (bg << 4));
         }

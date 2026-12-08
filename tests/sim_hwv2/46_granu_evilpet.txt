@@ -1,0 +1,136 @@
+# GRANU repensé (le propriétaire, 2026-12-08) : « manipulation d'un seul sample, le tout sur une même page, un vrai sampler granulaire,
+# tu peux t'inspirer du EVIL PET ». Un buffer en mémoire (un fichier, ou l'entrée : une fois / LIVE), les grains (taille, densité,
+# pitch, spray ; ALT : spread, detune, forme, envers), le drone (F1), les notes, FREEZE, la vitesse du scan, SAUVER.
+sdgen gr/ton.wav 4
+sleep 2000
+realtime on
+mode GRAIN
+wait 800
+expect mode == GRANU
+expect grainstate == 1
+expect graincap > 100000
+# F2 ouvre les fichiers à l'entrée (rien de chargé) ; un fichier chargé dans le buffer
+expect grainbrowse == 1
+hwfn 2 press
+expect grainbrowse == 0
+grainfile /gr/ton.wav
+wait 3000
+expect grainstate == 3
+expect grainlen > 100000
+# F1 : le drone, figé (vitesse 0), à la hauteur d'origine (200 Hz)
+hwfn 1 press
+expect graindrone == 1
+measure
+wait 1200
+show drone
+expect rms > 300
+expect clip == 0
+expect hz > 185
+expect hz < 215
+expect grainmax > 1
+# K3 : le pitch +12 (le potard rattrape la valeur à 0, puis monte)
+knob K3 0.5
+wait 100
+knob K3 0.75
+wait 300
+expect grainpitch == 12
+measure
+wait 1000
+show octave
+expect hz > 370
+expect hz < 430
+expect clip == 0
+knob K3 0.5
+wait 200
+expect grainpitch == 0
+# l'encodeur B : la vitesse du scan (50 %), poussé : FREEZE, encore : de retour
+enc B 10
+expect grainspeed == 50
+grainpush
+expect grainspeed == 0
+grainpush
+expect grainspeed == 50
+# une touche : une voix de plus (la touche en bas à gauche : la note d'origine), relâchée
+hwpad 3 0 down
+wait 300
+expect grainvoices == 1
+hwpad 3 0 up
+wait 50
+expect grainvoices == 0
+# B1 : MAINTIEN, la touche relâchée tient ; B1 encore : relâchée
+hwbtn B1 press
+wait 50
+hwpad 2 1 press 100
+wait 50
+expect grainvoices == 1
+hwbtn B1 press
+wait 50
+expect grainvoices == 0
+# B3 : ALT, K3 = la forme
+hwbtn B3 press
+wait 50
+expect grainalt == 1
+knob K3 0.0
+wait 100
+knob K3 0.6
+wait 200
+expect grainshape > 40
+hwbtn B3 press
+wait 50
+expect grainalt == 0
+# B2 : l'entrée enregistrée une fois (1 s d'un 440 Hz), le drone la joue
+micin 440 0.25
+hwbtn B2 press
+wait 50
+expect grainrec == 1
+wait 1000
+hwbtn B2 press
+wait 50
+expect grainrec == 0
+expect grainlen > 40000
+expect grainlen < 56000
+measure
+wait 1000
+show entree
+expect hz > 400
+expect hz < 480
+expect rms > 200
+expect clip == 0
+# F4 > REC : LIVE (l'entrée en continu, les grains derrière la tête d'écriture)
+grainopt 0 1
+hwbtn B2 press
+wait 50
+expect grainrec == 2
+measure
+wait 1000
+show live
+expect rms > 200
+expect clip == 0
+hwbtn B2 press
+wait 50
+expect grainrec == 0
+# F4 > SAUVER LE BUFFER : un WAV dans /REC
+grainopt 7 1
+wait 1500
+expect grainsaved == 1
+# F4 > BUFFER : LONG (la moitié du taux, deux fois le temps) ; le fichier de 4 s rechargé y tient entier
+grainopt 2 1
+grainfile /gr/ton.wav
+wait 3000
+expect grainstate == 3
+expect grainlen > 86000
+expect grainlen < 90000
+measure
+wait 800
+show long
+expect hz > 180
+expect hz < 220
+grainopt 2 1
+wait 2500
+# sortir : le buffer rendu à l'arène ; revenir : un buffer de nouveau, le dernier fichier rechargé
+hwfn 1 press
+mode TRIBE
+wait 500
+mode GRAIN
+wait 3000
+expect grainstate == 3

@@ -6,7 +6,7 @@ src/modes/browser.inc, lines 11-64, 5 functions.
 
 Calls into: [src/smp_import.cpp](./src_smp_import_cpp.md) (1), [src/main.cpp § SAMPLE BROWSER](./src_main_cpp_SAMPLE_BROWSER.md) (1)
 
-Called from: [src/modes/dj.inc](./src_modes_dj_inc.md) (10), [src/modes/slicer.inc](./src_modes_slicer_inc.md) (7), [src/modes/micro.inc](./src_modes_micro_inc.md) (5), [src/modes/inrec.inc](./src_modes_inrec_inc.md) (2)
+Called from: [src/modes/dj.inc](./src_modes_dj_inc.md) (10), [src/modes/slicer.inc](./src_modes_slicer_inc.md) (7), [src/modes/grain.inc](./src_modes_grain_inc.md) (6), [src/modes/micro.inc](./src_modes_micro_inc.md) (5), [src/modes/inrec.inc](./src_modes_inrec_inc.md) (2)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

@@ -46,16 +46,28 @@ set(GRVEP_SOURCES
     "${GRVEP_ROOT}/src/NoteMap.cpp"
 )
 
+# ---- The board: HWV2 (GRV-mini, the main target since 2026-11-29) with its skin window, as tools/anim/grvanim.py's videos
+# (simulator/sim_window_hwv2.cpp, the skin embedded: simulator/skin/skin_pack.h); -DGRVEP_HWV2=OFF builds the first board's ----
+option(GRVEP_HWV2 "The HWV2 board (GRV-mini)" ON)
+if(GRVEP_HWV2)
+    list(APPEND GRVEP_SOURCES "${GRVEP_ROOT}/src/hwv2/hwv2_map.cpp" "${GRVEP_ROOT}/src/hwv2/leds_hwv2.cpp" "${GRVEP_ROOT}/src/hwv2/color_hwv2.cpp")
+    set(SIM_KEYBOARD "${SIM_DIR}/sim_hwv2.cpp")
+    set(SIM_WINDOW   "${SIM_DIR}/sim_window_hwv2.cpp")
+else()
+    set(SIM_KEYBOARD "${SIM_DIR}/sim_keyboard.cpp")
+    set(SIM_WINDOW   "${SIM_DIR}/sim_window.cpp")
+endif()
+
 # ---- Simulator replacement sources ----
 set(SIM_SOURCES
     "${SIM_DIR}/sim_main.cpp"
-    "${SIM_DIR}/sim_keyboard.cpp"
+    "${SIM_KEYBOARD}"
     "${SIM_DIR}/sim_mux.cpp"
     "${SIM_DIR}/sim_oled.cpp"
     "${SIM_DIR}/sim_leds.cpp"
     "${SIM_DIR}/sim_midi.cpp"
     "${SIM_DIR}/sim_state.cpp"
-    "${SIM_DIR}/sim_window.cpp"
+    "${SIM_WINDOW}"
     "${SIM_DIR}/sim_mp3dec.cpp"
     # The audio output (engine/hal/hal_audio_out.h), shared with the desktop and Web builds
     "${SIM_DIR}/audio_out_miniaudio.c"
@@ -104,6 +116,8 @@ target_compile_definitions(main PRIVATE
     ENGINE_REVERB_HALF=1
     # The board's USB MIDI code paths (MODE_MIDI, notes / clock in, MMC), on the platform stubs (sim_midi.cpp).
     CONFIG_TINYUSB_MIDI_ENABLED=1
+    $<$<BOOL:${GRVEP_HWV2}>:GRVEP_HWV2=1>
+    $<$<BOOL:${GRVEP_HWV2}>:GRV_SKIN_TELEPHONE=1>   # the phone skin (simulator/skin_tel/)
     # Suppress PROGMEM / pgm_read_byte for Android (already defined in hal/pgmspace.h)
 )
 

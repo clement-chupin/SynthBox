@@ -75,6 +75,8 @@ static const PjVar kPj[] = {
     PJM("mtMem", if (ld) mtEnsure(); return mtMem;, sizeof(MtMem)),
     PJV(mtCur),
     PJM("mcMem", if (ld) mcEnsure(); return mcMem;, sizeof(McMem)),
+    PJM("btMem", if (ld) btEnsure(); return btMem;, sizeof(BtMem)),   // BEAT (2026-12-08)
+    PJV(grFile), PJV(grPos), PJV(grSize), PJV(grDens), PJV(grPitch), PJV(grSpray), PJV(grSpread), PJV(grDetune), PJV(grShape), PJV(grRev), PJV(grSpeed),   // GRANU (2026-12-08)
     PJV(mcCur),
     // the FX (their settings and the chain's order), the LFOs on them (FX > LFO, MOD), the mixer, the automation lanes, RACK
     PJV(pjFxAct), PJV(pjFxPar), PJV(fxOrderList), PJV(fxOrderCount), PJV(gModSlots),

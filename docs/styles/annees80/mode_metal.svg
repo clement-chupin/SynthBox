@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- GRV-mini, style Années 80 (synthwave) : généré par tools/styles/styles.py (le modifier là). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="560" viewBox="0 0 400 560" font-family="DejaVu Sans, sans-serif">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b0433"/><stop offset="0.6" stop-color="#3b0a5e"/><stop offset="1" stop-color="#7a1167"/></linearGradient><linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe600"/><stop offset="1" stop-color="#ff2bd6"/></linearGradient><linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8fbff"/><stop offset="0.48" stop-color="#5fd3ff"/><stop offset="0.52" stop-color="#2a0640"/><stop offset="1" stop-color="#ff8bf0"/></linearGradient><filter id="neon" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.1" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="neonbig" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+
+<rect width="400" height="560" fill="#12021f"/>
+<clipPath id="bc368x528"><rect x="16" y="16" width="368" height="528" rx="18"/></clipPath><rect x="16" y="16" width="368" height="528" rx="18" fill="url(#sky)"/><g clip-path="url(#bc368x528)"><circle cx="244.16" cy="311.68" r="120" fill="url(#sun)" opacity="0.35"/><rect x="16" y="305.68" width="368" height="3" fill="#3b0a5e" opacity="0.6"/><rect x="16" y="319.68" width="368" height="4" fill="#3b0a5e" opacity="0.6"/><rect x="16" y="333.68" width="368" height="5" fill="#3b0a5e" opacity="0.6"/><rect x="16" y="347.68" width="368" height="6" fill="#3b0a5e" opacity="0.6"/><rect x="16" y="361.68" width="368" height="7" fill="#3b0a5e" opacity="0.6"/><rect x="16" y="375.68" width="368" height="8" fill="#3b0a5e" opacity="0.6"/><line x1="16" y1="385.6" x2="384" y2="385.6" stroke="#ff2bd6" stroke-opacity="0.35" stroke-width="0.8"/><line x1="16" y1="386.7" x2="384" y2="386.7" stroke="#ff2bd6" stroke-opacity="0.35" stroke-width="0.8"/><line x1="16" y1="390.0" x2="384" y2="390.0" stroke="#ff2bd6" stroke-opacity="0.35" stroke-width="0.8"/><line x1="16" y1="395.5" x2="384" y2="395.5" stroke="#ff2bd6" stroke-opacity="0.35" stroke-width="0.8"/><line x1="16" y1="403.2" x2="384" y2="403.2" stroke="#ff2bd6" stroke-opacity="0.35" stroke-width="0.8"/><line x1="16" y1="413.1" x2="384" y2="413.1" stroke="#ff2bd6" stroke-opacity="0.35" stroke-width="0.8"/><line x1="16" y1="425.2" x2="384" y2="425.2" stroke="#ff2bd6" stroke-opacity="0.35" stroke-width="0.8"/><line x1="16" y1="439.5" x2="384" y2="439.5" stroke="#ff2bd6" stroke-opacity="0.35" stroke-width="0.8"/><line x1="16" y1="456.0" x2="384" y2="456.0" stroke="#ff2bd6" stroke-opacity="0.35" stroke-width="0.8"/><line x1="16" y1="474.7" x2="384" y2="474.7" stroke="#ff2bd6" stroke-opacity="0.35" stroke-width="0.8"/><line x1="16" y1="495.6" x2="384" y2="495.6" stroke="#ff2bd6" stroke-opacity="0.35" stroke-width="0.8"/><line x1="16" y1="518.7" x2="384" y2="518.7" stroke="#ff2bd6" stroke-opacity="0.35" stroke-width="0.8"/><line x1="32.0" y1="385.59999999999997" x2="-640.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="46.0" y1="385.59999999999997" x2="-570.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="60.0" y1="385.59999999999997" x2="-500.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="74.0" y1="385.59999999999997" x2="-430.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="88.0" y1="385.59999999999997" x2="-360.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="102.0" y1="385.59999999999997" x2="-290.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="116.0" y1="385.59999999999997" x2="-220.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="130.0" y1="385.59999999999997" x2="-150.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="144.0" y1="385.59999999999997" x2="-80.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="158.0" y1="385.59999999999997" x2="-10.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="172.0" y1="385.59999999999997" x2="60.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="186.0" y1="385.59999999999997" x2="130.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="200.0" y1="385.59999999999997" x2="200.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="214.0" y1="385.59999999999997" x2="270.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="228.0" y1="385.59999999999997" x2="340.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="242.0" y1="385.59999999999997" x2="410.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="256.0" y1="385.59999999999997" x2="480.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="270.0" y1="385.59999999999997" x2="550.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="284.0" y1="385.59999999999997" x2="620.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="298.0" y1="385.59999999999997" x2="690.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="312.0" y1="385.59999999999997" x2="760.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="326.0" y1="385.59999999999997" x2="830.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="340.0" y1="385.59999999999997" x2="900.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="354.0" y1="385.59999999999997" x2="970.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/><line x1="368.0" y1="385.59999999999997" x2="1040.0" y2="544" stroke="#ff2bd6" stroke-opacity="0.3" stroke-width="0.8"/></g><rect x="16" y="16" width="368" height="528" rx="18" fill="none" stroke="#00f0ff" stroke-width="2" filter="url(#neonbig)"/>
+<rect x="46.0" y="86" width="308.0" height="380.0" rx="2" fill="#05000a" stroke="#ff2bd6" stroke-width="1.5" filter="url(#neon)"/>
+<g transform="translate(56.0,96) scale(2.25)" font-family="DejaVu Sans Mono, monospace"><rect width="128" height="160" fill="#07000f"/><rect x="0" y="0" width="128" height="12" rx="0" fill="#2a0640" fill-opacity="1.0"/>
+<text x="4" y="8.6" font-size="7" fill="#ff2bd6" text-anchor="start" font-weight="bold" filter="url(#neon)">METAL  100</text>
+<text x="124" y="8.6" font-size="6" fill="#ff2bd6" text-anchor="end" filter="url(#neon)">P1</text>
+<text x="16" y="19" font-size="4.8" fill="#8a5bb8" text-anchor="middle">PLAY</text>
+<text x="48" y="19" font-size="4.8" fill="#8a5bb8" text-anchor="middle">REC</text>
+<text x="80" y="19" font-size="4.8" fill="#8a5bb8" text-anchor="middle">FX</text>
+<text x="112" y="19" font-size="4.8" fill="#8a5bb8" text-anchor="middle">MOTIF</text>
+<rect x="1" y="21" width="14" height="12" rx="0" fill="#ffe600" fill-opacity="1.0"/>
+<rect x="17" y="21" width="14" height="12" rx="0" fill="none" stroke="#ffe600" stroke-width="0.8" stroke-opacity="1.0"/>
+<rect x="33" y="21" width="14" height="12" rx="0" fill="#ffe600" fill-opacity="1.0"/>
+<rect x="49" y="21" width="14" height="12" rx="0" fill="none" stroke="#ffe600" stroke-width="0.8" stroke-opacity="1.0"/>
+<rect x="65" y="21" width="14" height="12" rx="0" fill="#ffe600" fill-opacity="1.0"/>
+<rect x="81" y="21" width="14" height="12" rx="0" fill="none" stroke="#ffe600" stroke-width="0.8" stroke-opacity="1.0"/>
+<rect x="97" y="21" width="14" height="12" rx="0" fill="none" stroke="#ffe600" stroke-width="0.8" stroke-opacity="1.0"/>
+<rect x="113" y="21" width="14" height="12" rx="0" fill="none" stroke="#ffe600" stroke-width="0.8" stroke-opacity="1.0"/>
+<rect x="1" y="35" width="14" height="12" rx="0" fill="#ffe600" fill-opacity="1.0"/>
+<rect x="17" y="35" width="14" height="12" rx="0" fill="none" stroke="#ffe600" stroke-width="0.8" stroke-opacity="1.0"/>
+<rect x="33" y="35" width="14" height="12" rx="0" fill="none" stroke="#ffe600" stroke-width="0.8" stroke-opacity="1.0"/>
+<rect x="49" y="35" width="14" height="12" rx="0" fill="#ffe600" fill-opacity="1.0"/>
+<rect x="65" y="35" width="14" height="12" rx="0" fill="none" stroke="#ffe600" stroke-width="0.8" stroke-opacity="1.0"/>
+<rect x="81" y="35" width="14" height="12" rx="0" fill="none" stroke="#ffe600" stroke-width="0.8" stroke-opacity="1.0"/>
+<rect x="97" y="35" width="14" height="12" rx="0" fill="#ffe600" fill-opacity="1.0"/>
+<rect x="113" y="35" width="14" height="12" rx="0" fill="none" stroke="#ffe600" stroke-width="0.8" stroke-opacity="1.0"/>
+<rect x="0.5" y="50" width="15" height="8" rx="0" fill="#ff2bd6" fill-opacity="1.0"/>
+<text x="8" y="56" font-size="4.6" fill="#07000f" text-anchor="middle">KIC</text>
+<rect x="16.5" y="50" width="15" height="8" rx="0" fill="none" stroke="#ff7a2b" stroke-width="0.7" stroke-opacity="1.0"/>
+<text x="24" y="56" font-size="4.6" fill="#ff7a2b" text-anchor="middle">RIM</text>
+<rect x="32.5" y="50" width="15" height="8" rx="0" fill="none" stroke="#ffe600" stroke-width="0.7" stroke-opacity="1.0"/>
+<text x="40" y="56" font-size="4.6" fill="#ffe600" text-anchor="middle">SNA</text>
+<rect x="48.5" y="50" width="15" height="8" rx="0" fill="none" stroke="#39ff88" stroke-width="0.7" stroke-opacity="1.0"/>
+<text x="56" y="56" font-size="4.6" fill="#39ff88" text-anchor="middle">CLA</text>
+<rect x="64.5" y="50" width="15" height="8" rx="0" fill="none" stroke="#00f0ff" stroke-width="0.7" stroke-opacity="1.0"/>
+<text x="72" y="56" font-size="4.6" fill="#00f0ff" text-anchor="middle">SPA</text>
+<rect x="80.5" y="50" width="15" height="8" rx="0" fill="none" stroke="#3d7bff" stroke-width="0.7" stroke-opacity="1.0"/>
+<text x="88" y="56" font-size="4.6" fill="#3d7bff" text-anchor="middle">LOW</text>
+<rect x="96.5" y="50" width="15" height="8" rx="0" fill="none" stroke="#b44bff" stroke-width="0.7" stroke-opacity="1.0"/>
+<text x="104" y="56" font-size="4.6" fill="#b44bff" text-anchor="middle">CL.</text>
+<rect x="112.5" y="50" width="15" height="8" rx="0" fill="none" stroke="#ff4f8b" stroke-width="0.7" stroke-opacity="1.0"/>
+<text x="120" y="56" font-size="4.6" fill="#ff4f8b" text-anchor="middle">FL.</text>
+<rect x="0.5" y="59" width="15" height="8" rx="0" fill="none" stroke="#ff2bd6" stroke-width="0.7" stroke-opacity="1.0"/>
+<text x="8" y="65" font-size="4.6" fill="#ff2bd6" text-anchor="middle">FED</text>
+<rect x="16.5" y="59" width="15" height="8" rx="0" fill="none" stroke="#ff7a2b" stroke-width="0.7" stroke-opacity="1.0"/>
+<text x="24" y="65" font-size="4.6" fill="#ff7a2b" text-anchor="middle">MID</text>
+<rect x="32.5" y="59" width="15" height="8" rx="0" fill="none" stroke="#ffe600" stroke-width="0.7" stroke-opacity="1.0"/>
+<text x="40" y="65" font-size="4.6" fill="#ffe600" text-anchor="middle">OF.</text>
+<rect x="48.5" y="59" width="15" height="8" rx="0" fill="none" stroke="#39ff88" stroke-width="0.7" stroke-opacity="1.0"/>
+<text x="56" y="65" font-size="4.6" fill="#39ff88" text-anchor="middle">LAT</text>
+<rect x="64.5" y="59" width="15" height="8" rx="0" fill="none" stroke="#00f0ff" stroke-width="0.7" stroke-opacity="1.0"/>
+<text x="72" y="65" font-size="4.6" fill="#00f0ff" text-anchor="middle">HAT</text>
+<rect x="80.5" y="59" width="15" height="8" rx="0" fill="none" stroke="#3d7bff" stroke-width="0.7" stroke-opacity="1.0"/>
+<text x="88" y="65" font-size="4.6" fill="#3d7bff" text-anchor="middle">CRA</text>
+<rect x="96.5" y="59" width="15" height="8" rx="0" fill="none" stroke="#b44bff" stroke-width="0.7" stroke-opacity="1.0"/>
+<text x="104" y="65" font-size="4.6" fill="#b44bff" text-anchor="middle">HIT</text>
+<rect x="112.5" y="59" width="15" height="8" rx="0" fill="none" stroke="#ff4f8b" stroke-width="0.7" stroke-opacity="1.0"/>
+<text x="120" y="65" font-size="4.6" fill="#ff4f8b" text-anchor="middle">RID</text>
+<text x="3" y="79" font-size="8" fill="#ffe9ff" text-anchor="start" font-weight="bold">1  KICK  KICK</text>
+<rect x="94" y="71" width="32" height="9" rx="0" fill="#ffe600" fill-opacity="1.0"/>
+<text x="110" y="77.5" font-size="5.5" fill="#07000f" text-anchor="middle" font-weight="bold">SON</text>
+<text x="3" y="90" font-size="5.8" fill="#ff2bd6" text-anchor="start" filter="url(#neon)">K1  TUNE</text>
+<text x="66" y="90" font-size="5.8" fill="#ff2bd6" text-anchor="start" filter="url(#neon)">-5 DEMI</text>
+<text x="3" y="98" font-size="5.8" fill="#ffe600" text-anchor="start" filter="url(#neon)">K2  DECAY</text>
+<text x="66" y="98" font-size="5.8" fill="#ffe600" text-anchor="start" filter="url(#neon)">280 MS</text>
+<text x="3" y="106" font-size="5.8" fill="#39ff88" text-anchor="start" filter="url(#neon)">K3  NIVEAU</text>
+<text x="66" y="106" font-size="5.8" fill="#39ff88" text-anchor="start" filter="url(#neon)">100 %</text>
+<text x="3" y="114" font-size="5.8" fill="#00f0ff" text-anchor="start" filter="url(#neon)">K4  MODELE</text>
+<text x="66" y="114" font-size="5.8" fill="#00f0ff" text-anchor="start" filter="url(#neon)">KICK</text>
+<text x="124" y="124" font-size="4.6" fill="#8a5bb8" text-anchor="end">JOY &lt;&gt; HAUTEUR   ^v DUREE</text>
+<line x1="0" y1="131" x2="128" y2="131" stroke="#8a5bb8" stroke-width="0.6" stroke-opacity="1.0" stroke-linecap="round"/>
+<text x="4" y="142" font-size="6.5" fill="#ffe9ff" text-anchor="start">100 BPM</text>
+<polygon points="46.0,136.0 46.0,144.0 52.0,140.0" fill="#00f0ff" fill-opacity="1.0" filter="url(#neon)"/>
+<text x="46" y="155" font-size="5.5" fill="#00f0ff" text-anchor="start" filter="url(#neon)">B2 PAD1-8</text>
+<text x="88" y="155" font-size="5.5" fill="#ffe600" text-anchor="start" filter="url(#neon)">B3 SON</text></g>
+<text x="200.0" y="62" font-size="30" font-weight="bold" letter-spacing="2" fill="url(#chrome)" text-anchor="middle" filter="url(#neon)">METAL</text>
+<text x="200.0" y="80" font-size="10" fill="#ff8bf0" text-anchor="middle" letter-spacing="2">GRV-MINI</text>
+<text x="200.0" y="496.0" font-size="11.5" fill="#ff8bf0" text-anchor="middle">Percussions FM métalliques : 16 pads, 16 pas</text>
+</svg>

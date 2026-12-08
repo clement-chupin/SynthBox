@@ -1,0 +1,41 @@
+# Les écrans de référence des styles (tools/styles/styles.py) : SLICER, 303S, FM1, METAL dans le simulateur HWV2.
+# (lancé par styles.py : simulator/build_hwv2/grvep_sim --test tools/styles/captures.txt, OUT remplacé par le dossier des captures)
+sdbeat sl/k8.wav 4 120 100
+sleep 2000
+realtime on
+mode SLICER
+wait 200
+slicer /sl/k8.wav
+wait 3000
+hwpad 0 2 press
+wait 120
+screen ppm OUT/slicer.ppm
+realtime off
+mode 303S
+wait 600
+hwfn 1 press
+wait 900
+screen ppm OUT/303s.ppm
+hwfn 1 press
+wait 100
+mode FM1
+wait 600
+hwpad 1 1 down
+wait 200
+screen ppm OUT/fm1.ppm
+hwpad 1 1 up
+mode METAL
+wait 400
+hwpad 2 0 press
+wait 100
+hwpad 2 0 press
+wait 100
+hwpad 0 0 press
+wait 60
+hwpad 0 2 press
+wait 60
+hwpad 1 0 press
+wait 60
+hwpad 1 3 press
+wait 300
+screen ppm OUT/metal.ppm

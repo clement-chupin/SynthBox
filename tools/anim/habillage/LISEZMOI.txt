@@ -1,0 +1,24 @@
+L'habillage des vidéos (tools/anim/grvanim.py)
+================================================
+
+Chaque fichier .svg dessine une partie du synthé dans les vidéos. Les modifier (Inkscape, un éditeur de texte), puis refaire la
+vidéo : python3 tools/anim/grvanim.py video tools/anim/fm1.txt
+
+  planche.svg            le boîtier et tout ce qui ne bouge pas (textes, cadres, fond de l'écran). Son groupe caché "reperes"
+                         donne la place de chaque commande (pos_K1, pos_pad_0_0, pos_F1, pos_ENC_A, pos_joystick, pos_ecran...) :
+                         le déplacer / redimensionner y déplace la commande dans la vidéo.
+  touche*.svg            une touche de la grille : éteinte, sa lumière, tenue
+  fonction*.svg          une touche F1-F4 : éteinte, sa lumière, son nom, tenue
+  potard.svg             un potard ; potard_aiguille.svg son aiguille (vers le haut, tournée)
+  led.svg                une LED (sous les potards, le VU-mètre)
+  encodeur*.svg          un encodeur, son repère (vers le haut, tourné), poussé
+  bouton*.svg            B1-B3 (bouton_PLAY.svg : PLAY), tenu
+  joystick*.svg          le socle, le chapeau, le chapeau cliqué
+  bandeau.svg            le bandeau du titre au-dessus
+
+Règles :
+  - chaque élément est étiré à la place de sa commande (son repère) ;
+  - {COULEUR} est remplacé par la couleur de la commande (le cercle d'un potard), {NOM} par son nom (F1, B2...) ;
+  - les "lumiere" et led.svg sont dessinés en BLANC : la vidéo les teinte de la couleur de la LED à chaque image ;
+  - un fichier supprimé est refait par défaut avec : python3 tools/anim/grvanim.py habillage
+  - un autre habillage : copier le dossier, le modifier, puis : ... video tools/anim/fm1.txt --habillage MON_DOSSIER

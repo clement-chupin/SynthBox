@@ -6,7 +6,7 @@ src/hwv2/hwv2_map.cpp, lines 23-212, 41 functions.
 
 Calls into: [src/NoteMap.cpp](./src_NoteMap_cpp.md) (1)
 
-Called from: [src/modes/input.inc](./src_modes_input_inc.md) (30), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (26), [simulator/sim_window_hwv2.cpp](./simulator_sim_window_hwv2_cpp.md) (26), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (25), [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (18), [src/hw_test.cpp](./src_hw_test_cpp.md) (14), [include/joystick.h](./include_joystick_h.md) (12), [src/hwv2/board_hwv2.cpp](./src_hwv2_board_hwv2_cpp.md) (10), [simulator/sim_hwv2.cpp](./simulator_sim_hwv2_cpp.md) (4), [src/scale_menu.inc](./src_scale_menu_inc.md) (3), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (2), [src/hwv2/leds_hwv2.cpp](./src_hwv2_leds_hwv2_cpp.md) (2)
+Called from: [src/modes/input.inc](./src_modes_input_inc.md) (30), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (26), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (25), [simulator/sim_window_hwv2.cpp](./simulator_sim_window_hwv2_cpp.md) (21), [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (18), [src/hw_test.cpp](./src_hw_test_cpp.md) (14), [simulator/sim_capi.cpp](./simulator_sim_capi_cpp.md) (13), [include/joystick.h](./include_joystick_h.md) (12), [src/hwv2/board_hwv2.cpp](./src_hwv2_board_hwv2_cpp.md) (10), [simulator/sim_hwv2.cpp](./simulator_sim_hwv2_cpp.md) (4), [src/scale_menu.inc](./src_scale_menu_inc.md) (3), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (2)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

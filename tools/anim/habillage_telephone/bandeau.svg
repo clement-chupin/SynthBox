@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Le bandeau du titre, au-dessus de la planche (560 x 46) ; le titre et la légende y sont écrits. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="46" viewBox="0 0 560 46" preserveAspectRatio="none" font-family="DejaVu Sans, sans-serif">
+<defs><linearGradient id="key" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c3f50"/><stop offset="1" stop-color="#2d2f3c"/></linearGradient><radialGradient id="cap" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#5a5d6c"/><stop offset="1" stop-color="#2a2c36"/></radialGradient></defs>
+<rect width="560" height="46" fill="#0e0f14"/>
+</svg>

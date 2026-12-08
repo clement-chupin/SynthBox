@@ -372,7 +372,7 @@ static void srDraw(char* buf, size_t bufN) {
     if (srRec) { oled.drawRBox(0, 112, 22, 8, 2); oled.setDrawColor(0); oled.drawStr(3, 118, "REC"); oled.setDrawColor(1); }
     oled.drawStr(26, 118, "JOY<> BEND  ^v LFO");
     // the colour screen (include/grv_color.h): the steps red, the pads by column (as DRUMS's parts), the page yellow, P4-P7 orange
-    colRect(0, 18, 128, 29, GC_RED);
+    colRect(0, 18, 128, 30, GC_RED);   // (to the line under the steps, y 47)
     if (drum2Playing && srStepPlayed < 16) colRect((srStepPlayed & 7) * 16, 18 + (srStepPlayed >> 3) * 15, 15, 14, GC_WHITE);
     static const uint8_t kCol[8] = {GC_RED, GC_ORANGE, GC_YELLOW, GC_LIME, GC_CYAN, GC_BLUE, GC_VIOLET, GC_PINK};
     for (int c = 0; c < 8; c++) colRect(c * 16, 48, 16, 18, kCol[c]);

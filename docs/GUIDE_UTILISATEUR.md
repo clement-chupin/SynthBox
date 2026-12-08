@@ -286,11 +286,15 @@ Le menu principal est organisé en **6 onglets** :
   même après extinction. C'est le moyen le plus rapide de revenir à ses modes habituels.
 - **SYNTH** : les synthés joués au clavier (FM1, OMNI, I303, RACK). SYNTH, PRSET et PKMN sont dans FM1 ;
   SERUM, MOD2, FELU et AMBNT se construisent dans RACK (retirés le 2026-11-13).
-- **SAMPL** : tout ce qui joue des fichiers de la carte SD (SAMPL, STONE, GRANU, DJ, BREAK, SLICER).
+- **SAMPL** : tout ce qui joue des fichiers de la carte SD (SAMPL, STONE, GRANU, DJ, SLICER, BEAT ; BREAK est dans SLICER, B3).
 - **GENER** : les modes génératifs et expérimentaux (NOOB, LIFE, SWRM, GEN, EXP, EXP2,
   EXP3).
 - **SEQNC** : les séquenceurs pas-à-pas (DRUMS, GEST2, 303S, FM1, FM2, SAMPS, ALEA, TRIG, SIREN, METAL, GEST, EUCLI). FM1 y remplace SYNS ; depuis le 25 novembre, DRUMS est l'ancien TRIBE (la boîte à rythmes à la Electribe), qui a pris la place et le nom de la précédente.
 - **AUTRE** : les **PARAMETRES** (en premier, voir plus bas), utilitaires et extras (LIGHT, animations, import SD, MIDI…).
+
+**La batterie** (synthé à 20 touches, depuis le 08/12/2026) : dans tous les menus, en bas à droite de l'écran, une icône et son
+pourcentage (vert, jaune sous 50 %, rouge sous 20 %, clignotante sous 10 %). Elle n'apparaît pas dans les modes. Le détail (tension) :
+AUTRE > BATT.
 
 Certains modes regroupent deux variantes sous une seule entrée :
 
@@ -417,7 +421,7 @@ panneau va dans un même dossier de la carte : `/PROJETS/P001`, `P002`... (`proj
 (« + AUDIO » s'il a un enregistrement). L'encodeur B ou les touches choisissent ; **B poussé** (ou B1, ou la même touche une 2e fois)
 charge le projet : tout revient comme au moment de l'enregistrement et tu te retrouves dans le mode où tu étais.
 
-Pas encore enregistré : les fichiers et fenêtres de DJ, STONE, GRANU, SLICER et LOOP, et les modes EUCLI, GROOVE, DR2 et I303.
+Pas encore enregistré : les fichiers et fenêtres de DJ, STONE, SLICER et LOOP, et les modes EUCLI, GROOVE, DR2 et I303.
 
 ## L'automation : PLAY tenu + un potard (depuis le 3/12/2026)
 
@@ -472,7 +476,7 @@ sa propre action. Par mode :
 | RACK | Page · Suppr · FX · Module | le joystick seul : le curseur |
 | SAMPL | Retour · Automap · FX · Options | Automap : les fichiers du dossier, par ordre alphabétique, sur les touches en partant du haut (les 16 touches sur le GRV-mini, 32 sur l'ancienne carte) ; un fichier qui ne se charge pas laisse sa touche au fichier suivant du dossier : aucune touche ne reste vide tant qu'il reste des fichiers |
 | STONE | Loop · Arp · FX · Octave | — |
-| GRANU | Mode · Cible · FX · Automap / Clear | — |
+| GRANU | Maintien · REC · Alt (K1-K4) ; F1 drone, F2 fichiers, F3 FX, F4 options | voir la section GRANU |
 | DJ | Boucle · Reverse · Stutter (la platine choisie) | — |
 | BREAK | Lecture · Fichier · FX · Reseed / Sync | — |
 | LIFE, GEN | Pause · — · FX · — | GEN : B4, générateur et voix |
@@ -797,22 +801,125 @@ déplace dans la liste, **poussé** il ouvre le dossier ou choisit le fichier.
 
 ## SLICER — un sample coupé sur ses attaques (depuis le 04/12/2026)
 
-Onglet SAMPL. On choisit un sample ; SLICER cherche ses **attaques** (les coups, les notes qui démarrent) et le coupe en **8 tranches**,
-chacune commençant pile sur une attaque. Les deux rangées du haut jouent les tranches 1 à 8 **à l'endroit**, les deux du bas les mêmes
-**à l'envers**. (Ne pas confondre avec l'effet SLICER de la grille FX, qui hache le son en rythme.)
+Onglet SAMPL. On choisit un sample (ou on enregistre l'entrée) ; SLICER cherche ses **attaques** (les coups, les notes qui démarrent) et
+le coupe en tranches, chacune commençant pile sur une attaque. (Ne pas confondre avec l'effet SLICER de la grille FX, qui hache le son
+en rythme.)
 
-- **F2** : les fichiers (le navigateur de DJ : **..** pour remonter, l'encodeur B pour se déplacer, son poussoir pour ouvrir / charger).
-  Juste après le chargement, les tranches sont égales et jouables ; « ANALYSE... » puis les coupes se posent sur les attaques.
-- **F1** : tout le sample depuis la tranche 1 (encore : stop). **F3** : FX. **F4** : coupes **AUTO** (les attaques) / **EGAL** (8 parts égales).
-- **B1** : le jeu, **UNE FOIS** (la tranche jusqu'au bout), **TENU** (tant que la touche est tenue), **BOUCLE** (en boucle tant qu'elle est
-  tenue). **B2** : **CHOKE** (une tranche à la fois). **B3** : le fichier suivant du dossier.
-- **K1** : la hauteur (±12 demi-tons), **K2** : le niveau, **K3** : la longueur des tranches (10 à 100 %), **K4** : toutes les coupes
-  avancées / reculées (±30 ms).
-- **Encodeur B tourné** : déplace le début de la dernière tranche jouée (1 ms par cran, 8 en tournant vite) ; **poussé** : les fichiers.
+- **B2 : la découpe** (depuis le 08/12/2026). **8+8** : les deux rangées du haut jouent les tranches 1 à 8 **à l'endroit**, les deux
+  du bas les mêmes **à l'envers** ; **16** : 16 tranches à l'endroit, une par touche.
+- **F2** : les fichiers (le navigateur de DJ : **..** pour remonter, l'encodeur B ou le joystick pour se déplacer, son poussoir pour
+  ouvrir / charger ; la 1re ligne enregistre l'entrée). Juste après le chargement, les tranches sont égales et jouables ; « ANALYSE... »
+  puis les coupes se posent sur les attaques.
+- **F1** : tout le sample depuis la tranche 1 (encore : stop) ; un déroulé choisi (F4) : le lance / l'arrête. **F3** : FX.
+- **F4 : les options** : **DEROULE** (MANUEL, SUITE, ENVERS, PING, ALEA : une tranche par pas, sur le tempo), les trois lignes de
+  **BREAK** (ci-dessous : SYNC, RSD, BOUCLE), **CHOKE** (une tranche
+  à la fois), **COUPES** détectées / égales, la **DIVISION** du déroulé (1/4 à 1/32), ses chances d'**INVERSER**, de **REPETER**, de
+  **SILENCE**, le **NIVEAU**, **PORTIONS** (tout remettre sur les coupes). L'encodeur B ou le joystick haut / bas choisit la ligne,
+  l'encodeur A ou le joystick gauche / droite change la valeur.
+- **B1** : le jeu, **1 FOIS** (la tranche jusqu'au bout), **TENU** (tant que la touche est tenue), **BOUCLE** (en boucle tant qu'elle
+  est tenue). **B3** : **BREAK** (ci-dessous). B1 à B3 tenus : leur explication.
+- **K1 à K4** : le **début**, la **fin**, la **vitesse** (±12 demi-tons, la durée change) et le **pitch** (±12, la durée gardée) de la
+  dernière tranche jouée. **On les règle pendant que la tranche joue** : elle suit sans repartir du début.
+- **Encodeur B tourné** : le début de la dernière tranche jouée (1 ms par cran, 8 en tournant vite), lui aussi pendant qu'elle joue.
   L'encodeur A garde le tempo.
+- **Le joystick** : **gauche / droite** plie la vitesse de ce qui sonne (±12 demi-tons, revient au centre) ; **haut / bas** fait
+  rouler la dernière tranche jouée (vers le haut à l'endroit, vers le bas à l'envers ; plus il va loin, plus c'est rapide : 1/8, 1/16,
+  1/32 de temps).
 
-L'analyse porte sur les 30 premières secondes du sample : sur un long morceau, les 8 tranches sont dans ces 30 secondes. Moins de 8
-attaques : les plus longues tranches sont coupées en deux.
+**BREAK dans SLICER** (depuis le 08/12/2026 : l'ancien mode BREAK a rejoint SLICER et quitté le menu). **B3** ouvre la vue BREAK :
+un générateur de breakbeat joue les tranches tout seul, une par pas, en suivant des règles au hasard.
+
+- **F1** le lance / l'arrête. Un pas dure un 1/8 de temps (F4 > DIVISION pour le changer). Une seule tranche sonne à la fois.
+- **K1 COMPLEXITE** : la probabilité de sauter vers une autre tranche au lieu de jouer celle du temps. **K2 ANCRE** : à fond, les sauts
+  préfèrent les temps forts d'un break (le 3e, le 7e...), à zéro toutes les tranches se valent. **K3 ROLL** : la tendance à rester sur
+  la même tranche ou sa voisine. **K4 RETRIG** : la probabilité qu'un pas soit roulé (2, 3, 4 ou 8 coups dans le pas).
+- **Une touche tenue** force sa tranche (et son sens) au pas suivant ; plusieurs : la dernière pressée.
+- F4 > **INVERSER** et **SILENCE** s'appliquent aussi au générateur.
+- F4 > **BREAK SYNC** : un pas = la longueur du sample divisée par les tranches (chaque tranche jouée en entier, quel que soit le tempo).
+- F4 > **BREAK RSD** (pousser) : une nouvelle graine, donc un nouveau motif.
+- F4 > **BREAK BOUCLE** : OFF (toujours nouveau, comme l'ancien BREAK), ou 1, 2, 4 mesures : le générateur repart de sa graine, le
+  motif se répète ; RSD en tire un autre.
+- **B3** encore : retour aux tranches (K1-K4 = début, fin, vitesse, pitch). Le générateur continue si un DEROULE est choisi, sinon il
+  s'arrête.
+
+L'analyse porte sur les 30 premières secondes du sample : sur un long morceau, les tranches sont dans ces 30 secondes. Moins
+d'attaques que de tranches : les plus longues tranches sont coupées en deux.
+
+## BEAT — jouer et enregistrer ses pads en direct (depuis le 08/12/2026)
+
+Dans l'onglet SAMPL. Inspiré de l'Akai MPC Sample : on joue les 16 pads avec les doigts et la séquence s'enregistre **en temps réel**
+(les autres séquenceurs de la machine sont des grilles de pas). Les sons sont **ceux de SAMPL** : chargez ou enregistrez vos samples sur
+les touches de SAMPL, ils sont dans BEAT avec leur fenêtre, leur sens et leur hauteur. Dans BEAT, chaque pad se joue une fois en entier
+(la boucle de SAMPL est ignorée).
+
+- **Les 16 touches** : les pads (la touche en haut à gauche = la touche 1 de SAMPL).
+- **F1** : PLAY / STOP (depuis le début de la séquence). **F2** : REC, en ajout (*overdub*). À l'arrêt, F2 lance aussi la séquence.
+  Les coups sont **quantifiés** (F4 > QUANTIF : OFF, 1/8, 1/8T, 1/16, 1/16T, 1/32). **F3** : les FX. **F4** : les options.
+- **B1** : **NOTE REPEAT**. Une touche tenue se répète sur la grille (F4 > REPEAT : de 1/4 à 1/32, avec les triolets), et s'enregistre
+  en REC. Sans B1, le **joystick haut ou bas** fait la même chose tant qu'une touche est tenue : 1/8, 1/16 puis 1/32 selon la distance.
+- **B2** : **RAPPEL**. Tout ce qui est joué sans REC est retenu. Joué à l'arrêt, B2 fait de la dernière phrase une séquence (le premier
+  coup sur le 1, une à huit mesures selon la durée) et la lance. En lecture, B2 ajoute à la séquence ce qui a été joué pendant le
+  dernier tour. On n'a plus besoin d'avoir appuyé sur REC avant de jouer.
+- **B3** : **ANNULER** le dernier passage en REC, le dernier effacement ou le dernier rappel (B3 encore : refaire).
+  **B3 tenu** : **EFFACER**. Chaque touche pressée pendant ce temps efface tous les coups de son pad.
+  B1 ou B2 tenus : leur explication.
+- **Encodeur B tourné** : la séquence, de A à D (en lecture, elle change à la fin de la séquence en cours). L'encodeur A garde le tempo.
+- **Encodeur B poussé** : la page des touches.
+  - **PADS** : les 16 pads.
+  - **16 NIV** : le dernier pad joué, étalé sur les 16 touches. F4 > 16 NIVEAUX choisit ce qui change :
+    - TUNE : de -3 à +12 demi-tons, la hauteur d'origine sur la 4e touche du bas ;
+    - NIVEAU ;
+    - LONGUEUR ;
+    - DEBUT : l'attaque déplacée dans le son, comme un découpage.
+
+    La touche en bas à gauche est la plus basse. Chaque coup s'enregistre avec sa variation.
+  - **FLEX** : 16 motifs d'effets rythmiques sur une mesure (le punch : bégaiement, rouleau, envers, ralenti, frein, scratch, écho,
+    lofi, glitch, chaos...). Ils partent sur le temps suivant si la séquence joue. F4 > FLEX : une mesure puis sec, ou en boucle.
+    La touche OFF (ou la même touche) les arrête.
+  - **MUTE** : une touche coupe ou rend son pad dans la séquence.
+- **K1** : le niveau du dernier pad joué. **K2** : son accord, ±24 demi-tons. **K3** : sa longueur, de 5 à 100 % de sa fenêtre.
+  **K4** : le **swing**, de 50 à 75 %, appliqué en direct aux doubles croches paires.
+- **F4, les options** :
+  - LONGUEUR SEQ : 1, 2, 4 ou 8 mesures (x2 copie la séquence) ;
+  - QUANTIF, REPEAT, 16 NIVEAUX, FLEX ;
+  - METRONOME : OFF, EN REC, TOUJOURS ;
+  - GROUPE PAD : 1 à 4. Les pads d'un même groupe se coupent, par exemple une charley ouverte et une fermée ;
+  - EFFACER SEQ.
+
+  Le joystick ou l'encodeur B choisissent la ligne, le joystick gauche / droite ou l'encodeur A la valeur.
+
+Les séquences, les réglages des pads et le rappel sont gardés dans les projets (REC : B1 + B3). La séquence s'arrête quand on quitte
+BEAT, car les touches reviennent à SAMPL et aux autres modes.
+
+## GRANU — un vrai sampler granulaire (refait le 08/12/2026)
+
+Dans l'onglet SAMPL. Inspiré de l'Endorphin.es **Evil Pet** : **un seul son**, tout sur **une seule page**. Le son est découpé en
+**grains** (de petits morceaux de 5 ms à 1 s, jusqu'à 24 à la fois) qu'on rejoue en nuage : figé, étiré, transposé, éparpillé.
+Le son vient d'un **fichier** de la carte ou de **l'entrée** du synthé (micro, guitare, un autre appareil).
+
+- **À l'entrée**, la liste des fichiers s'ouvre : l'encodeur B (ou le joystick) la parcourt, poussé il charge le fichier.
+  **F2** ouvre ou ferme la liste. B2 dans la liste : enregistrer l'entrée à la place.
+- **Le buffer** tient **environ 2,6 s** (la mémoire du synthé est petite). Un fichier plus long n'est chargé qu'en partie.
+  F4 > BUFFER : **LONG** garde deux fois plus de temps (environ 5 s) en qualité réduite (22 kHz).
+- **L'écran** : la forme d'onde du son, la zone où les grains sont pris (le **spray**), la position, chaque grain en train de jouer,
+  puis les quatre potards avec leur valeur, les voix jouées, F1-F4.
+- **Encodeur A** : la **POSITION** dans le son (tourné vite : 8 fois plus). **Encodeur B** : la **VITESSE** du défilement
+  (0 = figé, négatif = à l'envers). **Encodeur B poussé** : **FREEZE** (figé ; encore : la vitesse revient).
+- **K1-K4** : **TAILLE** des grains, **DENSITE** (grains par seconde), **PITCH** (±24 demi-tons), **SPRAY** (l'éparpillement autour de
+  la position). Avec **B3 (ALT)** : **SPREAD** (la stéréo), **DETUNE** (un désaccord au hasard par grain), **FORME** (de la cloche douce
+  à l'attaque sèche), **ENVERS** (la part de grains joués à l'envers).
+- **Les 16 touches** jouent le nuage à leur note, en quartes comme les autres modes à notes (la touche en bas à gauche : la note
+  d'origine), 6 voix. **F1** : le **DRONE**, une voix qui tient le nuage à la note d'origine.
+- **B1** : **MAINTIEN** (les touches relâchées tiennent ; encore : relâchées). **B2** : **REC** de l'entrée. F4 > REC choisit :
+  - **UNE FOIS** : l'entrée remplit le buffer depuis le début, jusqu'à B2 ou le buffer plein ;
+  - **LIVE** : l'entrée passe en continu dans le buffer, les grains sont pris **juste derrière** (la POSITION règle le retard) ; l'ancien
+    son reste mêlé au nouveau selon F4 > FEEDBACK LIVE.
+- **Joystick** : X déplace la lecture de ±25 % autour de la position (le *scrub*), Y transpose de ±12 demi-tons (le *bend*).
+- **F3** : les FX. **F4** : les options : REC, FEEDBACK LIVE, BUFFER, ATTAQUE et RELACHE des voix, OCTAVE des touches, NIVEAU, et
+  **SAUVER LE BUFFER** (un WAV dans /REC, `GRAINnnn.wav`, qu'on peut recharger ici ou dans SAMPL).
+
+En revenant dans GRANU, le dernier fichier est rechargé. Le fichier et les réglages sont gardés dans les projets (REC : B1 + B3).
+L'ancien GRANU (plusieurs samples, une tranche par touche) a quitté le menu.
 
 ## DUO — une table de mixage pour deux appareils (depuis le 01/12/2026)
 
@@ -973,8 +1080,8 @@ déjà lancé (le morceau de DJ, une touche de SAMPL) le prend dès que son volu
 ## Samples & granulaire
 
 **SAMPLE** (lecture directe de fichiers SD sur le clavier), **STONE** (un seul sample SD
-réparti/pitché sur tout le clavier), **GRANULAR2** (lecture granulaire multi-échantillon,
-avant/arrière, découpage par pad).
+réparti/pitché sur tout le clavier), **GRANU** (un seul son en grains : voir la section GRANU ; l'ancien GRANULAR2 multi-échantillon a quitté le menu
+le 08/12/2026).
 
 **STONE sur le synthé à 20 touches** (depuis le 02/12/2026) : l'**encodeur A** déplace la portion jouée dans le sample (un pixel de
 l'écran par cran : plus on zoome, plus c'est fin ; tourné vite, 8 fois plus), l'**encodeur B** est le **zoom** : tourné à droite, la
