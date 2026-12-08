@@ -24,6 +24,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include "engine/hal/hal_audio_out.h"
 
 // What just played, for the simulator's spectrogram / EQ windows (sim_spectrogram.cpp,
@@ -36,9 +37,32 @@ static ma_device       s_device;
 static int             s_started = 0;
 static audio_render_fn s_render = NULL;
 
+// The device's input (2026-12-08, the owner: "le micro du téléphone en entrée audio"): on Android (HWV2) the device is opened in
+// duplex and each block's capture goes to audioInputBlock() before the render, as the board's audio task hands the codec's ADC
+// (src/audio_out_esp32.cpp). Elsewhere GRVEP_SIM_MIC=1 asks for it (the computer's microphone). Refused / absent: output alone.
+#if defined(GRVEP_HWV2)
+void audioInputBlock(const int16_t *stereo, int frames);
+static int simWantInput(void) {
+#ifdef __ANDROID__
+    return 1;
+#else
+    const char *e = getenv("GRVEP_SIM_MIC");
+    return e && e[0] == '1';
+#endif
+}
+#endif
+static int s_duplex = 0;
+
 static void data_callback(ma_device *dev, void *out, const void *in, ma_uint32 frames) {
-    (void)dev; (void)in;
+    (void)dev;
     int16_t *buf = (int16_t *)out;
+#if defined(GRVEP_HWV2)
+    if (s_duplex && in)
+        for (ma_uint32 o = 0; o < frames; o += 256)   // (audioInputBlock() takes 256 frames at most)
+            audioInputBlock((const int16_t *)in + o * 2, (int)(frames - o < 256 ? frames - o : 256));
+#else
+    (void)in;
+#endif
     s_render(buf, (int)frames);
     for (ma_uint32 i = 0; i < frames * 2; i++) {
         output_ring[ring_write_ptr++] = buf[i];
@@ -55,6 +79,21 @@ bool audio_out_start(audio_render_fn render, int sample_rate) {
     cfg.sampleRate        = (ma_uint32)sample_rate;
     cfg.periodSizeInFrames = 128;           // ~3 ms, the block size the app was tuned with under AMY
     cfg.dataCallback      = data_callback;
+    s_duplex = 0;
+#if defined(GRVEP_HWV2)
+    if (simWantInput()) {
+        ma_device_config d = cfg;
+        d.deviceType       = ma_device_type_duplex;
+        d.capture.format   = ma_format_s16;
+        d.capture.channels = 2;               // (a mono microphone given on both channels by miniaudio)
+        d.aaudio.inputPreset = ma_aaudio_input_preset_voice_recognition;   // Android: no automatic gain
+        if (ma_device_init(NULL, &d, &s_device) == MA_SUCCESS) {
+            if (ma_device_start(&s_device) == MA_SUCCESS) { s_duplex = 1; s_started = 1; fprintf(stderr, "audio: input on\n"); return true; }
+            ma_device_uninit(&s_device);
+        }
+        fprintf(stderr, "audio: no input device (output alone)\n");
+    }
+#endif
     if (ma_device_init(NULL, &cfg, &s_device) != MA_SUCCESS) {
         fprintf(stderr, "audio: failed to open the playback device (running silent)\n");
         return false;

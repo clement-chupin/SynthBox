@@ -21,6 +21,9 @@ simulator/GrvEP.exe
 # Web (Emscripten/WASM) simulator build artifacts — docs/grvep.js and docs/grvep.wasm are
 # the published output and ARE tracked; everything under web/build/ is intermediate.
 web/build/
+web/grvmini/build/
+web/grvmini/sd/
+simulator/build-windows-hwv2/
 
 # Android native (SDL2) build artifacts — see android-native/.gitignore for details
 android-native/app/build/
@@ -49,3 +52,8 @@ tests/sim/golden/**/*.actual.pbm
 tests/sim/golden/**/*.board.pbm
 tests/sim_hwv2/golden/**/*.actual.pbm
 tests/sim_hwv2/golden/**/*.board.pbm
+
+# the site's downloads (docs/telecharger/): published as GitHub Release files, not in the repo
+docs/telecharger/
+*.apk
+simulator/GRV-mini.exe

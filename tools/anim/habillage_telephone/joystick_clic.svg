@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Son chapeau cliqué. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" preserveAspectRatio="none" font-family="DejaVu Sans, sans-serif">
+<defs><linearGradient id="key" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c3f50"/><stop offset="1" stop-color="#2d2f3c"/></linearGradient><radialGradient id="cap" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#5a5d6c"/><stop offset="1" stop-color="#2a2c36"/></radialGradient></defs>
+<circle cx="16" cy="16" r="15.5" fill="#786e3c" stroke="#787b8c"/><circle cx="16" cy="16" r="9" fill="#585b6a"/>
+</svg>

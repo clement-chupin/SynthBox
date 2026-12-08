@@ -6,6 +6,12 @@
 // so SDLActivity can find the SDL_main symbol in libmain.so.
 // On Linux/Desktop this include is harmless (no rename occurs).
 #include <SDL2/SDL.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+#define SIM_EXTRA_WINDOWS 1   // the spectrogram and EQ windows (one canvas only in a browser)
+#endif
 
 #include "sim_state.h"
 #include <pthread.h>
@@ -31,14 +37,14 @@ bool simWindowShot(const char* path);   // sim_window_hwv2.cpp
 #endif
 
 // sim_spectrogram API (desktop only — see sim_spectrogram.cpp)
-#ifndef __ANDROID__
+#ifdef SIM_EXTRA_WINDOWS
 bool simSpectrogramInit();
 void simSpectrogramRender();
 void simSpectrogramDestroy();
 #endif
 
 // sim_eq API (desktop only — see sim_eq.cpp)
-#ifndef __ANDROID__
+#ifdef SIM_EXTRA_WINDOWS
 bool simEqInit();
 void simEqRender();
 void simEqDestroy();
@@ -99,11 +105,18 @@ int main(int argc, char* argv[]) {
     winOpenDebugConsole();
 #endif
 
+#ifdef __ANDROID__
+    // The microphone (the device's input) and the phone's music (the card's /TELEPHONE, simulator/hal/SD.h), asked before the
+    // audio opens (setup()'s audioInit(), after this): SDL_AndroidRequestPermission() waits for the answer.
+    SDL_AndroidRequestPermission("android.permission.RECORD_AUDIO");
+    SDL_AndroidRequestPermission(SDL_GetAndroidSDKVersion() >= 33 ? "android.permission.READ_MEDIA_AUDIO"
+                                                                   : "android.permission.READ_EXTERNAL_STORAGE");
+#endif
     if (!simWindowInit()) {
         fprintf(stderr, "Failed to create window\n");
         return 1;
     }
-#ifndef __ANDROID__
+#ifdef SIM_EXTRA_WINDOWS
     if (!simSpectrogramInit())
         fprintf(stderr, "Failed to create spectrogram window (continuing without it)\n");
     if (!simEqInit())
@@ -118,6 +131,11 @@ int main(int argc, char* argv[]) {
     pthread_create(&tid, &attr, arduinoThread, nullptr);
     pthread_attr_destroy(&attr);
 
+#ifdef __EMSCRIPTEN__
+    // The browser: the main thread must return to its event loop; the window polled and drawn at each animation frame
+    // (setup() / loop() run on their pthread as on the desktop: web/grvmini/)
+    emscripten_set_main_loop([] { simWindowPollEvents(); simWindowRender(); }, 0, 1);
+#endif
 #ifdef GRVEP_HWV2
     // GRVEP_SIM_SHOT=file.bmp: a picture of the window after GRVEP_SIM_SHOT_MS (3000 by default), then quit (the layout checked headless)
     const char* shot = getenv("GRVEP_SIM_SHOT");
@@ -138,7 +156,7 @@ int main(int argc, char* argv[]) {
             break;
         }
         simWindowRender();
-#ifndef __ANDROID__
+#ifdef SIM_EXTRA_WINDOWS
         simSpectrogramRender();
         simEqRender();
 #endif
@@ -146,7 +164,7 @@ int main(int argc, char* argv[]) {
         usleep(16000);
     }
 
-#ifndef __ANDROID__
+#ifdef SIM_EXTRA_WINDOWS
     simSpectrogramDestroy();
     simEqDestroy();
 #endif

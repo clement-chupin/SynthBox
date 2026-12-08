@@ -1,6 +1,6 @@
 # src/main.cpp § SS2 STATE
 
-src/main.cpp, lines 1311-1426, 12 functions.
+src/main.cpp, lines 1312-1427, 12 functions.
 
 > SAMPS = DRUMS with 8 pads of samples (the owner, 2026-11-19: "pour SAMPL, comme pour DRUMS, on en ait que 8, on puisse placer des altérations (reverse, pitch random), et on puisse faire varier le son via les potards"): per pad and step 0 = off, else 1 + its alteration (SS2_NRM, SS2_REV, SS2_RND: a random pitch within ss2Rnd, SS2_P50: one time in two); row 1's key arms a pad's alteration (ss2PadAlt, cycled REV -> RND -> 50%), the steps then place it. P4-P7 = the selected pad's pitch, length (its decay), volume and RND range (relative: endless encoders).
 
@@ -10,15 +10,15 @@ Called from: [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 1311 | `ss2Played()` |  |  |
-| 1320 | `ss2DecayMs(uint8_t p)` | 30 ms .. 3 s |  |
-| 1321 | `ss2Gain(uint8_t p)` |  |  |
-| 1322 | `ss2PadUsed(uint8_t p)` |  | audioPlayKeyEx |
-| 1335 | `ss2PlayPad(uint8_t pad, uint8_t alt, float vel)` | A pad played with an alteration (the steps, and row 1's key: the owner, 2026-11-19, "quand je clic sur l'altération, ça joue l'altération en question"); | audioPlayKeyEx, millis, random, ss2DecayMs, ss2Gain |
-| 1386 | `fmSi(uint8_t t)` | its sequencer in the bank (gestActPat[], g_patFilled[]) |  |
-| 1387 | `fmPatOf(uint8_t t)` |  | fmSi |
-| 1404 | `seqAbsStep()` |  |  |
-| 1405 | `fmLen(uint8_t t)` |  | fmSi |
-| 1406 | `fmPos(uint8_t t)` |  | fmLen, seqAbsStep |
-| 1407 | `fm1CurLen()` |  | fmLen, fmOct |
-| 1410 | `fm1PosNow()` | A track's octave: the keyboard's (noteMap) for the one shown in FM1 / FM2, its own kept value for the other. | fmPatternRelease, fmPos, msgShow, potPopupShow |
+| 1312 | `ss2Played()` |  |  |
+| 1321 | `ss2DecayMs(uint8_t p)` | 30 ms .. 3 s |  |
+| 1322 | `ss2Gain(uint8_t p)` |  |  |
+| 1323 | `ss2PadUsed(uint8_t p)` |  | audioPlayKeyEx |
+| 1336 | `ss2PlayPad(uint8_t pad, uint8_t alt, float vel)` | A pad played with an alteration (the steps, and row 1's key: the owner, 2026-11-19, "quand je clic sur l'altération, ça joue l'altération en question"); | audioPlayKeyEx, millis, random, ss2DecayMs, ss2Gain |
+| 1387 | `fmSi(uint8_t t)` | its sequencer in the bank (gestActPat[], g_patFilled[]) |  |
+| 1388 | `fmPatOf(uint8_t t)` |  | fmSi |
+| 1405 | `seqAbsStep()` |  |  |
+| 1406 | `fmLen(uint8_t t)` |  | fmSi |
+| 1407 | `fmPos(uint8_t t)` |  | fmLen, seqAbsStep |
+| 1408 | `fm1CurLen()` |  | fmLen, fmOct |
+| 1411 | `fm1PosNow()` | A track's octave: the keyboard's (noteMap) for the one shown in FM1 / FM2, its own kept value for the other. | fmPatternRelease, fmPos, msgShow, potPopupShow |

@@ -1,6 +1,6 @@
 # src/main.cpp § DJ MODE
 
-src/main.cpp, lines 1702-2061, 2 functions.
+src/main.cpp, lines 1703-2062, 2 functions.
 
 > Standalone/performance mode (structure/TEMPLATES.md §3 — no fixed B1-B4 convention required, though B1=FX is kept for consistency with the rest of the app). Two views: browsing (pick a track from the SD card, reusing the same sdFiles[]/sdListDir/ sdCursor machinery as MODE_SAMPLE/MODE_VID) and playing (waveform + transport once a track is loaded). The 4×8 key grid, once playing, doubles as 32 cue points — key N seeks to N/32 of the track, a discoverable way to "navigate inside" a long track without needing continuous joystick scrubbing (see audioDJSeek() for why continuous scrub isn't smooth on this engine — every seek is a real retrigger).
 
@@ -10,5 +10,5 @@ Called from: [src/main.cpp § SEQUENCER TRANSPORT](./src_main_cpp_SEQUENCER_TRAN
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 1702 | `djGateMode()` | B3 cycles the deck's play mode: 0 FWD, 1 REV (the usual transport), 2 FWD+, 3 REV+ — the "+" modes play only while a cue key is held (gate): pressing a key j... | djGateService |
-| 1806 | `pkmnApply()` |  | audioAllNotesOff, audioSetEnvelope, audioSetFilter, audioSetShape, audioSetVolume, audioSetWavefold |
+| 1703 | `djGateMode()` | B3 cycles the deck's play mode: 0 FWD, 1 REV (the usual transport), 2 FWD+, 3 REV+ — the "+" modes play only while a cue key is held (gate): pressing a key j... | djGateService |
+| 1807 | `pkmnApply()` |  | audioAllNotesOff, audioSetEnvelope, audioSetFilter, audioSetShape, audioSetVolume, audioSetWavefold |

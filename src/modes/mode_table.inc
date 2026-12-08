@@ -72,6 +72,26 @@ static void parPots();
 static void parTick();
 static void parDraw(char* buf, size_t bufN);
 static void parLeds();
+static CtrlLabels grLabels();                                                      // grain.inc
+static void grEnter(uint8_t prev);
+static void grExit(uint8_t next);
+static void grPlay();
+static void grButton(uint8_t btn, bool pressed);
+static void grKey(uint8_t row, uint8_t col, bool pressed);
+static void grPots();
+static void grTick();
+static void grDraw(char* buf, size_t bufN);
+static void grLeds();
+static CtrlLabels btLabels();                                                      // beat.inc
+static void btEnter(uint8_t prev);
+static void btExit(uint8_t next);
+static void btPlayBtn();
+static void btButton(uint8_t btn, bool pressed);
+static void btKey(uint8_t row, uint8_t col, bool pressed);
+static void btPots();
+static void btTick();
+static void btDraw(char* buf, size_t bufN);
+static void btLeds();
 static CtrlLabels ldLabels();                                                      // project.inc
 static void ldEnter(uint8_t prev);
 static void ldButton(uint8_t btn, bool pressed);
@@ -230,6 +250,8 @@ static constexpr ModeDesc kModes[] = {
     {MODE_NOISE, "NOISE", 0, noEnter, nullptr, nullptr, noButton, noKey, noPots, noTick, noDraw, noLeds, noLabels},
     {MODE_SLICER, "SLICER", 0, slEnter, slExit, slPlayBtn, slButton, slKey, slPots, slTick, slDraw, slLeds, slLabels},
     {MODE_LOAD, "LOAD", 0, ldEnter, nullptr, nullptr, ldButton, ldKey, ldPots, ldTick, ldDraw, ldLeds, ldLabels},
+    {MODE_GRAIN, "GRANU", 0, grEnter, grExit, grPlay, grButton, grKey, grPots, grTick, grDraw, grLeds, grLabels},
+    {MODE_BEAT, "BEAT", 0, btEnter, btExit, btPlayBtn, btButton, btKey, btPots, btTick, btDraw, btLeds, btLabels},
 };
 #undef MODE_ONLY
 static constexpr bool kModesInOrder() {

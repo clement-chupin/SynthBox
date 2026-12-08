@@ -1,6 +1,6 @@
 # src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)
 
-src/main.cpp, lines 1427-1561, 9 functions.
+src/main.cpp, lines 1428-1562, 9 functions.
 
 > One bank per sequencer: GEST's 8 slots (g_*Pats), the live buffers (drum2Seq*, s303s2*, syseq*, ss2*) holding the active one. Each sequencer's B4 (PAT/CLR): short = the next of the first SEQ_PATS_B4 patterns, held = clear the active one; GEST picks any of the 8. Picking a pattern first stores the live one in its slot, so an edit or a clear is kept (the owner, 2026-11-13). Slot 1 starts empty, 2-5 with the factory patterns (initGestPresets()), 6-8 empty.
 
@@ -10,12 +10,12 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (10), [src/main.cpp 
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 1427 | `seqPatStore(uint8_t si)` |  | ss2PadUsed |
-| 1458 | `synsFeLoad()` |  | audioFeLoad, fe_inst_count, fe_inst_name |
-| 1462 | `synsNoteOn(uint8_t n, float v)` |  | audioFeNoteOn |
-| 1463 | `synsNoteOff(uint8_t n)` |  | audioFeNoteOff |
-| 1464 | `syseqSilence()` |  | synsNoteOff |
-| 1469 | `seqPatLoad(uint8_t si)` | The active slot into the live buffers (an empty slot: silence), the 303 and SYNS picking up at the bar's position. | audioT303NoteOff, fmPatternRelease |
-| 1502 | `seqPatSelect(uint8_t si, uint8_t pat)` |  | seqPatLoad, seqPatStore |
-| 1508 | `seqPatNext(uint8_t si)` |  | msgShow, seqPatSelect |
-| 1513 | `seqPatClear(uint8_t si)` |  | msgShow, seqPatLoad |
+| 1428 | `seqPatStore(uint8_t si)` |  | ss2PadUsed |
+| 1459 | `synsFeLoad()` |  | audioFeLoad, fe_inst_count, fe_inst_name |
+| 1463 | `synsNoteOn(uint8_t n, float v)` |  | audioFeNoteOn |
+| 1464 | `synsNoteOff(uint8_t n)` |  | audioFeNoteOff |
+| 1465 | `syseqSilence()` |  | synsNoteOff |
+| 1470 | `seqPatLoad(uint8_t si)` | The active slot into the live buffers (an empty slot: silence), the 303 and SYNS picking up at the bar's position. | audioT303NoteOff, fmPatternRelease |
+| 1503 | `seqPatSelect(uint8_t si, uint8_t pat)` |  | seqPatLoad, seqPatStore |
+| 1509 | `seqPatNext(uint8_t si)` |  | msgShow, seqPatSelect |
+| 1514 | `seqPatClear(uint8_t si)` |  | msgShow, seqPatLoad |

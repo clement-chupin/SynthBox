@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- GRV-mini, style Apple (aluminium et verre) : généré par tools/styles/styles.py (le modifier là). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="560" viewBox="0 0 400 560" font-family="SF Pro Display, -apple-system, Helvetica Neue, Arial, sans-serif">
+<defs><linearGradient id="alu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f2f4"/><stop offset="1" stop-color="#d4d6da"/></linearGradient><linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.03"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient><radialGradient id="knob" cx="0.4" cy="0.35" r="0.75"><stop offset="0" stop-color="#fafafa"/><stop offset="0.7" stop-color="#d9dadd"/><stop offset="1" stop-color="#b8babf"/></radialGradient><linearGradient id="keyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdfdfd"/><stop offset="1" stop-color="#e6e7ea"/></linearGradient><filter id="soft" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.2"/><feOffset dy="2.2"/><feComponentTransfer><feFuncA type="linear" slope="0.22"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+
+<rect width="400" height="560" fill="#e9eaee"/>
+<rect x="16" y="16" width="368" height="528" rx="26" fill="url(#alu)" stroke="#c3c5ca" filter="url(#soft)"/><rect x="17.5" y="17.5" width="365" height="525" rx="25" fill="none" stroke="#ffffff" stroke-opacity="0.7"/>
+<rect x="46.0" y="86" width="308.0" height="380.0" rx="14" fill="#0b0b0c" stroke="#9ea0a6" stroke-width="0.8"/>
+<g transform="translate(56.0,96) scale(2.25)" font-family="SF Pro Text, -apple-system, Helvetica Neue, Arial, sans-serif"><rect width="128" height="160" fill="#000000"/><rect x="0" y="0" width="128" height="12" rx="0" fill="#1c1c1e" fill-opacity="1.0"/>
+<text x="4" y="8.6" font-size="7" fill="#f5f5f7" text-anchor="start" font-weight="bold">FM1  BASS</text>
+<text x="124" y="8.6" font-size="6" fill="#f5f5f7" text-anchor="end">6/131</text>
+<text x="4" y="33" font-size="15" fill="#f5f5f7" text-anchor="start" font-weight="bold">ACID 303</text>
+<text x="124" y="22" font-size="5.5" fill="#8e8e93" text-anchor="end">GLIDE</text>
+<text x="124" y="29" font-size="5.5" fill="#8e8e93" text-anchor="end">VA</text>
+<text x="4" y="47" font-size="5.5" fill="#ff375f" text-anchor="start">K1 CUT</text>
+<text x="48" y="47" font-size="5.5" fill="#ff375f" text-anchor="start">20</text>
+<rect x="64" y="42" width="60" height="5.5" rx="2.75" fill="#2c2c2e" fill-opacity="1.0"/>
+<rect x="64" y="42" width="12.0" height="5.5" rx="2.75" fill="#ff375f" fill-opacity="1.0"/>
+<text x="4" y="56" font-size="5.5" fill="#ffd60a" text-anchor="start">K2 RES</text>
+<text x="48" y="56" font-size="5.5" fill="#ffd60a" text-anchor="start">88</text>
+<rect x="64" y="51" width="60" height="5.5" rx="2.75" fill="#2c2c2e" fill-opacity="1.0"/>
+<rect x="64" y="51" width="52.8" height="5.5" rx="2.75" fill="#ffd60a" fill-opacity="1.0"/>
+<text x="4" y="65" font-size="5.5" fill="#30d158" text-anchor="start">K3 ENV</text>
+<text x="48" y="65" font-size="5.5" fill="#30d158" text-anchor="start">55</text>
+<rect x="64" y="60" width="60" height="5.5" rx="2.75" fill="#2c2c2e" fill-opacity="1.0"/>
+<rect x="64" y="60" width="33.0" height="5.5" rx="2.75" fill="#30d158" fill-opacity="1.0"/>
+<text x="4" y="74" font-size="5.5" fill="#0a84ff" text-anchor="start">K4 DCY</text>
+<text x="48" y="74" font-size="5.5" fill="#0a84ff" text-anchor="start">60</text>
+<rect x="64" y="69" width="60" height="5.5" rx="2.75" fill="#2c2c2e" fill-opacity="1.0"/>
+<rect x="64" y="69" width="36.0" height="5.5" rx="2.75" fill="#0a84ff" fill-opacity="1.0"/>
+<line x1="0" y1="80" x2="128" y2="80" stroke="#8e8e93" stroke-width="0.5" stroke-opacity="1.0" stroke-linecap="round"/>
+<rect x="2.0" y="84" width="7" height="7" rx="2.5" fill="none" stroke="#0a84ff" stroke-width="0.9" stroke-opacity="1.0"/>
+<rect x="3.6" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#0a84ff" fill-opacity="1.0"/>
+<rect x="11.299999999999999" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#2c2c2e" fill-opacity="1.0"/>
+<rect x="19.0" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#2c2c2e" fill-opacity="1.0"/>
+<rect x="26.700000000000003" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#0a84ff" fill-opacity="1.0"/>
+<rect x="34.4" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#2c2c2e" fill-opacity="1.0"/>
+<rect x="42.1" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#2c2c2e" fill-opacity="1.0"/>
+<rect x="49.800000000000004" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#0a84ff" fill-opacity="1.0"/>
+<rect x="57.5" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#2c2c2e" fill-opacity="1.0"/>
+<rect x="65.19999999999999" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#0a84ff" fill-opacity="1.0"/>
+<rect x="72.89999999999999" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#2c2c2e" fill-opacity="1.0"/>
+<rect x="80.6" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#0a84ff" fill-opacity="1.0"/>
+<rect x="88.3" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#2c2c2e" fill-opacity="1.0"/>
+<rect x="96.0" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#2c2c2e" fill-opacity="1.0"/>
+<rect x="103.7" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#0a84ff" fill-opacity="1.0"/>
+<rect x="111.39999999999999" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#2c2c2e" fill-opacity="1.0"/>
+<rect x="119.1" y="85.6" width="3.8" height="3.8" rx="0.8" fill="#2c2c2e" fill-opacity="1.0"/>
+<line x1="3" y1="94" x2="9" y2="94" stroke="#0a84ff" stroke-width="0.9" stroke-opacity="1.0" stroke-linecap="round"/>
+<text x="4" y="104" font-size="5.5" fill="#8e8e93" text-anchor="start">STOP  P1  8 PAS  100 BPM</text>
+<text x="4" y="114" font-size="5.5" fill="#8e8e93" text-anchor="start">PAS 1 : -     JOY &lt;&gt; PAS</text>
+<line x1="0" y1="131" x2="128" y2="131" stroke="#8e8e93" stroke-width="0.6" stroke-opacity="1.0" stroke-linecap="round"/>
+<text x="4" y="142" font-size="6.5" fill="#f5f5f7" text-anchor="start">100 BPM</text>
+<polygon points="46.0,136.0 46.0,144.0 52.0,140.0" fill="#0a84ff" fill-opacity="1.0"/>
+<text x="4" y="155" font-size="5.5" fill="#ff375f" text-anchor="start">B1 &lt;PAT</text>
+<text x="46" y="155" font-size="5.5" fill="#0a84ff" text-anchor="start">B2 PAT&gt;</text>
+<text x="88" y="155" font-size="5.5" fill="#ffd60a" text-anchor="start">B3 SUPPR</text></g><rect x="56.0" y="96" width="288.0" height="360.0" fill="url(#glass)"/>
+<text x="200.0" y="62" font-size="30" font-weight="bold" letter-spacing="2" fill="#3a3a3c" text-anchor="middle">FM1</text>
+<text x="200.0" y="80" font-size="10" fill="#6e6e73" text-anchor="middle" letter-spacing="2">GRV-MINI</text>
+<text x="200.0" y="496.0" font-size="11.5" fill="#6e6e73" text-anchor="middle">Les instruments des firmwares FM-1 : 131 sons, 4</text>
+<text x="200.0" y="511.0" font-size="11.5" fill="#6e6e73" text-anchor="middle">motifs</text>
+</svg>

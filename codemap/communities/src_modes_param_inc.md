@@ -6,7 +6,7 @@ src/modes/param.inc, lines 35-317, 20 functions.
 
 Calls into: [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (56), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (4), [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (3), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (3), [src/main.cpp § INSTRUMENT BROWSER](./src_main_cpp_INSTRUMENT_BROWSER.md) (2), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (1)
 
-Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (21), [src/hw_test.cpp](./src_hw_test_cpp.md) (5)
+Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (25), [src/hw_test.cpp](./src_hw_test_cpp.md) (5)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

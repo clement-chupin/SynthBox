@@ -1,0 +1,142 @@
+# BEAT (le propriétaire, 2026-12-08) : « j'ai trouvé le AKAI MPC SAMPLE [...] regarde les fonctionnalités et modes qui sont cool et qui
+# manque, et implémente cela ». Les pads de SAMPL joués et enregistrés en temps réel (quantifiés), ANNULER, EFFACER (B3 tenu),
+# NOTE REPEAT (B1), 16 NIVEAUX, FLEX (motifs d'effets sur le punch), MUTE, RAPPEL (B2), LONGUEUR x2, SWING (K4).
+sdbeat bt/kick.wav 1 120 0
+sdgen bt/ton.wav 2
+sleep 2000
+realtime on
+mode BEAT
+wait 200
+beatkit 0 /bt/kick.wav
+beatkit 1 /bt/ton.wav
+wait 2500
+expect beatkitn == 2
+expect beatplay == 0
+bpm 120
+# F2 : REC (la séquence démarre), 4 coups sur le pad 1 (la touche en haut à gauche), quantifiés à la double croche
+hwfn 2 press
+expect beatrec == 1
+expect beatplay == 1
+wait 230
+hwpad 0 0 press 40
+wait 460
+hwpad 0 0 press 40
+wait 440
+hwpad 0 0 press 40
+wait 470
+hwpad 0 0 press 40
+wait 200
+hwfn 2 press
+expect beatrec == 0
+expect beatev == 4
+expect beatgrid == 4
+# la séquence rejoue seule
+# (2 mesures : les coups reviennent à 4.25 s, 4.75 s...)
+measure
+wait 3300
+show lecture
+expect beatplays >= 6
+expect rms > 100
+expect clip == 0
+# B3 : ANNULER (la séquence d'avant le REC : vide), B3 encore : REFAIRE
+hwbtn B3 press
+wait 50
+expect beatev == 0
+hwbtn B3 press
+wait 50
+expect beatev == 4
+# B3 tenu + le pad : ses coups effacés
+hwbtn B3 down
+wait 700
+expect beaterase == 1
+hwpad 0 0 press 40
+wait 50
+hwbtn B3 up
+wait 50
+expect beaterase == 0
+expect beatev == 0
+# B1 : NOTE REPEAT (1/16), REC, le pad 2 tenu 1 s : ~8 coups sur la grille
+hwbtn B1 press
+wait 50
+expect beatrep == 1
+hwfn 2 press
+hwpad 0 1 down
+wait 1000
+hwpad 0 1 up
+hwfn 2 press
+expect beatev > 6
+expect beatev < 11
+expect beatgrid > 6
+hwbtn B1 press
+wait 50
+expect beatrep == 0
+# B poussé : 16 NIVEAUX (du pad 2), deux touches enregistrées avec leur variation
+beatpush
+expect beatpage == 1
+hwfn 2 press
+hwpad 3 0 press 40
+wait 200
+hwpad 0 3 press 40
+wait 100
+hwfn 2 press
+expect beatvars == 2
+# FLEX : BEGAIE (une mesure : la boucle 1/16 au 13e pas, puis sec)
+beatpush
+expect beatpage == 2
+measure
+hwpad 0 1 press 40
+wait 300
+expect beatflex == 1
+wait 2600
+show flex
+expect beatflexsteps >= 16
+expect beatflex == 0
+expect clip == 0
+# MUTE : la touche du pad 1
+beatpush
+expect beatpage == 3
+hwpad 0 0 press 40
+wait 50
+expect beatmutes == 1
+hwpad 0 0 press 40
+wait 50
+expect beatmutes == 0
+beatpush
+expect beatpage == 0
+# RAPPEL : la séquence B vide, transport arrêté, 4 coups joués sans REC ; B2 les rappelle (une mesure) et la lance
+hwfn 1 press
+expect beatplay == 0
+beatenc 1
+expect beatseq == 1
+expect beatev == 0
+hwpad 0 0 press 40
+wait 210
+hwpad 0 1 press 40
+wait 210
+hwpad 0 0 press 40
+wait 210
+hwpad 0 1 press 40
+wait 100
+hwbtn B2 press
+wait 50
+expect beatrecalls == 1
+expect beatev == 4
+expect beatbars == 1
+expect beatplay == 1
+expect beatfirst == 0
+# F4 > LONGUEUR SEQ x2 (la mesure copiée)
+hwfn 4 press
+expect beatopt == 1
+enc A 1
+expect beatbars == 2
+expect beatev == 8
+hwfn 4 press
+expect beatopt == 0
+# K4 : le swing
+knob K4 0.0
+wait 100
+knob K4 0.6
+wait 100
+expect beatswing > 55
+hwfn 1 press
+expect beatplay == 0

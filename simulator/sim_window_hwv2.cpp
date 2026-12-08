@@ -1,10 +1,14 @@
-// sim_window_hwv2.cpp — the simulator's window built as HWV2 (phase 1b of structure/HWV2_PLAN.md), in place of sim_window.cpp: the
-// 128 x 160 screen (the modes' 128 x 128 in white, the status strip in blue, as src/hwv2/display_hwv2.cpp paints them), the 4 x 4 keys
-// and the function row with their LEDs, PLAY / B1-B3, the 8 pots with their LEDs, the two encoders, the VU meter and the joystick.
-// Every input goes through the board's own mapping (src/hwv2/hwv2_map.cpp, hwv2In*()), as the board's scan task feeds it.
+// sim_window_hwv2.cpp — the simulator's window built as HWV2 (the GRV-mini), drawn as the presentation videos draw it (2026-12-08, the
+// owner: "les vidéos générés par tools/anim/grvanim.py : un simulateur sous la même forme"): the skin of tools/anim/habillage/, rendered
+// once by `python3 tools/anim/grvanim.py simpack` into simulator/skin/ (PNGs + layout.txt, embedded as skin_pack.h: nothing to ship
+// next to the binary on Linux, Windows, the web or Android). The board with what never changes (base.png), then each frame: the screen,
+// the keys lit by their LED (a glow, the "lumiere" tinted), held (the "appuyee" overlay), the LEDs, the knobs' pointers, the encoders'
+// marks (a detent = 1/16 of a turn), PLAY / B1-B3 held, the joystick's cap. The first window (plain rectangles): sim_window_hwv2_plain.cpp.old.
 //
-// Mouse: a key / button pressed while held; a pot dragged up / down (or the wheel over it); an encoder turned by the wheel or a drag
-// (12 px a detent), pushed by a click without drag; the joystick dragged (it springs back), its push = the "CLICK" button.
+// Every input goes through the board's own mapping (src/hwv2/hwv2_map.cpp, hwv2In*()), as the board's scan task feeds it.
+// Mouse / touch (several fingers at once on a phone): a key / button pressed while held; a knob dragged up / down (or the wheel); an
+// encoder turned by a drag (12 px a detent) or the wheel, pushed by a tap without drag; the joystick dragged (it springs back), a tap on
+// its cap = its push.
 // PC keys (by position, so AZERTY works too): the 4 x 4 = 1 2 3 4 / Q W E R / A S D F / Z X C V (top row first), the function row
 // F1-F4, PLAY B1 B2 B3 = 7 8 9 0, the joystick = the arrows, its push = Enter, encoder A = [ ], encoder B = ; ' (the keys right of L).
 #include "sim_state.h"
@@ -14,96 +18,145 @@
 #include "hal/U8g2lib.h"
 #include "hal/FastLED.h"
 #include "../include/Leds.h"
+#include "hal/stb_image.h"        // (its implementation: simulator/hal/jpegdec.h, in main.cpp)
+#ifdef GRV_SKIN_TELEPHONE   // the phone's portrait skin (the APK; tools/anim/habillage_telephone/, simpack into simulator/skin_tel/)
+#include "skin_tel/skin_pack.h"
+#else
+#include "skin/skin_pack.h"
+#endif
 
 #include <SDL2/SDL.h>
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
 #include <cmath>
+#include <string>
+#include <vector>
+#include <map>
+#include <sstream>
 
 extern volatile bool g_oledDirty;
 extern U8G2_SH1107_128X128_F_HW_I2C oled;
 extern CRGB g_simLeds[NUM_LEDS];
 
 namespace {
-constexpr int kWinW = 800, kWinH = 540;
-constexpr int kScale = 3;
-constexpr int kScrX = 20, kScrY = 30, kScrW = 128 * kScale, kScrH = 160 * kScale;
-constexpr int kPanelX = 430;
-
 SDL_Window*   win = nullptr;
 SDL_Renderer* rend = nullptr;
 SDL_Texture*  scrTex = nullptr;
+int kW = 1120, kH = 1132;                       // base.png's size: the logical size of the window
 
-// The chain's LEDs (include/HWConfig.h, src/hwv2/leds_hwv2.cpp)
-const int kKeyLed[5][4] = {{12, 13, 14, 15}, {22, 21, 20, 19}, {23, 24, 25, 26}, {30, 29, 28, 27}, {31, 32, 33, 34}};   // fn row, 4 x 4
-const int kKnobLed[HWV2_KNOBS] = {4, 3, 2, 1, 0, 18, 16, 17};       // VOLUME, K1..K4, R1..R3
-const char* kKnobName[HWV2_KNOBS] = {"VOL", "K1", "K2", "K3", "K4", "R1", "R2", "R3"};
-const char* kBtnName[4] = {"PLAY", "B1", "B2", "B3"};
+struct Box { int x = 0, y = 0, w = 0, h = 0; bool in(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; } };
+struct Key { Box b; int led = 0; SDL_Texture *light = nullptr, *held = nullptr, *glow = nullptr, *text = nullptr; int gm = 0; };
+struct Led { Box b; int led = 0; SDL_Texture *img = nullptr, *glow = nullptr; int gm = 0; };
+struct Knob { Box b; SDL_Texture* needle = nullptr; };
+struct Enc { Box b; SDL_Texture *mark = nullptr, *push = nullptr; };
+struct Btn { Box b; SDL_Texture* held = nullptr; };
+SDL_Texture* baseTex = nullptr;
+Box   scr, joyB;
+int   joyCap = 32;
+SDL_Texture *joyTex = nullptr, *joyClickTex = nullptr;
+Key   pads[16], fns[4];
+std::vector<Led> leds;
+Knob  knobs[HWV2_KNOBS];
+Enc   encs[2];
+Btn   btns[4];
+std::map<std::string, SDL_Texture*> tex;
 
-// A colour as the board's strip shows it: the chain is GRB, driven BGR (setup_leds()), so code (r, g, b) is seen as (g, b, r).
-SDL_Color ledSeen(int i) {
+const SkinFile* skinFile(const std::string& n) {
+    for (int i = 0; i < kSkinFileCount; i++) if (n == kSkinFiles[i].name) return &kSkinFiles[i];
+    return nullptr;
+}
+SDL_Texture* texOf(const std::string& n) {      // a PNG of the pack, decoded once
+    if (n.empty() || n == "-") return nullptr;
+    auto it = tex.find(n);
+    if (it != tex.end()) return it->second;
+    SDL_Texture* t = nullptr;
+    if (const SkinFile* f = skinFile(n)) {
+        int w, h, ch;
+        unsigned char* px = stbi_load_from_memory(f->data, (int)f->size, &w, &h, &ch, 4);
+        if (px) {
+            t = SDL_CreateTexture(rend, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h);
+            if (t) { SDL_UpdateTexture(t, nullptr, px, w * 4); SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear); }
+            stbi_image_free(px);
+        }
+    }
+    if (!t) fprintf(stderr, "skin: %s missing\n", n.c_str());
+    tex[n] = t;
+    return t;
+}
+int glowMargin(const std::string& n) { const size_t p = n.find("_m"); return p == std::string::npos ? 0 : atoi(n.c_str() + p + 2); }
+
+bool loadLayout() {
+    const SkinFile* f = skinFile("layout.txt");
+    if (!f) return false;
+    std::istringstream in(std::string((const char*)f->data, f->size));
+    std::string line;
+    while (std::getline(in, line)) {
+        if (line.empty() || line[0] == '#') continue;
+        std::istringstream l(line);
+        std::string k; l >> k;
+        Box b;
+        if (k == "base") { std::string n; l >> n >> kW >> kH; baseTex = texOf(n); }
+        else if (k == "screen") l >> scr.x >> scr.y >> scr.w >> scr.h;
+        else if (k == "pad" || k == "fn") {
+            int i; std::string li, he, gl, tx; Key key;
+            l >> i >> key.b.x >> key.b.y >> key.b.w >> key.b.h >> key.led >> li >> he >> gl >> tx;
+            key.light = texOf(li); key.held = texOf(he); key.glow = texOf(gl); key.gm = glowMargin(gl); key.text = texOf(tx);
+            if (k == "pad" && i >= 0 && i < 16) pads[i] = key; else if (k == "fn" && i >= 0 && i < 4) fns[i] = key;
+        } else if (k == "led") {
+            std::string name, im, gl; Led d;
+            l >> name >> d.b.x >> d.b.y >> d.b.w >> d.b.h >> d.led >> im >> gl;
+            d.img = texOf(im); d.glow = texOf(gl); d.gm = glowMargin(gl);
+            leds.push_back(d);
+        } else if (k == "knob") {
+            int i; std::string n; Knob kn; l >> i >> kn.b.x >> kn.b.y >> kn.b.w >> kn.b.h >> n;
+            kn.needle = texOf(n);
+            if (i >= 0 && i < HWV2_KNOBS) knobs[i] = kn;
+        } else if (k == "enc") {
+            int i; std::string m, p; Enc e; l >> i >> e.b.x >> e.b.y >> e.b.w >> e.b.h >> m >> p;
+            e.mark = texOf(m); e.push = texOf(p);
+            if (i >= 0 && i < 2) encs[i] = e;
+        } else if (k == "btn") {
+            int i; std::string h; Btn bt; l >> i >> bt.b.x >> bt.b.y >> bt.b.w >> bt.b.h >> h;
+            bt.held = texOf(h);
+            if (i >= 0 && i < 4) btns[i] = bt;
+        } else if (k == "joy") {
+            std::string a, c; l >> joyB.x >> joyB.y >> joyB.w >> joyB.h >> joyCap >> a >> c;
+            joyTex = texOf(a); joyClickTex = texOf(c);
+        }
+    }
+    return baseTex != nullptr;
+}
+
+// A colour as the board's strip shows it (the chain is GRB, driven BGR: code (r, g, b) is seen as (g, b, r)), dimmed by its
+// brightness (BRIGHTNESS 50 of 255): shown x3, as grvanim.py's seen()
+SDL_Color ledShown(int i) {
     if (i < 0 || i >= NUM_LEDS) return {0, 0, 0, 255};
     const CRGB c = g_simLeds[i];
-    return {c.g, c.b, c.r, 255};
-}
-
-// ---- the layout ----
-struct Box { int x, y, w, h; bool in(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; } };
-Box knobBox(int k) {                            // K1..K4 across the top, then VOLUME and R1..R3
-    if (k >= 1 && k <= 4) return {kPanelX + (k - 1) * 66, 20, 56, 56};
-    if (k == 0) return {kPanelX, 96, 56, 56};
-    return {kPanelX + 66 + (k - 5) * 66, 96, 56, 56};
-}
-Box encBox(int e) { return {kPanelX + 280, 20 + e * 76, 56, 56}; }
-Box fnBox(int f) { return {kPanelX + f * 62, 172, 54, 22}; }
-Box padBox(int r, int c) { return {kPanelX + c * 62, 204 + r * 62, 54, 54}; }
-Box btnBox(int b) { return {kPanelX + b * 62, 460, 54, 30}; }
-const Box kJoy = {kPanelX + 262, 300, 96, 96};
-const Box kClick = {kPanelX + 272, 404, 76, 24};
-const Box kVu = {kPanelX + 262, 204, 12, 84};
-
-// ---- the label font (the u8g2 4x6 font, on its own buffer: see sim_window.cpp's ensureLabelFont() for why) ----
-u8g2_t  lblU8g2;
-uint8_t lblBuf[2048];
-bool    lblReady = false;
-uint8_t nullCb(u8x8_t*, uint8_t, uint8_t, void*) { return 1; }
-void drawLabel(int x, int y, const char* text, SDL_Color col, int scale = 1) {
-    if (!text || !text[0] || (text[0] == '-' && !text[1])) return;
-    if (!lblReady) {
-        u8g2_SetupDisplay(&lblU8g2, u8x8_d_sh1107_128x128, u8x8_cad_ssd13xx_fast_i2c, nullCb, nullCb);
-        u8g2_SetupBuffer(&lblU8g2, lblBuf, 16, u8g2_ll_hvline_vertical_top_lsb, U8G2_R0);
-        u8g2_SetFont(&lblU8g2, u8g2_font_4x6_tf);
-        u8g2_SetFontPosTop(&lblU8g2);
-        lblReady = true;
-    }
-    u8g2_ClearBuffer(&lblU8g2);
-    u8g2_DrawStr(&lblU8g2, 0, 0, text);
-    int w = (int)u8g2_GetStrWidth(&lblU8g2, text);
-    if (w > 127) w = 127;
-    const uint8_t* b = u8g2_GetBufferPtr(&lblU8g2);
-    SDL_SetRenderDrawColor(rend, col.r, col.g, col.b, 255);
-    for (int c = 0; c < w; c++)
-        for (int bit = 0; bit < 7; bit++)
-            if ((b[c] >> bit) & 1) { SDL_Rect px = {x + c * scale, y + bit * scale, scale, scale}; SDL_RenderFillRect(rend, &px); }
-}
-int labelW(const char* t) { return t && lblReady ? (int)u8g2_GetStrWidth(&lblU8g2, t) : 0; }
-
-void fill(const Box& b, SDL_Color c) { SDL_Rect r = {b.x, b.y, b.w, b.h}; SDL_SetRenderDrawColor(rend, c.r, c.g, c.b, 255); SDL_RenderFillRect(rend, &r); }
-void frame(const Box& b, SDL_Color c) { SDL_Rect r = {b.x, b.y, b.w, b.h}; SDL_SetRenderDrawColor(rend, c.r, c.g, c.b, 255); SDL_RenderDrawRect(rend, &r); }
-void disc(int cx, int cy, int rad, SDL_Color c) {
-    SDL_SetRenderDrawColor(rend, c.r, c.g, c.b, 255);
-    for (int dy = -rad; dy <= rad; dy++) { const int dx = (int)sqrtf((float)(rad * rad - dy * dy)); SDL_RenderDrawLine(rend, cx - dx, cy + dy, cx + dx, cy + dy); }
-}
-SDL_Color dim(SDL_Color c, float f) { return {(uint8_t)(c.r * f), (uint8_t)(c.g * f), (uint8_t)(c.b * f), 255}; }
-SDL_Color lift(SDL_Color c) {                   // an LED's colour drawn on a key: never quite black, so the key stays visible
-    return {(uint8_t)(28 + c.r * 0.89f), (uint8_t)(28 + c.g * 0.89f), (uint8_t)(32 + c.b * 0.87f), 255};
-}
-// The strip's brightness (BRIGHTNESS 50 of 255) makes the LEDs dim on screen: shown scaled up.
-SDL_Color ledShown(int i) {
-    SDL_Color c = ledSeen(i);
     auto up = [](uint8_t v) { const int x = v * 3; return (uint8_t)(x > 255 ? 255 : x); };
-    return {up(c.r), up(c.g), up(c.b), 255};
+    return {up(c.g), up(c.b), up(c.r), 255};
+}
+
+void put(SDL_Texture* t, const Box& b, double angle = 0.0) {
+    if (!t) return;
+    SDL_Rect d = {b.x, b.y, b.w, b.h};
+    if (angle != 0.0) SDL_RenderCopyEx(rend, t, nullptr, &d, angle, nullptr, SDL_FLIP_NONE);
+    else SDL_RenderCopy(rend, t, nullptr, &d);
+}
+void putTinted(SDL_Texture* t, const Box& b, SDL_Color c, float alpha) {
+    if (!t) return;
+    SDL_SetTextureColorMod(t, c.r, c.g, c.b);
+    SDL_SetTextureAlphaMod(t, (uint8_t)(alpha < 0 ? 0 : alpha > 1 ? 255 : alpha * 255.0f));
+    put(t, b);
+    SDL_SetTextureColorMod(t, 255, 255, 255);
+    SDL_SetTextureAlphaMod(t, 255);
+}
+void glow(SDL_Texture* g, int m, const Box& b, SDL_Color c, int alpha) {   // the soft light around a lit key / LED
+    if (!g) return;
+    int w, h; SDL_QueryTexture(g, nullptr, nullptr, &w, &h);
+    const Box gb = {b.x + b.w / 2 - w / 2, b.y + b.h / 2 - h / 2, w, h};
+    (void)m;
+    putTinted(g, gb, c, alpha / 255.0f);
 }
 
 // ---- the screen ----
@@ -124,200 +177,196 @@ void updateScreen() {
 
 // ---- input state ----
 float knob[HWV2_KNOBS];
-int   dragKnob = -1, dragEnc = -1, dragY = 0, encAcc = 0;
-bool  encDragged = false, dragJoy = false;
-int   mousePad = -1, mouseFn = -1, mouseBtn = -1;
-bool  mouseClick = false;
+int   encTurn[2] = {0, 0};                      // the detents turned (the marks drawn from them)
 bool  kbJoy[4];                                 // left right up down
+// a pointer (the mouse, or a finger): what it holds
+struct Ptr { long id = -2; int kind = 0, idx = -1, lastY = 0, acc = 0, x0 = 0, y0 = 0; bool moved = false; };   // kind 1 knob 2 enc 3 fn 4 pad 5 btn 6 joy
+Ptr ptrs[10];
 
 void knobSet(int k, float v) { knob[k] = v < 0 ? 0 : v > 1 ? 1 : v; hwv2InKnob(k, knob[k]); }
+void encDetents(int e, int d) { hwv2InEncDetents(e, d); encTurn[e] += d; }
 
 void joyFromKeys() {
-    if (dragJoy) return;
     g_simJoyX = (kbJoy[1] ? 1.0f : 0.0f) - (kbJoy[0] ? 1.0f : 0.0f);
     g_simJoyY = (kbJoy[2] ? 1.0f : 0.0f) - (kbJoy[3] ? 1.0f : 0.0f);
 }
-
-void mouseToLogical(int wx, int wy, int* lx, int* ly) {
-    int ww, wh;
-    SDL_GetWindowSize(win, &ww, &wh);
-    const float s = fminf((float)ww / kWinW, (float)wh / kWinH);
-    *lx = (int)((wx - (ww - kWinW * s) / 2) / s);
-    *ly = (int)((wy - (wh - kWinH * s) / 2) / s);
-}
-
-void joyFromMouse(int x, int y) {
-    float jx = (x - (kJoy.x + kJoy.w / 2)) / (kJoy.w / 2.0f), jy = -(y - (kJoy.y + kJoy.h / 2)) / (kJoy.h / 2.0f);
+void joyFromPoint(int x, int y) {
+    const float r = joyB.w / 2.0f - joyCap;
+    float jx = (x - (joyB.x + joyB.w / 2)) / r, jy = -(y - (joyB.y + joyB.h / 2)) / r;
     g_simJoyX = jx < -1 ? -1 : jx > 1 ? 1 : jx;
     g_simJoyY = jy < -1 ? -1 : jy > 1 ? 1 : jy;
 }
+bool inCircle(const Box& b, int x, int y) { const float dx = x - (b.x + b.w / 2.0f), dy = y - (b.y + b.h / 2.0f); return dx * dx + dy * dy <= (b.w / 2.0f) * (b.w / 2.0f); }
 
 bool keyInput(SDL_Scancode sc, bool down) {
-    static const SDL_Scancode pads[4][4] = {
+    static const SDL_Scancode padsK[4][4] = {
         {SDL_SCANCODE_1, SDL_SCANCODE_2, SDL_SCANCODE_3, SDL_SCANCODE_4},
         {SDL_SCANCODE_Q, SDL_SCANCODE_W, SDL_SCANCODE_E, SDL_SCANCODE_R},
         {SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D, SDL_SCANCODE_F},
         {SDL_SCANCODE_Z, SDL_SCANCODE_X, SDL_SCANCODE_C, SDL_SCANCODE_V}};
-    for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) if (sc == pads[r][c]) { hwv2InPad(r, c, down); return true; }
-    static const SDL_Scancode fns[4] = {SDL_SCANCODE_F1, SDL_SCANCODE_F2, SDL_SCANCODE_F3, SDL_SCANCODE_F4};
-    for (int f = 0; f < 4; f++) if (sc == fns[f]) { hwv2InFn(f, down); return true; }
-    static const SDL_Scancode btns[4] = {SDL_SCANCODE_7, SDL_SCANCODE_8, SDL_SCANCODE_9, SDL_SCANCODE_0};
-    for (int b = 0; b < 4; b++) if (sc == btns[b]) { hwv2InButton(b, down); return true; }
+    for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) if (sc == padsK[r][c]) { hwv2InPad(r, c, down); return true; }
+    static const SDL_Scancode fnK[4] = {SDL_SCANCODE_F1, SDL_SCANCODE_F2, SDL_SCANCODE_F3, SDL_SCANCODE_F4};
+    for (int f = 0; f < 4; f++) if (sc == fnK[f]) { hwv2InFn(f, down); return true; }
+    static const SDL_Scancode btK[4] = {SDL_SCANCODE_7, SDL_SCANCODE_8, SDL_SCANCODE_9, SDL_SCANCODE_0};
+    for (int b = 0; b < 4; b++) if (sc == btK[b]) { hwv2InButton(b, down); return true; }
     switch (sc) {
     case SDL_SCANCODE_LEFT:  kbJoy[0] = down; joyFromKeys(); return true;
     case SDL_SCANCODE_RIGHT: kbJoy[1] = down; joyFromKeys(); return true;
     case SDL_SCANCODE_UP:    kbJoy[2] = down; joyFromKeys(); return true;
     case SDL_SCANCODE_DOWN:  kbJoy[3] = down; joyFromKeys(); return true;
     case SDL_SCANCODE_RETURN: g_simJoySW = down; return true;
-    case SDL_SCANCODE_LEFTBRACKET:  if (down) hwv2InEncDetents(0, -1); return true;
-    case SDL_SCANCODE_RIGHTBRACKET: if (down) hwv2InEncDetents(0, +1); return true;
-    case SDL_SCANCODE_SEMICOLON:    if (down) hwv2InEncDetents(1, -1); return true;
-    case SDL_SCANCODE_APOSTROPHE:   if (down) hwv2InEncDetents(1, +1); return true;
+    case SDL_SCANCODE_LEFTBRACKET:  if (down) encDetents(0, -1); return true;
+    case SDL_SCANCODE_RIGHTBRACKET: if (down) encDetents(0, +1); return true;
+    case SDL_SCANCODE_SEMICOLON:    if (down) encDetents(1, -1); return true;
+    case SDL_SCANCODE_APOSTROPHE:   if (down) encDetents(1, +1); return true;
     default: return false;
     }
 }
 
-void mouseDown(int x, int y) {
-    for (int k = 0; k < HWV2_KNOBS; k++) if (knobBox(k).in(x, y)) { dragKnob = k; dragY = y; return; }
-    for (int e = 0; e < 2; e++) if (encBox(e).in(x, y)) { dragEnc = e; dragY = y; encAcc = 0; encDragged = false; return; }
-    for (int f = 0; f < 4; f++) if (fnBox(f).in(x, y)) { mouseFn = f; hwv2InFn(f, true); return; }
-    for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) if (padBox(r, c).in(x, y)) { mousePad = r * 4 + c; hwv2InPad(r, c, true); return; }
-    for (int b = 0; b < 4; b++) if (btnBox(b).in(x, y)) { mouseBtn = b; hwv2InButton(b, true); return; }
-    if (kJoy.in(x, y)) { dragJoy = true; joyFromMouse(x, y); return; }
-    if (kClick.in(x, y)) { mouseClick = true; g_simJoySW = true; }
+Ptr* ptrOf(long id, bool make) {
+    for (auto& p : ptrs) if (p.id == id) return &p;
+    if (make) for (auto& p : ptrs) if (p.id == -2) { p = Ptr(); p.id = id; return &p; }
+    return nullptr;
 }
-
-void mouseMove(int x, int y) {
-    if (dragKnob >= 0) { knobSet(dragKnob, knob[dragKnob] - (y - dragY) / 150.0f); dragY = y; }
-    if (dragEnc >= 0) {
-        encAcc += dragY - y; dragY = y;
-        while (encAcc >= 12) { hwv2InEncDetents(dragEnc, +1); encAcc -= 12; encDragged = true; }
-        while (encAcc <= -12) { hwv2InEncDetents(dragEnc, -1); encAcc += 12; encDragged = true; }
+void ptrDown(long id, int x, int y) {
+    Ptr* p = ptrOf(id, true);
+    if (!p) return;
+    p->lastY = y; p->acc = 0; p->moved = false; p->x0 = x; p->y0 = y;
+    for (int k = 0; k < HWV2_KNOBS; k++) if (inCircle(knobs[k].b, x, y)) { p->kind = 1; p->idx = k; return; }
+    for (int e = 0; e < 2; e++) if (inCircle(encs[e].b, x, y)) { p->kind = 2; p->idx = e; return; }
+    for (int f = 0; f < 4; f++) if (fns[f].b.in(x, y)) { p->kind = 3; p->idx = f; hwv2InFn(f, true); return; }
+    for (int i = 0; i < 16; i++) if (pads[i].b.in(x, y)) { p->kind = 4; p->idx = i; hwv2InPad(i / 4, i % 4, true); return; }
+    for (int b = 0; b < 4; b++) if (btns[b].b.in(x, y)) { p->kind = 5; p->idx = b; hwv2InButton(b, true); return; }
+    if (inCircle(joyB, x, y)) {                  // the cap tapped: its push; else dragged
+        const float cx = joyB.x + joyB.w / 2.0f + g_simJoyX * (joyB.w / 2.0f - joyCap), cy = joyB.y + joyB.h / 2.0f - g_simJoyY * (joyB.h / 2.0f - joyCap);
+        p->kind = 6; p->idx = (x - cx) * (x - cx) + (y - cy) * (y - cy) <= joyCap * joyCap ? 1 : 0;
+        if (!p->idx) joyFromPoint(x, y);
+        return;
     }
-    if (dragJoy) joyFromMouse(x, y);
+    p->id = -2;
 }
-
-void mouseUp() {
-    if (dragEnc >= 0 && !encDragged) {          // a click without a turn: the encoder's push, held long enough for the 10 ms loop to see it
-        hwv2InEncPush(dragEnc, true);
-        SDL_Delay(60);
-        hwv2InEncPush(dragEnc, false);
+void ptrMove(long id, int x, int y) {
+    Ptr* p = ptrOf(id, false);
+    if (!p) return;
+    const int dy = y - p->lastY;
+    if (p->kind == 1) { knobSet(p->idx, knob[p->idx] - dy / 300.0f); p->lastY = y; }
+    else if (p->kind == 2) {
+        p->acc += -dy; p->lastY = y;
+        while (p->acc >= 24) { encDetents(p->idx, +1); p->acc -= 24; p->moved = true; }
+        while (p->acc <= -24) { encDetents(p->idx, -1); p->acc += 24; p->moved = true; }
+    } else if (p->kind == 6) {
+        if (p->idx == 1 && abs(x - p->x0) + abs(y - p->y0) > 8) p->idx = 0;   // (a drag from the cap, any direction: no push)
+        if (!p->idx) joyFromPoint(x, y);
     }
-    dragKnob = dragEnc = -1;
-    if (mouseFn >= 0) { hwv2InFn(mouseFn, false); mouseFn = -1; }
-    if (mousePad >= 0) { hwv2InPad(mousePad / 4, mousePad % 4, false); mousePad = -1; }
-    if (mouseBtn >= 0) { hwv2InButton(mouseBtn, false); mouseBtn = -1; }
-    if (dragJoy) { dragJoy = false; g_simJoyX = g_simJoyY = 0; joyFromKeys(); }
-    if (mouseClick) { mouseClick = false; g_simJoySW = false; }
 }
-
-void wheel(int x, int y, int dy) {
-    for (int k = 0; k < HWV2_KNOBS; k++) if (knobBox(k).in(x, y)) { knobSet(k, knob[k] + dy * 0.02f); return; }
-    for (int e = 0; e < 2; e++) if (encBox(e).in(x, y)) { hwv2InEncDetents(e, dy); return; }
-}
-
-// ---- drawing ----
-const SDL_Color kText = {200, 200, 210, 255}, kKey = {44, 44, 52, 255}, kEdge = {90, 90, 104, 255};
-
-void drawKnob(int k) {
-    const Box b = knobBox(k);
-    const int cx = b.x + b.w / 2, cy = b.y + b.h / 2 - 4;
-    disc(cx, cy, 20, {60, 60, 70, 255});
-    disc(cx, cy, 16, {32, 32, 38, 255});
-    const float a = (float)M_PI * (0.75f + 1.5f * knob[k]);   // 7 o'clock .. 5 o'clock
-    SDL_SetRenderDrawColor(rend, 230, 230, 230, 255);
-    SDL_RenderDrawLine(rend, cx, cy, cx + (int)(15 * cosf(a)), cy + (int)(15 * sinf(a)));
-    disc(b.x + b.w - 5, b.y + 5, 4, ledShown(kKnobLed[k]));   // its LED
-    drawLabel(b.x, b.y + b.h - 6, kKnobName[k], kText);
-    const char* role = k == 0 ? "P1" : k <= 4 ? (k == 1 ? g_ctrlP4 : k == 2 ? g_ctrlP5 : k == 3 ? g_ctrlP6 : g_ctrlP7) : "";
-    if (role) drawLabel(b.x + 16, b.y + b.h - 6, role, {150, 190, 230, 255});
-}
-
-void drawEnc(int e) {
-    const Box b = encBox(e);
-    const int cx = b.x + b.w / 2, cy = b.y + b.h / 2 - 4;
-    disc(cx, cy, 20, {70, 70, 80, 255});
-    for (int i = 0; i < 12; i++) {              // its detents
-        const float a = i * (float)M_PI / 6;
-        SDL_SetRenderDrawColor(rend, 120, 120, 130, 255);
-        SDL_RenderDrawPoint(rend, cx + (int)(18 * cosf(a)), cy + (int)(18 * sinf(a)));
+uint32_t s_tapUntil[3] = {0, 0, 0};   // a tap's release time: encoder A / B's push, the joystick's click (0: none)
+void tapTick() {
+    const uint32_t now = SDL_GetTicks();
+    for (int i = 0; i < 3; i++) if (s_tapUntil[i] && (int32_t)(now - s_tapUntil[i]) >= 0) {
+        s_tapUntil[i] = 0;
+        if (i < 2) hwv2InEncPush(i, false); else g_simJoySW = false;
     }
-    disc(cx, cy, 8, {40, 40, 46, 255});
-    drawLabel(b.x, b.y + b.h - 6, e ? "ENC B" : "ENC A", kText);
-    drawLabel(b.x + 24, b.y + b.h - 6, e ? "P3" : g_ctrlP2, {150, 190, 230, 255});
+}
+void ptrUp(long id) {
+    Ptr* p = ptrOf(id, false);
+    if (!p) return;
+    switch (p->kind) {
+    case 2: if (!p->moved) { hwv2InEncPush(p->idx, true); s_tapUntil[p->idx] = SDL_GetTicks() + 60; } break;   // a tap: its push, released 60 ms later (tapTick(): long enough for the 10 ms loop, never blocking)
+    case 3: hwv2InFn(p->idx, false); break;
+    case 4: hwv2InPad(p->idx / 4, p->idx % 4, false); break;
+    case 5: hwv2InButton(p->idx, false); break;
+    case 6: if (p->idx == 1) { g_simJoySW = true; s_tapUntil[2] = SDL_GetTicks() + 60; } g_simJoyX = g_simJoyY = 0; joyFromKeys(); break;
+    default: break;
+    }
+    *p = Ptr();
+}
+void wheel(int x, int y, int d) {
+    for (int k = 0; k < HWV2_KNOBS; k++) if (inCircle(knobs[k].b, x, y)) { knobSet(k, knob[k] + d * 0.02f); return; }
+    for (int e = 0; e < 2; e++) if (inCircle(encs[e].b, x, y)) { encDetents(e, d); return; }
+}
+void releaseAll() {
+    for (auto& p : ptrs) if (p.id != -2) ptrUp(p.id);
+    hwv2InReleaseAll();
+    memset(kbJoy, 0, sizeof kbJoy); joyFromKeys();
 }
 
-void drawPadKey(const Box& b, int led, bool held, const char* label) {
-    const SDL_Color c = lift(ledShown(led));
-    fill(b, held ? dim(c, 0.6f) : c);
-    frame(b, held ? SDL_Color{255, 255, 255, 255} : kEdge);
-    if (label) drawLabel(b.x + 3, b.y + 3, label, {0, 0, 0, 255});
+// ---- drawing (grvanim.py's Painter.frame(), in the same order) ----
+void drawKey(const Key& k, bool held) {
+    const SDL_Color c = ledShown(k.led);
+    const int mx = c.r > c.g ? (c.r > c.b ? c.r : c.b) : (c.g > c.b ? c.g : c.b);
+    const float lum = mx / 255.0f;
+    if (lum > 0.12f) glow(k.glow, k.gm, k.b, c, 120);
+    if (k.light) putTinted(k.light, k.b, c, fminf(1.0f, 0.1f + lum * 1.2f));
+    if (held) put(k.held, k.b);
+}
+void drawLed(const Led& d) {
+    const SDL_Color c = ledShown(d.led);
+    if (c.r + c.g + c.b > 30) glow(d.glow, d.gm, d.b, c, 200);
+    putTinted(d.img, d.b, {(uint8_t)(29 + c.r * 0.88f), (uint8_t)(29 + c.g * 0.88f), (uint8_t)(29 + c.b * 0.88f), 255}, 1.0f);
 }
 
 void render(bool present = true) {
     updateScreen();
-    SDL_SetRenderDrawColor(rend, 18, 18, 22, 255);
+    SDL_SetRenderDrawColor(rend, 14, 15, 20, 255);
     SDL_RenderClear(rend);
-    // the screen
-    fill({kScrX - 4, kScrY - 4, kScrW + 8, kScrH + 8}, {8, 8, 8, 255});
-    SDL_Rect dst = {kScrX, kScrY, kScrW, kScrH};
-    SDL_RenderCopy(rend, scrTex, nullptr, &dst);
-    drawLabel(kScrX, kScrY + kScrH + 10, "GRV-MINI (HWV2)  128 x 160", kText);
-    // controls
-    for (int k = 0; k < HWV2_KNOBS; k++) drawKnob(k);
-    for (int e = 0; e < 2; e++) drawEnc(e);
-    static const char* fnLbl[4] = {"F1 A", "F2 B", "F3", "F4"};
-    for (int f = 0; f < 4; f++) drawPadKey(fnBox(f), kKeyLed[0][f], hwv2FnHeld(f), fnLbl[f]);
-    char lbl[8];
-    const int pg = hwv2Page();
-    for (int r = 0; r < 4; r++)
-        for (int c = 0; c < 4; c++) {
-            int vr, vc;
-            hwv2PadToGrid(pg, hwv2Layout(), r, c, &vr, &vc);
-            snprintf(lbl, sizeof lbl, "%d.%d", vr, vc);   // the virtual grid's (row, column) it plays now
-            drawPadKey(padBox(r, c), kKeyLed[1 + r][c], hwv2PadHeld(r, c), lbl);
-        }
-    const char* role[4] = {g_ctrlB1, g_ctrlB2, g_ctrlB3, g_ctrlB4};
-    for (int b = 0; b < 4; b++) {
-        const Box bb = btnBox(b);
-        fill(bb, mouseBtn == b ? SDL_Color{90, 90, 100, 255} : kKey);
-        frame(bb, kEdge);
-        drawLabel(bb.x + 3, bb.y + 3, kBtnName[b], kText);
-        drawLabel(bb.x + 3, bb.y + 17, role[b], {150, 190, 230, 255});
+    put(baseTex, {0, 0, kW, kH});
+    { SDL_Rect d = {scr.x, scr.y, scr.w, scr.h}; SDL_RenderCopy(rend, scrTex, nullptr, &d); }
+    for (int i = 0; i < 4; i++) { drawKey(fns[i], hwv2FnHeld(i)); put(fns[i].text, fns[i].b); }
+    for (int i = 0; i < 16; i++) drawKey(pads[i], hwv2PadHeld(i / 4, i % 4));
+    for (const Led& d : leds) drawLed(d);
+    for (int k = 0; k < HWV2_KNOBS; k++) {
+        const float v = hwv2KnobPos(k);
+        put(knobs[k].needle, knobs[k].b, -135.0 + 270.0 * v);   // (-135..+135 degrees, clockwise)
     }
-    // the VU meter (LED 5 at the top .. 10 at the bottom) and the indicator (11)
-    for (int i = 0; i < 6; i++) disc(kVu.x + 6, kVu.y + 6 + i * 14, 5, lift(ledShown(5 + i)));
-    disc(kVu.x + 6, kVu.y + 6 + 6 * 14, 3, lift(ledShown(11)));
-    drawLabel(kVu.x + 16, kVu.y, "VU", kText);
-    // the joystick
-    fill(kJoy, {30, 30, 36, 255});
-    frame(kJoy, kEdge);
-    disc(kJoy.x + kJoy.w / 2 + (int)(g_simJoyX * (kJoy.w / 2 - 10)), kJoy.y + kJoy.h / 2 - (int)(g_simJoyY * (kJoy.h / 2 - 10)), 10,
-         g_simJoySW ? SDL_Color{230, 230, 120, 255} : SDL_Color{150, 150, 160, 255});
-    fill(kClick, g_simJoySW ? SDL_Color{90, 90, 100, 255} : kKey);
-    frame(kClick, kEdge);
-    drawLabel(kClick.x + 6, kClick.y + 8, "CLICK", kText);
+    for (int e = 0; e < 2; e++) {
+        put(encs[e].mark, encs[e].b, hwv2EncTotal(e) * 360.0 / 16.0);
+        if (hwv2EncPushHeld(e)) put(encs[e].push, encs[e].b);
+    }
+    for (int i = 0; i < 4; i++) if (hwv2ButtonHeld(i)) put(btns[i].held, btns[i].b);
+    const float r = joyB.w / 2.0f - joyCap;
+    const int cx = (int)(joyB.x + joyB.w / 2.0f + g_simJoyX * r), cy = (int)(joyB.y + joyB.h / 2.0f - g_simJoyY * r);
+    put(g_simJoySW ? joyClickTex : joyTex, {cx - joyCap, cy - joyCap, 2 * joyCap, 2 * joyCap});
     if (present) SDL_RenderPresent(rend);
 }
 }  // namespace
 
 bool simWindowInit() {
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");   // (the fingers handled one by one: several keys held at once)
+    SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
     if (SDL_Init(SDL_INIT_VIDEO) < 0) { fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()); return false; }
-    win = SDL_CreateWindow("GrvEP-mini Simulator (HWV2)", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, kWinW, kWinH,
-                           SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
+    SDL_DisplayMode dm;
+    int ww = 1120 * 2 / 3, wh = 1132 * 2 / 3;      // two thirds of the skin: fits a laptop's screen
+    if (SDL_GetDesktopDisplayMode(0, &dm) == 0 && dm.h > 0 && wh > dm.h * 0.9f) { wh = (int)(dm.h * 0.85f); ww = wh * 1120 / 1132; }
+#ifdef __ANDROID__   // the whole screen, status and navigation bars hidden (a window of the desktop's size filled 2/3 of the phone)
+    Uint32 wflags = SDL_WINDOW_SHOWN | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_ALLOW_HIGHDPI;
+#else
+    Uint32 wflags = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+#endif
+    win = SDL_CreateWindow("GRV-mini - simulateur", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ww, wh, wflags);
     if (!win) { fprintf(stderr, "CreateWindow: %s\n", SDL_GetError()); return false; }
     SDL_StopTextInput();
     rend = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     if (!rend) rend = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
     if (!rend) return false;
-    SDL_RenderSetLogicalSize(rend, kWinW, kWinH);
+    if (!loadLayout()) { fprintf(stderr, "skin: no layout (run tools/anim/grvanim.py simpack)\n"); return false; }
+    SDL_RenderSetLogicalSize(rend, kW, kH);
+#ifndef __ANDROID__
+    if (kH * 1120 != kW * 1132) {                  // another skin's proportions (the phone's portrait one): the window follows them
+        int maxH = (SDL_GetDesktopDisplayMode(0, &dm) == 0 && dm.h > 0) ? (int)(dm.h * 0.85f) : 900;
+        wh = kH * 2 / 3 < maxH ? kH * 2 / 3 : maxH; ww = wh * kW / kH;
+        SDL_SetWindowSize(win, ww, wh); SDL_SetWindowPosition(win, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    }
+#endif
     scrTex = SDL_CreateTexture(rend, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 128, 160);
     if (!scrTex) return false;
+    SDL_SetTextureScaleMode(scrTex, SDL_ScaleModeNearest);
     for (int k = 0; k < HWV2_KNOBS; k++) knob[k] = hwv2KnobPos(k);
     return true;
 }
 
 void simWindowDestroy() {
+    for (auto& t : tex) if (t.second) SDL_DestroyTexture(t.second);
+    tex.clear();
     if (scrTex) SDL_DestroyTexture(scrTex);
     if (rend) SDL_DestroyRenderer(rend);
     if (win) SDL_DestroyWindow(win);
@@ -326,19 +375,26 @@ void simWindowDestroy() {
 }
 
 bool simWindowPollEvents() {
+    tapTick();
     SDL_Event e;
-    int x, y;
     while (SDL_PollEvent(&e)) {
         switch (e.type) {
         case SDL_QUIT: return false;
-        case SDL_KEYDOWN: if (!e.key.repeat) keyInput(e.key.keysym.scancode, true); break;
+        case SDL_KEYDOWN:
+            if (e.key.keysym.sym == SDLK_AC_BACK) return false;   // (Android's back key)
+            if (!e.key.repeat) keyInput(e.key.keysym.scancode, true);
+            break;
         case SDL_KEYUP: keyInput(e.key.keysym.scancode, false); break;
-        case SDL_MOUSEBUTTONDOWN: mouseToLogical(e.button.x, e.button.y, &x, &y); mouseDown(x, y); break;
-        case SDL_MOUSEMOTION: mouseToLogical(e.motion.x, e.motion.y, &x, &y); mouseMove(x, y); break;
-        case SDL_MOUSEBUTTONUP: mouseUp(); break;
-        case SDL_MOUSEWHEEL: SDL_GetMouseState(&x, &y); mouseToLogical(x, y, &x, &y); wheel(x, y, e.wheel.y); break;
+        // (SDL's renderer already gives the mouse in base.png's pixels and the fingers normalized to it: SDL_RenderSetLogicalSize())
+        case SDL_MOUSEBUTTONDOWN: if (e.button.which != SDL_TOUCH_MOUSEID) ptrDown(-1, e.button.x, e.button.y); break;
+        case SDL_MOUSEMOTION: if (e.motion.which != SDL_TOUCH_MOUSEID) ptrMove(-1, e.motion.x, e.motion.y); break;
+        case SDL_MOUSEBUTTONUP: if (e.button.which != SDL_TOUCH_MOUSEID) ptrUp(-1); break;
+        case SDL_MOUSEWHEEL: wheel(e.wheel.mouseX, e.wheel.mouseY, e.wheel.y); break;
+        case SDL_FINGERDOWN: ptrDown((long)e.tfinger.fingerId, (int)(e.tfinger.x * kW), (int)(e.tfinger.y * kH)); break;
+        case SDL_FINGERMOTION: ptrMove((long)e.tfinger.fingerId, (int)(e.tfinger.x * kW), (int)(e.tfinger.y * kH)); break;
+        case SDL_FINGERUP: ptrUp((long)e.tfinger.fingerId); break;
         case SDL_WINDOWEVENT:
-            if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) { mouseUp(); hwv2InReleaseAll(); memset(kbJoy, 0, sizeof kbJoy); joyFromKeys(); }
+            if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) releaseAll();
             break;
         default: break;
         }
@@ -348,8 +404,7 @@ bool simWindowPollEvents() {
 
 void simWindowRender() { render(); }
 
-// A picture of the window (the runner has none; GRVEP_SIM_SHOT=file.bmp saves one after N ms, GRVEP_SIM_SHOT_MS, default 3000, then quits):
-// how the layout was checked without a person at the screen.
+// A picture of the window (the runner has none; GRVEP_SIM_SHOT=file.bmp saves one after N ms, GRVEP_SIM_SHOT_MS, default 3000, then quits)
 bool simWindowShot(const char* path) {
     int w, h;
     SDL_GetRendererOutputSize(rend, &w, &h);

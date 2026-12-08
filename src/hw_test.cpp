@@ -290,6 +290,8 @@ bool metric(const char* w, double& v) {
         {"slhelp", [] { return (double)simtSlicer(25); }}, {"slspd", [] { return (double)simtSlicer(26); }},
         {"slpit", [] { return (double)simtSlicer(27); }}, {"slend", [] { return (double)simtSlicer(28); }},
         {"sldiv", [] { return (double)simtSlicer(29); }},
+        {"sln", [] { return (double)simtSlicer(30); }}, {"slbend", [] { return (double)simtSlicer(31); }}, {"slroll", [] { return (double)simtSlicer(32); }},
+        {"slbrk", [] { return (double)simtSlicer(33); }}, {"slbrkretrig", [] { return (double)simtSlicer(37); }}, {"slstepms", [] { return (double)simtSlicer(40); }},
         {"micdelask", [] { return (double)simtMicro(18); }}, {"micfilled", [] { return (double)simtMicro(13); }},
         {"djrec", [] { return (double)simtDj(8); }},
         {"djspeeda", [] { return (double)simtDj(9); }},

@@ -80,7 +80,21 @@ static inline std::string simSdRoot() {
     return std::string(home ? home : ".") + "/Music";
 }
 
+#ifdef __ANDROID__
+// The phone's own files (2026-12-08, the owner: "aller chercher dans les musiques du téléphone pour les samples"): the card's
+// /TELEPHONE is the phone's shared storage (Music, Download...; the app asks READ_MEDIA_AUDIO at launch, sim_main.cpp), read where
+// they are; the .smp caches and everything written stay in the app's own folder. An empty TELEPHONE folder is made at the root so
+// the browsers list it.
+#define SIM_PHONE_DIR "/TELEPHONE"
+static inline const char* simPhoneRoot() { return "/storage/emulated/0"; }
+#endif
+
 static inline std::string sdAbsPath(const char* sdPath) {
+#ifdef __ANDROID__
+    if (sdPath && !strncmp(sdPath, SIM_PHONE_DIR, sizeof SIM_PHONE_DIR - 1)
+        && (sdPath[sizeof SIM_PHONE_DIR - 1] == 0 || sdPath[sizeof SIM_PHONE_DIR - 1] == '/'))
+        return std::string(simPhoneRoot()) + (sdPath + sizeof SIM_PHONE_DIR - 1);
+#endif
     std::string root = simSdRoot();
     if (sdPath && sdPath[0] == '/') return root + sdPath;
     return root + "/" + (sdPath ? sdPath : "");
@@ -248,6 +262,9 @@ private:
         if (::stat(root.c_str(), &st) != 0) ::mkdir(root.c_str());
 #else
         if (::stat(root.c_str(), &st) != 0) ::mkdir(root.c_str(), 0755);
+#endif
+#ifdef __ANDROID__
+        ::mkdir((root + SIM_PHONE_DIR).c_str(), 0755);   // (listed at the root; its contents are the phone's: sdAbsPath())
 #endif
         printf("[sim] SD card → %s\n", root.c_str());
         return true;

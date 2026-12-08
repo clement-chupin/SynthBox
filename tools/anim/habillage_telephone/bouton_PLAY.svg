@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Le bouton PLAY. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="22" viewBox="0 0 40 22" preserveAspectRatio="none" font-family="DejaVu Sans, sans-serif">
+<defs><linearGradient id="key" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c3f50"/><stop offset="1" stop-color="#2d2f3c"/></linearGradient><radialGradient id="cap" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#5a5d6c"/><stop offset="1" stop-color="#2a2c36"/></radialGradient></defs>
+<rect x="1" y="1" width="38" height="20" rx="6" fill="#2a3a30" stroke="#5a5d6c"/><text x="20" y="14.5" fill="#7fe0a0" font-size="9" font-weight="bold" text-anchor="middle">PLAY</text>
+</svg>

@@ -181,7 +181,7 @@ public:
                 }
             }
             if (swait_ > 0) {                                                       // GrvEP-fusion: a start whose data is not there
-                if (!ok) { swait_--; p.out[0][i] = 0; continue; }                   // yet (no head left in the memory) waits for it at
+                if (!ok || !next_ready(f)) { swait_--; p.out[0][i] = 0; continue; } // yet (no head left in the memory) waits for it at
                 swait_ = 0;                                                         // the start, kStartWait at most, instead of running
             }                                                                       // on silent: the attack was lost (SAMPS, 2026-11-19)
             if (jn_ > 0) {                                                          // GrvEP-fusion: a window jump's crossfade (set_window())
@@ -464,6 +464,17 @@ private:
     // A ring block found missing is not searched again in the same process() call (miss_blk_): the search reads every slot's 64-bit atomic
     // tag, a locked library call on the ESP32, and a starved voice did it 4 times per sample (182k cycles per block for one voice at 8x pitch,
     // measured). Data that lands during the block is picked up at the next block, at most 64 samples later.
+    // GrvEP-fusion: a start held for its data also waits for the block after the one it starts in (forward): with only the
+    // first, several starts at once had the second's read queued behind the others' first, and the playhead reached it first
+    // (an underrun at frame ~2046, test 48_samps_simultanes, 2026-12-08). Past the file's end there is nothing to wait for.
+    bool next_ready(int64_t f) {
+        if (dir_ < 0) return true;
+        const int64_t nb = (f / kSmpBlockFrames + 1) * kSmpBlockFrames;
+        if (nb + 2 >= static_cast<int64_t>(frames_)) return true;
+        q15 probe;
+        return fetch(nb, probe);
+    }
+
     bool fetch(int64_t f, q15 &out) {
         if (f < 0 || f >= static_cast<int64_t>(frames_)) { out = 0; return true; }
         if (f >= cache_lo_ && f < cache_hi_) { out = cache_ptr_[f - cache_lo_]; return true; }

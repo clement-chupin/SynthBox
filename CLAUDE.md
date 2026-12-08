@@ -63,6 +63,13 @@ a 6-LED VU meter, the ES8388 codec, a 4-bit SDMMC card. **This tree now continue
   drawing, the unset tiles themed when sent (`hwv2ColTheme()`: the header in `modeAccent()`, the rest white). Done: menus (classic: cells
   on tiles in their mode's colour; game: lands and houses), popups / banners, DRUMS, TRIG, FM1, SIREN. Next: MASTER (its 12 px rows are
   off the tiles), then every other mode. On HWV1 every `col*()` is an empty inline. Run `screen ppm` and look before calling a screen done.
+  **Since 2026-12-08 the colours are 4 x 1 strips, not 8 x 8 tiles** (the owner: "les couleurs des textes ont tendances à baver, on
+  dirait que la case de la couleur dépasse de celle de son texte"): `g_colAttr` = 32 x 160 bytes (5 KB of PSRAM, taken at the first
+  `colClear()`; `colAttr(x, y)`), so a `colRect()` is exact in height and spills 3 px sideways at most; the display compares a tile's
+  strips by a checksum (`colTileSum()`); the theme colours the header's rows 0-9 (its title and the line under it). **A `colRect()` must
+  cover what it colours**: one smaller than its element, that leaned on the tiles' rounding, leaves part of it white (GAMME's selected
+  line, the steps' bottom line in METAL / MACHINE / SIREN: fixed). To compare two builds' colours over the suite: the runner's
+  `GRV_COLDUMP=DIR` writes the screen in colour at each golden; a `-DGRV_COL_TILES` build emulates the old tiles.
 - Tests: `tests/sim_hwv2/` 01 pages, 02 knobs (catch, macros, volume, encoders), 03 buttons / menu, 04 screen / LEDs, 05 notes in fourths.
 
 ## MODE_MICRO — the device's audio input (2026-11-30, `src/modes/micro.inc`)
@@ -134,6 +141,10 @@ starts it (`irStart()`: MICRO's input settings, `/REC/INnnn.wav` + live .smp, 60
 `irClickPulse()` fires one click: the mode's own pick code loads it. Runner `inrec`, `inreclen`, `inrecn`, `inrecloaded`; test
 `sim_hwv2/35_record_input`. GRANU's entry reset `gran2[]` with a memset over its String paths (leaked them on the board, crashed the
 simulator's): now `Gran2State{}` each.
+
+**The battery in the menus** (2026-12-08, the owner: "une icone indiquant le niveau de la batterie sur l'ecran dans les menu, mais pas
+touché aux modes"): `hwv2BattIcon()` at the strip's right (x 82..126, y 134) while `menuOpen` (every navigation; INDUSTRIEL's strip too),
+MODE_BATTERY's scale (6.0..8.4 V). The runner's `batt V` (`g_testBattV`, 0 = the reading).
 
 ## The game menu's colour design (2026-11-30)
 
@@ -519,6 +530,8 @@ the vendored engine's SampleBank + Pads (same engine instance as the drums), see
   (`swait_`, 100 ms at most) instead of running on silent (its attack was lost); a streamed sample's end head (reverse
   starts) is taken only while 64 KB more than the reserve are free (`kTailSpare`). Both marked GrvEP-fusion. Known limit:
   the Pads engine has 8 voices for the drums and every sample: a 9th sound steals the oldest. Test `48_samps_simultanes`.
+  Since 2026-12-08 such a start also waits for the block after its first (`next_ready()`, GrvEP-fusion): 8 starts at once queued the
+  second blocks behind the others' first, the playhead reached frame ~2046 first (1-4 underruns, the test failed most runs).
 - **One loader task** (`smpLoaderTask`) does all of the sampler's SD work: conversions and
   `SampleBank::pump()`. Keep `SampleBank::load()/unload()` on that task too (upstream calls them
   from its card task, never concurrently with `pump()`).
@@ -782,6 +795,13 @@ NAV / ONGLET / COLONNES. Example theme `docs/themes/chateau/` (DONJON, 4 tabs, 4
 `tests/sim_hwv2/assets/themes/CHATEAU`. Runner `ui list|carousel|dungeon|platform|space|board`, `theme NAME`, `sdcopy SRC DST` (relative
 to the script), metrics `menutabs`, `menucols`, `themesprites`; test `sim_hwv2/30_themes_navigation`.
 
+**The website** (2026-12-08, the owner: "faire le site web, hébergé par github"): GitHub Pages from `main` / `docs/` (`docs/.nojekyll`).
+`docs/index.html` = the GRV-mini site (French, no build step: hero = the livret's plan, the controls, the modes' screens from
+`docs/livret/images/`, the web simulator `docs/grvmini/`, the videos with posters in `docs/site/`, downloads, docs, licence);
+the APK / .exe are NOT in the repo (the owner: "le repo le plus léger possible"): the buttons point to `releases/latest/download/GRV-mini.apk` / `.exe`, files to attach to a GitHub Release (`docs/telecharger/` is gitignored, a local copy); the first board's page moved to
+`docs/grvep-v1.html` (its simulator `docs/grvep.js` / `.wasm` where they were). The simulator needs cross-origin isolation:
+`docs/coi-serviceworker.js` (first script of `web/grvmini/shell.html`).
+
 **The quick tutorial** `docs/tuto/TUTO.md` -> `TUTO.pdf` (`docs/tuto/build_pdf.py`, needs `sudo apt install python3-markdown weasyprint`, or a venv): the screens in `docs/tuto/img/` from the HWV2 runner's `screen ppm` (2x), the board from `docs/hwv2_agencement.svg`.
 
 ## The presentation videos (2026-12-05, `tools/anim/`)
@@ -794,7 +814,59 @@ script played by the HWV2 runner, whose `film DIR FPS` (`@FILM @FPS` in the scri
 the screen in its colours, the chain's 35 LEDs, the knobs, keys, F row, buttons, encoders, joystick) and the sound from the same moment;
 `film note TEXT` = the caption; `# TITRE ...` the title. The board is rendered without its lit parts (inkscape), each frame drawn over it
 (Pillow, every core), joined with the sound (ffmpeg, loudnorm -16 LUFS). Scripts: `fm1.txt`, `303s.txt`, `metal.txt`, and one per menu navigation `nav_*.txt` (2026-12-05: the 9 + CHATEAU; a script ends with `film stop`, or its last frame is cut and the video fails; `sdcopy` paths are made absolute by grvanim). `GRVANIM_KEEP=1` keeps
-the frames. The runner now feeds the VU meter (`g_simTestPeak`, sim_hwv2.cpp's `audio_out_peak()`).
+the frames. **The skin** (2026-12-08, the owner: "que grvanim.py se base sur un maximum de .svg dans un dossier à côté"): the videos draw
+`tools/anim/habillage/*.svg` (planche, touche, its lumiere / appuyee, fonction..., potard + aiguille, led, encodeur + repere / pousse,
+bouton, joystick, bandeau; `{COULEUR}` / `{NOM}` placeholders; a "lumiere" in white, tinted by the frame's LED; every element stretched
+to its control's box), the places from planche.svg's hidden group "reperes" (`pos_NAME`), rendered once by `inkscape --shell`
+(`Habillage`); `grvanim.py habillage [DIR]` writes the missing defaults, `video SCRIPT --habillage DIR` another skin; LISEZMOI.txt there.
+**The styles** (same day, "des .svg de plusieurs styles du synthé et de ses modes"): `tools/styles/styles.py [--png]` -> `docs/styles/
+{8bit,epure,gameboy,annees80,apple}/{synthe_2d,synthe_3d,mode_slicer,mode_303s,mode_fm1,mode_metal}.svg` (README there); the pixel
+styles redraw the simulator's screens (`tools/styles/captures/`, from `captures.txt`), the others redraw the modes in vectors (`scr_*()`);
+the 3D = the 2D parts through an SVG matrix over extruded sides. No brand logo or name is drawn. The runner now feeds the VU meter (`g_simTestPeak`, sim_hwv2.cpp's `audio_out_peak()`).
+
+## The skin simulator: the videos' look, in five forms (2026-12-08)
+
+The owner: "les vidéos générés par tools/anim/grvanim.py : un simulateur sous la même forme [...] un script python, un executable linux,
+un .exe windows, une version web ainsi qu'une apk pour téléphone android". `python3 tools/anim/grvanim.py simpack` renders the
+habillage once (x2) into `simulator/skin/` (base.png 1120 x 1132, each element's PNG, the glows, `layout.txt` = the boxes in pixels,
+`skin_pack.h` = all of it embedded): **rerun it after changing `tools/anim/habillage/`**. `simulator/sim_window_hwv2.cpp` draws it as
+`Painter.frame()` does (the screen, keys lit by their LED, the LEDs, needles at -135 + 270 v, encoder marks at 22.5 a detent, buttons,
+the joystick's cap), mouse + several fingers (knobs dragged up / down or the wheel, encoders 24 px a detent, a tap = the push released
+60 ms later by `tapTick()`: no blocking delay), keyboard 1234 / QWER / ASDF / ZXCV, F1-F4, 7890, arrows, Enter, [ ] ; '. The old plain
+window is `sim_window_hwv2_plain.cpp.old` (CLEANUP 3a11). The five builds, all from the same simulator sources:
+- **Linux**: `cd simulator && ./build.sh hwv2` -> `build_hwv2/grvep_sim` (`GRVEP_SIM_SHOT=f.bmp` saves the window and quits).
+- **Python**: `tools/grvsim.py` (pygame; venv `~/.venvs/grvsim`): the core as a library, `simulator/sim_capi.cpp`'s C API (target
+  `grvsim`, `EXCLUDE_FROM_ALL`, built by the script when missing), drawn by pygame from the same skin files; `--carte DIR`.
+- **Windows**: `cd simulator && ./build_windows.sh hwv2` -> `simulator/GRV-mini.exe` (MinGW, static; `build-windows-hwv2/`).
+- **Web**: `web/grvmini/build.sh` -> `docs/grvmini/` (index.html from `web/grvmini/shell.html`): the desktop simulator itself built by
+  Emscripten (`simulator/CMakeLists.txt`'s `EMSCRIPTEN` branch: SDL2 port, setup() / loop() and the tasks on pthreads (a pool of 24),
+  the window drawn by `emscripten_set_main_loop()` in `sim_main.cpp`); its sound is `simulator/audio_out_web.c` (miniaudio opens its
+  device on the browser's main thread and waits there: impossible from setup()'s pthread): the main thread creates a 44.1 kHz context and
+  a Wasm audio worklet that pulls 64-frame blocks and resamples (ECO's 32 kHz = a new ratio), resumed at each gesture
+  (`Module._grvAudioResume`; `Module._grvAudioBlocks()` counts the blocks: ~690 a second). Served cross-origin isolated
+  (`docs/coi-serviceworker.js`). **The card** (2026-12-08, the owner: "ajoute des samples sur la carte SD du web"): `web/grvmini/make_sd.py`
+  makes ORIGINAL samples with the HWV2 runner (METAL / MACHINE pads, 18 FM1 notes named by the runner's `fm1inst` print, 4 loops at 120
+  BPM, 2 textures; mono, -1 dBFS) into `web/grvmini/sd/SAMPLES/` (gitignored, made by build.sh when missing), embedded as `index.data`
+  (`--preload-file`) at `/home/web_user/Music`; a .wav / .mp3 dropped on the page goes to `/IMPORT` (`Module.FS`). The page
+  (`shell.html`) labels each control with its PC key (`docs/grvmini/layout.txt`, the layout from Chrome's `getLayoutMap()`, AZERTY
+  guessed for a French Firefox, corrected by each key pressed), a button hides them. **The mouse / fingers**: SDL's renderer already
+  gives them in base.png's pixels (`SDL_RenderSetLogicalSize()`): the window used them as is since 2026-12-08 (they were scaled twice:
+  a click landed elsewhere, on every target). (`web/` + `docs/index.html` stay the first board's web build.)
+- **Android**: `./build_native_apk.sh` (first time `android-native/setup_android.sh`) -> `android-native/app/build/outputs/apk/debug/
+  app-debug.apk`, now HWV2 by default (`GRVEP_HWV2` option in its CMake, portrait, "GRV-mini"). **Its own portrait skin** (2026-12-08, the owner: "utiliser au mieux le format
+  téléphone [...] plus gros et lisibles [...] un .svg spécial téléphone"): `tools/anim/habillage_telephone/` (its planche.svg 360 x 832:
+  the screen on top, VU + PLAY / B1-B3 left, VOLUME / ENC A / B right, K1-K4 a row, R1-R3 + the joystick, F1-F4, the 16 keys 77 x 62;
+  the other elements copied from habillage/; `grvanim.py telephone [--force]` rewrites the planche from `TEL` in grvanim.py) ->
+  `grvanim.py simpack simulator/skin_tel --habillage tools/anim/habillage_telephone --scale 3 --sans-bandeau` (1080 x 2496), picked by
+  `GRV_SKIN_TELEPHONE` (set by the APK's CMake; a desktop build with `-DCMAKE_CXX_FLAGS=-DGRV_SKIN_TELEPHONE` shows it, the window
+  follows the skin's proportions).
+  **The phone's music and microphone** (2026-12-08, the owner: "aller chercher dans les musiques du téléphone pour les samples, et le
+  micro du téléphone en entrée audio"): `simulator/hal/SD.h` maps the card's `/TELEPHONE/...` to `/storage/emulated/0/...` on Android
+  (an empty TELEPHONE folder made at the root so the browsers list it; caches and writes stay in the app's folder); `sim_main.cpp` asks
+  RECORD_AUDIO and READ_MEDIA_AUDIO (READ_EXTERNAL_STORAGE before Android 13) at launch (`SDL_AndroidRequestPermission()`, blocking,
+  before setup()); `audio_out_miniaudio.c` opens a duplex device on HWV2 Android (AAudio preset VOICE_RECOGNITION: no AGC) and hands
+  each block's capture to `audioInputBlock()` before the render, as the board's audio task does; refused: output alone. On the desktop
+  `GRVEP_SIM_MIC=1` asks for the computer's microphone the same way (checked: "audio: input on").
 
 ## MODE_SLICER — a sample cut at its transients (2026-12-04, `src/modes/slicer.inc`)
 
@@ -819,7 +891,57 @@ step cutting the one before; `audioStopGranular2(osc, at)` for a rest), each ste
 (F4's chances); a key in a run plays its slice and the run goes on from it. F4 = the options (COUPES, DIVISION, INVERSER, REPETER, SILENCE,
 NIVEAU, PORTIONS reset; B turned the line, A turned / B pushed the value). B1-B3 held: their explanation in a popup (`slHelp`). Runner /
 bridge `slrun`, `slrunon`, `slsteps`, `slopt`, `slhelp`, `slspd`, `slpit`, `slend`, `sldiv`; test `sim_hwv2/38_slicer_portions_deroule`.
+**2026-12-08** (the owner: "modifier une section en même temps qu'on la joue", "B2 = choix de découpage du sample, (8/8 en normal/reverse
+ou 16 normal)", "B3 de ton choix", "utiliser le joystick en SLICER, ainsi que dans le menu F4"): **B2 = the cut** (`slN` 8: forward +
+reversed rows, or 16 forward, `slSetN()`, `slKeySlice()`; `GRAN2_MAX_SLICES` 16; the detection takes the count, `audioSlicerDetect(idx,
+n)`, `slcAnalyse(..., N)`), **B3 = the next file** (`slNextFile()`); CHOKE and the run are F4's first lines (DEROULE, CHOKE). **Live
+edits**: K1-K3 and encoder B on a sounding slice send `audioGranular2Live()` (granExec's `GOP_LIVE`: the voice's pad, if it sounds, gets
+its blob again with `live_window`, no new start), every 30 ms at most (`slLiveSend()`, the voices in `slVoSlice[]` / `slVoUntil[]`).
+**The joystick** (`slJoy()`): X bends every sounding slice's speed +-12 (`slBend`), Y rolls the last slice (up forward, down reversed,
+1/8 / 1/16 / 1/32 with the deflection, on the audio clock, voice `SL_ROLL_OSC`); in F4 Y the line, X the value. Runner `sln`, `slbend`,
+`slroll`, `slstartN`; test `sim_hwv2/44_slicer_16_direct` (a held slice's speed raised an octave: 200 -> 400 Hz, no restart).
+**BREAK merged into SLICER (2026-12-08**, the owner: "intégré dans SLICER le mode BREAK, accessible via B3, qui permet de lire les portions
+selon des paramètres (Complexe, roll, retrig...). Il faudra garder le RSD/SYNC de BREAK, à intégrer dans F4"): B3 = the BREAK view (`slBrk`;
+MENU_BREAK off HWV2's menu, CLEANUP 3a10): F1 runs BB Gen's MOVE / STAY generator (`slBrkSelect()`, main.cpp's `breakSelectNext()` on slN
+slices, its own xorshift `slBrkRng`) a step per F4 DIVISION on one voice (`SL_RUN_OSC`), K1-K4 COMPLEXITE ANCRE ROLL RETRIG (RETRIG: 2 / 3 /
+4 / 8 hits in the step, `slBrkSubTick()`), a key held forces its slice at the next step (`slBrkHeld[]`), F4's INVERSER / SILENCE apply;
+F4's new lines (after DEROULE; the options scroll, 9 of 12 shown) BREAK SYNC (a step = the length / the slices, `slStepMsNow()`), BREAK
+RSD (a new seed), BREAK BOUCLE (OFF / 1 / 2 / 4 bars: the generator restarts from its seed: a pattern that repeats). Runner / bridge
+`slbrk`, `slbrksync`, `slbrkseed`, `slbrkloop`, `slbrkretrig`, `slbrkcx`, `slbrkcur`, `slstepms`; test `sim_hwv2/47_slicer_break`.
 **The input instead of a file** (2026-12-05, the owner): the browser's first line "ENREGISTRER L'ENTREE" records MICRO's input setup (`micApply()`, no monitor) to `/REC/SLICEnnn.wav` + live .smp, 60 s at most; a key / F1 / F2 / B pushed / B1-B3 stops it and loads it as a file, raised to -1 dBFS (`audioGranular2SetBoost()`, `GranSample::boost`). Runner `slrec`, `slrecline`, `slboost`; test `sim_hwv2/32_slicer_entree`.
+
+## MODE_BEAT — the MPC Sample's ideas (2026-12-08, `src/modes/beat.inc`)
+
+The owner: "j'ai trouvé le AKAI MPC SAMPLE [...] regarde les fonctionnalités et modes qui sont cool et qui manque, et implémente cela" (its
+guide and the SOS / MusicRadar reviews; design only). SAMPL tab. What GrvEP lacked: a sequence recorded IN REAL TIME from the pads (96 ticks
+a beat, `BtEv` lists of 512, 4 sequences of 1/2/4/8 bars, `BtMem` in PSRAM, a `kPj[]` line), quantized at the record (`btQuant()`; an event
+landing ahead of the playhead skips its first pass: bit 7 of `pad`), a live swing on the odd 1/16 (`btSwingOf()`), NOTE REPEAT (B1 latched,
+else the joystick's Y with keys held), 16 LEVELS (TUNE / NIVEAU / LONGUEUR / DEBUT, the variation in `var`), SEQ RECALL (B2: every hit played
+without REC kept in a ring, `btRecall()`), FLEX (FlexBeat's idea: 16 one-bar scripts of the punch looper, a 16th a character, `kBtFlex[]`,
+`btFlexAct()`; a NEW loop = the punch off for a block first, the audio task keeping only the last request), a MUTE page, choke groups,
+undo (B3; held = erase a pad's events), a metronome (DRUMS's closed hat). The kit is SAMPL's (MICRO's keys and map, borrowed as MICRO does),
+played once (`btPlayPad()`: SAMPL's window x BEAT's level / tune / length). Its own transport from `millis()` (`btAbs()`, re-anchored on a
+tempo change), events played by `btAdvance()` from `loop()`; the keys' task only plays and queues (`btPush()`), `btTick()` records. Encoder B
+the sequence (queued while playing), pushed the page (PADS 16NIV FLEX MUTE); K1-K3 the last pad's level / tune / length, K4 the swing. Runner
+`beatkit K PATH`, `beatenc`, `beatpush`, metrics `beat*`; test `sim_hwv2/45_beat_mpc`. Not done (MPC ideas left): the always-on 25 s
+audio buffer (no PSRAM for it), threshold-triggered sampling, per-pad filters / envelopes, song mode, playback in the background.
+
+## MODE_GRAIN — GRANU redone, one sample on one page (2026-12-08, `src/modes/grain.inc`)
+
+The owner: "repenser le mode GRANU : manipulation d'un seul sample, le tout sur une même page, un vrai sampler granulaire [...] EVIL PET"
+(design only). The menu's GRANU opens MODE_GRAIN (the old MODE_GRANULAR2: CLEANUP 3a9). Its own DSP, audio_engine.cpp's "GRANU" section:
+24 grains (sin² window, SHAPE moves its peak), 7 voices (6 keys in fourths + the DRONE, each an envelope and a grain train at random
+intervals), from POSITION + the scan (SPEED, 0 = FREEZE) + SPRAY, DETUNE, ENVERS (a share reversed), SPREAD; a sample's grains stay within
+its frames (its end and start do not join). **The buffer comes from the shared arena** (`g_arena`, under `g_arenaMtx`, `kGrnArenaKeep` 64 KB
+left to the parts: board 227 KB = 2.6 s (the simulator's arena is bigger: 3.4 s); LONG: averaged by pairs, 22 kHz, ~5.3 s; the Pads heap had
+~150 KB free), taken / freed by the loader
+task (`grnService()`, after `slicerStep()`), handshake `g_grnReadOk` / `g_grnReading`; a file is read from its .smp cache (4 blocks a pass).
+REC: `grnRecBlock()` from `audioInputBlock()` (MICRO's input, `micApply()`), once from the start or LIVE (a ring, the grains behind the
+write head, FEEDBACK the overdub). The UI's settings through a sequence lock (`audioGrainParams()`). Controls: encoder A the position,
+B the speed (pushed FREEZE), K1-K4 TAILLE DENSITE PITCH SPRAY (B3 ALT: SPREAD DETUNE FORME ENVERS), B1 MAINTIEN, B2 REC, F1 DRONE, F2 the
+files (DJ's browser), F4 options (REC mode, FEEDBACK, BUFFER LONG, ATTAQUE, RELACHE, OCTAVE, NIVEAU, SAUVER -> `/REC/GRAINnnn.wav`),
+JX scrub, JY bend. SAMPLES bus. Runner `grainfile PATH`, `grainpush`, `grainopt LINE D`, metrics `grain*`; test `sim_hwv2/46_granu_evilpet`
+(the runner's `micin` amplitude is a fraction: 0.25, not 8000). Board (2026-12-08): the buffer 227 KB, boot and entry fine.
 
 ## MODE_DJ — two decks (2026-12-01, `src/modes/dj.inc`)
 

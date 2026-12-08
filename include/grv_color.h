@@ -1,8 +1,12 @@
 #pragma once
 // HWV2's colour screen (the owner, 2026-11-29: "refonte couleur complète"). The modes still draw in 1 bit with u8g2 (every screen of the
-// first board stays as it is); this layer gives each 8 x 8 tile of the 128 x 160 screen its two colours, a foreground (the pixels drawn)
-// and a background (the rest), from a palette of 16. 16 x 20 tiles: 320 bytes, no colour frame buffer (a 128 x 160 RGB565 frame is 40 KB,
-// and the PSRAM has ~60 KB left after boot: structure/RAM_BUDGET.md).
+// first board stays as it is); this layer gives each 4 x 1 strip of the 128 x 160 screen its two colours, a foreground (the pixels drawn)
+// and a background (the rest), from a palette of 16. 32 x 160 strips: 5 KB of PSRAM (taken at the first frame), no colour frame buffer
+// (a 128 x 160 RGB565 frame is 40 KB, and the PSRAM has ~55 KB left after boot: structure/RAM_BUDGET.md).
+// Until 2026-12-08 the cells were the 8 x 8 tiles (320 bytes): a colRect() off the tiles' grid, or two elements in one tile, coloured
+// whole tiles past its element (the owner: "les couleurs des textes ont tendances à baver, on dirait que la case de la couleur dépasse
+// de celle de son texte"). A strip is exact in height (rows of text 6 or 7 px apart no longer take their neighbour's colour) and 4 px
+// wide (a colour spills 3 px sideways at most).
 //
 // How it is used: drawScreen() clears the tiles to "unset" (0) with the frame; a mode's drawing colours its own parts with colRect()
 // (a grid cell, a selected item, a bar); what stays unset gets the mode's theme when the frame is sent (colTheme(), the display task):
@@ -32,11 +36,15 @@ static const uint8_t kGrvKnobCol[8] = {GC_WHITE, GC_RED, GC_YELLOW, GC_GREEN, GC
 #define GRV_POT_NUM(i) ((i) + 4)
 #endif
 
-#define GRV_COL_TX 16
+#define GRV_COL_TX 16          // the 8 x 8 tiles (the display sends a tile at a time)
 #define GRV_COL_TY 20
+#define GRV_COL_SX 32          // the colour strips: 4 x 1 pixels, 32 a row, 160 rows
+#define GRV_COL_SY 160
 
 #ifdef GRVEP_HWV2
-extern uint8_t g_colAttr[GRV_COL_TY][GRV_COL_TX];   // a tile's colours: foreground | background << 4 (GC_UNSET: the theme's)
+extern uint8_t* g_colAttr;                          // [GRV_COL_SY][GRV_COL_SX], a strip's colours: foreground | background << 4 (GC_UNSET:
+                                                    // the theme's); nullptr until the first colClear() (no PSRAM at static init)
+static inline uint8_t colAttr(int x, int y) { return g_colAttr ? g_colAttr[y * GRV_COL_SX + (x >> 2)] : 0; }
 extern const uint32_t kGrvPalette[GC_COUNT];        // 0xRRGGBB, the standard colours
 extern uint32_t g_grvPal[GC_COUNT];                 // the theme's (what the screen is painted with)
 extern const uint8_t* g_colThemeBg;                 // the theme's background (128 x 160, 4 bits), nullptr: none
@@ -54,12 +62,8 @@ void colClear();
 void colRect(int x, int y, int w, int h, uint8_t fg, uint8_t bg = GC_UNSET);
 // The unset tiles of rows y0..y1 (pixels) get fg / bg (the theme, before a frame is sent).
 void colFillUnset(int y0, int y1, uint8_t fg, uint8_t bg);
-// The colours a tile is painted with (unset counts as white on black).
-static inline void colTile(int tx, int ty, uint8_t* fg, uint8_t* bg) {
-    const uint8_t a = g_colAttr[ty][tx];
-    *fg = (a & 15) ? (a & 15) : GC_WHITE;
-    *bg = (a >> 4) ? (a >> 4) : GC_BLACK;
-}
+// A checksum of a tile's strips (the display sends a tile again when it changed).
+uint32_t colTileSum(int tx, int ty);
 // ---- the background canvas (2026-11-30, the owner: "un réel design graphique" for the game menu): a per-pixel background, 4 bits a
 // pixel (16 colours, 10 KB of PSRAM taken at its first use), under the 1-bit drawing: a pixel u8g2 drew is its tile's foreground, a
 // pixel it left off is the canvas's colour there (GC_UNSET: the tile's background). colClear() turns it off each frame; a screen that
@@ -87,12 +91,12 @@ void colBgVGrad(int x, int y, int w, int h, uint8_t top, uint8_t bot);   // top 
 void colBgSprite(int x, int y, const char* const* rows, int n, const uint8_t* pal);   // rows of characters: '.' clear, 'a'.. = pal[0]..
 // The colour a pixel is shown in (the board's panel, the simulator's window, the runner's "screen ppm").
 static inline uint8_t colPixel(int x, int y, bool on) {
-    uint8_t fg, bg;
-    colTile(x >> 3, y >> 3, &fg, &bg);
+    const uint8_t a = colAttr(x, y);            // (unset counts as white on black)
+    const uint8_t fg = (a & 15) ? (a & 15) : GC_WHITE, bg = (a >> 4) ? (a >> 4) : GC_BLACK;
     if (on) return fg;
-    // a screen's own canvas wins; the theme's background only where the tile's background was left to the theme (a popup, a cell
+    // a screen's own canvas wins; the theme's background only where the strip's background was left to the theme (a popup, a cell
     // given its own background, stays opaque over it)
-    if (!g_colBgOn && (g_colAttr[y >> 3][x >> 3] >> 4)) return bg;
+    if (!g_colBgOn && (a >> 4)) return bg;
     const uint8_t c = colBgGet(x, y);
     return c ? c : bg;
 }

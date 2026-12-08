@@ -1,0 +1,77 @@
+# SLICER + BREAK (le propriétaire, 2026-12-08) : « fusionner SLICER et BREAK : intégré dans SLICER le mode BREAK, accessible via B3, qui
+# permet de lire les portions selon des paramètres (Complexe, roll, retrig...). Il faudra garder le RSD/SYNC de BREAK, à intégrer dans F4 ».
+sdbeat sl/k8.wav 4 120 100
+sleep 2000
+realtime on
+bpm 120
+mode SLICER
+wait 200
+slicer /sl/k8.wav
+wait 3000
+expect slstate == 3
+# B3 : la vue BREAK ; K1-K4 = COMPLEXITE, ANCRE, ROLL, RETRIG
+hwbtn B3 press
+wait 700
+expect slbrk == 1
+expect slbrkcx == 50
+knob K1 0.0
+wait 100
+knob K1 0.8
+wait 100
+expect slbrkcx > 70
+knob K4 0.0
+wait 100
+knob K4 0.3
+wait 100
+# F1 : le générateur, un pas toutes les 1/8 (120 BPM : 4 par seconde), une seule voix
+hwfn 1 press
+wait 50
+expect slrunon == 1
+measure
+wait 2000
+show break
+expect slsteps >= 7
+expect slsteps <= 10
+expect rms > 300
+expect clip == 0
+expect slbrkretrig > 0
+# une touche tenue : sa portion forcée au pas suivant
+hwpad 0 3 down
+wait 800
+expect slbrkcur == 3
+hwpad 0 3 up
+wait 50
+# F4 > BREAK SYNC : un pas = la longueur du sample / les portions (4 s / 8 = 500 ms)
+hwfn 4 press
+wait 50
+enc B 1
+wait 50
+enc A 1
+wait 50
+expect slbrksync == 1
+expect slstepms > 490
+expect slstepms < 510
+# F4 > BREAK RSD : une nouvelle graine
+enc B 1
+wait 50
+enc A 1
+wait 50
+expect slbrkseed != 17767
+# F4 > BREAK BOUCLE : 1 mesure
+enc B 1
+wait 50
+enc A 1
+wait 50
+expect slbrkloop == 1
+hwfn 4 press
+wait 50
+measure
+wait 1500
+show sync
+expect rms > 300
+expect clip == 0
+# B3 encore : la vue des portions, le générateur arrêté (aucun DEROULE choisi)
+hwbtn B3 press
+wait 700
+expect slbrk == 0
+expect slrunon == 0

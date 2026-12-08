@@ -1,6 +1,6 @@
 # src/main.cpp § MERGED TWIN MODES (NOOB, OMNI, X0X)
 
-src/main.cpp, lines 8919-8977, 5 functions.
+src/main.cpp, lines 8922-8980, 5 functions.
 
 > NOOB/NOOB2 and OMNI/OMNI2 are one menu entry each: P2 sweeps every SynthShape, then carries on into the ambient presets — crossing that boundary swaps the underlying mode (synth engine <-> MODE_AMBIENT's engine), carrying over everything the user set so the swap only changes the sound. X0X (DRUMS2/DRUMS3) is one entry too: P2 picks the 808 or 909 kit, and the live pattern/bank/transport follow the kit change.
 
@@ -10,8 +10,8 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (9)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 8919 | `twinVoiceFromPot(float v)` | NOOB/NOOB2 and OMNI/OMNI2 are one menu entry each: P2 sweeps every SynthShape, then carries on into the ambient presets — crossing that boundary swaps the un... |  |
-| 8921 | `noobCurVoice()` |  |  |
-| 8922 | `omniCurVoice()` |  |  |
-| 8925 | `noobSetVoice(uint8_t voice)` | voice < SHAPE_COUNT: NOOB on that SynthShape; | noo2ApplyPreset, noo2Reseed, nooApplyVoice, nooReseed, switchMode |
-| 8957 | `omniSetVoice(uint8_t voice)` | Same idea for OMNI/OMNI2 — the rhythm box and P5-P7 (beat volume / env depth / mod) keep running/keep their values across the engine swap. | ambApplyPreset, audioSetShape, switchMode |
+| 8922 | `twinVoiceFromPot(float v)` | NOOB/NOOB2 and OMNI/OMNI2 are one menu entry each: P2 sweeps every SynthShape, then carries on into the ambient presets — crossing that boundary swaps the un... |  |
+| 8924 | `noobCurVoice()` |  |  |
+| 8925 | `omniCurVoice()` |  |  |
+| 8928 | `noobSetVoice(uint8_t voice)` | voice < SHAPE_COUNT: NOOB on that SynthShape; | noo2ApplyPreset, noo2Reseed, nooApplyVoice, nooReseed, switchMode |
+| 8960 | `omniSetVoice(uint8_t voice)` | Same idea for OMNI/OMNI2 — the rhythm box and P5-P7 (beat volume / env depth / mod) keep running/keep their values across the engine swap. | ambApplyPreset, audioSetShape, switchMode |

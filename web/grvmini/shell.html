@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>GRV-mini - simulateur</title>
+<!-- SharedArrayBuffer (threads, Web Audio worklet) needs a cross-origin isolated page: this service worker adds the headers
+     on a static host (GitHub Pages) -->
+<script src="../coi-serviceworker.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #0e0f14; overflow: hidden; touch-action: none; font-family: sans-serif; }
+  #wrap { display: flex; align-items: center; justify-content: center; height: 100%; }
+  #board { position: relative; width: min(100vw, calc(100vh * 1120 / 1132)); aspect-ratio: 1120 / 1132; }
+  canvas { display: block; width: 100%; height: 100%; outline: none; }
+  /* the PC keyboard's keys over the controls they press (layout.txt's boxes; pointer-events none: the clicks reach the canvas) */
+  #keys { position: absolute; inset: 0; pointer-events: none; }
+  #keys div { position: absolute; transform: translate(-50%, -50%); padding: 0 0.35em; border-radius: 0.3em; white-space: nowrap;
+              font: bold clamp(9px, 1.5vmin, 15px) monospace; color: #111; background: rgba(255, 236, 120, 0.92);
+              box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+  #keys div.m { background: rgba(160, 220, 255, 0.92); font-weight: normal; }
+  #keys.off { display: none; }
+  #bar { position: fixed; top: 6px; right: 8px; display: flex; gap: 6px; z-index: 5; }
+  #bar button { font: 13px sans-serif; color: #ddd; background: #262a35; border: 1px solid #444; border-radius: 6px; padding: 4px 9px;
+                cursor: pointer; }
+  #note { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); color: #ddd; background: rgba(20, 22, 30, 0.9);
+          border-radius: 6px; padding: 6px 12px; font-size: 13px; display: none; z-index: 5; }
+  #msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #ddd; z-index: 10;
+         font-size: 18px; background: rgba(14, 15, 20, 0.88); cursor: pointer; text-align: center; line-height: 1.5; }
+  #drop { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 9; color: #fff;
+          font-size: 22px; background: rgba(40, 90, 160, 0.7); border: 4px dashed #fff; }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="board">
+  <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+  <div id="keys"></div>
+</div></div>
+<div id="bar"><button id="tgl">Masquer les touches PC</button></div>
+<div id="note"></div>
+<div id="drop">Déposer des fichiers audio : ils vont sur la carte, dans /IMPORT</div>
+<div id="msg">Chargement...</div>
+<script>
+  var msg = document.getElementById('msg'), keysEl = document.getElementById('keys'), note = document.getElementById('note');
+  function say(t, ms) { note.textContent = t; note.style.display = 'block'; clearTimeout(say.t); say.t = setTimeout(function () { note.style.display = 'none'; }, ms || 4000); }
+  var Module = {
+    canvas: document.getElementById('canvas'),
+    print: function (t) { console.log(t); },
+    printErr: function (t) { console.warn(t); },
+    setStatus: function (t) { if (t) msg.textContent = t; },
+    onRuntimeInitialized: function () {
+      // The browsers start the sound only after a gesture: the first touch / click starts it
+      msg.innerHTML = 'GRV-mini<br><span style="font-size:14px">Clic / toucher : les touches, boutons, potards (glisser haut / bas ou molette),<br>' +
+                      'encodeurs (glisser ; un clic = poussoir), joystick (glisser ; un clic sur le chapeau = poussoir).<br>' +
+                      'Les étiquettes jaunes : la touche du clavier du PC. Carte SD : /SAMPLES ; glisser-déposer vos fichiers sur la page.</span>' +
+                      '<br><br>Toucher / cliquer pour démarrer (son)';
+      msg.addEventListener('pointerdown', function () { msg.style.display = 'none'; Module.canvas.focus(); }, { once: true });
+      // (audio_out_web.c: the context resumed by a gesture, at each one: harmless once running)
+      ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+        document.addEventListener(ev, function () { if (Module._grvAudioResume) Module._grvAudioResume(); }, true);
+      });
+    }
+  };
+  if (!window.crossOriginIsolated && !navigator.serviceWorker) msg.textContent = 'Navigateur sans SharedArrayBuffer : simulateur indisponible.';
+
+  // ---- The PC keyboard's keys (simulator/sim_window_hwv2.cpp's keyInput(): by position, KeyboardEvent.code) ----
+  var PADS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyZ', 'KeyX', 'KeyC', 'KeyV'];
+  var BTNS = ['Digit7', 'Digit8', 'Digit9', 'Digit0'];   // PLAY B1 B2 B3
+  var QWERTY = { BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'" };
+  var layoutMap = null;
+  // The character each key gives on the user's own layout: Chrome tells it (getLayoutMap), Firefox does not: a French browser is
+  // taken for AZERTY, and every key pressed corrects its label (e.code -> e.key). The digits keep their number (AZERTY's & é " ...).
+  var AZERTY = { KeyQ: 'A', KeyW: 'Z', KeyA: 'Q', KeyZ: 'W', Semicolon: 'M', Quote: '\u00f9', BracketLeft: '^', BracketRight: '$' };
+  var learnt = {};
+  function keyName(code) {
+    if (/^Digit/.test(code)) return code.slice(5);
+    if (learnt[code]) return learnt[code];
+    var k = layoutMap && layoutMap.get(code);
+    if (k) return k.toUpperCase();
+    if (!layoutMap && /^fr/i.test(navigator.language) && AZERTY[code]) return AZERTY[code];
+    if (QWERTY[code]) return QWERTY[code];
+    return code.replace(/^Key/, '');
+  }
+  function place(x, y, txt, cls) {
+    var d = document.createElement('div');
+    d.style.left = (x / 1120 * 100) + '%'; d.style.top = (y / 1132 * 100) + '%';
+    d.textContent = txt; if (cls) d.className = cls;
+    keysEl.appendChild(d);
+  }
+  function drawKeys(layout) {
+    keysEl.innerHTML = '';
+    layout.split('\n').forEach(function (l) {
+      var f = l.trim().split(/\s+/), t = f[0], i = +f[1], x = +f[2], y = +f[3], w = +f[4], h = +f[5];
+      if (t === 'pad') place(x + w / 2, y + h / 2, keyName(PADS[i]));
+      else if (t === 'fn') place(x + w / 2, y + h + 9, 'F' + (i + 1));
+      else if (t === 'btn') place(x + w / 2, y + h + 13, keyName(BTNS[i]));
+      else if (t === 'enc') place(x + w / 2, y + h + 14, i ? keyName('Semicolon') + ' ' + keyName('Quote') : keyName('BracketLeft') + ' ' + keyName('BracketRight'));
+      else if (t === 'knob') place(x + w / 2, y - 10, 'souris', 'm');
+      else if (t === 'joy') place(+f[1] + +f[3] / 2, +f[2] + +f[4] + 14, '←↑↓→  Entrée');
+    });
+  }
+  var layoutTxt = '';
+  window.addEventListener('keydown', function (e) {
+    if (!layoutTxt || /^Digit/.test(e.code) || !e.key || e.key.length !== 1) return;
+    var k = e.key.toUpperCase();
+    if (learnt[e.code] !== k && (PADS.indexOf(e.code) >= 0 || /^(Semicolon|Quote|Bracket)/.test(e.code))) { learnt[e.code] = k; drawKeys(layoutTxt); }
+  });
+  fetch('layout.txt').then(function (r) { return r.text(); }).then(function (layout) {
+    layoutTxt = layout;
+    drawKeys(layout);
+    if (navigator.keyboard && navigator.keyboard.getLayoutMap)
+      navigator.keyboard.getLayoutMap().then(function (m) { layoutMap = m; drawKeys(layout); }).catch(function () {});
+  });
+  var tgl = document.getElementById('tgl');
+  tgl.onclick = function () {
+    var off = keysEl.classList.toggle('off');
+    tgl.textContent = off ? 'Afficher les touches PC' : 'Masquer les touches PC';
+    Module.canvas.focus();
+  };
+  // F1-F4 and the arrows are the simulator's, not the browser's (help, scrolling)
+  window.addEventListener('keydown', function (e) {
+    if (/^F[1-4]$|^Arrow|^Enter$/.test(e.code)) e.preventDefault();
+  }, true);
+
+  // ---- Drag and drop: the files go on the simulator's card, /IMPORT (the browsers then convert them as the board does) ----
+  var drop = document.getElementById('drop'), depth = 0;
+  window.addEventListener('dragenter', function (e) { e.preventDefault(); depth++; drop.style.display = 'flex'; });
+  window.addEventListener('dragleave', function () { if (--depth <= 0) { depth = 0; drop.style.display = 'none'; } });
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) {
+    e.preventDefault(); depth = 0; drop.style.display = 'none';
+    var files = Array.prototype.filter.call(e.dataTransfer.files, function (f) { return /\.(wav|mp3)$/i.test(f.name); });
+    if (!files.length) { say('Seuls les .wav et .mp3 vont sur la carte.'); return; }
+    var dir = '/home/web_user/Music/IMPORT', done = 0;
+    try { Module.FS.mkdir(dir); } catch (err) {}
+    files.forEach(function (f) {
+      f.arrayBuffer().then(function (b) {
+        Module.FS.writeFile(dir + '/' + f.name.replace(/[\/\\]/g, '_'), new Uint8Array(b));
+        if (++done === files.length) say(done + ' fichier(s) copié(s) sur la carte, dans /IMPORT');
+      });
+    });
+  });
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>

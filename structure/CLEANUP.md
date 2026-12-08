@@ -294,6 +294,27 @@ replaced by each slice's own window, speed and pitch (deleted in the edit, not k
 core 1 renders (memory contention), the chord cost more than on one core. `felucca_host.c`'s per-thread `g_pt` and `fe_render_voices()`
 / `fe_render_begin()` / `fe_render_end()` / `fe_render_stopped()` stay in use (the normal render goes through them).
 
+## 3a9. The old GRANU (MODE_GRANULAR2), off the menu on 2026-12-08
+
+The owner: "je veux repenser le mode GRANU : manipulation d'un seul sample, le tout sur une même page". The menu's GRANU
+(`MENU_GRANULAR2`) opens MODE_GRAIN (`src/modes/grain.inc`, the granular DSP in audio_engine.cpp's "GRANU" section). MODE_GRANULAR2
+(4 samples, a slice a key; main.cpp's `gran2*`, `Gran2State`, its draw / keys / pots) stays reachable only by the runner's `mode GRANU`
+(its tests 44 and others), and audio_engine.cpp's `GRAN2_*` engine stays in use: SLICER plays on it (`GRAN2_SLICER_IDX`). Its
+`inrec.inc` "record the input" line (`irBrowserMode()`) still lists MODE_GRANULAR2.
+
+## 3a10. MODE_BREAK, merged into SLICER on 2026-12-08 (HWV2)
+
+The owner: "fusionner SLICER et BREAK : intégré dans SLICER le mode BREAK, accessible via B3". HWV2's SAMPL tab no longer lists
+MENU_BREAK; SLICER's B3 runs BB Gen's generator on its slices (`slBrk*` in `src/modes/slicer.inc`, a copy of main.cpp's
+`breakSelectNext()` on slN slices). MODE_BREAK's code (main.cpp's "BREAK STATE" block, `breakSelectNext()`, `breakHeld*()`, its loop()
+sequencer, draw, keys, B4's reseed / sync, `irBrowserMode()`'s MODE_BREAK) stays: HWV1's menu still has it, the runner's `mode BREAK`
+(tests/sim/14_break, 01) reaches it on HWV2. `slNextFile()` (SLICER's B3 "next file" until 2026-12-08) is unreachable again (3a7).
+
+## 3a11. The HWV2 simulator's plain window, replaced by the skin on 2026-12-08
+
+`simulator/sim_window_hwv2_plain.cpp.old` (not built): the HWV2 desktop window drawn in flat shapes, before the window took the
+videos' habillage (`simulator/sim_window_hwv2.cpp`, `simulator/skin/`). Delete it once the skin window has served a while.
+
 ## 3b. Already deleted before this rule (recoverable from git `HEAD`, commit 0e77086)
 
 Deleted on 2026-11-13, before the owner asked to keep everything:

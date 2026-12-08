@@ -67,6 +67,8 @@ enum AppMode : uint8_t {
     MODE_NOISE,     // a coloured noise to test the screen: grain, palette, shape, speed (2026-12-03, src/modes/noise.inc)
     MODE_SLICER,
     MODE_LOAD,      // a project saved by REC (B1 + B3) loaded, its mode entered (2026-12-04, src/project.inc)    // a sample cut at its transients into 8 slices, forward and reversed on the keys (2026-12-04, src/modes/slicer.inc)
+    MODE_GRAIN,     // GRANU since 2026-12-08: a granular sampler on one buffer, after the Evil Pet (src/modes/grain.inc)
+    MODE_BEAT,      // finger drumming on SAMPL's keys recorded in real time, after the MPC Sample (2026-12-08, src/modes/beat.inc)
     MODE_COUNT
 };
 
@@ -120,6 +122,7 @@ enum MenuItem : uint8_t {
     MENU_NOISE,
     MENU_SLICER,
     MENU_LOAD,
+    MENU_BEAT,
     MENU_ITEM_COUNT
 };
 // Two entries say "303S": MENU_303S (index 13) is the original step-sequencer mode, never
@@ -147,7 +150,7 @@ static const char* menuLabels[] = {   // in MenuItem's order
     "BREAK",
     "RACK","FM1","MASTR",
     "ALEA","DRUMS","TRIG",
-    "FM2","SIREN","PARAM","INPUT","MICRO","METAL","LOOP","DUO","MACHN","MOD","NOISE","SLICER","LOAD"
+    "FM2","SIREN","PARAM","INPUT","MICRO","METAL","LOOP","DUO","MACHN","MOD","NOISE","SLICER","LOAD","BEAT"
 };
 static_assert(sizeof(menuLabels) / sizeof(menuLabels[0]) == MENU_ITEM_COUNT, "menuLabels[] follows MenuItem");
 #define MENU_ROWS ((MENU_ITEM_COUNT + MENU_COLS - 1) / MENU_COLS)
@@ -510,7 +513,7 @@ static const AmbientPresetDef kAmbientPresets[] = {
 #define GRAN2_MAX_SAMPLES    4
 #define GRAN2_SLICER_IDX     4   // MODE_SLICER's own slot on GRANU's engine (2026-12-04: GRANU keeps its 4)
 #define GRAN2_ENGINE_SAMPLES 5
-#define GRAN2_MAX_SLICES     8
+#define GRAN2_MAX_SLICES     16   // (16 since 2026-12-08: SLICER's 16 slices; GRANU keeps 4 / 8)
 #define GRAN2_SOURCE_BASE  273   // AMY presets 273-276 (4 source buffers, 16-bit PSRAM)
 #define GRAN2_FWD_BASE     277   // AMY presets 277-308 (4 samples × 8 slices, fwd)
 #define GRAN2_REV_BASE     309   // AMY presets 309-340 (4 samples × 8 slices, rev)
