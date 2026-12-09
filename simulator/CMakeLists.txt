@@ -176,19 +176,30 @@ elseif(EMSCRIPTEN)
     # The browser (web/grvmini/build.sh -> docs/grvmini/): the same sources, setup() / loop() and the tasks on pthreads (a pool:
     # the browser starts a worker per thread ahead), miniaudio's Web Audio worklet (its only Emscripten backend), the page served
     # cross-origin isolated (docs/coi-serviceworker.js). The card (/home/web_user/Music, in memory): web/grvmini/sd/ + the files dropped on the page.
+    # GRV_WEB_TEL (web/grvmini/build.sh tel): the phone's portrait skin, the APK's (simulator/skin_tel/), its own page -> docs/grvmini/tel/
+    # (the card's index.data is the desktop page's, read from ../: build.sh removes the copy)
+    option(GRV_WEB_TEL "the web build with the phone's skin" OFF)
+    if(GRV_WEB_TEL)
+        target_compile_definitions(grvep_sim PRIVATE GRV_SKIN_TELEPHONE=1)
+        set(GRV_WEB_SHELL ${ROOT}/web/grvmini/shell_tel.html)
+        set(GRV_WEB_OUT ${ROOT}/docs/grvmini/tel)
+    else()
+        set(GRV_WEB_SHELL ${ROOT}/web/grvmini/shell.html)
+        set(GRV_WEB_OUT ${ROOT}/docs/grvmini)
+    endif()
     target_compile_options(grvep_sim PRIVATE -pthread -sUSE_SDL=2)
     target_link_options(grvep_sim PRIVATE
         -pthread -sUSE_SDL=2 -sAUDIO_WORKLET=1 -sWASM_WORKERS=1
         -sPTHREAD_POOL_SIZE=24 -sDEFAULT_PTHREAD_STACK_SIZE=1048576 -sSTACK_SIZE=1048576
         -sINITIAL_MEMORY=268435456 -sALLOW_MEMORY_GROWTH=0
         -sEXIT_RUNTIME=0 -sENVIRONMENT=web,worker
-        --shell-file ${ROOT}/web/grvmini/shell.html
+        --shell-file ${GRV_WEB_SHELL}
         # the card: the samples of web/grvmini/make_sd.py (index.data), the files dropped on the page written by the page's JS (FS)
         --preload-file ${ROOT}/web/grvmini/sd@/home/web_user/Music
         -sFORCE_FILESYSTEM=1 "-sEXPORTED_RUNTIME_METHODS=['FS']"
         -lm)
     set_target_properties(grvep_sim PROPERTIES SUFFIX ".html" OUTPUT_NAME "index"
-        RUNTIME_OUTPUT_DIRECTORY "${ROOT}/docs/grvmini")
+        RUNTIME_OUTPUT_DIRECTORY "${GRV_WEB_OUT}")
 else()
     target_link_libraries(grvep_sim PRIVATE
         # SDL2 — link to the system runtime directly (the local .so is a dangling symlink)

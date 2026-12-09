@@ -426,7 +426,7 @@ void audioMetalHit(uint8_t pad, float velocity, float tuneOfs, float decayMul) {
     if (pad >= METAL_ENGINE_PADS) return;
     const uint32_t t = g_metHitW.fetch_add(1, std::memory_order_relaxed);
     MetHit &h = g_metHits[t % kMetHitN];
-    h.pad = pad; h.note = (uint8_t)(36 + (pad >= METAL_PADS ? pad - METAL_PADS : pad)); h.vel = velocity; h.tune = tuneOfs; h.decayMul = decayMul;   // (GrvEP: DRUMS2's 16..23 at pads 0..7's notes)
+    h.pad = pad; h.note = (uint8_t)(36 + (pad >= METAL_PADS ? (pad - METAL_PADS) & 7 : pad)); h.vel = velocity; h.tune = tuneOfs; h.decayMul = decayMul;   // (GrvEP: DRUMS2's 16..23, POLY's 24..31 at pads 0..7's notes)
     h.seq.store(t + 1, std::memory_order_release);
 }
 void metalSetHalfRate(bool half) { g_metHalf.store(half, std::memory_order_relaxed); }

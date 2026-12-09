@@ -647,6 +647,18 @@ split out of metal.inc for it; a DRUMS drum: SON), a step held + K1-K3 its own p
 `dxStepTick()` in the shared step block, `dxLoopTick()` (DBL's 2nd hits) every pass. Runner metrics `dx*` (`simtDrums2()`); test
 `sim_hwv2/49_drums2`.
 
+## MODE_POLYR ("POLY") — a length and a time base per drum (2026-12-09, `src/modes/polyr.inc`)
+
+The owner: "un système de drums multi tempo, que le kick soit sur 8 temps, le clap sur 7, un hihat sur 11 [...] un mode dédié, dérivé de
+DRUMS2". SEQNC tab, after DRUMS2. DRUMS2's 16 drums, keys, alterations, steps' settings, banks (F4), 8 patterns (`PyMem`, ~10 KB PSRAM, in
+`kPj[]`; `fm1ClearSi` 11); its METAL drums on the METAL engine's pads 24..31 (`METAL_ENGINE_PADS` 32). Each drum of a pattern: LONGUEUR 1..16
+(polymeter; 64 at first, the owner: "limiter [...] à 16"), BASE (`kPyRate[]`: 1/16 1/8 1/4 1/32 1/8T 1/16T, or 1 / 2 / 4 MES = its N steps fill that many bars: polyrhythm), DECALAGE (its
+steps rotated) and COUPS (k hits spread evenly: Euclidean) = B3's first page RYTHME (K1-K4), then the sound's pages. The clock: the shared
+one read finely (`pyAdvance()`: the position in 1/1024 of a 16th from the step block, `pyStepTick()`, and between steps from
+`drum2LastStepMs`, `pyLoopTick()`), a hit each time a drum's step index changes. Screen: the bank's 8 drums as lanes, each its cycle across
+the width; K1-K4's values on screen (no pot pop-up). Runner metrics `py*`; test `sim_hwv2/50_poly` (3 / 4 / 5 against each other over 4 bars:
+the exact hit counts).
+
 ## MODE_MACHINE and MODE_MOD (2026-12-01, the owner: "ajouter de OVERTONE un mode MACHINE, et un mode MOD")
 
 **MACHINE** (`src/modes/machine.inc`, SEQNC tab, menu "MACHN"): drums synthesized from scratch after the idea of Overtone's MACHINEDRUM
@@ -860,7 +872,7 @@ window is `sim_window_hwv2_plain.cpp.old` (CLEANUP 3a11). The five builds, all f
 - **Python**: `tools/grvsim.py` (pygame; venv `~/.venvs/grvsim`): the core as a library, `simulator/sim_capi.cpp`'s C API (target
   `grvsim`, `EXCLUDE_FROM_ALL`, built by the script when missing), drawn by pygame from the same skin files; `--carte DIR`.
 - **Windows**: `cd simulator && ./build_windows.sh hwv2` -> `simulator/GRV-mini.exe` (MinGW, static; `build-windows-hwv2/`).
-- **Web**: `web/grvmini/build.sh` -> `docs/grvmini/` (index.html from `web/grvmini/shell.html`): the desktop simulator itself built by
+- **Web**: `web/grvmini/build.sh [pc|tel|all]` -> `docs/grvmini/` (`tel`: **the phone's page** `docs/grvmini/tel/`, 2026-12-09, the owner: "un format téléphone pour le site, avec une disposition similaire a l'appli": the APK's portrait skin (`GRV_WEB_TEL`, `web/grvmini/shell_tel.html`: the whole screen, a ☰ menu: add sounds from the phone to /IMPORT, full screen, the PC page), the card read from `../index.data`; the PC page sends a touch screen held upright there, `?pc` stays) (index.html from `web/grvmini/shell.html`): the desktop simulator itself built by
   Emscripten (`simulator/CMakeLists.txt`'s `EMSCRIPTEN` branch: SDL2 port, setup() / loop() and the tasks on pthreads (a pool of 24),
   the window drawn by `emscripten_set_main_loop()` in `sim_main.cpp`); its sound is `simulator/audio_out_web.c` (miniaudio opens its
   device on the browser's main thread and waits there: impossible from setup()'s pthread): the main thread creates a 44.1 kHz context and

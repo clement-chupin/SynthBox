@@ -51,6 +51,7 @@ int         simtMenuOpen();
 uint32_t    simtParam(int k);
 void        simtSdCd(const char* path);
 void        simtSampleWin(float* startSec, float* lenSec);
+int32_t     simtGrain(int k);
 int         simtKeysLoaded();
 int         simtKeysEmpty();
 long        simtProj(int what);          // src/project.inc: REC / LOAD
@@ -411,6 +412,8 @@ bool metric(const char* w, double& v) {
         {"psramblk",   [] { return (double)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM); }},
         {"psrammin",   [] { return (double)heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM); }},
         {"heapmin",    [] { return (double)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL); }},
+        {"graincap",   [] { return (double)simtGrain(2); }},   // GRANU's buffer (frames) once taken
+        {"grainstate", [] { return (double)simtGrain(0); }},
         {"winstart",   [] { float s, l; simtSampleWin(&s, &l); return (double)s; }},
         {"winlen",     [] { float s, l; simtSampleWin(&s, &l); return (double)l; }},
     };

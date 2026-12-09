@@ -42,7 +42,7 @@ struct BtMem {
 static BtMem* btMem = nullptr;
 static bool btEnsure() {
     if (btMem) return true;
-    btMem = (BtMem*)smpBigAlloc(sizeof(BtMem));
+    btMem = (BtMem*)audioModeMem(sizeof(BtMem));
     if (!btMem) return false;
     memset(btMem, 0, sizeof(BtMem));
     for (int s = 0; s < BT_SEQS; s++) btMem->seq[s].bars = 2;

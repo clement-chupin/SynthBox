@@ -165,6 +165,40 @@ static void bootErr(const char *what) {
     if (!g_bootErr[0]) snprintf(g_bootErr, sizeof g_bootErr, "%s", what);
 }
 
+}  // namespace (audioModeMem() is the facade's)
+// ---- The sequencers' memory (2026-12-09): one PSRAM block taken at boot before the arena, cut for each mode's patterns at its first use
+// (TRIBE, TRIG, ALEA, SIREN, METAL, MACHINE, BEAT, DRUMS2, POLY, the automation lanes: ~127 KB). They used to take what the arena left
+// (~54 KB on the board): after TRIBE and ALEA nothing was left, the next modes fell back to internal RAM or got none and drew an empty
+// screen (the owner: "des fois, quand j'essaie d'accéder à DRUMS2, l'écran est vide"). A mode's memory now never falls back to the
+// internal RAM (the files need it); the reserve's size is set once the drum modes are merged (the owner, 2026-12-09: METAL, TRIBE, ALEA,
+// TRIG, MACHINE into DRUMS, ~64 KB freed): each KB here is taken from the arena, i.e. from GRANU's buffer. Never freed.
+constexpr size_t kModePool = 0;   // (0 for now: the drum modes are being merged, 2026-12-09, which frees ~64 KB; sized after)
+static uint8_t *g_modePool = nullptr;
+static size_t g_modePoolUsed = 0;
+static void modePoolInit() {
+    if (!kModePool) return;
+#ifdef GRVEP_FUSION_USE_PSRAM
+    g_modePool = static_cast<uint8_t *>(heap_caps_malloc(kModePool, MALLOC_CAP_SPIRAM));
+#else
+    g_modePool = static_cast<uint8_t *>(malloc(kModePool));
+#endif
+    if (!g_modePool) bootErr("sequencers: no PSRAM");
+}
+void *audioModeMem(size_t n) {
+    n = (n + 7) & ~static_cast<size_t>(7);
+    if (g_modePool && g_modePoolUsed + n <= kModePool) { void *p = g_modePool + g_modePoolUsed; g_modePoolUsed += n; return p; }
+#ifdef GRVEP_FUSION_USE_PSRAM
+    void *p = heap_caps_malloc(n, MALLOC_CAP_SPIRAM);   // past the reserve: the PSRAM left, never the internal RAM (files need it)
+#else
+    void *p = malloc(n);
+#endif
+    if (kModePool || !p) Serial.printf("[PSRAM] sequencers' reserve full (%u of %u used): %u bytes %s\n", (unsigned)g_modePoolUsed,
+                                       (unsigned)kModePool, (unsigned)n, p ? "from the PSRAM left" : "REFUSED");
+    return p;
+}
+size_t audioModeMemUsed() { return g_modePoolUsed; }
+namespace {
+
 bool arenaInit() {
 #ifdef GRVEP_FUSION_USE_PSRAM
     const size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
@@ -172,7 +206,7 @@ bool arenaInit() {
     void *mem = bytes ? heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM) : nullptr;
 #else
     // The board's arena is what the PSRAM has left, after main.cpp's PSRAM_TABLEs (smpStaticAlloc()): the same here.
-    const size_t bytes = kArenaSim - smpStaticBytes();
+    const size_t bytes = kArenaSim - smpStaticBytes() - kModePool;   // (the board's arena is smaller by the sequencers' reserve too)
     void *mem = malloc(bytes);
 #endif
     if (!mem) { Serial.printf("arena: no PSRAM (%u bytes)\n", (unsigned)bytes); return false; }
@@ -2544,6 +2578,8 @@ void audioInit() {
 #ifdef GRVEP_HWV2
     recAlloc();            // MICRO's record ring (32 KB): at the first REC the arena had taken the rest ("PLUS DE MEMOIRE", 2026-11-30)
 #endif
+    modePoolInit();        // the sequencers' patterns (~127 KB), before the arena takes the rest
+    psramMark("sequencers");
     if (!arenaInit()) { bootErr("arena: no PSRAM"); audioReady = true; return; }
     psramMark("arena");
 

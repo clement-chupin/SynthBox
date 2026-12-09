@@ -1,0 +1,123 @@
+# POLY = DRUMS2 avec une longueur et une base de temps par drum (le propriétaire, 2026-12-09 : « que le kick soit sur 8 temps, le clap
+# sur 7, un hihat sur 11 [...] la possibilité d'avoir un nombre de tempo différents pour chaque éléments »).
+bpm 120
+mode POLY
+wait 200
+expect mode == POLY
+expect pypat == 1
+expect pysnd == 0
+expect pylen == 8
+# le motif 2 d'usine : polymétrie, KICK 3 coups sur 8, CLAP 1 sur 7, CL.HH 7 sur 11, RIM 1 sur 5 (pas d'une double croche)
+enc B 1
+wait 100
+expect pypat == 2
+hwpad 2 0 press
+wait 50
+expect pysel == 1
+expect pylen == 8
+expect pyhitsn == 3
+expect pyrate == 0
+hwpad 2 3 press
+wait 50
+expect pylen == 7
+expect pyhitsn == 1
+hwpad 3 2 press
+wait 50
+expect pysel == 7
+expect pylen == 11
+expect pyhitsn == 7
+# 77 doubles croches (125 ms à 120) : 7 tours de 11 pour le charleston (49 coups), 11 tours de 7 pour le clap (11 coups)
+measure
+hwfn 1 press
+wait 9580
+hwfn 1 press
+wait 300
+expect clip == 0
+expect rms > 0.01
+expect pypadhits >= 49
+expect pypadhits <= 52
+hwpad 2 3 press
+wait 50
+expect pypadhits >= 11
+expect pypadhits <= 14
+# le motif 3 : polyrythmie sur une mesure (KK1 4, SN1 3, CHH 5 ; OHH 7 sur 2 mesures)
+enc B 1
+wait 100
+expect pypat == 3
+hwfn 4 press
+wait 100
+hwpad 2 1 press
+wait 50
+expect pysel == 10
+expect pyrate == 6
+expect pylen == 3
+# 4 mesures (8 s à 120) : SN1 12 coups, CHH 20
+hwfn 1 press
+wait 7950
+hwfn 1 press
+wait 300
+expect pypadhits >= 12
+expect pypadhits <= 15
+hwpad 2 2 press
+wait 50
+expect pysel == 11
+expect pypadhits >= 20
+expect pypadhits <= 23
+# la page RYTHME sur le motif 1 (vide) : K1 la longueur, K4 les coups (euclidien), K2 la base, K3 le décalage
+enc B -2
+wait 100
+expect pypat == 1
+hwfn 4 press
+wait 100
+hwpad 2 0 press
+wait 50
+expect pysel == 1
+knob K1 0.47
+wait 100
+knob K1 0.8
+wait 200
+knob K1 0.8
+wait 300
+expect pylen >= 12
+expect pylen <= 14
+knob K4 0.0
+wait 100
+knob K4 0.4
+wait 300
+knob K4 0.4
+wait 300
+expect pyhitsn >= 4
+expect pyhitsn <= 6
+knob K2 0.0
+wait 100
+knob K2 0.75
+wait 300
+knob K2 0.75
+wait 300
+expect pyrate == 6
+knob K3 0.0
+wait 100
+knob K3 0.25
+wait 300
+expect pyrot >= 2
+expect pyhitsn >= 4
+expect pyhitsn <= 6
+screen check golden/poly_rythme.pbm
+# B3 : RYTHME puis les 5 pages du son (METAL)
+hwbtn B3 press
+wait 50
+expect pysnd == 1
+hwbtn B3 press
+hwbtn B3 press
+hwbtn B3 press
+hwbtn B3 press
+hwbtn B3 press
+wait 50
+expect pysnd == 0
+# DRUMS2 et METAL gardent leurs propres sons
+mode METAL
+wait 200
+measure
+hwpad 2 0 press
+wait 400
+expect rms > 0.005

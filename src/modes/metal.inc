@@ -85,7 +85,7 @@ static void mtFactory() {
 static void mtSendPad(uint8_t p) { if (mtMem && p < METAL_PADS) audioMetalSetPad(p, mtMem->pad[p]); }
 static void mtEnsure() {
     if (mtMem) return;
-    mtMem = (MtMem*)smpBigAlloc(sizeof(MtMem));
+    mtMem = (MtMem*)audioModeMem(sizeof(MtMem));
     if (!mtMem) return;
     memset(mtMem, 0, sizeof(MtMem));
     memset(mtMem->lk, (uint8_t)MT_NOLOCK, sizeof mtMem->lk);

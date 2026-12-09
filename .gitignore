@@ -22,6 +22,7 @@ simulator/GrvEP.exe
 # the published output and ARE tracked; everything under web/build/ is intermediate.
 web/build/
 web/grvmini/build/
+web/grvmini/build_tel/
 web/grvmini/sd/
 simulator/build-windows-hwv2/
 
