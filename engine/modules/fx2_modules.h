@@ -1,6 +1,6 @@
 #pragma once
 // More effects. All global scope and stereo (ins L, R; outs L, R) except Comb (a voice-scope processor). Parameters are int32 in the
-// units given below; see ENGINE_DESIGN.md (ADR-031) for the choices.
+// units given below; see framework/docs/DESIGN.md (ADR-031) for the choices.
 #include "engine/core/command_queue.h"
 #include "engine/core/module.h"
 
@@ -55,6 +55,28 @@ int conv_blobs(const int16_t *taps, int n, ConvBlob *out);
 //   tune pitch units (the note plays at `tune` + CV)   feedback q15 signed (negative = odd harmonics only)   damp cutoff pitch units
 //   interval semitones of a second comb added to the first (0 = off)   mix q15
 enum { CMB_TUNE, CMB_FEEDBACK, CMB_DAMP, CMB_INTERVAL, CMB_MIX, CMB_N };
+
+// Gain (the user, 2026-11-29: "a simple gain module"): out = in x level x trim. The level is what a modulator moves (a VCA: ducking, tremolo,
+// a gate); its cable adds to it (full scale = the whole 0 .. 1 range), clamped, a line over the block for a slow source (no zipper), per
+// sample for a fast one (amplitude modulation). Trim is a fixed gain after it. About 3 cycles a sample unmodulated, 5 modulated.
+//   level q15 (0 .. 1)     trim 1/10 dB (-24 .. +24 dB)
+constexpr int T_GAIN = 84, T_GAIN_V = 85;
+enum { GAIN_LEVEL, GAIN_TRIM, GAIN_N };
+
+// Glitch (stereo, global; 2026-11-29): a buffer that keeps the last second of its input; while Act is on (its value plus its cable at
+// the block's end, at least one half: a macro, a key, an LFO, a sequencer lane) it plays one of three things instead of the input:
+//   Repeat   the last `div` of sound before Act, looped (a beat repeat; each pass `decay` quieter)
+//   Reverse  the same slice backwards, looped
+//   Stop     the live sound slowed to a halt over `div` (a tape stop), then silence
+// `div` is a length of the machine clock's beat (Transport::bpm, running or not): GLITCH_DIVS below, at most a second. A Repeat or a
+// Reverse reads the new length at the end of each pass (a roll: 1/8 -> 1/16 -> 1/32 while held). Each pass fades in and out over
+// about 1.3 ms, and Act fades the glitch in and out over the same, so nothing clicks. Mix blends it with the input (a cable moves it).
+//   mode GLTM_*     act q15     div 0 .. GLITCH_DIVS - 1     mix q15     decay q15 (per pass)
+constexpr int T_GLITCH = 86;
+enum { GLT_MODE, GLT_ACT, GLT_DIV, GLT_MIX, GLT_DECAY, GLT_N };
+enum { GLTM_REPEAT, GLTM_REVERSE, GLTM_STOP };
+constexpr int GLITCH_DIVS = 10;     // 1/2 1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32 1/32T 1/64 (of a whole note; 1/4 = a beat)
+constexpr int kGlitchMaxMs = 1000;
 
 void register_fx2_modules(Registry &reg);
 

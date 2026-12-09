@@ -99,6 +99,62 @@ void draw_engine_preview(u8g2_t *g, gui_rect_t box, int engine, float timbre, fl
                 }
                 v *= 0.5f;
             } break;
+            case 9: {                                                                // gendy: 12 breakpoints, walking more with timbre / morph
+                const float seg = t * 12.0f;
+                const int i = (int)seg;
+                const float u = seg - (float)i;
+                const float a0 = sinf((float)i * 0.5236f) + timbre * sinf((float)(i * 7 + 3) * 1.7f), a1 = sinf((float)(i + 1) * 0.5236f) + timbre * sinf((float)((i + 1) * 7 + 3) * 1.7f);
+                v = (a0 + (a1 - a0) * u) * 0.6f * (1.0f + morph * 0.3f * sinf(ph * 0.5f));
+            } break;
+            case 10: {                                                               // rossl: a loop with a second, smaller one growing with morph, the spike with timbre
+                v = 0.7f * sinf(ph) + 0.4f * morph * sinf(ph * 0.5f) + timbre * 0.9f * powf(fmaxf(sinf(ph - 1.2f), 0.0f), 6.0f);
+            } break;
+            case 11: {                                                               // ca: a smoothed row of cells (the rule from timbre)
+                const int cell = (int)(fmodf(t * cycles, 1.0f) * 16.0f);
+                float s = 0;
+                for (int k = -1; k <= 1; k++) s += (((uint32_t)((cell + k) * 2654435761u + (uint32_t)(timbre * 8.0f) * 40503u) >> 29) & 1) ? 1.0f : -1.0f;
+                v = s / 3.0f;
+            } break;
+            case 12: {                                                               // pulsar: a windowed burst of cycles, then silence
+                const float duty = 0.04f + 0.96f * timbre, u = fmodf(t * cycles, 1.0f) / duty;
+                if (u < 1.0f) { const float w = sinf(PI_F * u); v = sinf(2.0f * PI_F * u * (0.5f + 15.5f * morph * morph)) * w * w; }
+            } break;
+            case 13: {                                                               // tonewheel: the drawbars (8' then up) as timbre grows
+                static const int mul[9] = {2, 1, 4, 3, 8, 6, 16, 12, 20};
+                float s = 0, n = 0;
+                for (int j = 0; j < 9; j++) { const float l = fminf(fmaxf(timbre * 8.0f - (float)j + 1.0f, 0.0f), 1.0f); s += l * sinf(0.5f * (float)mul[j] * ph); n += l; }
+                v = n > 0 ? s / n * 1.4f : 0.0f;
+            } break;
+            case 14: {                                                               // fof: a damped formant ring after every pulse
+                const float u = fmodf(t * cycles, 1.0f);
+                v = sinf(u * (6.0f + 18.0f * (1.0f - timbre)) * 2 * PI_F) * expf(-u * (14.0f - 11.0f * morph));
+            } break;
+            case 15: v = 0.6f * sinf(ph + 4.0f * timbre * sinf(ph * 2.0f + 5.0f * morph)) + 0.4f * sinf(2.0f * ph + 6.0f * timbre * cosf(ph + 3.0f * morph)); break;   // terrain: an orbit across a surface
+            case 16: {                                                               // scan: a chain's wave, rippling slowly
+                for (int k = 1; k <= 4; k++) v += sinf((float)k * ph + (float)k * 2.0f * morph) / (float)k;
+                v *= 0.7f;
+            } break;
+            case 17: {                                                               // wind: a reed's wave, more edge with the breath
+                const float s = sinf(ph);
+                v = fminf(fmaxf(s * (0.8f + 3.0f * timbre) + 0.3f * sinf(3.0f * ph) * morph, -0.8f), 0.8f) * 1.2f;
+            } break;
+            case 18: {                                                               // foley: noise with random bursts
+                const uint32_t h = (uint32_t)(i * 2654435761u) >> 20;
+                v = ((float)(h & 255) / 128.0f - 1.0f) * (0.2f + 0.6f * morph) * ((((uint32_t)(i / 6) * 40503u) >> 13) & 3 ? 0.35f : 1.0f);
+            } break;
+            case 19: {                                                               // bytebeat: an 8-bit staircase, its pattern from the formula
+                const uint32_t tt = (uint32_t)(t * 2048.0f), p = (uint32_t)(morph * 15.0f) + 1u;
+                const uint32_t b = (uint32_t)(timbre * 7.99f);
+                const uint32_t x = b & 1 ? tt * ((tt >> 5) | (tt >> (3 + p / 4))) : b & 2 ? tt & (tt >> (4 + p / 2)) : tt * ((p * 5 + 2) & (tt >> 6));
+                v = (float)(int)(x & 255u) / 128.0f - 1.0f;
+            } break;
+            case 20: {                                                               // subharmonics: the square and its three subs, mixed by morph
+                static const float div[8][3] = {{2, 3, 4}, {2, 4, 8}, {3, 4, 5}, {2, 3, 5}, {3, 5, 7}, {4, 6, 8}, {5, 7, 9}, {2, 8, 16}};
+                const float *d = div[(int)(timbre * 7.99f)];
+                float s = 0;
+                for (int k = 0; k < 3; k++) s += sinf(ph / d[k]) >= 0.0f ? 1.0f : -1.0f;
+                v = 0.65f * ((sinf(ph) >= 0.0f ? 1.0f : -1.0f) * (1.0f - morph) + s * morph / 2.2f);
+            } break;
             default: {                                                               // dust: a few pings at pseudo-random places
                 const int cell = (int)(t * (4.0f + 28.0f * timbre));
                 const float u = t * (4.0f + 28.0f * timbre) - (float)cell;
@@ -460,6 +516,27 @@ void draw_eq_graph(u8g2_t *g, gui_rect_t box, int low, int mid, int midf, int hi
 
 // An FX rack module's picture: its effect's sketch when it has one (the values converted to the sketches' units: %, MIDI note), else its
 // name in a frame.
+// The envelope follower: two hits of a signal (dotted, its peaks) over 1 s and the level it follows, with its attack and release (ms) and
+// its gain (clipped at the top, as the module is).
+static void draw_follow_graph(u8g2_t *g, gui_rect_t box, float atk, float rel, float gain) {
+    const int bottom = box.y + box.h - 3, span = box.h - 6, w = box.w - 2;
+    const float dt = 1000.0f / (float)w;                                         // ms per column
+    float e = 0;
+    int px = box.x + 1, py = bottom;
+    for (int i = 0; i < w; i++) {
+        const float t = (float)i * dt;
+        const float in = t < 60.0f ? 0.0f : t < 360.0f ? 0.7f * expf(-(t - 60.0f) / 250.0f) : t < 600.0f ? 0.0f : t < 700.0f ? 0.4f : 0.0f;
+        const float c = in > e ? atk : rel;
+        e += (in - e) * (1.0f - expf(-dt / (c < 1.0f ? 1.0f : c)));
+        float v = e * gain;
+        if (v > 1.0f) v = 1.0f;
+        if (in > 0 && (i & 1) == 0) u8g2_DrawPixel(g, box.x + 1 + i, bottom - (int)(in * (float)span));
+        const int x = box.x + 1 + i, y = bottom - (int)(v * (float)span);
+        if (i > 0) u8g2_DrawLine(g, px, py, x, y);
+        px = x; py = y;
+    }
+}
+
 void draw_fx_module(u8g2_t *g, gui_rect_t box, const rack_slot_t *ms) {
     const float *v = ms->v;
     const int pct = 100;
@@ -468,6 +545,9 @@ void draw_fx_module(u8g2_t *g, gui_rect_t box, const rack_slot_t *ms) {
         case MOD_DELAY:  draw_delay_graph(g, box, (int)lroundf(v[MP_DL_MIX] * pct), (int)v[MP_DL_TIME], (int)lroundf(v[MP_DL_FB] * pct)); return;
         case MOD_REVERB: draw_reverb_graph(g, box, (int)lroundf(v[MP_RV_MIX] * pct), (int)lroundf(v[MP_RV_DEC] * pct), (int)lroundf(v[MP_RV_SIZE] * pct),
                                            (int)lroundf(v[MP_RV_DAMP] * pct)); return;
+        case MOD_FOLLOW: draw_follow_graph(g, box, v[MP_EF_ATK], v[MP_EF_REL], v[MP_EF_GAIN]); return;
+        case MOD_HADAMARD: draw_reverb_graph(g, box, (int)lroundf(v[MP_HD_MIX] * pct), (int)lroundf(100.0f * log10f(v[MP_HD_DEC] / 0.1f) / log10f(300.0f)),
+                                             (int)lroundf(v[MP_HD_SIZE] * pct), (int)lroundf(v[MP_HD_DAMP] * pct)); return;   // Dec 0.1 .. 30 s as 0 .. 100
         case MOD_COMP:   draw_comp_graph(g, box, (int)v[MP_CP_THR], (int)v[MP_CP_RATIO], (int)v[MP_CP_GAIN]); return;
         case MOD_EQ:     draw_eq_graph(g, box, (int)v[MP_EQ_LOW], (int)v[MP_EQ_MID], (int)lroundf(69.0f + 12.0f * log2f(v[MP_EQ_MIDF] / 440.0f)),
                                        (int)v[MP_EQ_HIGH]); return;

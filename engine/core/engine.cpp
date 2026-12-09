@@ -12,21 +12,40 @@ static inline uint32_t prof_now() { return esp_cpu_get_cycle_count(); }
 #include <chrono>
 static inline uint32_t prof_now() { return static_cast<uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()); }   // ns on the desktop
 #endif
+#if defined(ARDUINO_ARCH_ESP32) && defined(ENGINE_PROFILE_PMU)
+// The core's performance counters PM0 / PM1, read straight from the ERI bus (an inline `rer`: the ESP-IDF eri_read is a call into flash,
+// which would add its own cache misses to every module). What they count is set by the board (apps' perf stream, xtensa_perfmon_init).
+#include <xtensa-debug-module.h>
+static inline uint32_t prof_ev(uint32_t addr) {
+    uint32_t v;
+    __asm__ __volatile__("rer %0, %1" : "=r"(v) : "r"(addr));
+    return v;
+}
+#define PROF_EV0() prof_ev(ERI_PERFMON_PM0)
+#define PROF_EV1() prof_ev(ERI_PERFMON_PM1)
+#else
+#define PROF_EV0() 0u
+#define PROF_EV1() 0u
+#endif
 #endif
 
 namespace sc {
 
 #ifdef ENGINE_PROFILE
-void Engine::prof_add(const char *name, uint32_t cycles) {
+// (in internal RAM: called after every module and step, ~50 times a block; from flash it was most of the profile's "outside")
+SC_HOT void Engine::prof_add(const char *name, uint32_t cycles, uint32_t ev0, uint32_t ev1) {
     for (int i = 0; i < prof_n_; i++)
-        if (prof_[i].name == name) { prof_[i].cycles += cycles; prof_[i].calls++; return; }       // names are string literals: compare the pointers
-    if (prof_n_ < kProfMax) prof_[prof_n_++] = ProfEntry{name, cycles, 1};
+        if (prof_[i].name == name) {                                        // names are string literals: compare the pointers
+            prof_[i].cycles += cycles; prof_[i].calls++; prof_[i].ev[0] += ev0; prof_[i].ev[1] += ev1;
+            return;
+        }
+    if (prof_n_ < kProfMax) prof_[prof_n_++] = ProfEntry{name, cycles, 1, {ev0, ev1}};
 }
 
 int Engine::prof_take(ProfEntry *out, int max, uint32_t *blocks) {
     const int n = prof_n_ < max ? prof_n_ : max;
     for (int i = 0; i < n; i++) out[i] = prof_[i];
-    for (int i = 0; i < prof_n_; i++) prof_[i].cycles = 0, prof_[i].calls = 0;
+    for (int i = 0; i < prof_n_; i++) prof_[i].cycles = 0, prof_[i].calls = 0, prof_[i].ev[0] = 0, prof_[i].ev[1] = 0;
     *blocks = prof_blocks_;
     prof_blocks_ = 0;
     return n;
@@ -36,13 +55,21 @@ int Engine::prof_take(ProfEntry *out, int max, uint32_t *blocks) {
 bool Engine::init(Memory mem, int nvoices) {
     mem_ = mem;
     nvoices_ = default_nv_ = nvoices < 1 ? 1 : (nvoices > kMaxVoices ? kMaxVoices : nvoices);
+    if (!cmd_.attach(mem.bulk ? *mem.bulk : *mem.fast)) return false;    // (the bulk heap: the ring is large and read a few slots a block)
     register_builtin_modules(reg_);
     seq_.clear();
     seq_step_.store(-1, std::memory_order_relaxed);
     seq_where_.store(0, std::memory_order_relaxed);
     seq_taken_.store(0, std::memory_order_relaxed);
+    seq_halts_.store(0, std::memory_order_relaxed);
     pseq_.clear();
     pseq_node_ = -1;
+    pseq_routed_ = false;
+    tr_ = Transport{};                          // the clock stopped at beat 0: an engine started again starts its run on the one
+    click_on_ = false;
+    click_env_ = 0;
+    tr_beat_.store(0, std::memory_order_relaxed);
+    tr_run_.store(false, std::memory_order_relaxed);
     pseq_step_.store(-1, std::memory_order_relaxed);
     pseq_taken_.store(0, std::memory_order_relaxed);
     pseq_where_.store(0, std::memory_order_relaxed);
@@ -67,7 +94,7 @@ int Engine::find_rec(int id, int type, int nv) const {
 Err Engine::load(const GraphDesc &g, int nvoices) {
     const int nv = nvoices <= 0 ? default_nv_ : (nvoices > kMaxVoices ? kMaxVoices : nvoices);
     Plan *pl = nullptr;
-    Err e = compile_plan(g, reg_, *mem_.fast, nv, &pl);
+    Err e = compile_plan(g, reg_, *mem_.fast, nv, &pl, mem_.bulk);      // (the compiler's working tables in the bulk heap)
     if (e != Err::Ok) return e;
 
     bool created[kMaxRecs] = {};
@@ -139,18 +166,19 @@ void Engine::free_retired() {
     }
 }
 
-void Engine::gc() {
+bool Engine::gc() {
     // The audio thread switches plans between swap_seq_ increments (odd = in progress): read both plans consistently or try later.
     const uint32_t s1 = swap_seq_.load(std::memory_order_acquire);
-    if (s1 & 1u) return;
+    if (s1 & 1u) return false;
     const Plan *plans[2] = {active_.load(std::memory_order_acquire), pending_.load(std::memory_order_acquire)};
-    if (swap_seq_.load(std::memory_order_acquire) != s1) return;
+    if (swap_seq_.load(std::memory_order_acquire) != s1) return false;
 
     free_retired();
     bool used[kMaxRecs] = {};
     for (const Plan *pl : plans)
         if (pl) for (int i = 0; i < pl->n_nodes; i++) used[pl->rec[i]] = true;
     for (int i = 0; i < kMaxRecs; i++) if (rec_[i].alive && !used[i]) destroy_rec(rec_[i]);
+    return true;
 }
 
 void Engine::shutdown() {
@@ -159,8 +187,7 @@ void Engine::shutdown() {
     free_retired();
     for (auto &r : rec_) if (r.alive) destroy_rec(r);
     for (auto &v : voices_) v = VoiceState{};
-    Command c;
-    while (cmd_.pop(c)) {}
+    if (mem_.fast) cmd_.detach(mem_.bulk ? *mem_.bulk : *mem_.fast);    // (init() takes it again)
 }
 
 /* ---------------- control side: post commands ---------------- */
@@ -204,17 +231,19 @@ bool Engine::set_blob(int node_id, const void *data, size_t bytes) {
 
 /* ---------------- voices (audio thread) ---------------- */
 
-int Engine::alloc_voice(int note) {
+int Engine::alloc_voice(int note, int copy) {
     int best = -1;
-    for (int v = 0; v < nvoices_; v++)                                  // same note: retrigger that voice
-        if (voices_[v].active && voices_[v].note == note) return v;
-    for (int v = 0; v < nvoices_; v++) if (!voices_[v].active) return v;
-    for (int v = 0; v < nvoices_; v++)                                  // steal: longest-released, else oldest
-        if (!voices_[v].gate && (best < 0 || voices_[v].release_age > voices_[best].release_age)) best = v;
+    const int n = voice_cap_ > 0 && voice_cap_ < nvoices_ ? voice_cap_ : nvoices_;     // (a synth's own voice count)
+    for (int v = 0; v < n; v++)                                         // same note (and copy): retrigger that voice
+        if (voices_[v].active && voices_[v].note == note && voices_[v].copy == copy) return v;
+    for (int v = 0; v < n; v++) if (!voices_[v].active) return v;
+    // (a copy never steals one of its own key's copies started with it)
+    auto mine = [&](int v) { return copy > 0 && voices_[v].started && voices_[v].note == note && voices_[v].copy < copy; };
+    for (int v = 0; v < n; v++)                                         // steal: longest-released, else oldest
+        if (!voices_[v].gate && !mine(v) && (best < 0 || voices_[v].release_age > voices_[best].release_age)) best = v;
     if (best >= 0) return best;
-    best = 0;
-    for (int v = 1; v < nvoices_; v++) if (voices_[v].age > voices_[best].age) best = v;
-    return best;
+    for (int v = 0; v < n; v++) if (!mine(v) && (best < 0 || voices_[v].age > voices_[best].age)) best = v;
+    return best < 0 ? 0 : best;
 }
 
 // Mono: the single voice plays the key on top of the stack. With legato (and a key already held) only the pitch changes: the envelopes and the
@@ -254,15 +283,19 @@ void Engine::do_note_on(int note, int velocity127) {
         mono_play(note, vel);
         return;
     }
-    int v = alloc_voice(note);
-    VoiceState &s = voices_[v];
-    s = VoiceState{};
-    s.note = note;
-    s.pitch = s.target_pitch = note * 256;
-    s.velocity = vel;
-    s.gate = true;
-    s.started = true;
-    s.active = true;
+    const int n = voice_cap_ > 0 && voice_cap_ < nvoices_ ? voice_cap_ : nvoices_;
+    const int copies = copies_ < n ? copies_ : n;
+    for (int c = 0; c < copies; c++) {
+        VoiceState &s = voices_[alloc_voice(note, c)];
+        s = VoiceState{};
+        s.note = note;
+        s.pitch = s.target_pitch = note * 256;
+        s.velocity = vel;
+        s.gate = true;
+        s.started = true;
+        s.active = true;
+        s.copy = static_cast<uint8_t>(c);
+    }
 }
 
 void Engine::do_note_off(int note) {
@@ -278,14 +311,16 @@ void Engine::do_note_off(int note) {
         if (voices_[v].active && voices_[v].gate && voices_[v].note == note) voices_[v].gate = false;
 }
 
-bool Engine::set_voice_mode(VoiceMode mode, bool legato, int glide_ms) {
+bool Engine::set_voice_mode(VoiceMode mode, bool legato, int glide_ms, int max_voices, int copies) {
     Command c;
     c.type = Cmd::VoiceMode;
     c.node = static_cast<uint8_t>(mode);
     c.idx = legato ? 1 : 0;
+    c.size = static_cast<uint16_t>(copies < 1 ? 1 : (copies > kMaxCopies ? kMaxCopies : copies));
+    c.note = static_cast<uint8_t>(max_voices < 0 ? 0 : (max_voices > kMaxVoices ? kMaxVoices : max_voices));
     // the fraction of the remaining distance covered per block, for a time constant of glide_ms: 1 - exp(-block_ms / glide_ms)
-    const double block_ms = 1000.0 * kBlock / kSampleRate;
-    c.value = glide_ms <= 0 ? 0 : static_cast<int32_t>(std::lround(32767.0 * (1.0 - std::exp(-block_ms / glide_ms))));
+    const float block_ms = 1000.0f * kBlock / static_cast<float>(kSampleRate);
+    c.value = glide_ms <= 0 ? 0 : static_cast<int32_t>(std::lroundf(-32767.0f * std::expm1f(-block_ms / static_cast<float>(glide_ms))));
     if (glide_ms > 0 && c.value < 1) c.value = 1;
     return cmd_.push(c);
 }
@@ -303,6 +338,14 @@ bool Engine::seq_setup(const SeqSetup &s) {
     Command c;
     c.type = Cmd::SeqSetup; c.size = sizeof s;
     std::memcpy(c.blob, &s, sizeof s);
+    return cmd_.push(c);
+}
+
+bool Engine::seq_record(int skip, bool stop) {
+    Command c;
+    c.type = Cmd::SeqRecord;
+    c.value = skip < 0 ? -1 : skip;
+    c.idx = stop ? 1 : 0;
     return cmd_.push(c);
 }
 
@@ -324,6 +367,14 @@ bool Engine::pseq_setup(const SeqSetup &s, int node) {
     return cmd_.push(c);
 }
 
+bool Engine::pseq_route(const int8_t *nodes) {
+    Command c;
+    c.type = Cmd::PadSeqRoute;
+    c.size = nodes ? kPadSeqGroups : 0;
+    if (nodes) std::memcpy(c.blob, nodes, kPadSeqGroups);
+    return cmd_.push(c);
+}
+
 bool Engine::pseq_hits(int first, int count, const PadHit *hits, int total, bool queue) {
     if (first < 0 || count < 0 || count > kPadSeqChunk || first + count > kPadSeqHits || total > kPadSeqHits) return false;
     PadHitChunk k;
@@ -337,14 +388,16 @@ bool Engine::pseq_hits(int first, int count, const PadHit *hits, int total, bool
 
 // The metronome click (a 1.5 kHz sine burst, 3 kHz on beat 1 of the bar, decaying in a few ms, at about -12 dBFS) is added after the
 // master output: the master volume does not change it. Then the position moves by the block.
-void Engine::transport_block(q15 *l, q15 *r) {
+SC_HOT_X void Engine::transport_block(q15 *l, q15 *r) {   // (every block: in internal RAM)
     if (tr_.running && click_on_) {
         const uint64_t next = (tr_.beat_q32 + 0xFFFFFFFFull) & ~0xFFFFFFFFull;    // the first beat at or after the block start
         const int k = tr_.sample_at(next, kBlock);
         for (int i = 0; i < kBlock; i++) {
             if (i == k) {
                 const bool bar = ((next >> 32) & 3) == 0;
-                click_inc_ = static_cast<uint32_t>((bar ? 3000.0 : 1500.0) * 4294967296.0 / kSampleRate);
+                // (3000 Hz on the bar, 1500 Hz on the beats; GrvEP-fusion: the rate is a variable, an integer division on the beat)
+                const uint32_t kBarInc = static_cast<uint32_t>(12884901888000ull / static_cast<uint64_t>(kSampleRate));
+                click_inc_ = bar ? kBarInc : kBarInc / 2;
                 click_ph_ = 0;
                 click_env_ = 8192;
             }
@@ -373,8 +426,10 @@ void Engine::apply(const Command &c) {
         break;
     case Cmd::SeqSetup: { SeqSetup s; std::memcpy(&s, c.blob, sizeof s); seq_.setup(s); break; }
     case Cmd::SeqSteps: { SeqChunk k; std::memcpy(&k, c.blob, sizeof k); seq_.chunk(k); break; }
+    case Cmd::SeqRecord: seq_.record_pass(c.value, c.idx != 0); break;
     case Cmd::PadSeqSetup: { SeqSetup s; std::memcpy(&s, c.blob, sizeof s); pseq_.setup(s); pseq_node_ = c.node; break; }
     case Cmd::PadSeqHits: { PadHitChunk k; std::memcpy(&k, c.blob, sizeof k); pseq_.chunk(k); break; }
+    case Cmd::PadSeqRoute: pseq_routed_ = c.size == kPadSeqGroups; if (pseq_routed_) std::memcpy(pseq_route_, c.blob, kPadSeqGroups); break;
     case Cmd::NoteOn: do_note_on(c.note, c.value); break;
     case Cmd::NoteOff: do_note_off(c.note); break;
     case Cmd::AllNotesOff: for (auto &v : voices_) v = VoiceState{}; stack_n_ = 0; break;
@@ -382,6 +437,8 @@ void Engine::apply(const Command &c) {
         mode_ = c.node == static_cast<uint8_t>(VoiceMode::Mono) ? VoiceMode::Mono : VoiceMode::Poly;
         legato_ = c.idx != 0;
         glide_k_ = c.value;
+        voice_cap_ = c.note;
+        copies_ = c.size >= 1 && c.size <= kMaxCopies ? c.size : 1;
         stack_n_ = 0;
         break;
     case Cmd::SetParam:
@@ -418,39 +475,83 @@ int Engine::active_voices() const {
 
 /* ---------------- audio ---------------- */
 
-void Engine::run(const Plan *pl, int first, int count, int voice, ProcessCtx &ctx) {
+// [AUDIO] In internal RAM (SC_HOT), as render() below: both run every block (run() once per voice). From flash they went through the
+// cache the PSRAM data shares, and any change to them moved the Reverb's and the Delay's cycles by a few % (measured 2026-11-15, ADR-050).
+SC_HOT_X void Engine::run(const Plan *pl, int first, int count, int voice, ProcessCtx &ctx) {
+    // A voice's delayed-cable buffers: voice 0's moved by the voice's region, in bytes (the buffers are of either type, plan.h)
     const int stride = pl->fbv_stride;
-    const q15 *fb0 = pl->fbv, *fb1 = pl->fbv + (stride ? stride * pl->nvoices : 0);
-    const ptrdiff_t shift = static_cast<ptrdiff_t>(voice) * stride;
-    auto rel = [&](const q15 *p) -> const q15 * { return (p >= fb0 && p < fb1) ? p + shift : p; };
+    const char *fb0 = reinterpret_cast<const char *>(pl->fbv), *fb1 = reinterpret_cast<const char *>(pl->fbv + (stride ? stride * pl->nvoices : 0));
+    const ptrdiff_t shift = static_cast<ptrdiff_t>(voice) * stride * static_cast<ptrdiff_t>(sizeof(float));
+    auto rel = [&](const q15 *p) -> const q15 * {
+        const char *b = reinterpret_cast<const char *>(p);
+        return (b >= fb0 && b < fb1) ? reinterpret_cast<const q15 *>(b + shift) : p;
+    };
 
     for (int i = first; i < first + count; i++) {
         const Step &s = pl->steps[i];
         const bool move = s.fb && voice > 0;
+#ifdef ENGINE_PROFILE
+        // the steps between the modules, timed by kind (a module times itself below): what the profile's "outside" holds
+        static const char *const kStepName[] = {"(module)", "(mix)", "(copy)", "(mix f)", "(copy f)", "(to float)", "(to q15)"};
+        const bool step_timed = s.kind != StepKind::Module;
+        const uint32_t step_t0 = step_timed ? prof_now() : 0;
+#endif
         switch (s.kind) {
         case StepKind::Module: {
             Module *m = pl->inst(s.node, voice > 0 ? voice : 0);
 #ifdef ENGINE_PROFILE
+            const uint32_t e0 = PROF_EV0(), e1 = PROF_EV1();
             const uint32_t t0 = prof_now();
 #endif
-            if (!move) {
+            if (!move && !s.dyn_nodes) {
                 m->process(ctx, s.p);
             } else {
                 Ports p = s.p;
-                for (auto &x : p.in) x = rel(x);
-                for (auto &x : p.mod) x = rel(x);
+                if (move) {
+                    for (auto &x : p.in) x = rel(x);
+                    for (auto &x : p.mod) x = rel(x);
+                }
+                if (s.dyn_nodes && !(dyn_fast_ & s.dyn_nodes)) {   // (ADR-050: the LFOs feeding it were slow in this block)
+                    p.mod_slow = static_cast<uint16_t>(p.mod_slow | s.mod_dyn);
+                    p.in_slow = static_cast<uint8_t>(p.in_slow | s.in_dyn);
+                }
                 m->process(ctx, p);
             }
 #ifdef ENGINE_PROFILE
-            prof_add(m->info().name, prof_now() - t0);
+            // (the time taken before info() is called: the order of a call's arguments is not fixed, and info() is a virtual call into
+            // flash, through the cache: inside the window it added a build-dependent cost to every module)
+            const uint32_t dt = prof_now() - t0;
+            const uint32_t d0 = PROF_EV0() - e0, d1 = PROF_EV1() - e1;
+            const ModuleType *mt = reg_.get(pl->node_type[s.node]);              // (the name from the registry: info() is a virtual call into flash)
+            prof_add(mt ? mt->info->name : m->info().name, dt, d0, d1);
 #endif
+            if (s.dyn_src) {
+                const uint64_t bit = 1ull << s.node;
+                dyn_fast_ = m->fast_out() ? dyn_fast_ | bit : dyn_fast_ & ~bit;
+            }
             break;
         }
         case StepKind::Mix: {
             q15 *dst = move ? const_cast<q15 *>(rel(s.dst)) : s.dst;
-            int32_t acc[kBlock] = {};
-            for (int k = 0; k < s.n; k++) {
-                if (s.gain[k] == 0) continue;                                    // a muted source (a modulating oscillator with Mute on)
+            // (the same sums as clearing an accumulator and adding every source: the first source that plays starts it, and a single
+            // one goes straight to the output; a muted source, gain 0, adds nothing: a modulating oscillator with Mute on)
+            int first = 0;
+            while (first < s.n && s.gain[first] == 0) first++;
+            int more = 0;
+            for (int k = first + 1; k < s.n; k++) more += s.gain[k] != 0;
+            if (first == s.n) { block_clear(dst); break; }
+            const q15 *src0 = move ? rel(s.src[first]) : s.src[first];
+            const int32_t g0 = s.gain[first];
+            if (!more) {
+                if (g0 == kUnity) block_copy(dst, src0);
+                else for (int j = 0; j < kBlock; j++) dst[j] = sat16((src0[j] * g0 + (1 << 14)) >> 15);
+                break;
+            }
+            int32_t acc[kBlock];
+            if (g0 == kUnity) for (int j = 0; j < kBlock; j++) acc[j] = src0[j];
+            else for (int j = 0; j < kBlock; j++) acc[j] = (src0[j] * g0 + (1 << 14)) >> 15;
+            for (int k = first + 1; k < s.n; k++) {
+                if (s.gain[k] == 0) continue;
                 const q15 *src = move ? rel(s.src[k]) : s.src[k];
                 if (s.gain[k] == kUnity) for (int j = 0; j < kBlock; j++) acc[j] += src[j];
                 else for (int j = 0; j < kBlock; j++) acc[j] += (src[j] * s.gain[k] + (1 << 14)) >> 15;
@@ -463,11 +564,42 @@ void Engine::run(const Plan *pl, int first, int count, int voice, ProcessCtx &ct
             block_copy(dst, s.src[0]);
             break;
         }
+        // ADR-050 step 2: float blocks, and the conversions where a cable joins the two types (plan.h)
+        case StepKind::MixF: {
+            float *dst = reinterpret_cast<float *>(move ? const_cast<q15 *>(rel(s.dst)) : s.dst);
+            float acc[kBlock] = {};
+            for (int k = 0; k < s.n; k++) {
+                if (s.gain[k] == 0) continue;
+                const float *src = reinterpret_cast<const float *>(move ? rel(s.src[k]) : s.src[k]);
+                const float gk = s.gain[k] == kUnity ? 1.0f : static_cast<float>(s.gain[k]) * kQ15ToF;
+                for (int j = 0; j < kBlock; j++) acc[j] += src[j] * gk;
+            }
+            for (int j = 0; j < kBlock; j++) dst[j] = acc[j];
+            break;
         }
+        case StepKind::CopyF: {
+            float *dst = reinterpret_cast<float *>(move ? const_cast<q15 *>(rel(s.dst)) : s.dst);
+            block_copy_f(dst, s.fsrc[0]);
+            break;
+        }
+        case StepKind::ToF: {
+            float *dst = reinterpret_cast<float *>(move ? const_cast<q15 *>(rel(s.dst)) : s.dst);
+            block_q15_to_f(dst, move ? rel(s.src[0]) : s.src[0]);
+            break;
+        }
+        case StepKind::ToQ: {
+            q15 *dst = move ? const_cast<q15 *>(rel(s.dst)) : s.dst;
+            block_f_to_q15(dst, reinterpret_cast<const float *>(move ? rel(s.src[0]) : s.src[0]));
+            break;
+        }
+        }
+#ifdef ENGINE_PROFILE
+        if (step_timed) prof_add(kStepName[static_cast<int>(s.kind)], prof_now() - step_t0, 0, 0);
+#endif
     }
 }
 
-void Engine::render(q15 *l, q15 *r) {
+SC_HOT_X void Engine::render(q15 *l, q15 *r) {
     if (pending_.load(std::memory_order_acquire)) {
         swap_seq_.fetch_add(1, std::memory_order_acq_rel);                       // odd: gc() must not look at the plans now
         if (Plan *np = pending_.exchange(nullptr, std::memory_order_acq_rel)) {
@@ -493,6 +625,7 @@ void Engine::render(q15 *l, q15 *r) {
         for (int i = 0; i < n; i++) { if (ev[i].on) do_note_on(ev[i].note, ev[i].vel); else do_note_off(ev[i].note); }
         seq_step_.store(seq_.step(), std::memory_order_relaxed);
         seq_taken_.store(seq_.taken(), std::memory_order_relaxed);
+        seq_halts_.store(seq_.halts(), std::memory_order_relaxed);
         seq_where_.store(seq_.step() < 0 ? 0 : (1ull << 63) | (static_cast<uint64_t>(seq_.count()) << 16) |
                          (static_cast<uint64_t>(seq_.step()) << 8) | (seq_.frac() >> 8), std::memory_order_relaxed);
     }
@@ -501,10 +634,21 @@ void Engine::render(q15 *l, q15 *r) {
         PadSeqEvent ev[kPadSeqEvents];
         const int n = pseq_.advance(tr_, kBlock, ev, kPadSeqEvents);
         const Plan *pp = n ? active_.load(std::memory_order_acquire) : nullptr;
-        Module *pads = nullptr;
-        for (int k = 0; pp && k < pp->n_nodes && !pads; k++) if (pp->node_id[k] == pseq_node_) pads = pp->inst(k, 0);
-        if (pads && std::strcmp(pads->info().name, "Pads") != 0) pads = nullptr;     // (another graph was loaded since: that id is not the pads player)
-        for (int i = 0; pads && i < n; i++) pads->set_blob(&ev[i], sizeof ev[i]);
+        if (pseq_routed_) {                                                      // a group per module: the hits to Module::hit
+            Module *to[kPadSeqGroups] = {};
+            for (int k = 0; pp && k < pp->n_nodes; k++)
+                for (int g = 0; g < kPadSeqGroups; g++)
+                    if (pseq_route_[g] >= 0 && pp->node_id[k] == pseq_route_[g]) to[g] = pp->inst(k, 0);
+            for (int i = 0; pp && i < n; i++) {
+                Module *const m = to[(ev[i].pad / 8) % kPadSeqGroups];
+                if (m) m->hit(ev[i].pad % 8, ev[i].level, ev[i].release != 0);
+            }
+        } else {
+            Module *pads = nullptr;
+            for (int k = 0; pp && k < pp->n_nodes && !pads; k++) if (pp->node_id[k] == pseq_node_) pads = pp->inst(k, 0);
+            if (pads && std::strcmp(pads->info().name, "Pads") != 0) pads = nullptr;     // (another graph was loaded since: that id is not the pads player)
+            for (int i = 0; pads && i < n; i++) pads->set_blob(&ev[i], sizeof ev[i]);
+        }
         const int st = pseq_.step();
         pseq_step_.store(st, std::memory_order_relaxed);
         pseq_taken_.store(pseq_.taken(), std::memory_order_relaxed);
@@ -514,7 +658,10 @@ void Engine::render(q15 *l, q15 *r) {
 
     block_clear(l);
     block_clear(r);
-    for (int i = 0; i < kBlock; i++) { bus_l_[i] = 0; bus_r_[i] = 0; bus2_l_[i] = 0; bus2_r_[i] = 0; }
+    // (only the left buses: every right one starts as a copy of its left one, ProcessCtx::bus_mono)
+    for (int i = 0; i < kBlock; i++) { bus_l_[i] = 0; bus2_l_[i] = 0; }
+    for (int b = 0; b < kSendBuses; b++) for (int i = 0; i < kBlock; i++) send_l_[b][i] = 0;
+    bus_mono_ = static_cast<uint8_t>((1u << (2 + kSendBuses)) - 1);
     const uint64_t t = time_.fetch_add(1, std::memory_order_relaxed) + 1;
 #ifdef ENGINE_PROFILE
     prof_blocks_++;
@@ -533,7 +680,11 @@ void Engine::render(q15 *l, q15 *r) {
     }
     ProcessCtx ctx{kBlock, t, nullptr, bus_l_, bus_r_, l, r};
     ctx.bus2_l = bus2_l_; ctx.bus2_r = bus2_r_;
+    for (int b = 0; b < kSendBuses; b++) { ctx.send_l[b] = send_l_[b]; ctx.send_r[b] = send_r_[b]; }
+    ctx.bus_mono = &bus_mono_;
     ctx.transport = &tr_;
+    ctx.silence = pl->silence;
+    ctx.fsilence = pl->fsilence;
     ctx.seq = &seq_.pos();
     ctx.voices = voices_;
     ctx.nvoices = nvoices_;
@@ -555,7 +706,10 @@ void Engine::render(q15 *l, q15 *r) {
     }
     ctx.voice = nullptr;
     run(pl, pl->n_pre + pl->n_voice, pl->n_post, -1, ctx);
-    if (!pl->has_master) for (int i = 0; i < kBlock; i++) { l[i] = sat16(bus_l_[i]); r[i] = sat16(bus_r_[i]); }
+    if (!pl->has_master) {
+        const int32_t *br = (bus_mono_ & 1u) ? bus_l_ : bus_r_;
+        for (int i = 0; i < kBlock; i++) { l[i] = sat16(bus_l_[i]); r[i] = sat16(br[i]); }
+    }
     transport_block(l, r);
 }
 

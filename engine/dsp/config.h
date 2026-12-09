@@ -36,7 +36,12 @@
 #endif
 
 // Entries of the control -> audio command ring (a power of two). Each entry is about 270 bytes (it can carry a 256 byte blob), so the
-// default of 512 costs 137 KB: on a target with little internal RAM lower it (the ESP32 build uses 128).
+// default of 512 costs 137 KB, taken from the engine's bulk heap at init (PSRAM on the ESP32, whose build uses 128).
+#ifndef ENGINE_PADSEQ_HITS
+#define ENGINE_PADSEQ_HITS 160    // hits of one pattern of the pads' sequencer (sequencer.h), at most 255: 8 bytes each in the Engine object
+#endif
+static_assert(ENGINE_PADSEQ_HITS > 0 && ENGINE_PADSEQ_HITS <= 255, "ENGINE_PADSEQ_HITS: 1..255 (a chunk counts its pattern's hits in a byte)");
+
 #ifndef ENGINE_CMD_RING
 #define ENGINE_CMD_RING 512
 #endif
@@ -50,6 +55,25 @@
 #define SC_HOT IRAM_ATTR
 #else
 #define SC_HOT
+#endif
+// SC_INLINE: a small helper defined in a header and called from SC_HOT code, forced inline: left out of line, the compiler put its one
+// copy in flash (an `inline` function is not SC_HOT) and the audio path called into flash for it (HWV2, 2026-11-19: DelayLine::
+// read_hermite, once a sample in the Delay, the Chorus, the Flanger; svf_coef_batch, the Filter's coefficients).
+#if defined(__GNUC__) && defined(GRVEP_FUSION_IRAM_ALL)                 // GrvEP-fusion: a plain inline here (see SC_HOT_X)
+#define SC_INLINE inline __attribute__((always_inline))
+#else
+#define SC_INLINE inline
+#endif
+// GrvEP-fusion: GrvEP's firmware keeps ~50 KB less internal RAM free than the Ritual Machine's, and the IRAM his engine gained between
+// our merge base and c972b2e (+53 KB, merged 2026-12-09: the internal heap fell to 0 at boot, the audio task was not created) does not
+// fit. SC_HOT_X marks the sites placed in flash again: the Braids / MI render, Pads, Hadamard, Gain, Glitch, the Filter's FM
+// coefficient paths and Engine::run / render / transport_block (in flash before the merge too), and OscEngines and the Shaper (in
+// IRAM before, their code grew by 10 KB: not in every patch; Osc, the Filter and the envelopes stay). SC_INLINE is a plain inline.
+// GRVEP_FUSION_IRAM_ALL gives back his placements.
+#ifdef GRVEP_FUSION_IRAM_ALL
+#define SC_HOT_X SC_HOT
+#else
+#define SC_HOT_X
 #endif
 
 static_assert((ENGINE_BLOCK & (ENGINE_BLOCK - 1)) == 0 && ENGINE_BLOCK >= 8 && ENGINE_BLOCK <= 256,

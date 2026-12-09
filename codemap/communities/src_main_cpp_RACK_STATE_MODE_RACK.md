@@ -1,6 +1,6 @@
 # src/main.cpp § RACK STATE (MODE_RACK)
 
-src/main.cpp, lines 2653-3472, 69 functions.
+src/main.cpp, lines 2653-3474, 69 functions.
 
 > ---- MODE_FELUCA ("FM1"): the FM-1 custom firmwares' instruments and a 16-step pattern (felucca_host.h) ---- 128 instruments in 8 categories (src/fm1_bank.inc: Felucca's factory sounds, Baud Girl's VA pack and GrvEP's own on their engines; the owner, 2026-11-13). Template SYNTH: P2 = the instrument (all of them in a row), click = the next category P3 = BPM (as everywhere)   P4-P7 = its engine's four knobs (Felucca's HOME knobs; VA: Cutoff, Res, Env, Decay) B1 = FX   B2 = play / stop the pattern   B3 = record on / off   B2 + B3 held together = clear   B4 = octave JX left / right = the previous / next of the 4 patterns, JY down held = clear it (the owner, 2026-11-13: the joystick for the sequencer)
 
@@ -53,29 +53,29 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (24), [src/main.cpp 
 | 3128 | `fm1StepRecord(uint8_t note, uint8_t vel)` | A key while recording: stored on the nearest step (this one, or the next when past its half), length set at release. | fm1CurLen, fm1StepHasNote, fmSi |
 | 3154 | `fm1RecordPress(uint8_t row, uint8_t col, uint8_t note, uint8_t vel)` |  | bpmF, fm1CurLen, fm1StepRecord, fmSi, millis |
 | 3170 | `fm1RecordRelease(uint8_t row, uint8_t col)` |  | bpmF, fm1CurLen, millis |
-| 3214 | `rackPresetOsc(rack_t *r, int row, int wave, int coarse = 0, int fine = 0)` | Factory racks (the owner, 2026-11-13: "des presets au mode RACK, me permettant de tester facilement plusieurs pipelines"): the menu's last family, PRESET, re... | rack_insert_row |
-| 3220 | `rackPresetAdd(rack_t *r, int row, module_type_t t)` |  | rack_add_m, rack_insert_row |
-| 3224 | `rackPresetFilter(rack_t *r, int row, int type, float cut, float res, float...)` |  | rackPresetAdd |
-| 3232 | `rackPresetAim(rack_t *r, int mod, int tgt, int param, float depth)` | A modulator (LFO / ENV / an OSC) aimed at `param` of the module in slot `tgt`, at `depth` (the target's unit). | rack_depth_index |
-| 3239 | `rackPresetAcid(rack_t *r)` | saw -> ladder low-pass, high resonance, short envelope -> saturator; delay | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 3248 | `rackPresetSupersaw(rack_t *r)` | the SSaw engine -> LP24; chorus and reverb on the sum | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 3258 | `rackPresetPluck(rack_t *r)` | the Karplus string engine -> low-pass; a ping-pong delay | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 3265 | `rackPresetFmBell(rack_t *r)` | two sines: the second (muted, +19 st) modulates the first's pitch; an envelope on that depth | rackPresetAdd, rackPresetAim, rackPresetOsc, rack_clear |
-| 3274 | `rackPresetBranches(rack_t *r)` | branch 1: saw -> low-pass; branch 2: pulse an octave up -> high-pass; a delay on the mix | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 3284 | `rackPresetPad(rack_t *r)` | two detuned saws -> low-pass swept by a slow LFO; ensemble and a long reverb | rackPresetAdd, rackPresetAim, rackPresetFilter, rackPresetOsc, rack_clear |
-| 3296 | `rackPresetModal(rack_t *r)` | the Modal engine -> a tuned resonator a fifth up; reverb | rackPresetAdd, rackPresetOsc, rack_clear |
-| 3304 | `rackPresetRing(rack_t *r)` | triangle -> ring modulator -> phaser (per voice); reverb | rackPresetAdd, rackPresetOsc, rack_clear |
-| 3313 | `rackPresetVowel(rack_t *r)` | the Vowel engine, its morph swept by an LFO; chorus | rackPresetAdd, rackPresetAim, rackPresetOsc, rack_clear |
-| 3322 | `rackPresetCrush(rack_t *r)` | pulse -> bit crusher -> low-pass with an envelope -> cabinet | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 3334 | `rackPresetFm2Lead(rack_t *r)` | More factory racks (the owner, 2026-11-13: "rajouter plus de preset"), among them ones standing for the modes removed that day (AMBNT -> AMBIENT, SERUM -> WA... | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 3342 | `rackPresetFoldBass(rack_t *r)` | the Fold engine an octave down -> ladder with an envelope -> saturator | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 3350 | `rackPresetAddOrgan(rack_t *r)` | the additive engine -> chorus -> a small reverb | rackPresetAdd, rackPresetOsc, rack_clear |
-| 3358 | `rackPresetDust(rack_t *r)` | the Dust engine, dense -> low-pass -> a long reverb (rain) | rackPresetAdd, rackPresetOsc, rack_clear |
-| 3369 | `rackPresetStrings(rack_t *r)` | the string engine -> ensemble -> reverb | rackPresetAdd, rackPresetOsc, rack_clear |
-| 3376 | `rackPresetAmbient(rack_t *r)` | AMBNT's drone: two detuned saws and a sub, a low-pass breathing on a slow LFO, a big reverb | rackPresetAdd, rackPresetAim, rackPresetFilter, rackPresetOsc, rack_clear |
-| 3388 | `rackPresetWavetable(rack_t *r)` | SERUM's moving wavetable: the SSaw engine, its morph swept by an LFO -> LP24 -> chorus | rackPresetAdd, rackPresetAim, rackPresetFilter, rackPresetOsc, rack_clear |
-| 3398 | `rackPresetSquelch(rack_t *r)` | a pulse -> ladder, very resonant, short envelope -> saturator; delay | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 3408 | `rackPresetFlangePad(rack_t *r)` | two detuned saws -> flanger -> reverb | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 3417 | `rackPresetTremKeys(rack_t *r)` | a triangle -> tremolo -> reverb (an electric piano's wobble) | rackPresetAdd, rackPresetOsc, rack_clear |
-| 3425 | `rackPresetPunchBass(rack_t *r)` | a sine an octave down with a saw -> compressor -> cabinet | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 3434 | `rackPresetSpectral(rack_t *r)` | a saw -> the spectral processor on the sum -> reverb | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 3216 | `rackPresetOsc(rack_t *r, int row, int wave, int coarse = 0, int fine = 0)` | Factory racks (the owner, 2026-11-13: "des presets au mode RACK, me permettant de tester facilement plusieurs pipelines"): the menu's last family, PRESET, re... | rack_insert_row |
+| 3222 | `rackPresetAdd(rack_t *r, int row, module_type_t t)` |  | rack_add_m, rack_insert_row |
+| 3226 | `rackPresetFilter(rack_t *r, int row, int type, float cut, float res, float...)` |  | rackPresetAdd |
+| 3234 | `rackPresetAim(rack_t *r, int mod, int tgt, int param, float depth)` | A modulator (LFO / ENV / an OSC) aimed at `param` of the module in slot `tgt`, at `depth` (the target's unit). | rack_depth_index |
+| 3241 | `rackPresetAcid(rack_t *r)` | saw -> ladder low-pass, high resonance, short envelope -> saturator; delay | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 3250 | `rackPresetSupersaw(rack_t *r)` | the SSaw engine -> LP24; chorus and reverb on the sum | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 3260 | `rackPresetPluck(rack_t *r)` | the Karplus string engine -> low-pass; a ping-pong delay | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 3267 | `rackPresetFmBell(rack_t *r)` | two sines: the second (muted, +19 st) modulates the first's pitch; an envelope on that depth | rackPresetAdd, rackPresetAim, rackPresetOsc, rack_clear |
+| 3276 | `rackPresetBranches(rack_t *r)` | branch 1: saw -> low-pass; branch 2: pulse an octave up -> high-pass; a delay on the mix | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 3286 | `rackPresetPad(rack_t *r)` | two detuned saws -> low-pass swept by a slow LFO; ensemble and a long reverb | rackPresetAdd, rackPresetAim, rackPresetFilter, rackPresetOsc, rack_clear |
+| 3298 | `rackPresetModal(rack_t *r)` | the Modal engine -> a tuned resonator a fifth up; reverb | rackPresetAdd, rackPresetOsc, rack_clear |
+| 3306 | `rackPresetRing(rack_t *r)` | triangle -> ring modulator -> phaser (per voice); reverb | rackPresetAdd, rackPresetOsc, rack_clear |
+| 3315 | `rackPresetVowel(rack_t *r)` | the Vowel engine, its morph swept by an LFO; chorus | rackPresetAdd, rackPresetAim, rackPresetOsc, rack_clear |
+| 3324 | `rackPresetCrush(rack_t *r)` | pulse -> bit crusher -> low-pass with an envelope -> cabinet | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 3336 | `rackPresetFm2Lead(rack_t *r)` | More factory racks (the owner, 2026-11-13: "rajouter plus de preset"), among them ones standing for the modes removed that day (AMBNT -> AMBIENT, SERUM -> WA... | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 3344 | `rackPresetFoldBass(rack_t *r)` | the Fold engine an octave down -> ladder with an envelope -> saturator | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 3352 | `rackPresetAddOrgan(rack_t *r)` | the additive engine -> chorus -> a small reverb | rackPresetAdd, rackPresetOsc, rack_clear |
+| 3360 | `rackPresetDust(rack_t *r)` | the Dust engine, dense -> low-pass -> a long reverb (rain) | rackPresetAdd, rackPresetOsc, rack_clear |
+| 3371 | `rackPresetStrings(rack_t *r)` | the string engine -> ensemble -> reverb | rackPresetAdd, rackPresetOsc, rack_clear |
+| 3378 | `rackPresetAmbient(rack_t *r)` | AMBNT's drone: two detuned saws and a sub, a low-pass breathing on a slow LFO, a big reverb | rackPresetAdd, rackPresetAim, rackPresetFilter, rackPresetOsc, rack_clear |
+| 3390 | `rackPresetWavetable(rack_t *r)` | SERUM's moving wavetable: the SSaw engine, its morph swept by an LFO -> LP24 -> chorus | rackPresetAdd, rackPresetAim, rackPresetFilter, rackPresetOsc, rack_clear |
+| 3400 | `rackPresetSquelch(rack_t *r)` | a pulse -> ladder, very resonant, short envelope -> saturator; delay | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 3410 | `rackPresetFlangePad(rack_t *r)` | two detuned saws -> flanger -> reverb | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 3419 | `rackPresetTremKeys(rack_t *r)` | a triangle -> tremolo -> reverb (an electric piano's wobble) | rackPresetAdd, rackPresetOsc, rack_clear |
+| 3427 | `rackPresetPunchBass(rack_t *r)` | a sine an octave down with a saw -> compressor -> cabinet | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 3436 | `rackPresetSpectral(rack_t *r)` | a saw -> the spectral processor on the sum -> reverb | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |

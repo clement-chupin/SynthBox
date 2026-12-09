@@ -16,10 +16,10 @@ constexpr int32_t kPitchA4   = 69 * kPitchUnit;
 
 // Phase increment for a frequency (control rate / init: uses float).
 inline uint32_t hz_to_inc(float hz) {
-    double inc = static_cast<double>(hz) / kSampleRate * 4294967296.0;
-    return inc <= 0 ? 0u : (inc >= 2147483648.0 ? 2147483648u : static_cast<uint32_t>(inc));
+    const float inc = hz * static_cast<float>(4294967296.0 / kSampleRate);       // (single precision: 24 bits of the increment, 1e-4 cent)
+    return inc <= 0.0f ? 0u : (inc >= 2147483648.0f ? 2147483648u : static_cast<uint32_t>(inc));
 }
-inline float inc_to_hz(uint32_t inc) { return static_cast<float>(static_cast<double>(inc) * kSampleRate / 4294967296.0); }
+inline float inc_to_hz(uint32_t inc) { return static_cast<float>(inc) * static_cast<float>(kSampleRate / 4294967296.0); }
 
 // A4 (440 Hz) increment: the base for pitch_to_inc.
 inline uint32_t inc_a4() { return hz_to_inc(440.0f); }
@@ -48,6 +48,22 @@ inline uint32_t pitch_to_inc(int32_t pitch, uint32_t a4_inc) {
     x = x < -(1 << 22) ? -(1 << 22) : (x > (1 << 22) ? (1 << 22) : x);
     uint32_t inc = exp2_scale(a4_inc, x);
     return inc > 2147483648u ? 2147483648u : inc;                             // clamp at Nyquist
+}
+
+// The increments of a block whose pitch only slow sources move (ADR-050): a straight line from the first sample's pitch p0 to the last
+// one's pe (*inc at the first sample, *dinc added per sample), its mean moved onto Simpson's estimate of the per-sample one (p0, pm the
+// middle, pe): the phase at the block's end lands where reading the pitch per sample would put it, for the curve of the modulation and of
+// the exponential alike. Three pitch_to_inc a block instead of one a sample; a steady pitch gives pitch_to_inc(p0) exactly. Divisions are
+// 32-bit (a 64-bit one is a library call on the ESP32). [AUDIO]
+inline void pitch_line(int32_t p0, int32_t pm, int32_t pe, int n, uint32_t a4_inc, uint32_t *inc, int32_t *dinc) {
+    const uint32_t a = pitch_to_inc(p0, a4_inc);
+    if (p0 == pe && p0 == pm) { *inc = a; *dinc = 0; return; }
+    const uint32_t e = pitch_to_inc(pe, a4_inc), m = pitch_to_inc(pm, a4_inc);
+    auto clamp32 = [](int64_t v) { return static_cast<int32_t>(v > 2147483647 ? 2147483647 : (v < -2147483647 ? -2147483647 : v)); };
+    const int32_t span = clamp32(static_cast<int64_t>(e) - a);
+    const int32_t off = clamp32(2 * static_cast<int64_t>(m) - a - e) / 3;            // (a + 4m + e) / 6 - (a + e) / 2
+    *dinc = n > 1 ? span / (n - 1) : 0;
+    *inc = static_cast<uint32_t>(static_cast<int64_t>(a) + off);
 }
 
 // One cycle of sine, q15, 1024-entry table + linear interpolation (about -90 dB distortion). [AUDIO]

@@ -1,6 +1,6 @@
 # src/audio_engine.cpp § THE RATE AT RUN TIME (ECO = 32 kHz, 2026-12-07)
 
-src/audio_engine.cpp, lines 7704-7774, 4 functions.
+src/audio_engine.cpp, lines 7707-7780, 5 functions.
 
 > The owner: "je ne veux pas 2 versions [...] mais régler le mode eco dans les paramètres audio quality". The engine's rate is a variable (engine/dsp/config.h: sc::set_sample_rate(), Braids' and Plaits' tables with it), FM1 / FM2 have a host per rate (src/felucca_host_32k.c), every coefficient here comes from audioRateCoeffs(). A change stops the blocks (silence), reloads every engine's graph (new instances: their coefficients are computed at their creation), the master FX's modules, the FM instruments, and clocks the output at the rate. What a mode sends at its entry (T303's sound, the synth's shape...) is sent again at the next entry; the drums cooked at boot keep their rate (the sampler resamples them).
 
@@ -10,7 +10,8 @@ Called from: [src/modes/duo.inc](./src_modes_duo_inc.md) (18), [src/modes/loop.i
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 7704 | `audioRateCoeffs()` | The owner: "je ne veux pas 2 versions [...] mais régler le mode eco dans les paramètres audio quality". | metalRate, sr44, srK, srPole |
-| 7726 | `audioSampleRate()` |  | feRateSwitch, rackLoad |
-| 7728 | `rateOk(bool &ok, bool part, const char *name)` |  |  |
-| 7729 | `audioSetSampleRate(int sr)` |  | audioRateCoeffs, audioStrumAllOff, audio_out_set_rate, buildMainGraph, buildModularGraph, buildT303Graph, delay, destroy_module +8 |
+| 7707 | `audioRateCoeffs()` | The owner: "je ne veux pas 2 versions [...] mais régler le mode eco dans les paramètres audio quality". | metalRate, sr44, srK, srPole |
+| 7729 | `audioSampleRate()` |  | feRateSwitch, rackLoad |
+| 7733 | `rateRestart(Engine &e, int nv)` | An engine shut down for a rate change, started again on the arena: its shutdown() gives its command ring back to the heap (the engine's change of 2026-12-09)... | init, shutdown |
+| 7734 | `rateOk(bool &ok, bool part, const char *name)` |  |  |
+| 7735 | `audioSetSampleRate(int sr)` |  | audioRateCoeffs, audioStrumAllOff, audio_out_set_rate, buildMainGraph, buildModularGraph, buildT303Graph, delay, destroy_module +8 |

@@ -1,10 +1,10 @@
 # engine/dsp/q.h
 
-engine/dsp/q.h, lines 23-85, 23 functions (vendored: keep changes minimal and marked).
+engine/dsp/q.h, lines 23-91, 24 functions (vendored: keep changes minimal and marked).
 
 > Fixed-point primitives (ADR-002): audio signals are q15 (int16), internal state/accumulators are q31 / int64. All helpers saturate where noted and round to nearest. Pure integer, no FPU needed. Formats used by the engine: q15  : Q0.15, range [-1, 1)           audio buffers, levels, gains q31  : Q0.31, range [-1, 1)           filter state, envelopes, delay feedback paths u32 phase: 2^32 = one cycle           oscillators / LFOs (wrap naturally) coefficients with range > 1 use "mulq(a, b, shift)" with an explicit Q format (see mulq).
 
-Called from: [engine/dsp/svf.h](./engine_dsp_svf_h.md) (17), [engine/modules/mi_osc.cpp](./engine_modules_mi_osc_cpp.md) (8), [engine/dsp/block.h](./engine_dsp_block_h.md) (7), [engine/core/engine.cpp](./engine_core_engine_cpp.md) (6), [engine/dsp/osc.h](./engine_dsp_osc_h.md) (3), [engine/dsp/cordic.h](./engine_dsp_cordic_h.md) (2), [engine/dsp/util.h](./engine_dsp_util_h.md) (2), [engine/dsp/interp.h](./engine_dsp_interp_h.md) (1), [engine/modules/builtin.h](./engine_modules_builtin_h.md) (1)
+Called from: [engine/dsp/svf.h](./engine_dsp_svf_h.md) (17), [engine/modules/mi_osc.cpp](./engine_modules_mi_osc_cpp.md) (13), [engine/core/engine.cpp](./engine_core_engine_cpp.md) (7), [engine/dsp/block.h](./engine_dsp_block_h.md) (7), [engine/dsp/osc.h](./engine_dsp_osc_h.md) (3), [engine/dsp/cordic.h](./engine_dsp_cordic_h.md) (2), [engine/dsp/util.h](./engine_dsp_util_h.md) (2), [engine/dsp/interp.h](./engine_dsp_interp_h.md) (1), [engine/modules/builtin.h](./engine_modules_builtin_h.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
@@ -27,7 +27,8 @@ Called from: [engine/dsp/svf.h](./engine_dsp_svf_h.md) (17), [engine/modules/mi_
 | 68 | `mulq(q31 a, q31 b, int shift)` |  | sat32 |
 | 73 | `q15_from_float(float f)` |  | sat16 |
 | 74 | `q31_from_float(double f)` |  | sat32 |
-| 77 | `q15_to_float(q15 x)` |  |  |
-| 78 | `q31_to_double(q31 x)` |  |  |
-| 81 | `clamp_i32(int32_t x, int32_t lo, int32_t hi)` |  |  |
-| 82 | `abs15(q15 a)` |  | neg15 |
+| 79 | `q31_from_f(float f)` | (single precision, for what runs on the audio thread when a value changes: set_param. |  |
+| 83 | `q15_to_float(q15 x)` |  |  |
+| 84 | `q31_to_double(q31 x)` |  |  |
+| 87 | `clamp_i32(int32_t x, int32_t lo, int32_t hi)` |  |  |
+| 88 | `abs15(q15 a)` |  | neg15 |

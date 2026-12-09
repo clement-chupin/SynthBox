@@ -1,6 +1,6 @@
 # src/main.cpp § MODULATION-SLOT ENGINE
 
-src/main.cpp, lines 4921-5574, 27 functions.
+src/main.cpp, lines 4925-5578, 27 functions.
 
 > Generic LFO-style modulation, separate from and additive to the existing fxList[10] (TREMOLO) slot — that stays exactly as it is (simple, single-toggle, fixed-destination FX everyone already relies on). This engine exists for what that can't do: automate an ARBITRARY fxList[] param via the FX-overlay double-click UI, and drive the modular synth's small mod matrix. Modeled directly on TREMOLO's own tick shape (phase accumulator + depth gate + restore-on-deactivate) — see the loop() 10ms block below for that precedent. (The old dedicated "LFO" FX slot that used to sit at fxList[6] and modulate filter cutoff the same way was removed once this generic
 
@@ -10,30 +10,30 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (38), [src/main.cpp 
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 4921 | `modDjvuNext(ModSlot &s)` |  | random |
-| 4928 | `modWaveformSample(ModWaveShape shape, float phase, float shHold)` |  |  |
-| 4940 | `modSlotAllocFxParam()` | Find a free general-purpose slot (0..3) for a new FX-param automation assignment, or -1. |  |
-| 4945 | `modSlotFindFxParam(uint8_t fx, uint8_t param)` | Find the slot (if any) already automating this exact (fx,param) pair. |  |
-| 4964 | `fxModEnsureSlot()` | Ensure a general-pool slot is bound to (fxSelected, s_fxModEditParam), allocating one via modSlotAllocFxParam() if needed. | modSlotAllocFxParam |
-| 4992 | `resetFxLfo(uint8_t opt)` | Clears every gModSlots[] automation targeting this FX (all of its params) — used by double-clicking an FX slot in the grid. |  |
-| 5013 | `filtResonances(float res, float paramMin, float paramMax, float &nativeR...)` | FILT's Res knob drives two independently-tuned resonance ranges off the SAME physical pot position (see the long comment where this used to be inlined, in ap... |  |
-| 5019 | `applyFxEffect(uint8_t fx, bool silent = false)` |  | audioSetChorus, audioSetCompExtra, audioSetCompressor, audioSetCrush, audioSetDelayType, audioSetDrive, audioSetDuck, audioSetEq +16 |
-| 5157 | `punchFxSlot(PunchKind kind)` | Which fxList[] slot a given punch effect momentarily overrides — 255 for the 8 "looper" kinds (which bypass fxList[] entirely, see punchKindIsLooper()) or an... |  |
-| 5166 | `fxPunchNewestOnSlot(uint8_t idx)` |  | punchFxSlot, punchKindIsLooper |
-| 5181 | `fxPunchEnter()` | Opens the punch-in overlay — called the instant the FX-trigger button is pressed (see fxTriggerBtn()) for every mode except MODE_GROOVE's B2 (which still del... | audioPunchPrepare |
-| 5189 | `fxPunchCrushUpdate()` | BITCRUSH / ALIAS: a crusher on the final mix (audioPunchCrush()), not an fxList[] slot any more — they used to be REP's wavefold at extreme gain, loud and ha... | audioPunchCrush |
-| 5203 | `fxPunchLooperUpdate()` | The looper kinds, combined (2026-11-24, "combiner plusieurs FX punch en même temps"): the newest LOOP / STUTTER held is the loop (another one pressed under i... | audioPunchSet, bpmF, fxPunchNewestOnSlot |
-| 5228 | `fxPunchSetKind(PunchKind kind)` | An fxList[]-based kind's own settings on its slot (the slot already active). |  |
-| 5274 | `fxPunchApply(uint8_t opt)` | Momentarily overrides fxList[punchFxSlot(kind)] with this punch effect's own settings. | applyFxEffect, fxOrderAdd, fxPunchCrushUpdate, fxPunchLooperUpdate, fxPunchSetKind, millis, punchFxSlot, punchKindIsLooper |
-| 5311 | `fxPunchRevert(uint8_t opt)` | Restores whatever fxList[punchFxSlot(...)] was before fxPunchApply() — exactly, whether that was off or already independently on (e.g. | applyFxEffect, fxOrderRemove, fxPunchCrushUpdate, fxPunchLooperUpdate, fxPunchNewestOnSlot, fxPunchSetKind, millis, punchFxSlot +1 |
-| 5355 | `fxPunchExit()` | Called when the FX-trigger button itself is released after having held long enough to enter punch mode — reverts whatever's still held (releasing the grid ke... | fxPunchRevert |
-| 5366 | `fxTriggerBtn(AppMode m)` | Which physical button opens OVERLAY_FX in this mode, if any (-1 = this mode has no FX overlay at all) — FX's own trigger button varies per mode (whatever slo... |  |
-| 5405 | `modExcursion(float sample, float base, float mn, float mx)` | Returns the (unscaled-by-depth) excursion from `base` for a modulation sample in [-1,+1], sized so that sample=+1 reaches exactly `mx` and sample=-1 reaches ... |  |
-| 5419 | `modUsesAmbientBase()` | MODDEST_MOD_WTPOS_B: the modular synth's one LFO destination for this MVP — wobbles osc B's wavetable morph position around its pot-set base (modOscBPos), gi... |  |
-| 5422 | `modSlotApplyDirect(ModSlot &s, float sample)` |  | audioModularSetWtPos, modExcursion, modUsesAmbientBase |
-| 5430 | `modSlotRestore(ModSlot &s)` |  | applyFxEffect, audioModularSetWtPos, modUsesAmbientBase |
-| 5439 | `modSlotsTick10ms()` |  | applyFxEffect, modDjvuNext, modExcursion, modSlotApplyDirect, modSlotRestore, modWaveformSample, random |
-| 5495 | `applyAllFx()` |  | applyFxEffect |
-| 5502 | `fmtFloat(char* dst, size_t sz, float v)` |  |  |
-| 5516 | `fxPotDeltaApply(uint8_t fx, uint8_t p)` | Relative FX parameter editing from P4-P7 (pots[3+p]). | fmtFloat, fxEnumName, potPopupShow |
-| 5547 | `applyFxPots(uint8_t fx)` | Applies all 4 P4-P7 pots against the given effect's own params (same loop duplicated at every "FX active" call site across the per-mode pot-dispatch switch —... | applyFxEffect, fxPotDeltaApply, potPopupShow |
+| 4925 | `modDjvuNext(ModSlot &s)` |  | random |
+| 4932 | `modWaveformSample(ModWaveShape shape, float phase, float shHold)` |  |  |
+| 4944 | `modSlotAllocFxParam()` | Find a free general-purpose slot (0..3) for a new FX-param automation assignment, or -1. |  |
+| 4949 | `modSlotFindFxParam(uint8_t fx, uint8_t param)` | Find the slot (if any) already automating this exact (fx,param) pair. |  |
+| 4968 | `fxModEnsureSlot()` | Ensure a general-pool slot is bound to (fxSelected, s_fxModEditParam), allocating one via modSlotAllocFxParam() if needed. | modSlotAllocFxParam |
+| 4996 | `resetFxLfo(uint8_t opt)` | Clears every gModSlots[] automation targeting this FX (all of its params) — used by double-clicking an FX slot in the grid. |  |
+| 5017 | `filtResonances(float res, float paramMin, float paramMax, float &nativeR...)` | FILT's Res knob drives two independently-tuned resonance ranges off the SAME physical pot position (see the long comment where this used to be inlined, in ap... |  |
+| 5023 | `applyFxEffect(uint8_t fx, bool silent = false)` |  | audioSetChorus, audioSetCompExtra, audioSetCompressor, audioSetCrush, audioSetDelayType, audioSetDrive, audioSetDuck, audioSetEq +16 |
+| 5161 | `punchFxSlot(PunchKind kind)` | Which fxList[] slot a given punch effect momentarily overrides — 255 for the 8 "looper" kinds (which bypass fxList[] entirely, see punchKindIsLooper()) or an... |  |
+| 5170 | `fxPunchNewestOnSlot(uint8_t idx)` |  | punchFxSlot, punchKindIsLooper |
+| 5185 | `fxPunchEnter()` | Opens the punch-in overlay — called the instant the FX-trigger button is pressed (see fxTriggerBtn()) for every mode except MODE_GROOVE's B2 (which still del... | audioPunchPrepare |
+| 5193 | `fxPunchCrushUpdate()` | BITCRUSH / ALIAS: a crusher on the final mix (audioPunchCrush()), not an fxList[] slot any more — they used to be REP's wavefold at extreme gain, loud and ha... | audioPunchCrush |
+| 5207 | `fxPunchLooperUpdate()` | The looper kinds, combined (2026-11-24, "combiner plusieurs FX punch en même temps"): the newest LOOP / STUTTER held is the loop (another one pressed under i... | audioPunchSet, bpmF, fxPunchNewestOnSlot |
+| 5232 | `fxPunchSetKind(PunchKind kind)` | An fxList[]-based kind's own settings on its slot (the slot already active). |  |
+| 5278 | `fxPunchApply(uint8_t opt)` | Momentarily overrides fxList[punchFxSlot(kind)] with this punch effect's own settings. | applyFxEffect, fxOrderAdd, fxPunchCrushUpdate, fxPunchLooperUpdate, fxPunchSetKind, millis, punchFxSlot, punchKindIsLooper |
+| 5315 | `fxPunchRevert(uint8_t opt)` | Restores whatever fxList[punchFxSlot(...)] was before fxPunchApply() — exactly, whether that was off or already independently on (e.g. | applyFxEffect, fxOrderRemove, fxPunchCrushUpdate, fxPunchLooperUpdate, fxPunchNewestOnSlot, fxPunchSetKind, millis, punchFxSlot +1 |
+| 5359 | `fxPunchExit()` | Called when the FX-trigger button itself is released after having held long enough to enter punch mode — reverts whatever's still held (releasing the grid ke... | fxPunchRevert |
+| 5370 | `fxTriggerBtn(AppMode m)` | Which physical button opens OVERLAY_FX in this mode, if any (-1 = this mode has no FX overlay at all) — FX's own trigger button varies per mode (whatever slo... |  |
+| 5409 | `modExcursion(float sample, float base, float mn, float mx)` | Returns the (unscaled-by-depth) excursion from `base` for a modulation sample in [-1,+1], sized so that sample=+1 reaches exactly `mx` and sample=-1 reaches ... |  |
+| 5423 | `modUsesAmbientBase()` | MODDEST_MOD_WTPOS_B: the modular synth's one LFO destination for this MVP — wobbles osc B's wavetable morph position around its pot-set base (modOscBPos), gi... |  |
+| 5426 | `modSlotApplyDirect(ModSlot &s, float sample)` |  | audioModularSetWtPos, modExcursion, modUsesAmbientBase |
+| 5434 | `modSlotRestore(ModSlot &s)` |  | applyFxEffect, audioModularSetWtPos, modUsesAmbientBase |
+| 5443 | `modSlotsTick10ms()` |  | applyFxEffect, modDjvuNext, modExcursion, modSlotApplyDirect, modSlotRestore, modWaveformSample, random |
+| 5499 | `applyAllFx()` |  | applyFxEffect |
+| 5506 | `fmtFloat(char* dst, size_t sz, float v)` |  |  |
+| 5520 | `fxPotDeltaApply(uint8_t fx, uint8_t p)` | Relative FX parameter editing from P4-P7 (pots[3+p]). | fmtFloat, fxEnumName, potPopupShow |
+| 5551 | `applyFxPots(uint8_t fx)` | Applies all 4 P4-P7 pots against the given effect's own params (same loop duplicated at every "FX active" call site across the per-mode pot-dispatch switch —... | applyFxEffect, fxPotDeltaApply, potPopupShow |

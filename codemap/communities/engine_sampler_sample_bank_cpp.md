@@ -4,7 +4,7 @@ engine/sampler/sample_bank.cpp, lines 49-662, 26 functions (vendored: keep chang
 
 Calls into: [engine/sampler/smp_format.h](./engine_sampler_smp_format_h.md) (1)
 
-Called from: [src/felucca_host.c](./src_felucca_host_c.md) (1), [engine/modules/mi_osc.cpp](./engine_modules_mi_osc_cpp.md) (1)
+Called from: [src/felucca_host.c](./src_felucca_host_c.md) (1), [engine/core/module.h](./engine_core_module_h.md) (1), [engine/modules/mi_osc.cpp](./engine_modules_mi_osc_cpp.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

@@ -1,0 +1,50 @@
+# RACK après la fusion du moteur de l'ami (2026-12-09, jusqu'à son c972b2e) : ses nouveaux modules dans le menu du
+# rack — GN (Gain, famille FILTRE), HD (Hadamard, une réverbération FDN à 8 lignes) et GL (Glitch, famille EFFET).
+# Chacun se charge, sonne, ne sature pas ; la queue de HD se fait entendre après le relâchement.
+mode RACK
+expect mode == RACK
+wait 300
+measure
+key 1 0 down
+key 1 1 down
+wait 600
+show base
+key 1 0 up
+key 1 1 up
+wait 1100
+measure
+wait 400
+show base_queue
+expect rms < 1
+expect racknodes == 11
+rackadd 0 GN
+rackadd 2 HD
+wait 300
+expect racknodes == 13
+measure
+key 1 0 down
+key 1 1 down
+wait 600
+show hd
+expect rms > 300
+expect clip == 0
+key 1 0 up
+key 1 1 up
+wait 1100
+measure
+wait 400
+show hd_queue
+# (calibré : 0 sans HD, ~19 avec, 1,1 s après le relâchement)
+expect rms > 8
+wait 3000
+rackadd 2 GL
+wait 300
+expect racknodes == 14
+measure
+key 1 0 down
+wait 600
+show gl
+expect rms > 200
+expect clip == 0
+key 1 0 up
+wait 3000

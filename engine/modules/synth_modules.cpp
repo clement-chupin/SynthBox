@@ -43,43 +43,102 @@ public:
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
         const int n = ctx.frames;
         const q15 *cv = p.in[0], *mp = p.mod[OSC_PITCH], *mw = p.mod[OSC_PW], *ml = p.mod[OSC_LEVEL];
-        const bool varying = mp || cv[0] != cv[n - 1];
+        // ADR-050: a pitch that only slow sources move (the note and its glide, envelopes, LFOs under 100 Hz) follows a straight line of
+        // the increment over the block (dsp/phase.h pitch_line): three pitch_to_inc a block instead of one a sample. A steady pitch gives
+        // the same increment as before, bit for bit.
+        const bool slow = n > 1 && slow_in(p, 0) && (!mp || slow_mod(p, OSC_PITCH));
+        const bool varying = !slow && (mp || cv[0] != cv[n - 1]);
         uint32_t inc = pitch_to_inc(pitch_ + scaled(cv[0], kPitchCvSpan), a4_);
-        if (qual_ != 0 && wave_ != WAVE_SINE_ && wave_ != WAVE_NOISE_) {   // table / naive waves (the table band is chosen once per block)
-            const int w = wave_ == WAVE_PULSE_ ? WT_PULSE : (wave_ == WAVE_TRI_ ? WT_TRI : WT_SAW);
-            const bool mip = qual_ == 1, down = wave_ == WAVE_SAW_DOWN_;
+        uint32_t dinc = 0;
+        if (slow) {
+            auto at = [&](int i) { return pitch_ + scaled(cv[i], kPitchCvSpan) + (mp ? scaled(mp[i], pmod_) : 0); };
+            int32_t d;
+            pitch_line(at(0), (at(n / 2 - 1) + at(n / 2)) / 2, at(n - 1), n, a4_, &inc, &d);
+            dinc = static_cast<uint32_t>(d);
+        }
+        // (two copies of the sample loops: the increment's line costs an add a sample, kept out of a steady pitch's loop)
+        if (dinc) run<true>(n, cv, mp, mw, ml, p.out[0], varying, inc, dinc);
+        else run<false>(n, cv, mp, mw, ml, p.out[0], varying, inc, 0);
+    }
+private:
+    template <bool Ramp>
+    __attribute__((always_inline)) inline void run(int n, const q15 *cv, const q15 *mp, const q15 *mw, const q15 *ml, q15 *out, bool varying,
+                                                   uint32_t inc, uint32_t dinc) {
+        // (the phase and the settings in locals: a store to `out` could alias a member, the compiler would reload them every sample)
+        uint32_t ph = ph_;
+        const int wave = wave_;
+        const q15 pw0 = pw_, lv0 = level_;
+        if (qual_ != 0 && wave != WAVE_SINE_ && wave != WAVE_NOISE_) {     // table / naive waves (the table band is chosen once per block)
+            const int w = wave == WAVE_PULSE_ ? WT_PULSE : (wave == WAVE_TRI_ ? WT_TRI : WT_SAW);
+            const bool mip = qual_ == 1, down = wave == WAVE_SAW_DOWN_;
             const int16_t *tab = mip ? wt_table(w, inc) : nullptr;
             for (int i = 0; i < n; i++) {
                 if (varying) inc = pitch_to_inc(pitch_ + scaled(cv[i], kPitchCvSpan) + (mp ? scaled(mp[i], pmod_) : 0), a4_);
-                q15 pw = mw ? sat16(pw_ + mw[i]) : pw_;
+                q15 pw = mw ? sat16(pw0 + mw[i]) : pw0;
                 if (pw < 1024) pw = 1024;
-                int32_t s = wt_osc_any(w, mip, ph_, static_cast<uint32_t>(pw) << 17, tab);
+                int32_t s = wt_osc_any(w, mip, ph, static_cast<uint32_t>(pw) << 17, tab);
                 if (down) s = -s;
-                const q15 lv = ml ? sat16(level_ + ml[i]) : level_;
-                p.out[0][i] = mul15(sat16(s), lv);
-                ph_ += inc;
+                const q15 lv = ml ? sat16(lv0 + ml[i]) : lv0;
+                out[i] = mul15(sat16(s), lv);
+                ph += inc;
+                if (Ramp) inc += dinc;
             }
+            ph_ = ph;
+            return;
+        }
+        // No per-sample pitch, PW or level (the usual case): one loop per wave, without the wave switch and the tests of each sample (the
+        // same arithmetic as the general loop below: bit for bit)
+        if (!varying && !mw && !ml) {
+            const q15 pw = pw0 < 1024 ? q15(1024) : pw0;
+            switch (wave) {
+                case WAVE_SINE_: plain<WAVE_SINE_, Ramp>(n, out, ph, inc, dinc, pw, lv0); break;
+                case WAVE_SAW_: plain<WAVE_SAW_, Ramp>(n, out, ph, inc, dinc, pw, lv0); break;
+                case WAVE_PULSE_: plain<WAVE_PULSE_, Ramp>(n, out, ph, inc, dinc, pw, lv0); break;
+                case WAVE_TRI_: plain<WAVE_TRI_, Ramp>(n, out, ph, inc, dinc, pw, lv0); break;
+                case WAVE_SAW_DOWN_: plain<WAVE_SAW_DOWN_, Ramp>(n, out, ph, inc, dinc, pw, lv0); break;
+                default: plain<-1, Ramp>(n, out, ph, inc, dinc, pw, lv0); break;
+            }
+            ph_ = ph;
             return;
         }
         for (int i = 0; i < n; i++) {
             if (varying) inc = pitch_to_inc(pitch_ + scaled(cv[i], kPitchCvSpan) + (mp ? scaled(mp[i], pmod_) : 0), a4_);
-            q15 pw = mw ? sat16(pw_ + mw[i]) : pw_;
+            q15 pw = mw ? sat16(pw0 + mw[i]) : pw0;
             if (pw < 1024) pw = 1024;
             q15 s;
-            switch (wave_) {
-                case WAVE_SINE_: s = sine(ph_); break;
-                case WAVE_SAW_: s = osc_saw(ph_, inc); break;
-                case WAVE_PULSE_: s = osc_pulse(ph_, inc, static_cast<uint32_t>(pw) << 17); break;
-                case WAVE_TRI_: s = osc_tri(ph_, inc); break;
-                case WAVE_SAW_DOWN_: s = neg15(osc_saw(ph_, inc)); break;
+            switch (wave) {
+                case WAVE_SINE_: s = sine(ph); break;
+                case WAVE_SAW_: s = osc_saw(ph, inc); break;
+                case WAVE_PULSE_: s = osc_pulse(ph, inc, static_cast<uint32_t>(pw) << 17); break;
+                case WAVE_TRI_: s = osc_tri(ph, inc); break;
+                case WAVE_SAW_DOWN_: s = neg15(osc_saw(ph, inc)); break;
                 default: s = noise_.next(); break;
             }
-            q15 lv = ml ? sat16(level_ + ml[i]) : level_;
-            p.out[0][i] = mul15(s, lv);
-            ph_ += inc;
+            const q15 lv = ml ? sat16(lv0 + ml[i]) : lv0;
+            out[i] = mul15(s, lv);
+            ph += inc;
+            if (Ramp) inc += dinc;
         }
+        ph_ = ph;
     }
-private:
+    template <int W, bool Ramp>
+    SC_INLINE void plain(int n, q15 *out, uint32_t &ph_io, uint32_t inc, uint32_t dinc, q15 pw, q15 lv) {
+        uint32_t ph = ph_io;
+        const uint32_t pw17 = static_cast<uint32_t>(pw) << 17;
+        for (int i = 0; i < n; i++) {
+            q15 s;
+            if (W == WAVE_SINE_) s = sine(ph);
+            else if (W == WAVE_SAW_) s = osc_saw(ph, inc);
+            else if (W == WAVE_PULSE_) s = osc_pulse(ph, inc, pw17);
+            else if (W == WAVE_TRI_) s = osc_tri(ph, inc);
+            else if (W == WAVE_SAW_DOWN_) s = neg15(osc_saw(ph, inc));
+            else s = noise_.next();
+            out[i] = mul15(s, lv);
+            ph += inc;
+            if (Ramp) inc += dinc;
+        }
+        ph_io = ph;
+    }
     int32_t wave_ = WAVE_SAW_, pitch_ = 60 * kSemi, pmod_ = 12 * kSemi, qual_ = 0;
     q15 pw_ = 16384, level_ = kUnity;
     uint32_t ph_ = 0, a4_ = 0;
@@ -122,7 +181,7 @@ public:
         static const ModuleInfo i = {S == Scope::Voice ? "Env" : "EnvG", S, 1, 1, ENV_N, false, {"gate"}, {"out"},
             {{"attack", 5, 1, 20000}, {"decay", 200, 1, 20000}, {"sustain", 20000, 0, kUnity}, {"release", 300, 1, 20000},
              {"hold", 0, 0, 20000}, {"start", 0, 0, kUnity}, {"a_curve", 18000, -kUnity, kUnity}, {"d_curve", 20000, -kUnity, kUnity},
-             {"r_curve", 20000, -kUnity, kUnity}}};
+             {"r_curve", 20000, -kUnity, kUnity}}, Rate::Control};
         return i;
     }
     bool init(Memory &) override { for (int i = 0; i < 3; i++) lut_[i].build(i == 0 ? 18000 : 20000); return true; }
@@ -141,6 +200,27 @@ public:
         }
     }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
+        // A held note in Sustain, or a voice at rest, with the gate the same all block (the usual case): no stage can change, so a
+        // loop without the gate tests and the stage switch (the same arithmetic: bit for bit the general loop's)
+        if (stage_ == Sustain || stage_ == Idle) {
+            const q15 *gin = p.in[0];
+            bool steady = true;
+            for (int i = 0; i < ctx.frames; i++) steady &= (gin[i] > 16384) == gate_;
+            if (steady) {
+                q15 *out = p.out[0];
+                if (stage_ == Idle) {
+                    block_fill(out, static_cast<q15>(y_ >> 16), ctx.frames);
+                    return;
+                }
+                int32_t y = y_;
+                const int32_t s = sus_;
+                // (arrived: 0 <= s - y < 256 makes (s - y) >> 8 zero, y stays where it is all block)
+                if (static_cast<uint32_t>(s - y) < 256u) { block_fill(out, static_cast<q15>(y >> 16), ctx.frames); return; }
+                for (int i = 0; i < ctx.frames; i++) { y += (s - y) >> 8; out[i] = static_cast<q15>(y >> 16); }
+                y_ = y;
+                return;
+            }
+        }
         for (int i = 0; i < ctx.frames; i++) {
             const bool g = p.in[0][i] > 16384;
             if (g && !gate_) { if (y_ < start_) y_ = start_; seg_.begin(y_, kMax, fa_, &lut_[0]); stage_ = Attack; }
@@ -192,7 +272,7 @@ public:
              {"t2", 100, 0, 20000}, {"l2", 16384, 0, kUnity}, {"c2", 20000, -kUnity, kUnity},
              {"t3", 0, 0, 20000}, {"l3", 0, 0, kUnity}, {"c3", 20000, -kUnity, kUnity},
              {"t4", 0, 0, 20000}, {"l4", 0, 0, kUnity}, {"c4", 20000, -kUnity, kUnity},
-             {"sustain", 2, 1, 4}, {"release", 200, 1, 20000}, {"r_curve", 20000, -kUnity, kUnity}, {"oneshot", 0, 0, 1}}};
+             {"sustain", 2, 1, 4}, {"release", 200, 1, 20000}, {"r_curve", 20000, -kUnity, kUnity}, {"oneshot", 0, 0, 1}}, Rate::Control};
         return i;
     }
     bool init(Memory &) override { for (auto &l : lut_) l.build(0); lut_[4].build(20000); return true; }
@@ -263,7 +343,7 @@ public:
     const ModuleInfo &info() const override {
         static const ModuleInfo i = {"Lfo", S, 0, 1, LFO_N, false, {}, {"out"},
             {{"shape", LFOS_SINE, 0, 5}, {"rate", 2 * 12 * kSemi, -6 * 12 * kSemi, 8 * 12 * kSemi}, {"level", kUnity, 0, kUnity},
-             {"unipolar", 0, 0, 1}, {"rate_mod", 2 * 12 * kSemi, 0, 8 * 12 * kSemi}}};
+             {"unipolar", 0, 0, 1}, {"rate_mod", 2 * 12 * kSemi, 0, 8 * 12 * kSemi}}, Rate::Dynamic};
         return i;
     }
     bool init(Memory &) override { one_hz_ = hz_to_inc(1.0f); return true; }
@@ -277,11 +357,16 @@ public:
             case LFO_RATE_MOD: rmod_ = v; break;
         }
     }
+    // ADR-050: its output is fast (what it modulates is read per sample) above 100 Hz, or when a fast source moves its rate
+    bool fast_out() const override { return fast_; }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
         const q15 *mr = p.mod[LFO_RATE];
-        uint32_t inc = rate_inc(rate_);
+        const bool per_sample = mr && !slow_mod(p, LFO_RATE);
+        const int32_t r = mr && !per_sample ? rate_ + scaled(mr[ctx.frames - 1], rmod_) : rate_;    // (slow: one rate a block)
+        uint32_t inc = rate_inc(r);
+        fast_ = per_sample || r > kFastRate;
         for (int i = 0; i < ctx.frames; i++) {
-            if (mr) inc = rate_inc(rate_ + scaled(mr[i], rmod_));
+            if (per_sample) inc = rate_inc(rate_ + scaled(mr[i], rmod_));
             int32_t s;
             switch (shape_) {
                 case LFOS_SINE: s = sine(ph_); break;
@@ -300,6 +385,8 @@ public:
     }
 private:
     uint32_t rate_inc(int32_t r) const { return exp2_scale(one_hz_, clamp_i32(r, -12 * 12 * kSemi, 12 * 12 * kSemi) * 256 / 12); }
+    static constexpr int32_t kFastRate = 20410;     // 100 Hz: log2(100) octaves over 1 Hz, in 1/256 semitone
+    bool fast_ = true;
     int32_t shape_ = LFOS_SINE, rate_ = 2 * 12 * kSemi, rmod_ = 2 * 12 * kSemi;
     q15 level_ = kUnity, held_ = 0;
     bool uni_ = false;
@@ -309,13 +396,107 @@ private:
 
 /* ------------------------------------------------------------------ Filter */
 
+// One SVF section over the block in place (x: the block as floats), one copy per mode and for coefficients gliding or not: the state
+// and coefficients stay in registers, no mode test per sample. The same operations in the same order as one section of the per-sample
+// loop, so the output is bit for bit that loop's (tests/test_exact.cpp). Outside the class template: one copy for both scopes.
+template <bool G, int M>
+SC_HOT void svf_section(SvfCoefF c, const SvfCoefF d, SvfStateF &state, float *x, int n) {
+    SvfStateF st = state;
+    for (int i = 0; i < n; i++) {
+        float lp, bp, hp;
+        svf_tick_f(c, st, x[i], lp, bp, hp);
+        if (M == FLTM_LP) x[i] = lp;
+        else if (M == FLTM_BP) x[i] = c.k * bp;                         // normalised: 0 dB at the centre
+        else if (M == FLTM_HP) x[i] = hp;
+        else if (M == FLTM_AP) x[i] -= 2.0f * c.k * bp;                 // lp - k bp + hp: one multiply-add over the SVF
+        else x[i] = lp + hp;
+        if (G) { c.a1 += d.a1; c.a2 += d.a2; c.a3 += d.a3; }
+    }
+    state = st;
+}
+
+// The same with a coefficient set per sample (the Filter's fast modulation): a1 / a2 / a3 from arrays, k fixed for the section.
+template <int M>
+SC_HOT void svf_section_arr(float k, const float *a1, const float *a2, const float *a3, SvfStateF &state, float *x, int n) {
+    SvfStateF st = state;
+    SvfCoefF c;
+    c.k = k;
+    for (int i = 0; i < n; i++) {
+        float lp, bp, hp;
+        c.a1 = a1[i]; c.a2 = a2[i]; c.a3 = a3[i];
+        svf_tick_f(c, st, x[i], lp, bp, hp);
+        if (M == FLTM_LP) x[i] = lp;
+        else if (M == FLTM_BP) x[i] = c.k * bp;
+        else if (M == FLTM_HP) x[i] = hp;
+        else if (M == FLTM_AP) x[i] -= 2.0f * c.k * bp;
+        else x[i] = lp + hp;
+    }
+    state = st;
+}
+SC_HOT void svf_section_per_sample(int mode, float k, const float *a1, const float *a2, const float *a3, SvfStateF &st, float *x, int n) {
+    switch (mode) {
+        case FLTM_LP: svf_section_arr<FLTM_LP>(k, a1, a2, a3, st, x, n); break;
+        case FLTM_BP: svf_section_arr<FLTM_BP>(k, a1, a2, a3, st, x, n); break;
+        case FLTM_HP: svf_section_arr<FLTM_HP>(k, a1, a2, a3, st, x, n); break;
+        case FLTM_AP: svf_section_arr<FLTM_AP>(k, a1, a2, a3, st, x, n); break;
+        default: svf_section_arr<FLTM_NOTCH>(k, a1, a2, a3, st, x, n); break;
+    }
+}
+
+// (SC_HOT too: the compiler inlines the sections into this one, which must then sit in internal RAM. Without it the Filter ran from flash
+// on HWV2: 29 % of its cycles waiting on code, 2026-11-19)
+template <bool G>
+SC_HOT void svf_section_mode(int mode, const SvfCoefF &c, const SvfCoefF &d, SvfStateF &st, float *x, int n) {
+    switch (mode) {
+        case FLTM_LP: svf_section<G, FLTM_LP>(c, d, st, x, n); break;
+        case FLTM_BP: svf_section<G, FLTM_BP>(c, d, st, x, n); break;
+        case FLTM_HP: svf_section<G, FLTM_HP>(c, d, st, x, n); break;
+        case FLTM_AP: svf_section<G, FLTM_AP>(c, d, st, x, n); break;
+        default: svf_section<G, FLTM_NOTCH>(c, d, st, x, n); break;
+    }
+}
+
+// The Filter's fast modulation, four coefficient sets per divide (svf_a1_batch4): `groups` times four, at the samples i0, i0 + step, ...
+// of the modulation, written to dst[(s * 3 + q) * w + column] (q: a1 a2 a3). N, the section count, a template parameter so the values
+// stay in registers; out of line and outside the class, one copy per N for both scopes and every caller (inlined, the 24 copies
+// overflowed the internal RAM, 2026-11-20).
+struct SvfFmSets {
+    const q15 *mc;
+    int i0, step, groups;
+    int32_t base, cmod;
+    uint32_t a4;
+    const float *kf;
+    float *dst;
+    int w;
+};
+template <int N>
+SC_HOT_X __attribute__((noinline)) void svf_fm_sets4(const SvfFmSets &f) {
+    float k[N];
+    for (int s = 0; s < N; s++) k[s] = f.kf[s];
+    const q15 *mc = f.mc + f.i0;
+    float *dst = f.dst;
+    const int w = f.w;
+    for (int q = 0; q < f.groups; q++, mc += 4 * f.step, dst += 4) {
+        float g[4], a1[4][N];
+        for (int j = 0; j < 4; j++)
+            g[j] = static_cast<float>(static_cast<int32_t>(svf_g(pitch_to_inc(f.base + scaled(mc[j * f.step], f.cmod), f.a4)))) * (1.0f / 268435456.0f);
+        svf_a1_batch4<N>(g, k, a1);
+        for (int j = 0; j < 4; j++)
+            for (int s = 0; s < N; s++) {
+                const float a2 = g[j] * a1[j][s];
+                dst[(s * 3) * w + j] = a1[j][s]; dst[(s * 3 + 1) * w + j] = a2; dst[(s * 3 + 2) * w + j] = g[j] * a2;
+            }
+    }
+}
+
 template <Scope S>
 class Filter : public Module {
 public:
     const ModuleInfo &info() const override {
         static const ModuleInfo i = {"Filter", S, 1, 1, FLT_N, false, {"in"}, {"out"},
             {{"mode", FLTM_LP, 0, FLTM_AP}, {"sections", 2, 1, 4}, {"cutoff", 96 * kSemi, 0, 135 * kSemi}, {"res", 0, 0, kUnity},
-             {"cut_mod", 60 * kSemi, 0, 120 * kSemi}, {"algo", FLTA_SVF, FLTA_SVF, FLTA_CHAM}}};
+             {"cut_mod", 60 * kSemi, 0, 120 * kSemi}, {"algo", FLTA_SVF, FLTA_SVF, FLTA_CHAM}, {"fm_q", FLTQ_EXACT, FLTQ_EXACT, FLTQ_EVERY4}},
+            Rate::Follow};
         return i;
     }
     bool init(Memory &) override { a4_ = inc_a4(); update_k(); return true; }
@@ -324,6 +505,7 @@ public:
         for (auto &s : lad_) s = 0.0f;
         lp6_ = ch_lp_ = ch_bp_ = 0.0f;
         cut_s_ = cutoff_; cut_q_ = cutoff_ << 8;
+        last_ok_ = false;
     }
     void set_param(int idx, int32_t v) override {
         switch (idx) {
@@ -333,6 +515,7 @@ public:
             case FLT_RES: res_ = v; update_k(); break;
             case FLT_CUT_MOD: cmod_ = v; break;
             case FLT_ALGO: algo_ = clamp_i32(v, FLTA_SVF, FLTA_CHAM); break;
+            case FLT_FM_Q: fmq_ = clamp_i32(v, FLTQ_EXACT, FLTQ_EVERY4); break;
         }
     }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
@@ -366,7 +549,8 @@ public:
 #if !ENGINE_FILTER_EXACT
             const int32_t p0 = prev + (mc ? scaled(mc[0], cmod_) : 0), pe = cut_s_ + (mc ? scaled(mc[frames - 1], cmod_) : 0);
             glide = frames >= 8;
-            for (int q = 1; q < 4 && glide && mc; q++) {
+            // (ADR-050: a slow modulation is taken as a straight line over the block, not checked: only a fast one can leave it)
+            for (int q = 1; q < 4 && glide && mc && !slow_mod(p, FLT_CUTOFF); q++) {
                 const int j = frames * q / 4;
                 const int32_t want = p0 + (pe - p0) * j / (frames - 1);
                 const int32_t diff = prev + (cut_s_ - prev) * j / (frames - 1) + scaled(mc[j], cmod_) - want;
@@ -385,23 +569,37 @@ public:
             }
 #endif
         }
-        for (int i = 0; i < frames; i++) {
-            if (moving && !glide) coefs(c, pitch_to_inc(cut_s_ + (mc ? scaled(mc[i], cmod_) : 0), a4_));
-            float x = static_cast<float>(p.in[0][i]) * (1.0f / 32768.0f);
+        if (!moving || glide) {                                         // the usual case: section by section over the block
+            last_ok_ = false;
+            float x[kBlock];
+            const q15 *in = p.in[0];
+            for (int i = 0; i < frames; i++) x[i] = static_cast<float>(in[i]) * (1.0f / 32768.0f);
             for (int s = 0; s < n_; s++) {
-                float lp, bp, hp;
-                svf_tick_f(c[s], st_[s], x, lp, bp, hp);
-                switch (mode_) {
-                    case FLTM_LP: x = lp; break;
-                    case FLTM_BP: x = c[s].k * bp; break;                 // normalised: 0 dB at the centre
-                    case FLTM_HP: x = hp; break;
-                    case FLTM_AP: x -= 2.0f * c[s].k * bp; break;         // lp - k bp + hp: one multiply-add over the SVF
-                    default: x = lp + hp; break;
-                }
-                if (glide) { c[s].a1 += dc[s].a1; c[s].a2 += dc[s].a2; c[s].a3 += dc[s].a3; }
+                if (glide) svf_section_mode<true>(mode_, c[s], dc[s], st_[s], x, frames);
+                else svf_section_mode<false>(mode_, c[s], dc[s], st_[s], x, frames);
             }
-            p.out[0][i] = svf_out_f(x);
+            q15 *out = p.out[0];
+            for (int i = 0; i < frames; i++) out[i] = svf_out_f(x[i]);
+            return;
         }
+        // Fast modulation (audio-rate FM of the cutoff: an oscillator aimed at it): the coefficients per sample. All of the block's first
+        // (they do not depend on the filter's state: a loop that pipelines), then section by section over the block with one loop per mode,
+        // as above. The same operations in the same order as one sample through every section: bit for bit (tests/test_exact.cpp).
+        // fm_q EVERY2 / EVERY4: a set at every 2nd / 4th sample, interpolated (the quality trade, FLT_FM_Q).
+        float a[4][3][kBlock], x[kBlock];
+        const q15 *in = p.in[0];
+        if (mc && fmq_ == FLTQ_EVERY2) coefs_every<2>(mc, frames, a, c);
+        else if (mc && fmq_ == FLTQ_EVERY4) coefs_every<4>(mc, frames, a, c);
+        else if (mc) { last_ok_ = false; coefs_per_sample(mc, frames, a, c); }
+        else {                                                          // (no modulation, a knob's move without the glide: one set)
+            last_ok_ = false;
+            coefs(c, pitch_to_inc(cut_s_, a4_));
+            for (int i = 0; i < frames; i++) for (int s = 0; s < n_; s++) { a[s][0][i] = c[s].a1; a[s][1][i] = c[s].a2; a[s][2][i] = c[s].a3; }
+        }
+        for (int i = 0; i < frames; i++) x[i] = static_cast<float>(in[i]) * (1.0f / 32768.0f);
+        for (int s = 0; s < n_; s++) svf_section_per_sample(mode_, c[s].k, a[s][0], a[s][1], a[s][2], st_[s], x, frames);
+        q15 *out = p.out[0];
+        for (int i = 0; i < frames; i++) out[i] = svf_out_f(x[i]);
     }
 private:
     // The light low-passes (FLT_ALGO). Float, one coefficient per block end, interpolated.
@@ -453,9 +651,62 @@ private:
     }
     // Coefficients are computed in integer (table + reciprocal) and converted; the per-sample filter itself runs in single-precision float,
     // which the ESP32-S3's FPU does in about 25 cycles against 200 for the saturating fixed-point version.
-    void coefs(SvfCoefF *c, uint32_t inc) const {
+    // (the body, inlined into the two below; left out of line it ran from flash, twice a block and every sample under fast modulation,
+    // 2026-11-20)
+    SC_INLINE void coefs_body(SvfCoefF *c, uint32_t inc) const {
         const float g = static_cast<float>(static_cast<int32_t>(svf_g(inc))) * (1.0f / 268435456.0f);     // (signed convert: tan stays below 2^31)
         svf_coef_batch(g, kf_, n_, c);
+    }
+    SC_HOT void coefs(SvfCoefF *c, uint32_t inc) const { coefs_body(c, inc); }
+    // `groups` times four sets, four per divide (svf_fm_sets4), into dst[s][0..2][0 ..]; c[s].k with them (what the sections read of c)
+    template <int W>
+    SC_INLINE void coefs4(const q15 *mc, int i0, int step, int groups, float (*dst)[3][W], SvfCoefF *c) const {
+        const SvfFmSets f{mc, i0, step, groups, cut_s_, cmod_, a4_, kf_, &dst[0][0][0], W};
+        switch (n_) {
+            case 1: svf_fm_sets4<1>(f); break;
+            case 2: svf_fm_sets4<2>(f); break;
+            case 3: svf_fm_sets4<3>(f); break;
+            default: svf_fm_sets4<4>(f); break;
+        }
+        for (int s = 0; s < n_; s++) c[s].k = kf_[s];
+    }
+    // Fast modulation: a coefficient set per sample of the block, a1 / a2 / a3 of section s into a[s][0..2][i]; c[s].k with them.
+    // Four samples per divide (a block is a power of two of 8 or more, config.h: whole groups of four).
+    SC_HOT_X void coefs_per_sample(const q15 *mc, int frames, float (*a)[3][kBlock], SvfCoefF *c) const {
+        coefs4(mc, 0, 1, frames / 4, a, c);
+    }
+    // The same at every STEPth sample (the last of each group of STEP), straight lines in between from the set before (last_: the previous
+    // block's final one; on entering this path, the block's first sample's). Exact at those samples, no delay. The sets first, then each
+    // row in straight-line code (a general loop over groups of 2 or 4 cost about all that the skipped sets saved, 2026-11-20). A block is
+    // a power of two of 8 or more (config.h): always whole groups. (noinline: inlined into process, it cost the exact path 1.4 %.)
+    template <int STEP>
+    SC_HOT_X __attribute__((noinline)) void coefs_every(const q15 *mc, int frames, float (*a)[3][kBlock], SvfCoefF *c) {
+        const int n = n_, groups = frames / STEP;
+        if (!last_ok_) {
+            coefs_body(c, pitch_to_inc(cut_s_ + scaled(mc[0], cmod_), a4_));
+            for (int s = 0; s < n; s++) { last_[s][0] = c[s].a1; last_[s][1] = c[s].a2; last_[s][2] = c[s].a3; }
+            last_ok_ = true;
+        }
+        float pt[4][3][kBlock / STEP];
+        int k = groups / 4 * 4;
+        if (k > 0) coefs4(mc, STEP - 1, STEP, groups / 4, pt, c);      // four sets per divide
+        for (; k < groups; k++) {                                       // (fewer than four left: a block of 8 at every 4th)
+            coefs_body(c, pitch_to_inc(cut_s_ + scaled(mc[k * STEP + STEP - 1], cmod_), a4_));
+            for (int s = 0; s < n; s++) { pt[s][0][k] = c[s].a1; pt[s][1][k] = c[s].a2; pt[s][2][k] = c[s].a3; }
+        }
+        for (int s = 0; s < n; s++)
+            for (int q = 0; q < 3; q++) {
+                float l = last_[s][q], *row = a[s][q];
+                const float *p = pt[s][q];
+                for (int k = 0; k < groups; k++, row += STEP) {
+                    const float t = p[k], d = (t - l) * (1.0f / STEP);
+                    row[0] = l + d * 1.0f;
+                    if (STEP == 4) { row[1] = l + d * 2.0f; row[2] = l + d * 3.0f; }
+                    row[STEP - 1] = t;
+                    l = t;
+                }
+                last_[s][q] = l;
+            }
     }
     void update_k() {
         static const float q[4][4] = {{0.70711f}, {0.54120f, 1.30656f}, {0.51764f, 0.70711f, 1.93185f}, {0.50979f, 0.60134f, 0.89998f, 2.56292f}};
@@ -469,7 +720,9 @@ private:
     int32_t mode_ = FLTM_LP, n_ = 2, cutoff_ = 96 * kSemi, cut_s_ = 96 * kSemi, cut_q_ = 96 * kSemi << 8, cmod_ = 60 * kSemi, res_ = 0;
     float kf_[4] = {};
     SvfStateF st_[4];
-    int32_t algo_ = FLTA_SVF;
+    int32_t algo_ = FLTA_SVF, fmq_ = FLTQ_EXACT;
+    float last_[4][3] = {};                                         // fm_q EVERY2 / 4: the last coefficient set (a1 a2 a3 per section)
+    bool last_ok_ = false;
     float lad_[4] = {}, lp6_ = 0.0f, ch_lp_ = 0.0f, ch_bp_ = 0.0f;
     uint32_t a4_ = 0;
 };
@@ -481,7 +734,7 @@ class Shaper : public Module {
 public:
     const ModuleInfo &info() const override {
         static const ModuleInfo i = {"Shaper", S, 1, 1, SHP_N, false, {"in"}, {"out"},
-            {{"mode", SHPM_TANH, 0, SHPM_N - 1}, {"drive", 256, 0, 4 * 256}, {"mix", kUnity, 0, kUnity}, {"bits", 8, 1, 15}, {"drive_mod", 2 * 256, 0, 6 * 256}}};
+            {{"mode", SHPM_TANH, 0, SHPM_N - 1}, {"drive", 256, 0, 4 * 256}, {"mix", kUnity, 0, kUnity}, {"bits", 8, 1, 15}, {"drive_mod", 2 * 256, 0, 6 * 256}}, Rate::Follow};
         return i;
     }
     void set_param(int idx, int32_t v) override {
@@ -494,13 +747,36 @@ public:
         }
     }
     bool init(Memory &) override { dc_.set_corner(15.0f); return true; }
-    void reset() override { dc_.reset(); lp_ = 0; hold_ = 0; cnt_ = 0; }
-    SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
+    void reset() override { dc_.reset(); lp_ = 0; hold_ = 0; cnt_ = 0; rd_ = ModRamp{}; }
+    SC_HOT_X void process(const ProcessCtx &ctx, const Ports &p) override {
         const q15 *md = p.mod[SHP_DRIVE];
-        int32_t gain = gain_q8(drive_);
-        for (int i = 0; i < ctx.frames; i++) {
-            if (md) gain = gain_q8(drive_ + scaled(md[i], dmod_));
-            const q15 x = p.in[0][i];
+        const int n = ctx.frames;
+        // ADR-050: a slow drive modulation moves the gain along a straight line over the block (two exp2 a block, not one a sample)
+        const bool slow = md && n > 1 && slow_mod(p, SHP_DRIVE);
+        int32_t gain = gain_q8(drive_), gq = 0, dgq = 0;
+        if (slow) {
+            int32_t v0, st;
+            rd_.begin(md, n, &v0, &st);
+            const int32_t g0 = gain_q8(drive_ + mod_scaled_q8(v0, dmod_)), g1 = gain_q8(drive_ + scaled(md[n - 1], dmod_));
+            gq = g0 << 8;
+            dgq = ((g1 - g0) << 8) / (n - 1);
+        } else if (md) {
+            rd_.note(md, n);
+        }
+        int32_t mv, ms;                                              // the mix, a line over the block (a cable moves it)
+        ml_.begin(p.mod[SHP_MIX], mix_, n, &mv, &ms);
+        // (a copy of the sample loop for each way the gain moves: none, a line, per sample; the steady one as before this step)
+        if (slow) run<1>(n, p.in[0], p.out[0], md, gain, gq, dgq, mv, ms);
+        else if (md) run<2>(n, p.in[0], p.out[0], md, gain, 0, 0, mv, ms);
+        else run<0>(n, p.in[0], p.out[0], md, gain, 0, 0, mv, ms);
+    }
+private:
+    template <int G>
+    SC_HOT void run(int n, const q15 *in, q15 *out, const q15 *md, int32_t gain, int32_t gq, int32_t dgq, int32_t mv, int32_t ms) {
+        for (int i = 0; i < n; i++) {
+            if (G == 1) { gain = gq >> 8; gq += dgq; }
+            else if (G == 2) gain = gain_q8(drive_ + scaled(md[i], dmod_));
+            const q15 x = in[i];
             const int32_t v = x * gain;                              // Q23 (q15 * Q8)
             q15 y;
             switch (mode_) {
@@ -525,7 +801,9 @@ public:
                     break;
                 }
             }
-            p.out[0][i] = mix_ == kUnity ? y : static_cast<q15>(x + (((static_cast<int32_t>(y) - x) * mix_) >> 15));
+            const int32_t m = mv >> 8;
+            mv += ms;
+            out[i] = m == kUnity ? y : static_cast<q15>(x + (((static_cast<int32_t>(y) - x) * m) >> 15));
         }
     }
 private:
@@ -538,6 +816,8 @@ private:
     int32_t mode_ = SHPM_TANH, drive_ = 256, bits_ = 8, dmod_ = 2 * 256, lp_ = 0, cnt_ = 0;
     q15 mix_ = kUnity, hold_ = 0;
     DcBlocker dc_;
+    ModRamp rd_;                            // the drive modulation's line (ADR-050)
+    ModLine ml_;                            // the mix's
 };
 
 /* ------------------------------------------------------------------ small utilities */
@@ -546,7 +826,7 @@ template <Scope S>
 class Const : public Module {
 public:
     const ModuleInfo &info() const override {
-        static const ModuleInfo i = {"Const", S, 0, 1, 1, false, {}, {"out"}, {{"value", 0, -32768, 32767}}};
+        static const ModuleInfo i = {"Const", S, 0, 1, 1, false, {}, {"out"}, {{"value", 0, -32768, 32767}}, Rate::Control};
         return i;
     }
     void set_param(int, int32_t v) override { v_ = static_cast<q15>(v); }
@@ -559,14 +839,20 @@ template <Scope S>
 class Vca : public Module {
 public:
     const ModuleInfo &info() const override {
-        static const ModuleInfo i = {"Vca", S, 1, 1, 1, false, {"in"}, {"out"}, {{"level", kUnity, -32768, kUnity}}};
+        static const ModuleInfo i = {"Vca", S, 1, 1, 1, false, {"in"}, {"out"}, {{"level", kUnity, -32768, kUnity}}, Rate::Follow};
         return i;
     }
     void set_param(int, int32_t v) override { g_ = static_cast<q15>(v); }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
         const q15 *m = p.mod[VCA_LEVEL];
-        if (!m) { block_gain(p.out[0], p.in[0], g_, ctx.frames); return; }
-        for (int i = 0; i < ctx.frames; i++) p.out[0][i] = mul15(p.in[0][i], sat16(g_ + m[i]));
+        const q15 *in = p.in[0];
+        q15 *out = p.out[0];
+        const int32_t g = g_;                    // (a local: a store to `out` could alias g_, the compiler reloaded it every sample)
+        const int n = ctx.frames;
+        if (!m) { block_gain(out, in, static_cast<q15>(g), n); return; }
+        // level 0, the level all modulation (the Ritual Machine's amp VCAs: the envelope into a level of 0): sat16(0 + m) is m
+        if (g == 0) { for (int i = 0; i < n; i++) out[i] = mul15(in[i], m[i]); return; }
+        for (int i = 0; i < n; i++) out[i] = mul15(in[i], sat16(g + m[i]));
     }
 private:
     q15 g_ = kUnity;
@@ -576,37 +862,48 @@ template <Scope S>
 class Mult : public Module {
 public:
     const ModuleInfo &info() const override {
-        static const ModuleInfo i = {"Mult", S, 2, 1, 0, false, {"a", "b"}, {"out"}, {}};
+        static const ModuleInfo i = {"Mult", S, 2, 1, 0, false, {"a", "b"}, {"out"}, {}, Rate::Follow};
         return i;
     }
     void process(const ProcessCtx &ctx, const Ports &p) override { block_mul(p.out[0], p.in[0], p.in[1], ctx.frames); }
 };
+
+// N inputs at constant gains, the loop unrolled over them (direct pointers, no index table): the same terms as the general loop.
+// Outside the class template: one copy for both scopes.
+template <int N>
+SC_HOT void mix_n(q15 *out, const q15 *const *in, const int32_t *g, int n) {
+    const q15 *a = in[0], *b = in[N > 1 ? 1 : 0], *c = in[N > 2 ? 2 : 0], *d = in[N > 3 ? 3 : 0];
+    for (int i = 0; i < n; i++) {
+        int32_t acc = (a[i] * g[0] + (1 << 14)) >> 15;
+        if (N > 1) acc += (b[i] * g[1] + (1 << 14)) >> 15;
+        if (N > 2) acc += (c[i] * g[2] + (1 << 14)) >> 15;
+        if (N > 3) acc += (d[i] * g[3] + (1 << 14)) >> 15;
+        out[i] = sat16(acc);
+    }
+}
 
 template <Scope S>
 class Mix4 : public Module {
 public:
     const ModuleInfo &info() const override {
         static const ModuleInfo i = {"Mix4", S, 4, 1, 4, false, {"1", "2", "3", "4"}, {"out"},
-            {{"lvl1", 8192, -32768, kUnity}, {"lvl2", 8192, -32768, kUnity}, {"lvl3", 8192, -32768, kUnity}, {"lvl4", 8192, -32768, kUnity}}};
+            {{"lvl1", 8192, -32768, kUnity}, {"lvl2", 8192, -32768, kUnity}, {"lvl3", 8192, -32768, kUnity}, {"lvl4", 8192, -32768, kUnity}}, Rate::Follow};
         return i;
     }
     void set_param(int idx, int32_t v) override { if (idx >= 0 && idx < 4) g_[idx] = static_cast<q15>(v); }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
         const q15 *mod[4] = {p.mod[0], p.mod[1], p.mod[2], p.mod[3]};
         if (!(mod[0] || mod[1] || mod[2] || mod[3])) {                  // the usual case: constant gains, and unused inputs (gain 0) cost nothing
-            int act[4], na = 0;
-            for (int k = 0; k < 4; k++) if (g_[k] != 0) act[na++] = k;
-            if (na == 0) { for (int i = 0; i < ctx.frames; i++) p.out[0][i] = 0; return; }
-            if (na == 2) {
-                const q15 *a = p.in[act[0]], *b = p.in[act[1]];
-                const int32_t ga = g_[act[0]], gb = g_[act[1]];
-                for (int i = 0; i < ctx.frames; i++) p.out[0][i] = sat16(((a[i] * ga + (1 << 14)) >> 15) + ((b[i] * gb + (1 << 14)) >> 15));
-                return;
-            }
-            for (int i = 0; i < ctx.frames; i++) {
-                int32_t acc = 0;
-                for (int j = 0; j < na; j++) acc += (p.in[act[j]][i] * g_[act[j]] + (1 << 14)) >> 15;
-                p.out[0][i] = sat16(acc);
+            const q15 *in[4];
+            int32_t g[4];
+            int na = 0;
+            for (int k = 0; k < 4; k++) if (g_[k] != 0) { in[na] = p.in[k]; g[na++] = g_[k]; }
+            switch (na) {
+                case 0: for (int i = 0; i < ctx.frames; i++) p.out[0][i] = 0; break;
+                case 1: mix_n<1>(p.out[0], in, g, ctx.frames); break;
+                case 2: mix_n<2>(p.out[0], in, g, ctx.frames); break;
+                case 3: mix_n<3>(p.out[0], in, g, ctx.frames); break;
+                default: mix_n<4>(p.out[0], in, g, ctx.frames); break;
             }
             return;
         }
@@ -620,10 +917,50 @@ private:
     q15 g_[4] = {8192, 8192, 8192, 8192};
 };
 
+/* ------------------------------------------------------------------ Follower */
+
+template <Scope S>
+class Follower : public Module {
+public:
+    const ModuleInfo &info() const override {
+        static const ModuleInfo i = {"Follower", S, 1, 1, FOL_N, false, {"in"}, {"env"},
+            {{"attack", 5, 1, 5000}, {"release", 150, 1, 5000}, {"gain", 256, 16, 4096}}, Rate::Control};
+        return i;
+    }
+    void reset() override { env_ = 0; }
+    void set_param(int idx, int32_t v) override {
+        switch (idx) {
+            case FOL_ATTACK: ca_ = coef(v); break;
+            case FOL_RELEASE: cr_ = coef(v); break;
+            case FOL_GAIN: gain_ = clamp_i32(v, 16, 4096); break;
+        }
+    }
+    SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
+        const q15 *x = p.in[0];
+        q15 *y = p.out[0];
+        int32_t e = env_;                                              // Q30: |x| << 15
+        if (x == ctx.silence && e == 0) { for (int i = 0; i < ctx.frames; i++) y[i] = 0; return; }
+        const int32_t ca = ca_, cr = cr_, g = gain_;
+        for (int i = 0; i < ctx.frames; i++) {
+            const int32_t a = (x[i] < 0 ? -static_cast<int32_t>(x[i]) : x[i]) << 15;
+            const int32_t d = a - e;
+            e += mulh(d, d > 0 ? ca : cr) * 2;                         // (a negative step rounds down: the release reaches 0)
+            const int32_t v = ((e >> 15) * g) >> 8;
+            y[i] = static_cast<q15>(v > 32767 ? 32767 : v);
+        }
+        env_ = e;
+    }
+private:
+    // the one-pole's step for a time in ms: 1 - exp(-1 / (ms x fs / 1000)), Q31 (control rate: float)
+    static int32_t coef(int32_t ms) {
+        const float n = static_cast<float>(clamp_i32(ms, 1, 5000)) * (static_cast<float>(kSampleRate) / 1000.0f);
+        return q31_from_f(-std::expm1f(-1.0f / n));
+    }
+    int32_t env_ = 0, ca_ = coef(5), cr_ = coef(150), gain_ = 256;
+};
+
 template <typename T>
-// GrvEP-fusion: a temporary probe, not a static one. info() returns its own static ModuleInfo, so the instance
-// only serves the call; one static probe per module type cost GrvEP ~20 KB of internal RAM (Pads alone 6.2 KB).
-ModuleType type_of() { T *probe = new T(); const ModuleInfo *i = &probe->info(); delete probe; return {i, &create_module<T>}; }
+ModuleType type_of() { return module_type_of<T>(); }
 
 }  // namespace
 
@@ -647,6 +984,8 @@ void register_synth_modules(Registry &r) {
     r.add(T_SHAPER_G, type_of<Shaper<Scope::Global>>());
     r.add(T_CONST_V, type_of<Const<Scope::Voice>>());
     r.add(T_CONST_G, type_of<Const<Scope::Global>>());
+    r.add(T_FOLLOW_V, type_of<Follower<Scope::Voice>>());
+    r.add(T_FOLLOW_G, type_of<Follower<Scope::Global>>());
 }
 
 }  // namespace sc

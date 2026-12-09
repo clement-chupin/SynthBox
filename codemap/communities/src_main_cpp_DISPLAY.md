@@ -1,6 +1,6 @@
 # src/main.cpp § DISPLAY
 
-src/main.cpp, lines 10311-14226, 16 functions.
+src/main.cpp, lines 10335-14251, 16 functions.
 
 > Compact float for 4x6 font: ≤5 chars ("8.0k", "300", "15.5", "0.50")
 
@@ -10,19 +10,19 @@ Called from: [src/modes/dj.inc](./src_modes_dj_inc.md) (16), [src/main.cpp § LO
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 10311 | `drawXBMScaled2x(int16_t x0, int16_t y0, const uint8_t* xbm, uint8_t srcW,...)` | Draw XBM sprite at 2× scale (each source pixel → 2×2 box) |  |
-| 10327 | `drawPkmnTypeIcon(int16_t cx, int16_t cy, PokemonType type)` | Draw a small type icon at (cx,cy) center for Pokémon display (16×16 box) |  |
-| 10404 | `potGridPos(uint8_t potIdx, int &col, int &row)` | Screen slot (col,row in a 2x2 grid) that matches where a pot PHYSICALLY sits on the board, so a slider on the OLED is under the same corner as the knob that ... |  |
-| 10451 | `drawClearAsk()` | Generic P4-P7 value popup — drawn over whatever was already drawn this frame, for POT_POPUP_HOLD_MS after the last pot touch (see potPopupShow(), called from... | colBgRect, colRect, dxCurPat, pyCurPat, srCurPat |
-| 10483 | `drawBigPopup()` |  | colBgRect, colRect, indusPlate, millis, uiIndus |
-| 10497 | `drawMsg()` |  | colBgRect, colRect, drawBigPopup, drawClearAsk, millis, uiIndus |
-| 10517 | `wavePaint(bool hw, int x0, int y, int n, int h, const uint8_t* v, i...)` | ---- a waveform in colour (2026-12-02, the owner on DJ's: "augmenter le contraste [...] ajouter des couleurs [...] ça ressemble à un gros paté"): on HWV2 pai... | colBgPx |
-| 10535 | `waveMark(bool hw, int x, int y, int h, uint8_t col, bool dotted = ...)` | A vertical mark over a painted waveform (a beat, a cue, the playhead): on the canvas in its colour, else in u8g2 (xorPh: the playhead) | colBgPx |
-| 10540 | `keyCell(int c, int y, uint8_t icon, const char* txt, bool on, uin...)` | One cell of the keys' grid (32 x 8, a tile row): its icon (0 none, 1 play, 2 pause, 3 to the start) and text, lit (inverted) when on | colRect |
-| 10554 | `fKeysDraw(int y, const char* const txt[4], const bool on[4])` | F1-F4 as rounded buttons (DJ, DUO: the owner, 2026-12-02, "sépare les F1-4 des 16 touches"): each its "Fn" tag inverted and its action, the whole button lit ... | colRect |
-| 10574 | `potAcc(int pot, int key)` | The pot popup's values, live (2026-11-24, the owner: "quand on change de drums, je veux reset la valeur du potard à la valeur du nouveau drums"): in the mode... |  |
-| 10580 | `potLiveMs(char* out, size_t n, float ms)` |  | djPotLive, duoPotLive, lpPotLive, micPotLive, moPotLive, noPotLive, slPotLive, srPotLive |
-| 10593 | `potLive(int i, char* out, size_t n, float* norm)` |  | anyFxActive, btPotLive, djPotLive, dr2DecFromCode, dr2DecToPot, drumVolStr, duoPotLive, dxPotLive +13 |
-| 10670 | `drawPotPopup()` |  | colBgRect, colRect, ctrlLabelsFor, drawMsg, millis, modeAccent, potGridPos, potLive |
-| 10791 | `menuItemAppMode(MenuItem it)` | The mode a menu item opens, for its colour: the mode whose name is the item's label (kModes[]), cached; |  |
-| 10806 | `drawScreen(bool blockWait)` |  | abs, audioApplyGranular2Splits, audioComputeGranular2Slices, audioDJComputeWaveform, audioDJGetChunkGen, audioDJGetChunkProgressFrac, audioDJGetDecodedFrames, audioDJGetGrainAmount +109 |
+| 10335 | `drawXBMScaled2x(int16_t x0, int16_t y0, const uint8_t* xbm, uint8_t srcW,...)` | Draw XBM sprite at 2× scale (each source pixel → 2×2 box) |  |
+| 10351 | `drawPkmnTypeIcon(int16_t cx, int16_t cy, PokemonType type)` | Draw a small type icon at (cx,cy) center for Pokémon display (16×16 box) |  |
+| 10428 | `potGridPos(uint8_t potIdx, int &col, int &row)` | Screen slot (col,row in a 2x2 grid) that matches where a pot PHYSICALLY sits on the board, so a slider on the OLED is under the same corner as the knob that ... |  |
+| 10475 | `drawClearAsk()` | Generic P4-P7 value popup — drawn over whatever was already drawn this frame, for POT_POPUP_HOLD_MS after the last pot touch (see potPopupShow(), called from... | colBgRect, colRect, dxCurPat, pyCurPat, srCurPat |
+| 10507 | `drawBigPopup()` |  | colBgRect, colRect, indusPlate, millis, uiIndus |
+| 10521 | `drawMsg()` |  | colBgRect, colRect, drawBigPopup, drawClearAsk, millis, uiIndus |
+| 10541 | `wavePaint(bool hw, int x0, int y, int n, int h, const uint8_t* v, i...)` | ---- a waveform in colour (2026-12-02, the owner on DJ's: "augmenter le contraste [...] ajouter des couleurs [...] ça ressemble à un gros paté"): on HWV2 pai... | colBgPx |
+| 10559 | `waveMark(bool hw, int x, int y, int h, uint8_t col, bool dotted = ...)` | A vertical mark over a painted waveform (a beat, a cue, the playhead): on the canvas in its colour, else in u8g2 (xorPh: the playhead) | colBgPx |
+| 10564 | `keyCell(int c, int y, uint8_t icon, const char* txt, bool on, uin...)` | One cell of the keys' grid (32 x 8, a tile row): its icon (0 none, 1 play, 2 pause, 3 to the start) and text, lit (inverted) when on | colRect |
+| 10578 | `fKeysDraw(int y, const char* const txt[4], const bool on[4])` | F1-F4 as rounded buttons (DJ, DUO: the owner, 2026-12-02, "sépare les F1-4 des 16 touches"): each its "Fn" tag inverted and its action, the whole button lit ... | colRect |
+| 10599 | `potAcc(int pot, int key)` | The pot popup's values, live (2026-11-24, the owner: "quand on change de drums, je veux reset la valeur du potard à la valeur du nouveau drums"): in the mode... |  |
+| 10605 | `potLiveMs(char* out, size_t n, float ms)` |  | djPotLive, duoPotLive, lpPotLive, micPotLive, moPotLive, noPotLive, slPotLive, srPotLive |
+| 10618 | `potLive(int i, char* out, size_t n, float* norm)` |  | anyFxActive, btPotLive, djPotLive, dr2DecFromCode, dr2DecToPot, drumVolStr, duoPotLive, dxPotLive +13 |
+| 10695 | `drawPotPopup()` |  | colBgRect, colRect, ctrlLabelsFor, drawMsg, millis, modeAccent, potGridPos, potLive |
+| 10816 | `menuItemAppMode(MenuItem it)` | The mode a menu item opens, for its colour: the mode whose name is the item's label (kModes[]), cached; |  |
+| 10831 | `drawScreen(bool blockWait)` |  | abs, audioApplyGranular2Splits, audioComputeGranular2Slices, audioDJComputeWaveform, audioDJGetChunkGen, audioDJGetChunkProgressFrac, audioDJGetDecodedFrames, audioDJGetGrainAmount +109 |

@@ -41,9 +41,13 @@ enum { LFOS_SINE, LFOS_TRI, LFOS_SAW_DOWN, LFOS_SAW_UP, LFOS_SQUARE, LFOS_SH };
 //   LADDER  4 one-poles + resonance feedback + soft clip     24 dB/oct, Moog-like (not zero-delay: tuning approximate up high)
 //   CHAM    Chamberlin state-variable LP, 12 dB/oct          the cutoff stops at about fs / 6 (stability)
 // The light ones compute their coefficient at both ends of the block and interpolate (no exact per-sample path for audio-rate cutoff FM).
-enum { FLT_MODE, FLT_SECTIONS, FLT_CUTOFF, FLT_RES, FLT_CUT_MOD, FLT_ALGO, FLT_N };
+// fm_q: the SVF under fast cutoff modulation (audio-rate FM: an oscillator aimed at the cutoff). EXACT computes the coefficients every
+// sample (about 300 cycles a sample on the S3); EVERY2 / EVERY4 at every 2nd / 4th sample, exact there and interpolated linearly in between
+// (stable: an interpolated set is a contraction too), which smooths the cutoff's movement above about fs / 8 / fs / 16. A quality trade.
+enum { FLT_MODE, FLT_SECTIONS, FLT_CUTOFF, FLT_RES, FLT_CUT_MOD, FLT_ALGO, FLT_FM_Q, FLT_N };
 enum { FLTM_LP, FLTM_BP, FLTM_HP, FLTM_NOTCH, FLTM_AP };      // AP: all-pass, x - 2k bp (flat level, phase 0..-360 degrees per section)
 enum { FLTA_SVF, FLTA_LP6, FLTA_LADDER, FLTA_CHAM };
+enum { FLTQ_EXACT, FLTQ_EVERY2, FLTQ_EVERY4 };
 
 // Shaper (naive, no anti-aliasing: ADR-013): in 0, out 0.   drive in 1/256 octave of gain.   mod: drive
 enum { SHP_MODE, SHP_DRIVE, SHP_MIX, SHP_BITS, SHP_DRIVE_MOD, SHP_N };   // drive_mod: octaves of gain at full-scale modulation
@@ -51,6 +55,12 @@ enum { SHPM_TANH, SHPM_CLIP, SHPM_FOLD, SHPM_CRUSH, SHPM_TUBE, SHPM_TAPE, SHPM_D
 // TUBE: biased tanh (even harmonics).  TAPE: tanh followed by a gentle high cut.  DIODE: soft on the positive half, harder and smaller on the
 // negative half.  CHEB: Chebyshev T3 + T5 (odd harmonics at an exact ratio).  RECT: full-wave rectifier (octave up).  DECIM: sample-rate
 // reduction by `drive` (1x .. 16x hold) plus the bit depth.  The asymmetric ones go through a DC blocker.
+
+// Follower (envelope follower): in 0 audio (the sum of its cables), out 0 its level, 0 .. 1 (never negative), a control signal. A peak
+// detector: |in| followed in `attack` ms while it rises and `release` ms while it falls (one-pole, the time to 63 %), times `gain`, at
+// most 1. Integer only (Q30 state): about 6 cycles a sample.   attack, release ms (1 .. 5000)   gain Q8 (256 = x1; 16 .. 4096)
+constexpr int T_FOLLOW_V = 82, T_FOLLOW_G = 83;
+enum { FOL_ATTACK, FOL_RELEASE, FOL_GAIN, FOL_N };
 
 // Vca: in 0, out 0 = in * (level + mod[0]).   Const: out 0 = value.   Mult: out = in0 * in1.   Mix4: sum of 4 weighted ins
 enum { VCA_LEVEL };

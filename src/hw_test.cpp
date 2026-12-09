@@ -60,6 +60,7 @@ bool        simtRackPreset(int i);
 bool        simtRackType(int t);
 bool        simtRackVoices(int n);
 bool        simtRackWave(int w);
+bool        simtRackAdd(int row, const char *code);
 void        simtMixInfo(char* out, size_t n);
 void        simtStacks(char* out, size_t n);
 int         simtFiltType();
@@ -473,6 +474,7 @@ void run(char* line) {
     if (!strcmp(c, "dualcore"))   { if (!need(2)) return; audioDualCoreSet(atoi(a[1]) != 0); reply("ok"); return; }   // the 2nd core's render on / off (to compare)
     if (!strcmp(c, "stacks"))     { char o[96]; simtStacks(o, sizeof o); reply("ok %s", o); return; }   // bytes never used since boot
     if (!strcmp(c, "mixinfo"))    { char o[96]; simtMixInfo(o, sizeof o); reply("ok %s", o); return; }   // SYNTH DRUMS SAMPLES 303 FM1 RACK: dB, M = muted
+    if (!strcmp(c, "rackadd"))    { if (!need(3)) return; reply(simtRackAdd(atoi(a[1]), a[2]) ? "ok" : "err rackadd refused"); return; }
     if (!strcmp(c, "rackwave"))   { if (!need(2)) return; reply(simtRackWave(atoi(a[1])) ? "ok" : "err rackwave refused"); return; }
     if (!strcmp(c, "racktype"))   { if (!need(2)) return; const int t = !strcmp(a[1], "modular") ? 0 : !strcmp(a[1], "fm") ? 1 : !strcmp(a[1], "strings") ? 2 : -1;
                                     reply(simtRackType(t) ? "ok" : "err racktype refused"); return; }

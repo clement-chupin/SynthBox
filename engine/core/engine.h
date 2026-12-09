@@ -25,6 +25,7 @@ namespace sc {
 // with a stack of held keys (releasing the top key returns to the one below it); `legato` keeps the envelopes running when the pitch changes
 // while a key is held, `glide` slides the pitch (exponential, per block).
 enum class VoiceMode : uint8_t { Poly, Mono };
+constexpr int kMaxCopies = 4;                           // voices one key may start (set_voice_mode's copies)
 
 class Engine {
 public:
@@ -36,8 +37,12 @@ public:
     // `nvoices` (1..kMaxVoices, 0 = the count given to init) is how many copies of every voice-scope module this graph gets: memory and CPU scale with it.
     // Changing it creates new voice instances (their state starts clean; the old ones are freed by gc()) and silences the voices at the switch.
     Err load(const GraphDesc &g, int nvoices = 0);      // [CONTROL]
-    bool set_voice_mode(VoiceMode mode, bool legato, int glide_ms);   // [CONTROL] posted like a note; glide_ms 0 = jump
-    void gc();                                          // [CONTROL]
+    // [CONTROL] posted like a note; glide_ms 0 = jump. max_voices (Poly): the allocator uses the first max_voices voices only (0: all of
+    // them), a synth's own voice count under the graph's: no reload, no memory change (a voice past it ends as it would).
+    // copies (Poly, 1 .. kMaxCopies): the voices one key starts, VoiceState::copy 0 .. copies - 1 (a module plays each copy its own way:
+    // the Strings voice's offsets); they come from the voice pool, so `copies` keys' worth of voices sound for each key. Mono: one voice.
+    bool set_voice_mode(VoiceMode mode, bool legato, int glide_ms, int max_voices = 0, int copies = 1);
+    bool gc();                                          // [CONTROL] false: not now (the audio thread was swapping plans), try again
     bool switching() const { return pending_.load(std::memory_order_acquire) != nullptr; }   // a loaded plan waits for the audio thread
     // GrvEP-fusion: commands posted and not yet taken by render(). GrvEP renders some engines only while they sound;
     // one with commands waiting must be rendered too, or they pile up in the CMD_RING (32) and the next ones,
@@ -61,10 +66,18 @@ public:
     bool seq_setup(const SeqSetup &s);
     bool seq_steps(int first, int count, const SeqStep *steps, bool queue = false);
     uint32_t seq_taken() const { return seq_taken_.load(std::memory_order_relaxed); }      // [any thread]
+    // [CONTROL] a pass of the pattern to record (StepSeq::record_pass: after `skip` passes, marked in the position the modules see; with
+    // `stop` the run ends with it and seq_halts() counts it: the application then stops the sequencer). skip < 0: none.
+    bool seq_record(int skip, bool stop);
+    uint32_t seq_halts() const { return seq_halts_.load(std::memory_order_relaxed); }      // [any thread]
     // [CONTROL] the pads' sequencer, the same way: its hits push the pads of the Pads module `node` (set_blob with a PadSeqEvent: a
     // push at a level, or the pad let go). pseq_hits sends hits first .. first + count - 1 of a pattern of `total` hits.
     bool pseq_setup(const SeqSetup &s, int node);
     bool pseq_hits(int first, int count, const PadHit *hits, int total, bool queue = false);
+    // [CONTROL] the pads' sequencer plays to several modules instead of one Pads module: pad p of a hit goes to node nodes[p / 8] as its
+    // lane p % 8 (Module::hit; kPadSeqGroups groups, a node < 0 drops its group). TechnoGen's tracks: a track is a group, its lanes are
+    // its pads. The node of pseq_setup is then not used; nodes == nullptr goes back to it.
+    bool pseq_route(const int8_t *nodes);
     int pseq_step() const { return pseq_step_.load(std::memory_order_relaxed); }
     uint32_t pseq_taken() const { return pseq_taken_.load(std::memory_order_relaxed); }
     bool pseq_where(int *step, int *frac, uint32_t *count) const {
@@ -87,7 +100,9 @@ public:
 
 #ifdef ENGINE_PROFILE
     // Optional profiler (-DENGINE_PROFILE): CPU cycles spent in each module type, summed over voices. Read and reset it from the audio thread.
-    struct ProfEntry { const char *name; uint64_t cycles; uint32_t calls; };
+    // ev[0..1]: what the core's two performance counters counted in the same windows (ESP32 with -DENGINE_PROFILE_PMU, the board
+    // chooses what they count; 0 elsewhere).
+    struct ProfEntry { const char *name; uint64_t cycles; uint32_t calls; uint32_t ev[2]; };
     static constexpr int kProfMax = 40;
     int prof_take(ProfEntry *out, int max, uint32_t *blocks);       // copies and clears; *blocks = blocks rendered since the last call
 #endif
@@ -105,7 +120,7 @@ private:
     int find_rec(int id, int type, int nv) const;
     void destroy_rec(Rec &r);
     void run(const Plan *pl, int first, int count, int voice, ProcessCtx &ctx);
-    int alloc_voice(int note);
+    int alloc_voice(int note, int copy);
     void apply(const Command &c);                       // [AUDIO]
     void do_note_on(int note, int velocity127);
     void do_note_off(int note);
@@ -120,6 +135,8 @@ private:
     VoiceMode mode_ = VoiceMode::Poly;                  // audio thread
     bool legato_ = false;
     int32_t glide_k_ = 0;                               // q15 fraction of the distance covered per block (0 = jump)
+    int voice_cap_ = 0;                                 // audio thread: Poly plays on the first voice_cap_ voices (0: all)
+    int copies_ = 1;                                    // audio thread: the voices a key starts (Poly)
     uint8_t stack_[kMonoStack] = {};                    // held keys, last on top (Mono)
     int stack_n_ = 0;
     Rec rec_[kMaxRecs] = {};
@@ -131,6 +148,9 @@ private:
     std::atomic<Plan *> retired_{nullptr};              // lock-free stack: pushed by the audio thread, taken whole by gc()
     alignas(16) int32_t bus_l_[kBlock] = {}, bus_r_[kBlock] = {};     // the voice sum, 32 bits: saturated once when read (BusIn)
     alignas(16) int32_t bus2_l_[kBlock] = {}, bus2_r_[kBlock] = {};   // the second voice bus (branch 2 of the rack, ADR-041)
+    alignas(16) int32_t send_l_[kSendBuses][kBlock] = {}, send_r_[kSendBuses][kBlock] = {};   // the send buses (VoiceOut inputs 3, 4)
+    uint8_t bus_mono_ = 0;                              // the buses whose right half is the left one this block (ProcessCtx::bus_mono)
+    uint64_t dyn_fast_ = ~0ull;                         // ADR-050: the Rate::Dynamic nodes (bit = node index) whose last block was fast
     std::atomic<uint64_t> time_{0};
     Transport tr_;                                      // audio thread
     bool click_on_ = false;
@@ -141,8 +161,11 @@ private:
     Sequencer seq_;                                     // audio thread
     std::atomic<int> seq_step_{-1};
     std::atomic<uint32_t> seq_taken_{0};
+    std::atomic<uint32_t> seq_halts_{0};
     PadSequencer pseq_;                                 // audio thread
     int pseq_node_ = -1;                                // the Pads module its events go to
+    bool pseq_routed_ = false;                          // ... or the modules of pseq_route_, one per group (audio thread)
+    int8_t pseq_route_[kPadSeqGroups] = {};
     std::atomic<int> pseq_step_{-1};
     std::atomic<uint32_t> pseq_taken_{0};
     std::atomic<uint64_t> pseq_where_{0};
@@ -152,7 +175,7 @@ private:
     ProfEntry prof_[kProfMax] = {};
     int prof_n_ = 0;
     uint32_t prof_blocks_ = 0;
-    void prof_add(const char *name, uint32_t cycles);
+    void prof_add(const char *name, uint32_t cycles, uint32_t ev0, uint32_t ev1);
 #endif
 };
 

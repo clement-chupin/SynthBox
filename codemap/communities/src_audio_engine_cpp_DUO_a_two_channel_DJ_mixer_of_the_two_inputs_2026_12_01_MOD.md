@@ -1,205 +1,205 @@
 # src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)
 
-src/audio_engine.cpp, lines 3678-6214, 193 functions.
+src/audio_engine.cpp, lines 3681-6217, 193 functions.
 
 > The owner: "un mode s'inspirant du teenage engineering ep 136 affin d'utiliser le synthé comme un mixeur audio de 2 pistes différentes" (the EP-136 K.O. Sidekick: two channels, a crossfader, FX), with two devices plugged in: the codec's left ADC on input 1, its right on input 2 (codec_es8388_dual()), each a mono channel: its 3-band kill EQ (two-pole splits at 250 Hz / 2.5 kHz, ramped), its DJ filter (a Chamberlin SVF: low-pass left of the centre, high-pass right, off at the centre), its volume; then a constant-power crossfader (a momentary cut from the joystick / the keys overrides it). Mixed before the master FX, as MICRO's monitor (the master volume too).
 
-Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (39), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (30), [src/felucca_host.c](./src_felucca_host_c.md) (24), [src/audio_engine.cpp § RACK (MODE_RACK)](./src_audio_engine_cpp_RACK_MODE_RACK.md) (12), [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](./src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) (7), [engine/modules/sampler_modules.cpp](./engine_modules_sampler_modules_cpp.md) (6), [simulator/hal/freertos/task.h](./simulator_hal_freertos_task_h.md) (5), [src/smp_import.cpp](./src_smp_import_cpp.md) (5), [engine/core/heap.cpp](./engine_core_heap_cpp.md) (4), [src/cpu_probe.cpp](./src_cpu_probe_cpp.md) (2), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (2), [src/audio_engine.cpp § SIREN (MODE_SIREN)](./src_audio_engine_cpp_SIREN_MODE_SIREN.md) (1)
+Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (39), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (30), [src/felucca_host.c](./src_felucca_host_c.md) (24), [src/audio_engine.cpp § RACK (MODE_RACK)](./src_audio_engine_cpp_RACK_MODE_RACK.md) (12), [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](./src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) (7), [simulator/hal/freertos/task.h](./simulator_hal_freertos_task_h.md) (5), [src/smp_import.cpp](./src_smp_import_cpp.md) (5), [engine/core/heap.cpp](./engine_core_heap_cpp.md) (4), [src/cpu_probe.cpp](./src_cpu_probe_cpp.md) (2), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (2), [src/audio_engine.cpp § SIREN (MODE_SIREN)](./src_audio_engine_cpp_SIREN_MODE_SIREN.md) (1), [src/metal_sophie.inc](./src_metal_sophie_inc.md) (1)
 
-Called from: [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (81), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (55), [src/main.cpp § MOD2 HELPERS](./src_main_cpp_MOD2_HELPERS.md) (54), [src/main.cpp § MODE_MASTER: the mixer](./src_main_cpp_MODE_MASTER_the_mixer.md) (48), [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](./src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) (44), [src/modes/duo.inc](./src_modes_duo_inc.md) (28), [src/main.cpp § MODULATION-SLOT ENGINE](./src_main_cpp_MODULATION_SLOT_ENGINE.md) (26), [src/modes/micro.inc](./src_modes_micro_inc.md) (23), [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (21), [src/main.cpp § SEQUENCER TRANSPORT](./src_main_cpp_SEQUENCER_TRANSPORT.md) (20), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (18), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (12)
+Called from: [src/audio_engine.h](./src_audio_engine_h.md) (84), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (81), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (55), [src/main.cpp § MOD2 HELPERS](./src_main_cpp_MOD2_HELPERS.md) (54), [src/main.cpp § MODE_MASTER: the mixer](./src_main_cpp_MODE_MASTER_the_mixer.md) (48), [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](./src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) (44), [src/modes/duo.inc](./src_modes_duo_inc.md) (28), [src/main.cpp § MODULATION-SLOT ENGINE](./src_main_cpp_MODULATION_SLOT_ENGINE.md) (26), [src/modes/micro.inc](./src_modes_micro_inc.md) (23), [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (21), [src/main.cpp § SEQUENCER TRANSPORT](./src_main_cpp_SEQUENCER_TRANSPORT.md) (20), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (18)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 3678 | `duoBlock(const int16_t *in, int frames)` |  | load |
-| 3777 | `audioDuoShiftBegin()` | ---- the time shift's UI side (src/modes/duo.inc) ---- | heap_caps_malloc |
-| 3793 | `audioDuoShiftEnd()` | DUO's exit: off, then (a block later on the board) the rings back to the heap | free, vTaskDelay |
-| 3801 | `audioDuoShiftMode(int c, uint8_t mode)` |  | load |
-| 3802 | `audioDuoShiftTake(int c, int16_t *out, int n)` | the recorded input, to the card | load |
-| 3811 | `audioDuoShiftRoom(int c)` | the read ring's room (0 while a seek is pending) | load |
-| 3816 | `audioDuoShiftFill(int c)` | the samples read back, not played yet (a seek pending: none) | load |
-| 3821 | `audioDuoShiftPut(int c, const int16_t *s, int n)` |  | load |
-| 3828 | `audioDuoShiftSeek(int c)` | the read ring emptied |  |
-| 3829 | `audioDuoShiftGaps(int c)` |  | load |
-| 3830 | `audioDuoShiftLost(int c)` | (the recording's share of the gaps) | load |
-| 3831 | `audioDuoSet(bool on)` |  |  |
-| 3832 | `audioDuoChannel(int c, float vol, float filt, uint8_t kills)` |  |  |
-| 3836 | `audioDuoXfade(float pos, int8_t momentary)` |  |  |
-| 3837 | `audioDuoHist(int c, float seconds, uint8_t* out, int bins)` | the last `seconds` of channel c, oldest first, `bins` columns | load |
-| 3857 | `audioDuoPeak(int c)` |  | grnRecBlock |
-| 3860 | `audioInputBlock(const int16_t *in, int frames)` |  | duoBlock, grnRecBlock, load, prNow |
-| 3944 | `audioInputSetMonitor(float gain)` |  |  |
-| 3945 | `audioInputSetGain(float g)` |  |  |
-| 3946 | `audioInputSetTone(float hz)` |  |  |
-| 3949 | `audioInputSetGate(float thr, float floorGain)` |  |  |
-| 3953 | `audioInputSetGateAuto(float mult)` |  |  |
-| 3956 | `audioInputNoiseScale(float k)` | a gain raised: the estimate raised with it; | load |
-| 3957 | `audioInputNoiseFloor()` |  |  |
-| 3958 | `audioInputNoise(bool gated)` |  | load |
-| 3959 | `audioInputSetChannel(uint8_t ch)` |  |  |
-| 3960 | `audioInputScope(int16_t *out, int n)` | the last n samples of the input, oldest first (n <= 2048) | load |
-| 3966 | `audioInputPeak()` |  |  |
-| 3967 | `recAlloc()` | audioInit(), before the arena (HWV2: the device's input) | heap_caps_malloc, psramMark, smpBigAlloc |
-| 3979 | `audioRecStart()` |  | heap_caps_malloc, load |
-| 3992 | `audioRecStop()` |  |  |
-| 3993 | `audioRecSource(uint8_t src)` |  |  |
-| 3995 | `recOutput(const int16_t *stereo, int frames)` | LOOP's source "SORTIE": the output, mono, after the master FX and the limiter (before the volume's OFF gate) | load |
-| 4006 | `audioRecLost()` |  | load |
-| 4007 | `audioRecTake(int16_t *out, int max)` | loop(): the samples recorded since the last call (max at most) | grnRender, load |
-| 4044 | `renderOthers()` |  | grnRender, load, machineRender, metalRender, mixBusScale, sirenRender |
-| 4059 | `sideRunJob()` | audio2 (the simulator: the audio task itself, at once). (felucca_host.c's part is per thread: no race) | fe_part, fe_render_voices, renderOthers |
-| 4072 | `audioSideStackFree()` |  | uxTaskGetStackHighWaterMark |
-| 4073 | `sideTask(void *)` |  | cpuProbeStart, load, sideRunJob, ulTaskNotifyTake |
-| 4086 | `sideStart()` |  | cpuProbeStart |
-| 4092 | `sideReady()` |  | load |
-| 4093 | `sideKick()` |  | xTaskNotifyGive |
-| 4098 | `audioSideStackFree()` |  |  |
-| 4099 | `sideStart()` |  |  |
-| 4100 | `sideReady()` |  | load |
-| 4101 | `sideKick()` | (at once: the same steps, in turn) | sideRunJob |
-| 4103 | `sideWait()` |  | load |
-| 4107 | `audioFeSplitTake(char *o, int n)` | The bridge's "fesplit": the three counts since the last call, "notready busy split" |  |
-| 4125 | `sideBalance(uint32_t waitCyc)` | OFF (2026-12-07, measured on HWV2 with FM1's HOWL, 8 voices): a voice costs 0.045 of a block on core 1 alone, 0.069 on core 0 alone (core 1 waiting) and 0.16... |  |
-| 4133 | `audioSideVoices()` |  |  |
-| 4134 | `feStart()` |  | feService, fe_active_mask, fe_part, fe_render_begin, fe_set_joy, load, sideKick, sideReady |
-| 4159 | `feFinish(bool side)` |  | fe_part, fe_render_end, fe_render_stopped, fe_render_voices, load, mixBusScale, prNow, sideBalance +1 |
-| 4211 | `audioFeGovernTestLoad(int pm)` | FM1 / FM2's voices under load (2026-12-07, the owner: "certains instruments de FM1 crash quand on joue plusieurs notes en même temps"; |  |
-| 4212 | `feVoiceGovern(uint32_t us, int frames)` |  | fe_part, fe_set_voice_cap, fe_voice_cap, fe_voices_active, load, millis |
-| 4242 | `audioFeVoiceCap(int part)` |  | fe_voice_cap_of |
-| 4243 | `audioDualCoreSet(bool on)` |  |  |
-| 4244 | `audioDualCore()` |  | load |
-| 4245 | `audioSideActive()` | the side render is on (the load asked for it) |  |
-| 4247 | `audioSideLoadTake(int *avgPm, int *maxPm)` | The second core's render, per mille of the block budget (as audioLoad() x 1000): its average and worst since the last call. |  |
-| 4265 | `strumAnyOn()` |  |  |
-| 4269 | `audioEngineRenderBlock(int16_t *stereo, int frames)` |  | abs, applyMasterFx, applyMasterLimiter, applyOutputGate, applyPunch, feFinish, feStart, feVoiceGovern +16 |
-| 4395 | `punchAlloc()` | At boot (audioInit()), before the shared arena takes what's left; | heap_caps_malloc, psramMark |
-| 4415 | `audioPunchPrepare()` |  |  |
-| 4419 | `audioSetOutputOpen(bool open)` |  |  |
-| 4420 | `audioSetOutBoostDb(float db)` |  |  |
-| 4423 | `audioSetJackBoostDb(float db)` | PARAM's BOOST JACK (2026-12-02, the owner: "la sortie jack est faible par rapport à la sortie haut parleur"): more digital gain before the limiter, on top of... | audioSetOutBoostDb |
-| 4424 | `audioPunchFilt(bool on)` |  |  |
-| 4425 | `audioPunchSet(float loopSec, float rate, float tapeStopSec)` |  |  |
-| 4429 | `audioPunchMode()` | tests: 0 off, 1 loop, 2 rate (the live history) |  |
-| 4430 | `audioPunchRate()` |  |  |
-| 4431 | `audioPunchLoopFrames()` |  |  |
-| 4432 | `audioPunchLoopStart(float seconds)` |  | audioPunchSet |
-| 4433 | `audioPunchReverseStart()` |  | audioPunchSet |
-| 4434 | `audioPunchHalfSpeedStart()` |  | audioPunchSet |
-| 4436 | `audioPunchTapeStopStart(float seconds)` | Multiplicative per-frame decay: the rate reaches ~1% after `seconds` ("motor spinning down"). | audioPunchSet |
-| 4437 | `audioPunchStop()` |  | audioPunchSet |
-| 4439 | `audioPunchCrush(int bits, int hold)` |  |  |
-| 4477 | `usbAudioCardOnEvent(void *arg, esp_event_base_t base, int32_t id, void *data)` |  |  |
-| 4487 | `usbAudioCardBegin()` |  | begin |
-| 4492 | `usbAudioCardTick(const int16_t *stereoBlock, int frames)` |  | write |
-| 4500 | `usbAudioCardBegin()` | Only called from i2s.c/main.cpp, both ESP32-only (i2s.c isn't part of the simulator's own build at all — see simulator/CMakeLists.txt's AMY_SOURCES) — these ... |  |
-| 4501 | `usbAudioCardTick(const int16_t *stereoBlock, int frames)` |  |  |
-| 4514 | `audioRestoreShapeFilter(SynthShape shape)` | ========================================================================== No-op stubs for the rest of audio_engine.h's surface, filled in per structure/MIGR... | set_param |
-| 4525 | `audioSetFilter(float cutoffHz, float resonance)` | Live filter of the main graph (MOD2/FELU/PRESETS macros, EXP/GEN/POKEMON pots...). | audioRestoreShapeFilter, audioSetFilterFreq, set_param |
-| 4532 | `audioSetAllFilters(float cutoffHz, float resonance)` | Legacy AMY-era "every synth channel" variants: the fusion engine has one main graph. | audioSetFilter |
-| 4533 | `audioSetAllFiltersT(float cutoffHz, float resonance, uint8_t filterType)` |  | audioSetFilter |
-| 4545 | `audioSetFilterFreq(float cutoffHz, float resonance)` | Generic, live cutoff/resonance control for the CURRENT SYNTH shape — was a pure no-op stub, confirmed as the reason "SYNTH > SAWFM: je n'arrive pas à changer... | hzToPitchUnits, set_param |
-| 4577 | `audioSetFmParams(float depth, float cutoffHz, float resonance)` | SAW_FM's own DEPTH+CUTOFF pots — cutoff/resonance go through the same generic audioSetFilterFreq() path. | audioSetFilterFreq, set_param |
-| 4586 | `audioSetFmDepth(float depth)` |  | set_param |
-| 4598 | `audioSetReverb(float level, float liveness, float damping, float xover_hz)` | level 0..1.5 (fxList's own declared range; | set_param |
-| 4612 | `audioSetChorus(float level, float lfo_freq, float depth)` | Chorus's LFO rate/depth are fixed internally (no native per-param control) — lfo_freq has no mapping; | set_param |
-| 4635 | `audioSetFlangerFb(float fb)` |  |  |
-| 4636 | `audioSetFlanger(float level, float lfo_freq, float depth, float max_delay...)` |  | set_param |
-| 4653 | `setDelayModule(Module *m, bool &onFlag, float level, float delay_ms, flo...)` | Shared by DELAY (fxList slot 5) and RES (slot 13, audioSetResDelay() below) — same signature/units, different Module instance each, per fxList's own "the two... | set_param |
-| 4664 | `audioSetDelay(float level, float delay_ms, float feedback, float filter...)` |  | setDelayModule |
-| 4667 | `audioSetResDelay(float level, float delay_ms, float feedback, float filter...)` |  | setDelayModule |
-| 4679 | `audioSetResoEcho(float level, float feedback, float damp, float wild, floa...)` | Own Delay instance (NOT TunedComb — tried first, measured directly as nearly inaudible: TunedComb's CMB_TUNE is a musical-pitch delay length, ~ms-scale at most; | set_param |
-| 4710 | `audioSetDrive(float drive, float tone, float level, uint8_t type, bool on)` | type (0=Overdrive,1=Distort,2=Fuzz,3=Destrukt) only varies the pre-gain curve here — a coarser approximation than the old 4 genuinely distinct AMY algorithms... | setSvfCutoffRes |
-| 4725 | `audioFxClock(float bpm)` |  |  |
-| 4726 | `audioFxStepSync(int step)` |  |  |
-| 4730 | `audioSetDelayType(float level, float delay_ms, float feedback, uint8_t type...)` | DELAY's types: 0 CLEAN (bright), 1 TAPE (dark, its time wobbling), 2 RESO (feedback pushed near self-oscillation, bright: RESECHO's sound). | set_param |
-| 4745 | `audioSetCrush(float bits, float down, float mix, bool on)` |  |  |
-| 4751 | `audioSetTape(float wow, float flutter, float age, float mix, bool on)` |  |  |
-| 4756 | `audioSetTremolo(float periodSteps, float depth, uint8_t shape, uint8_t mo...)` |  |  |
-| 4762 | `audioSetSlicer(float sliceSteps, uint8_t pattern, float depth, float len...)` |  |  |
-| 4767 | `audioSetDuck(float periodSteps, float depth, float release, bool on)` |  |  |
-| 4772 | `audioSetPhaser(float mix, float rateHz, float depth, float feedback, boo...)` |  | set_param |
-| 4783 | `audioSetReso(float note, float feedback, float damp, float mix, bool on)` | RESO: a tuned resonator (the engine's TunedComb, one a channel) on the whole mix — drums and pads ring at `note`. | set_param |
-| 4798 | `audioSetEqMidF(float hz)` | low/mid/high (0..4, 1.0=flat — this FX's own existing convention) converted to the module's dB-tenths units (20*log10(gain), clamped to its own declared ±15d... | set_param |
-| 4801 | `audioSetEq(float low, float mid, float high)` |  | set_param |
-| 4823 | `shaperDriveFromGain(float gain)` | Shared by REP and BITCRS (fxList slots 8-9) — both always called through this one function already (see their own comment in main.cpp: BITCRS is "wavefold at... |  |
-| 4829 | `audioSetWavefold(float gain)` |  | set_param, shaperDriveFromGain |
-| 4841 | `audioSetLadderFilter(float cutoffHz, float resonance, bool on)` |  | setSvfCutoffRes |
-| 4846 | `audioSetFiltBus(float cutoffHz, float resonance, uint8_t type, bool on)` |  | setSvfCutoffRes |
-| 4857 | `audioSetRingMode(uint8_t mode)` |  |  |
-| 4858 | `audioSetRingmod(float freqHz, float mix, bool on)` |  | set_param |
-| 4873 | `audioSetCompExtra(float releaseMs, float makeupDb)` | threshold (0.05..1, a linear fraction-of-peak) -> CMP_THRESH dB via 20*log10(). |  |
-| 4874 | `audioSetCompressor(float threshold, float ratio, bool on)` |  | set_param |
-| 4890 | `audioPlayDrumPad(uint8_t col, float vel)` |  | triggerPadTuned |
-| 4903 | `t303WaveFromAmy(uint8_t amyWave)` | amyWave carries AMY's own wave-type ids (SINE=0, PULSE=1, SAW_DOWN=2, SAW_UP=3, TRIANGLE=4, NOISE=5, see src/amy_ids.h) — t303AmyWave() in main.cpp still ret... |  |
-| 4917 | `t303ApplyParams(float cutoff, float reso, float envMod)` |  | hzToPitchUnits, set_edge_depth, set_param, t303WaveReset |
-| 4934 | `audioT303Init(float cutoff, float reso, float envMod, float decay, uint...)` |  | set_param, t303ApplyParams, t303WaveFromAmy, t303WaveReset |
-| 4942 | `audioT303NoteOn(uint8_t midiNote, float vel)` |  | load, millis, note_on |
-| 4956 | `audioT303NoteOff(uint8_t midiNote)` |  | load, millis, note_off |
-| 4965 | `audioT303AllNotesOffEngine()` | Every voice of the T303 engine off (mode switches): forgets the held count, keeps the release tail. | all_notes_off, millis |
-| 4974 | `t303SetRelease(float relMs)` | The T303 envelope's release (ms) also sets how long a released voice stays allocated (VO_TAIL_MS) and how long the engine keeps rendering after the last note... | set_param |
-| 4981 | `audioT303Params(float cutoff, float reso, float envMod, float decay)` |  | set_param, t303ApplyParams |
-| 4987 | `audioT303SetAmpEnv(float atkMs, float sus, float relMs)` |  | set_param, t303SetRelease |
-| 4996 | `audioI303SetAmpEnv(float atkMs, float sus, float decMs, float relMs)` | I303 shares this same T303 voice (see its own comment) rather than a dedicated 6-voice graph — decMs folded into ENV_DECAY, same as audioT303Params. | set_param, t303SetRelease |
-| 5004 | `audioT303SetSustain(float sustain)` |  | set_param |
-| 5014 | `audioT303Joy(float x, float y)` | Same technique as audioSetPitchBend() (SYNTH's own joystick bend): ratio is a frequency multiplier (2^(semitones/12)), added live to OSC_PITCH's otherwise-un... | hzToPitchUnits, set_param |
-| 5031 | `audioT303PitchBend(float ratio)` |  | set_param |
-| 5042 | `t303WaveReset()` | A new wave starts from a plain one: 50 % pulse width and no PWM (the UI then applies its P2, main.cpp's t303ApplyP2()). | set_param |
-| 5046 | `audioT303Wave(uint8_t amyWave)` |  | set_param, t303WaveFromAmy, t303WaveReset |
-| 5053 | `audioT303Pwm(float depth)` | SQ2's P2: the PWM depth, 0 .. | set_param |
-| 5064 | `audioI303Init(float cutoff, float reso, float envMod, float decay, uint...)` | Poly 6-voice I303 is not implemented — this engine's own T303 voice is kT303Voices=2, shared with 303S/303S2/SS2/GEST/GROOVE/DRUM2's T303 lane; | audioT303Init |
-| 5068 | `audioT303Duty(float duty)` |  | set_param |
-| 5111 | `audioT303SetDisto(bool on, float drv, float mix)` | Pushes the override (or reverts to depth=0's clean passthrough) into T3_SHAPE immediately, not just the flag — several of the ~15 Wavefold/WavefoldAsym call ... | set_param, shaperDriveFromGain |
-| 5127 | `audioT303Wavefold(float depth)` |  | set_param, shaperDriveFromGain |
-| 5152 | `audioT303WavefoldAsym(float depth)` | Genuine asymmetric distortion for TRI2/SAW2's own P2 mapping, not a relabeled symmetric fold. | set_param, shaperDriveFromGain |
-| 5166 | `audioT303SetFilterType(uint8_t filterType)` |  | set_param |
-| 5181 | `audioSW2Init(float cutoff, float reso, float decay, uint8_t numVoices,...)` | ---- SW2: the 303's sub-octave layers (SWF / SQF / SNF waves) ---- Two extra oscillators in the 303's own voice (T3_SUB1 = -12, T3_SUB2 = -24 semitones, buil... | set_param, t303WaveFromAmy |
-| 5191 | `audioSW2Deactivate()` |  | set_param |
-| 5199 | `audioSW2SetBlend(float p2)` | P2 0 -> 0.5: f-1 fades in (a = P2 * 2); | set_param |
-| 5211 | `audioDrum2Hit(uint8_t padIdx, float vel, uint8_t midiNote, float decayMs)` | The sub-octaves are part of the 303's voice: its own note on/off drives them. | triggerPadTuned |
-| 5228 | `audioDrumLegacyNeutral(uint8_t oldPad)` |  |  |
-| 5229 | `audioDrumLegacyHit(uint8_t oldPad, float vel, uint8_t note, float decayMs)` |  | triggerPadTuned |
-| 5237 | `audioDrumSynthHit(uint8_t kit, uint8_t pad, float vel, uint8_t pitch, float...)` |  | triggerPadTuned |
-| 5243 | `audioDrumSynthAllOff(uint8_t kit)` |  | padsSetParam |
-| 5253 | `audioModularOscInit(uint8_t ch, uint8_t tableIdx)` |  | set_param |
-| 5261 | `audioModularSetTable(uint8_t ch, uint8_t tableIdx)` | Same underlying param as audioModularOscInit — two names survive from the original AMY-era API (OscInit at mode-entry/preset-load, SetTable for a live mid-no... | audioModularOscInit |
-| 5265 | `audioModularSetWtPos(uint8_t ch, float pos01)` |  | set_param |
-| 5271 | `modRetunePitch()` |  | set_param |
-| 5280 | `audioModularNoteOn(uint8_t note, float vel, float detuneSemisB)` | detuneSemisB is unused now (no osc B to detune) — kept in the signature since main.cpp's extensive existing call sites all pass it (osc B's detune amount fro... | note_on |
-| 5289 | `audioModularNoteOff(uint8_t note)` |  | millis, note_off |
-| 5296 | `audioModularAllNotesOff()` |  | all_notes_off, millis |
-| 5303 | `audioModularSetFilter(float cutoffHz, float resonance)` |  | hzToPitchUnits, set_param |
-| 5311 | `audioModularSetEnvelope(const EnvParams &env)` |  | set_param |
-| 5320 | `audioModularSetPitchBend(float ratio)` |  | grnService, modRetunePitch |
-| 5438 | `src1(uint8_t s1)` |  |  |
-| 5439 | `srcReady(uint8_t s1)` |  | load, src1 |
-| 5440 | `padSounding(int pad)` |  | pads_playing |
-| 5442 | `dropBlockPeaks(SmpSource &s)` |  | free |
-| 5444 | `smpAcquire(const char *path, bool normalize, int headMs, uint32_t sp...)` |  | dropBlockPeaks, load, smpCachePath |
-| 5479 | `smpSetMarks(SmpSource &s, const int32_t *frames, int n)` | The frames where a source's users start playing (see SmpSource::markWant): replaces the whole set (n 0: none). | millis |
-| 5492 | `syncMarks()` | Loader task: hands the changed mark sets to the bank (retried each pass while the bank defers one). | load, millis, set_marks |
-| 5506 | `smpRelease(uint8_t s1)` |  | millis |
-| 5515 | `nowUs()` | micros() wraps after ~71 min; SampleBank::pump() compares deadlines in 64 bits | micros |
-| 5525 | `srcCacheValid(SmpSource &s)` | smpCacheValid() for a source: also keeps the file's block peaks. | dropBlockPeaks |
-| 5534 | `startBankLoad(SmpSource &s)` |  | load |
-| 5549 | `scanSources()` | One pass over the table: finished head loads become READY, released sources are unloaded, and the next waiting file is claimed (its cache checked, else its c... | can_unload, dropBlockPeaks, largest_free, load, millis, unload |
-| 5599 | `convertStep()` | One conversion step. Drops the conversion when its source was released or MODE_USB asked for quiet. | abort, djPeaksStep, fineViewStep, load, slicerStep, srcCacheValid, startBankLoad, step |
-| 5641 | `smpLoaderTask(void *)` | Card reads a pump at the raised priority when they run inline on the loader (the simulator; | begin, convertStep, djPeaksStep, fineViewStep, grnService, millis, nowUs, pads_playing +7 |
-| 5678 | `smpGain(float mul)` |  | padsSetBlob |
-| 5704 | `smpPadEvent(int pad, float vel, bool release)` |  | padsSetBlob |
-| 5716 | `smpSoundEnd(const SmpSource &s)` | Where a reversed key starts: the end of its sound, not of its file (the owner, 2026-11-19: "les altérations reverse ne s'entendent pas, peut-être parce que l... |  |
-| 5728 | `smpPlayKey(uint8_t k, float vel, bool rev, float semis = 0.0f, float...)` | semis: the pitch (SAMPS's pads, 2026-11-19), decayMs > 0: an exponential decay (-60 dB then), gainMul: the pad's own gain | load, smpGain, smpPadEvent, smpSetMarks, smpSoundEnd, src1 |
-| 5748 | `smpStopPad(int pad)` |  | padSounding, smpPadEvent |
-| 5750 | `smpPlayPreview()` |  | load, smpGain, smpPadEvent, src1 |
-| 5781 | `djTune(float speed)` | pitch units (1/256 semitone) |  |
-| 5785 | `djSendBlob()` | The deck's PadBlob for its current state. | djTune, load, padsSetBlob, setSvfCutoffRes, smpGain, src1 |
-| 5818 | `djStart()` | (Re)starts the deck's pad from g_dj.pos (or the stutter window). | djSendBlob, millis, smpPadEvent |
-| 5830 | `djPos()` | The playhead: the Pads module publishes where each pad's sound is in its file once per block. | millis, pads_position |
-| 5838 | `djSpawnGrain()` |  | djPos, djTune, millis, random, smpGain, smpPadEvent, src1 |
-| 5859 | `djService()` |  | djPos, djSpawnGrain, load, millis, padSounding, src1 |
-| 5886 | `smpServiceMain()` |  | djService, load, smpPlayPreview, src1 |
-| 5896 | `smpLoadInfo(uint8_t s1, float *decodedSec, uint8_t *err)` |  | load, src1 |
-| 5956 | `fineRemap(const uint8_t *old, uint32_t pa, uint32_t pb, uint32_t c0...)` | The max of a finished view's columns over frames [c0, c1), or -1 when the view does not cover them. |  |
-| 5966 | `finePublish(FineView &v, const uint8_t *cols)` |  | load |
-| 5974 | `fineViewStep()` |  | finePublish, fineRemap, load, micros, millis, pads_playing, src1 |
-| 6068 | `djPeaksStep()` | MODE_DJ's decks whose cache has no block peaks (made before them): read them from its frames, only while no pad sounds (on the board, read during playback th... | load, micros, pads_playing, smpBigAlloc, src1, write |
-| 6115 | `smpViewWave(uint8_t s1, float f0, float f1, uint8_t *out, int bins)` |  | fineRemap, load, millis, src1 |
-| 6165 | `smpLoaderBusy()` |  |  |
+| 3681 | `duoBlock(const int16_t *in, int frames)` |  | load |
+| 3780 | `audioDuoShiftBegin()` | ---- the time shift's UI side (src/modes/duo.inc) ---- | heap_caps_malloc |
+| 3796 | `audioDuoShiftEnd()` | DUO's exit: off, then (a block later on the board) the rings back to the heap | free, vTaskDelay |
+| 3804 | `audioDuoShiftMode(int c, uint8_t mode)` |  | load |
+| 3805 | `audioDuoShiftTake(int c, int16_t *out, int n)` | the recorded input, to the card | load |
+| 3814 | `audioDuoShiftRoom(int c)` | the read ring's room (0 while a seek is pending) | load |
+| 3819 | `audioDuoShiftFill(int c)` | the samples read back, not played yet (a seek pending: none) | load |
+| 3824 | `audioDuoShiftPut(int c, const int16_t *s, int n)` |  | load |
+| 3831 | `audioDuoShiftSeek(int c)` | the read ring emptied |  |
+| 3832 | `audioDuoShiftGaps(int c)` |  | load |
+| 3833 | `audioDuoShiftLost(int c)` | (the recording's share of the gaps) | load |
+| 3834 | `audioDuoSet(bool on)` |  |  |
+| 3835 | `audioDuoChannel(int c, float vol, float filt, uint8_t kills)` |  |  |
+| 3839 | `audioDuoXfade(float pos, int8_t momentary)` |  |  |
+| 3840 | `audioDuoHist(int c, float seconds, uint8_t* out, int bins)` | the last `seconds` of channel c, oldest first, `bins` columns | load |
+| 3860 | `audioDuoPeak(int c)` |  | grnRecBlock |
+| 3863 | `audioInputBlock(const int16_t *in, int frames)` |  | duoBlock, grnRecBlock, load, prNow |
+| 3947 | `audioInputSetMonitor(float gain)` |  |  |
+| 3948 | `audioInputSetGain(float g)` |  |  |
+| 3949 | `audioInputSetTone(float hz)` |  |  |
+| 3952 | `audioInputSetGate(float thr, float floorGain)` |  |  |
+| 3956 | `audioInputSetGateAuto(float mult)` |  |  |
+| 3959 | `audioInputNoiseScale(float k)` | a gain raised: the estimate raised with it; | load |
+| 3960 | `audioInputNoiseFloor()` |  |  |
+| 3961 | `audioInputNoise(bool gated)` |  | load |
+| 3962 | `audioInputSetChannel(uint8_t ch)` |  |  |
+| 3963 | `audioInputScope(int16_t *out, int n)` | the last n samples of the input, oldest first (n <= 2048) | load |
+| 3969 | `audioInputPeak()` |  |  |
+| 3970 | `recAlloc()` | audioInit(), before the arena (HWV2: the device's input) | heap_caps_malloc, psramMark, smpBigAlloc |
+| 3982 | `audioRecStart()` |  | heap_caps_malloc, load |
+| 3995 | `audioRecStop()` |  |  |
+| 3996 | `audioRecSource(uint8_t src)` |  |  |
+| 3998 | `recOutput(const int16_t *stereo, int frames)` | LOOP's source "SORTIE": the output, mono, after the master FX and the limiter (before the volume's OFF gate) | load |
+| 4009 | `audioRecLost()` |  | load |
+| 4010 | `audioRecTake(int16_t *out, int max)` | loop(): the samples recorded since the last call (max at most) | grnRender, load |
+| 4047 | `renderOthers()` |  | grnRender, load, machineRender, metalRender, mixBusScale, sirenRender |
+| 4062 | `sideRunJob()` | audio2 (the simulator: the audio task itself, at once). (felucca_host.c's part is per thread: no race) | fe_part, fe_render_voices, renderOthers |
+| 4075 | `audioSideStackFree()` |  | uxTaskGetStackHighWaterMark |
+| 4076 | `sideTask(void *)` |  | cpuProbeStart, load, sideRunJob, ulTaskNotifyTake |
+| 4089 | `sideStart()` |  | cpuProbeStart |
+| 4095 | `sideReady()` |  | load |
+| 4096 | `sideKick()` |  | xTaskNotifyGive |
+| 4101 | `audioSideStackFree()` |  |  |
+| 4102 | `sideStart()` |  |  |
+| 4103 | `sideReady()` |  | load |
+| 4104 | `sideKick()` | (at once: the same steps, in turn) | sideRunJob |
+| 4106 | `sideWait()` |  | load |
+| 4110 | `audioFeSplitTake(char *o, int n)` | The bridge's "fesplit": the three counts since the last call, "notready busy split" |  |
+| 4128 | `sideBalance(uint32_t waitCyc)` | OFF (2026-12-07, measured on HWV2 with FM1's HOWL, 8 voices): a voice costs 0.045 of a block on core 1 alone, 0.069 on core 0 alone (core 1 waiting) and 0.16... |  |
+| 4136 | `audioSideVoices()` |  |  |
+| 4137 | `feStart()` |  | feService, fe_active_mask, fe_part, fe_render_begin, fe_set_joy, load, sideKick, sideReady |
+| 4162 | `feFinish(bool side)` |  | fe_part, fe_render_end, fe_render_stopped, fe_render_voices, load, mixBusScale, prNow, sideBalance +1 |
+| 4214 | `audioFeGovernTestLoad(int pm)` | FM1 / FM2's voices under load (2026-12-07, the owner: "certains instruments de FM1 crash quand on joue plusieurs notes en même temps"; |  |
+| 4215 | `feVoiceGovern(uint32_t us, int frames)` |  | fe_part, fe_set_voice_cap, fe_voice_cap, fe_voices_active, load, millis |
+| 4245 | `audioFeVoiceCap(int part)` |  | fe_voice_cap_of |
+| 4246 | `audioDualCoreSet(bool on)` |  |  |
+| 4247 | `audioDualCore()` |  | load |
+| 4248 | `audioSideActive()` | the side render is on (the load asked for it) |  |
+| 4250 | `audioSideLoadTake(int *avgPm, int *maxPm)` | The second core's render, per mille of the block budget (as audioLoad() x 1000): its average and worst since the last call. |  |
+| 4268 | `strumAnyOn()` |  |  |
+| 4272 | `audioEngineRenderBlock(int16_t *stereo, int frames)` |  | abs, applyMasterFx, applyMasterLimiter, applyOutputGate, applyPunch, feFinish, feStart, feVoiceGovern +15 |
+| 4398 | `punchAlloc()` | At boot (audioInit()), before the shared arena takes what's left; | heap_caps_malloc, psramMark |
+| 4418 | `audioPunchPrepare()` |  |  |
+| 4422 | `audioSetOutputOpen(bool open)` |  |  |
+| 4423 | `audioSetOutBoostDb(float db)` |  |  |
+| 4426 | `audioSetJackBoostDb(float db)` | PARAM's BOOST JACK (2026-12-02, the owner: "la sortie jack est faible par rapport à la sortie haut parleur"): more digital gain before the limiter, on top of... | audioSetOutBoostDb |
+| 4427 | `audioPunchFilt(bool on)` |  |  |
+| 4428 | `audioPunchSet(float loopSec, float rate, float tapeStopSec)` |  |  |
+| 4432 | `audioPunchMode()` | tests: 0 off, 1 loop, 2 rate (the live history) |  |
+| 4433 | `audioPunchRate()` |  |  |
+| 4434 | `audioPunchLoopFrames()` |  |  |
+| 4435 | `audioPunchLoopStart(float seconds)` |  | audioPunchSet |
+| 4436 | `audioPunchReverseStart()` |  | audioPunchSet |
+| 4437 | `audioPunchHalfSpeedStart()` |  | audioPunchSet |
+| 4439 | `audioPunchTapeStopStart(float seconds)` | Multiplicative per-frame decay: the rate reaches ~1% after `seconds` ("motor spinning down"). | audioPunchSet |
+| 4440 | `audioPunchStop()` |  | audioPunchSet |
+| 4442 | `audioPunchCrush(int bits, int hold)` |  |  |
+| 4480 | `usbAudioCardOnEvent(void *arg, esp_event_base_t base, int32_t id, void *data)` |  |  |
+| 4490 | `usbAudioCardBegin()` |  | begin |
+| 4495 | `usbAudioCardTick(const int16_t *stereoBlock, int frames)` |  | write |
+| 4503 | `usbAudioCardBegin()` | Only called from i2s.c/main.cpp, both ESP32-only (i2s.c isn't part of the simulator's own build at all — see simulator/CMakeLists.txt's AMY_SOURCES) — these ... |  |
+| 4504 | `usbAudioCardTick(const int16_t *stereoBlock, int frames)` |  |  |
+| 4517 | `audioRestoreShapeFilter(SynthShape shape)` | ========================================================================== No-op stubs for the rest of audio_engine.h's surface, filled in per structure/MIGR... | set_param |
+| 4528 | `audioSetFilter(float cutoffHz, float resonance)` | Live filter of the main graph (MOD2/FELU/PRESETS macros, EXP/GEN/POKEMON pots...). | audioRestoreShapeFilter, audioSetFilterFreq, set_param |
+| 4535 | `audioSetAllFilters(float cutoffHz, float resonance)` | Legacy AMY-era "every synth channel" variants: the fusion engine has one main graph. | audioSetFilter |
+| 4536 | `audioSetAllFiltersT(float cutoffHz, float resonance, uint8_t filterType)` |  | audioSetFilter |
+| 4548 | `audioSetFilterFreq(float cutoffHz, float resonance)` | Generic, live cutoff/resonance control for the CURRENT SYNTH shape — was a pure no-op stub, confirmed as the reason "SYNTH > SAWFM: je n'arrive pas à changer... | hzToPitchUnits, set_param |
+| 4580 | `audioSetFmParams(float depth, float cutoffHz, float resonance)` | SAW_FM's own DEPTH+CUTOFF pots — cutoff/resonance go through the same generic audioSetFilterFreq() path. | audioSetFilterFreq, set_param |
+| 4589 | `audioSetFmDepth(float depth)` |  | set_param |
+| 4601 | `audioSetReverb(float level, float liveness, float damping, float xover_hz)` | level 0..1.5 (fxList's own declared range; | set_param |
+| 4615 | `audioSetChorus(float level, float lfo_freq, float depth)` | Chorus's LFO rate/depth are fixed internally (no native per-param control) — lfo_freq has no mapping; | set_param |
+| 4638 | `audioSetFlangerFb(float fb)` |  |  |
+| 4639 | `audioSetFlanger(float level, float lfo_freq, float depth, float max_delay...)` |  | set_param |
+| 4656 | `setDelayModule(Module *m, bool &onFlag, float level, float delay_ms, flo...)` | Shared by DELAY (fxList slot 5) and RES (slot 13, audioSetResDelay() below) — same signature/units, different Module instance each, per fxList's own "the two... | set_param |
+| 4667 | `audioSetDelay(float level, float delay_ms, float feedback, float filter...)` |  | setDelayModule |
+| 4670 | `audioSetResDelay(float level, float delay_ms, float feedback, float filter...)` |  | setDelayModule |
+| 4682 | `audioSetResoEcho(float level, float feedback, float damp, float wild, floa...)` | Own Delay instance (NOT TunedComb — tried first, measured directly as nearly inaudible: TunedComb's CMB_TUNE is a musical-pitch delay length, ~ms-scale at most; | set_param |
+| 4713 | `audioSetDrive(float drive, float tone, float level, uint8_t type, bool on)` | type (0=Overdrive,1=Distort,2=Fuzz,3=Destrukt) only varies the pre-gain curve here — a coarser approximation than the old 4 genuinely distinct AMY algorithms... | setSvfCutoffRes |
+| 4728 | `audioFxClock(float bpm)` |  |  |
+| 4729 | `audioFxStepSync(int step)` |  |  |
+| 4733 | `audioSetDelayType(float level, float delay_ms, float feedback, uint8_t type...)` | DELAY's types: 0 CLEAN (bright), 1 TAPE (dark, its time wobbling), 2 RESO (feedback pushed near self-oscillation, bright: RESECHO's sound). | set_param |
+| 4748 | `audioSetCrush(float bits, float down, float mix, bool on)` |  |  |
+| 4754 | `audioSetTape(float wow, float flutter, float age, float mix, bool on)` |  |  |
+| 4759 | `audioSetTremolo(float periodSteps, float depth, uint8_t shape, uint8_t mo...)` |  |  |
+| 4765 | `audioSetSlicer(float sliceSteps, uint8_t pattern, float depth, float len...)` |  |  |
+| 4770 | `audioSetDuck(float periodSteps, float depth, float release, bool on)` |  |  |
+| 4775 | `audioSetPhaser(float mix, float rateHz, float depth, float feedback, boo...)` |  | set_param |
+| 4786 | `audioSetReso(float note, float feedback, float damp, float mix, bool on)` | RESO: a tuned resonator (the engine's TunedComb, one a channel) on the whole mix — drums and pads ring at `note`. | set_param |
+| 4801 | `audioSetEqMidF(float hz)` | low/mid/high (0..4, 1.0=flat — this FX's own existing convention) converted to the module's dB-tenths units (20*log10(gain), clamped to its own declared ±15d... | set_param |
+| 4804 | `audioSetEq(float low, float mid, float high)` |  | set_param |
+| 4826 | `shaperDriveFromGain(float gain)` | Shared by REP and BITCRS (fxList slots 8-9) — both always called through this one function already (see their own comment in main.cpp: BITCRS is "wavefold at... |  |
+| 4832 | `audioSetWavefold(float gain)` |  | set_param, shaperDriveFromGain |
+| 4844 | `audioSetLadderFilter(float cutoffHz, float resonance, bool on)` |  | setSvfCutoffRes |
+| 4849 | `audioSetFiltBus(float cutoffHz, float resonance, uint8_t type, bool on)` |  | setSvfCutoffRes |
+| 4860 | `audioSetRingMode(uint8_t mode)` |  |  |
+| 4861 | `audioSetRingmod(float freqHz, float mix, bool on)` |  | set_param |
+| 4876 | `audioSetCompExtra(float releaseMs, float makeupDb)` | threshold (0.05..1, a linear fraction-of-peak) -> CMP_THRESH dB via 20*log10(). |  |
+| 4877 | `audioSetCompressor(float threshold, float ratio, bool on)` |  | set_param |
+| 4893 | `audioPlayDrumPad(uint8_t col, float vel)` |  | triggerPadTuned |
+| 4906 | `t303WaveFromAmy(uint8_t amyWave)` | amyWave carries AMY's own wave-type ids (SINE=0, PULSE=1, SAW_DOWN=2, SAW_UP=3, TRIANGLE=4, NOISE=5, see src/amy_ids.h) — t303AmyWave() in main.cpp still ret... |  |
+| 4920 | `t303ApplyParams(float cutoff, float reso, float envMod)` |  | hzToPitchUnits, set_edge_depth, set_param, t303WaveReset |
+| 4937 | `audioT303Init(float cutoff, float reso, float envMod, float decay, uint...)` |  | set_param, t303ApplyParams, t303WaveFromAmy, t303WaveReset |
+| 4945 | `audioT303NoteOn(uint8_t midiNote, float vel)` |  | load, millis, note_on |
+| 4959 | `audioT303NoteOff(uint8_t midiNote)` |  | load, millis, note_off |
+| 4968 | `audioT303AllNotesOffEngine()` | Every voice of the T303 engine off (mode switches): forgets the held count, keeps the release tail. | all_notes_off, millis |
+| 4977 | `t303SetRelease(float relMs)` | The T303 envelope's release (ms) also sets how long a released voice stays allocated (VO_TAIL_MS) and how long the engine keeps rendering after the last note... | set_param |
+| 4984 | `audioT303Params(float cutoff, float reso, float envMod, float decay)` |  | set_param, t303ApplyParams |
+| 4990 | `audioT303SetAmpEnv(float atkMs, float sus, float relMs)` |  | set_param, t303SetRelease |
+| 4999 | `audioI303SetAmpEnv(float atkMs, float sus, float decMs, float relMs)` | I303 shares this same T303 voice (see its own comment) rather than a dedicated 6-voice graph — decMs folded into ENV_DECAY, same as audioT303Params. | set_param, t303SetRelease |
+| 5007 | `audioT303SetSustain(float sustain)` |  | set_param |
+| 5017 | `audioT303Joy(float x, float y)` | Same technique as audioSetPitchBend() (SYNTH's own joystick bend): ratio is a frequency multiplier (2^(semitones/12)), added live to OSC_PITCH's otherwise-un... | hzToPitchUnits, set_param |
+| 5034 | `audioT303PitchBend(float ratio)` |  | set_param |
+| 5045 | `t303WaveReset()` | A new wave starts from a plain one: 50 % pulse width and no PWM (the UI then applies its P2, main.cpp's t303ApplyP2()). | set_param |
+| 5049 | `audioT303Wave(uint8_t amyWave)` |  | set_param, t303WaveFromAmy, t303WaveReset |
+| 5056 | `audioT303Pwm(float depth)` | SQ2's P2: the PWM depth, 0 .. | set_param |
+| 5067 | `audioI303Init(float cutoff, float reso, float envMod, float decay, uint...)` | Poly 6-voice I303 is not implemented — this engine's own T303 voice is kT303Voices=2, shared with 303S/303S2/SS2/GEST/GROOVE/DRUM2's T303 lane; | audioT303Init |
+| 5071 | `audioT303Duty(float duty)` |  | set_param |
+| 5114 | `audioT303SetDisto(bool on, float drv, float mix)` | Pushes the override (or reverts to depth=0's clean passthrough) into T3_SHAPE immediately, not just the flag — several of the ~15 Wavefold/WavefoldAsym call ... | set_param, shaperDriveFromGain |
+| 5130 | `audioT303Wavefold(float depth)` |  | set_param, shaperDriveFromGain |
+| 5155 | `audioT303WavefoldAsym(float depth)` | Genuine asymmetric distortion for TRI2/SAW2's own P2 mapping, not a relabeled symmetric fold. | set_param, shaperDriveFromGain |
+| 5169 | `audioT303SetFilterType(uint8_t filterType)` |  | set_param |
+| 5184 | `audioSW2Init(float cutoff, float reso, float decay, uint8_t numVoices,...)` | ---- SW2: the 303's sub-octave layers (SWF / SQF / SNF waves) ---- Two extra oscillators in the 303's own voice (T3_SUB1 = -12, T3_SUB2 = -24 semitones, buil... | set_param, t303WaveFromAmy |
+| 5194 | `audioSW2Deactivate()` |  | set_param |
+| 5202 | `audioSW2SetBlend(float p2)` | P2 0 -> 0.5: f-1 fades in (a = P2 * 2); | set_param |
+| 5214 | `audioDrum2Hit(uint8_t padIdx, float vel, uint8_t midiNote, float decayMs)` | The sub-octaves are part of the 303's voice: its own note on/off drives them. | triggerPadTuned |
+| 5231 | `audioDrumLegacyNeutral(uint8_t oldPad)` |  |  |
+| 5232 | `audioDrumLegacyHit(uint8_t oldPad, float vel, uint8_t note, float decayMs)` |  | triggerPadTuned |
+| 5240 | `audioDrumSynthHit(uint8_t kit, uint8_t pad, float vel, uint8_t pitch, float...)` |  | triggerPadTuned |
+| 5246 | `audioDrumSynthAllOff(uint8_t kit)` |  | padsSetParam |
+| 5256 | `audioModularOscInit(uint8_t ch, uint8_t tableIdx)` |  | set_param |
+| 5264 | `audioModularSetTable(uint8_t ch, uint8_t tableIdx)` | Same underlying param as audioModularOscInit — two names survive from the original AMY-era API (OscInit at mode-entry/preset-load, SetTable for a live mid-no... | audioModularOscInit |
+| 5268 | `audioModularSetWtPos(uint8_t ch, float pos01)` |  | set_param |
+| 5274 | `modRetunePitch()` |  | set_param |
+| 5283 | `audioModularNoteOn(uint8_t note, float vel, float detuneSemisB)` | detuneSemisB is unused now (no osc B to detune) — kept in the signature since main.cpp's extensive existing call sites all pass it (osc B's detune amount fro... | note_on |
+| 5292 | `audioModularNoteOff(uint8_t note)` |  | millis, note_off |
+| 5299 | `audioModularAllNotesOff()` |  | all_notes_off, millis |
+| 5306 | `audioModularSetFilter(float cutoffHz, float resonance)` |  | hzToPitchUnits, set_param |
+| 5314 | `audioModularSetEnvelope(const EnvParams &env)` |  | set_param |
+| 5323 | `audioModularSetPitchBend(float ratio)` |  | grnService, modRetunePitch |
+| 5441 | `src1(uint8_t s1)` |  |  |
+| 5442 | `srcReady(uint8_t s1)` |  | load, src1 |
+| 5443 | `padSounding(int pad)` |  |  |
+| 5445 | `dropBlockPeaks(SmpSource &s)` |  | free |
+| 5447 | `smpAcquire(const char *path, bool normalize, int headMs, uint32_t sp...)` |  | dropBlockPeaks, load, smpCachePath |
+| 5482 | `smpSetMarks(SmpSource &s, const int32_t *frames, int n)` | The frames where a source's users start playing (see SmpSource::markWant): replaces the whole set (n 0: none). | millis |
+| 5495 | `syncMarks()` | Loader task: hands the changed mark sets to the bank (retried each pass while the bank defers one). | load, millis, set_marks |
+| 5509 | `smpRelease(uint8_t s1)` |  | millis |
+| 5518 | `nowUs()` | micros() wraps after ~71 min; SampleBank::pump() compares deadlines in 64 bits | micros |
+| 5528 | `srcCacheValid(SmpSource &s)` | smpCacheValid() for a source: also keeps the file's block peaks. | dropBlockPeaks |
+| 5537 | `startBankLoad(SmpSource &s)` |  | load |
+| 5552 | `scanSources()` | One pass over the table: finished head loads become READY, released sources are unloaded, and the next waiting file is claimed (its cache checked, else its c... | can_unload, dropBlockPeaks, largest_free, load, millis, unload |
+| 5602 | `convertStep()` | One conversion step. Drops the conversion when its source was released or MODE_USB asked for quiet. | abort, djPeaksStep, fineViewStep, load, slicerStep, srcCacheValid, startBankLoad, step |
+| 5644 | `smpLoaderTask(void *)` | Card reads a pump at the raised priority when they run inline on the loader (the simulator; | begin, convertStep, djPeaksStep, fineViewStep, grnService, millis, nowUs, pump +6 |
+| 5681 | `smpGain(float mul)` |  | padsSetBlob |
+| 5707 | `smpPadEvent(int pad, float vel, bool release)` |  | padsSetBlob |
+| 5719 | `smpSoundEnd(const SmpSource &s)` | Where a reversed key starts: the end of its sound, not of its file (the owner, 2026-11-19: "les altérations reverse ne s'entendent pas, peut-être parce que l... |  |
+| 5731 | `smpPlayKey(uint8_t k, float vel, bool rev, float semis = 0.0f, float...)` | semis: the pitch (SAMPS's pads, 2026-11-19), decayMs > 0: an exponential decay (-60 dB then), gainMul: the pad's own gain | load, smpGain, smpPadEvent, smpSetMarks, smpSoundEnd, src1 |
+| 5751 | `smpStopPad(int pad)` |  | padSounding, smpPadEvent |
+| 5753 | `smpPlayPreview()` |  | load, smpGain, smpPadEvent, src1 |
+| 5784 | `djTune(float speed)` | pitch units (1/256 semitone) |  |
+| 5788 | `djSendBlob()` | The deck's PadBlob for its current state. | djTune, load, padsSetBlob, setSvfCutoffRes, smpGain, src1 |
+| 5821 | `djStart()` | (Re)starts the deck's pad from g_dj.pos (or the stutter window). | djSendBlob, millis, smpPadEvent |
+| 5833 | `djPos()` | The playhead: the Pads module publishes where each pad's sound is in its file once per block. | millis |
+| 5841 | `djSpawnGrain()` |  | djPos, djTune, millis, random, smpGain, smpPadEvent, src1 |
+| 5862 | `djService()` |  | djPos, djSpawnGrain, load, millis, padSounding, src1 |
+| 5889 | `smpServiceMain()` |  | djService, load, smpPlayPreview, src1 |
+| 5899 | `smpLoadInfo(uint8_t s1, float *decodedSec, uint8_t *err)` |  | load, src1 |
+| 5959 | `fineRemap(const uint8_t *old, uint32_t pa, uint32_t pb, uint32_t c0...)` | The max of a finished view's columns over frames [c0, c1), or -1 when the view does not cover them. |  |
+| 5969 | `finePublish(FineView &v, const uint8_t *cols)` |  | load |
+| 5977 | `fineViewStep()` |  | finePublish, fineRemap, load, micros, millis, src1 |
+| 6071 | `djPeaksStep()` | MODE_DJ's decks whose cache has no block peaks (made before them): read them from its frames, only while no pad sounds (on the board, read during playback th... | load, micros, smpBigAlloc, src1, write |
+| 6118 | `smpViewWave(uint8_t s1, float f0, float f1, uint8_t *out, int bins)` |  | fineRemap, load, millis, src1 |
+| 6168 | `smpLoaderBusy()` |  |  |
