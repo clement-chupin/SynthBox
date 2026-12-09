@@ -11,57 +11,60 @@ expect bpm == 101
 enc A -1
 wait 100
 expect bpm == 100
-expect tribepat == 1
+expect dxpat == 1
 enc B 1
 wait 100
-expect tribepat == 2
+expect dxpat == 2
 enc B -1
 wait 100
-expect tribepat == 1
-# clic B deux fois : le pattern supprimé (le 1, des pas d'usine)
-expect tribesteps > 0
+expect dxpat == 1
+# clic B deux fois : le pattern supprimé (le 1 ; deux pas posés : DRUMS n'a pas de motif d'usine)
+hwpad 0 0 press
+hwpad 0 2 press
+wait 50
+expect dxsteps == 2
 encpush B
 wait 100
 expect clearask == 2
 encpush B
 wait 100
 expect clearask == 0
-expect tribesteps == 0
+expect dxsteps == 0
 # deux pas tenus (en haut, pas 1 et 2) + K1 = la hauteur des deux
 hwpad 0 0 down
 hwpad 0 1 down
 wait 50
-expect tribesteps == 2
-expect tribeheld > 0
+expect dxsteps == 2
+expect dxheld > 0
 knob K1 0.0
 wait 50
 knob K1 1.0
 wait 50
-expect tribemot == 2
+expect dxlocks == 2
 hwpad 0 0 up
 hwpad 0 1 up
 wait 50
-expect tribeheld == 0
-expect tribesteps == 2
-expect tribemot == 2
+expect dxheld == 0
+expect dxsteps == 2
+expect dxlocks == 2
 # un pas allumé, tenu et lâché sans réglage, s'éteint (l'autre reste)
 hwpad 0 0 down
 hwpad 0 1 down
 hwpad 0 1 up
 hwpad 0 0 up
 wait 50
-expect tribesteps == 0
+expect dxsteps == 0
 # le pattern : clic B = le popup, une touche l'annule (sans rien faire d'autre)
 hwpad 0 2 press
 wait 50
-expect tribesteps == 1
+expect dxsteps == 1
 encpush B
 wait 100
 expect clearask == 2
 hwpad 0 3 press
 wait 50
 expect clearask == 0
-expect tribesteps == 1
+expect dxsteps == 1
 # un bouton aussi, et le poussoir A (sans ouvrir le menu)
 encpush B
 wait 100
@@ -76,14 +79,14 @@ wait 100
 encpush B
 wait 100
 expect clearask == 0
-expect tribesteps == 0
+expect dxsteps == 0
 # tourner B pendant le popup l'annule et change de pattern
 encpush B
 wait 100
 enc B 1
 wait 100
 expect clearask == 0
-expect tribepat == 2
+expect dxpat == 2
 # un mode sans pattern : B poussé = l'action du mode, pas de popup
 mode LPLY
 wait 100

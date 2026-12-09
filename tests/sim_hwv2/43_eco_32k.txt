@@ -1,7 +1,7 @@
 # 43 — ECO à 32 kHz, réglé en direct (2026-12-07, le propriétaire : « je ne veux pas 2 versions [...] régler le mode eco dans les
 # paramètres audio quality ») : tout le son passe à 32 kHz sans redémarrer (chaque moteur rechargé à la nouvelle fréquence) et revient.
 # Le même son doit garder sa hauteur et à peu près son niveau aux deux fréquences : FM1 (l'hôte Felucca de la fréquence), les drums
-# cuits au démarrage (rejoués par le sampler), METAL, le RACK, le 303.
+# cuits au démarrage (rejoués par le sampler ; la 2e banque de DRUMS), METAL (sa 1re banque), le RACK, le 303.
 expect rate == 44100
 mode FM1
 wait 300
@@ -35,6 +35,9 @@ hwpad 1 0 up
 wait 600
 mode DRUMS
 wait 300
+hwfn 4 press
+wait 100
+expect dxbank == 1
 measure
 hwpad 2 0 press
 wait 300
@@ -46,8 +49,11 @@ wait 300
 show snare_32
 expect rms > 1200
 expect clip == 0
-mode METAL
+mode DRUMS
 wait 300
+hwfn 4 press
+wait 100
+expect dxbank == 0
 measure
 hwpad 2 0 press
 wait 400
@@ -91,14 +97,20 @@ hwpad 1 0 up
 wait 300
 mode DRUMS
 wait 300
+hwfn 4 press
+wait 100
+expect dxbank == 1
 measure
 hwpad 2 0 press
 wait 300
 show kick_44
 expect rms > 2000
 
-mode METAL
+mode DRUMS
 wait 300
+hwfn 4 press
+wait 100
+expect dxbank == 0
 measure
 hwpad 2 0 press
 wait 400

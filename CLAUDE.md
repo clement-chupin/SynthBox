@@ -142,6 +142,10 @@ starts it (`irStart()`: MICRO's input settings, `/REC/INnnn.wav` + live .smp, 60
 `sim_hwv2/35_record_input`. GRANU's entry reset `gran2[]` with a memset over its String paths (leaked them on the board, crashed the
 simulator's): now `Gran2State{}` each.
 
+**The F1-F4 bar** (2026-12-09, the owner: "pour tous les modes, quand F1-4 ont des fonctionnalités, je veux afficher une barre qui résume
+leurs fonctions, comme dans FM1"): the strip draws `ctrlLabelsFor()`'s button labels (physical order) on y 144..151 ("1 PLAY 2 REC..."),
+unless the mode drew its own F row this frame (`drawBtnRow()` / `fKeysDraw()` set `g_fRowDrawn`), the menu or an overlay is open, or all
+four are "-". A mode whose F keys do something new: give it its labels in `ctrlLabelsFor()` / its `labels` hook.
 **The battery in the menus** (2026-12-08, the owner: "une icone indiquant le niveau de la batterie sur l'ecran dans les menu, mais pas
 touché aux modes"): `hwv2BattIcon()` at the strip's right (x 82..126, y 134) while `menuOpen` (every navigation; INDUSTRIEL's strip too),
 MODE_BATTERY's scale (6.0..8.4 V). The runner's `batt V` (`g_testBattV`, 0 = the reading).
@@ -313,121 +317,6 @@ DRUMS (2026-11-20): row 1's key shows the alteration it arms in a big centered p
 (`drum2Chain`: at each bar's start the next filled pattern of GEST's 8, `seqPatSelect()`). Test `51_drums_alter_chaine`
 (the runner's `drumpat`).
 
-## MODE_ALEA — DRUMS with random SD samples (2026-11-21)
-
-8 pads on the sampler's keys 32-39 (`ALEA_KEY_BASE`; `SAMPLE_KEY_TOTAL` 40, while SAMPL / SAMPS / FM1's kits and
-`audioClearAllKeys()` / `audioKeysBorrow()` keep to the first 32, so ALEA's kit is never overwritten and plays in the
-background). Row 0 plays (REC: quantized), row 1 draws a random short file for the pad (`alPickRequest()`: a walk from
-the card's root, a random entry per folder, a few entries per `loop()` pass in `alPickTick()`, the file's length read from its header
-(`alAudioSeconds()`: WAV data / byte rate, MP3 Xing frame count or bitrate) under `ALEA_MAX_SEC` (5 s), checked again
-once converted; the first entry fills the 8 pads quietly, `alFillEmpty()`; folders starting with "grv" or "." skipped) at its
-key's release; that key held + JX left / right browses the pad's sounds (`alBack()` / `alForward()`, 8 kept each way,
-`alDiceHeld`: no draw at the release, no swing meanwhile); rows 2-3 the picked pad's 16 steps (row 3 = 1-8, as DRUMS; a step held + P4-P6 = that step's own pitch / length /
-volume, `AleaMem::lk`, `AL_NOLOCK`, `alHeld`, test `60_pas_reglages`),
-B4 the next pattern (2026-11-21: the "back" row freed for the full sequencer). Its own 4 patterns (`AleaMem::seq`, PSRAM with the
-paths and histories, `alEnsure()`), B4 held + JX / JY down as the other sequencers (`fm1ClearAsk` with `fm1ClearSi` 4).
-Many steps on long sounds (2026-11-22, the owner: "ça commence à complètement bugger / lagger"): a pad's sample up to
-`kAleaWholeMax` (64 KB, ~0.75 s) is held whole while the 32 sample keys are empty (`smpKeysInUse()`) and the Pads heap keeps 72 KB free besides (`SampleBank::load()`'s `whole_max`, `kWholeSpare`; a marked
-GrvEP-fusion change), and at most `AL_MAX_STREAMS` (3) of its streamed sounds sound at once (`alStreamRoom()`: the
-oldest is stopped; the card gives ~70 reads a second, ~3 streams; past it, clicks). Test `59_alea_flux`.
-The SAMPLES bus. **The Pads engine's 64 pads** (a `uint64_t` mask, `pads_playing()`): drums 0-15, keys 16-55, preview
-56, DJ 57, DJ grains 58-59, STONE / GRANU 58-63 over the grains (they sound only in their own modes; GRANU 6 grain pads,
-was 12). ALEA's 8 pads keep their 90 ms heads whatever the 32 keys took first: those keys load with
-`kAleaHeadSpare` (72 KB) more of the Pads heap left free (`SampleBank::load()`'s `spare`, a marked GrvEP-fusion change;
-before, after a SAMPL folder, every ALEA hit waited for a card read, two hits two reads in a row). Every pad gets a
-sound at the entry and while in the mode (`alFillEmpty()` from `alLoopTick()`): `AL_PICK_TRIES` 64 walks a pick, a file too
-long first retries `AL_HERE_TRIES` entries of its folder, one walk in two starts from one of the folders short sounds came
-from (`AleaMem::dirs`, 16, or a parent of one, drawn; folders without a sound skipped, `AleaMem::dead`; the least used by the pads; it was the last one only, and the 8 pads came from one folder), a
-sound from a folder the pads already use refused by chance, 8 times a pick at most (`AL_DIVERSE_TRIES`, its own count), a sound on a pad or in the
-pad's history not drawn again, an unreadable file is drawn again; the fill stops until the next entry only when no pad found any
-(`alFillGaveUp`). Row 1 blinks red while its pad is drawn / loads — `CRGB(0, v, 0)`: the board's strip shows code green
-as red (see the menu's `kShownRed`). Tests `52_alea`, `54_alea_deux_pads` (the runner's `aleaheads`; SAMPL's keys at
-96 kHz), `55_alea_remplissage`, `58_alea_variete` (`aleadirs`, `aleadup`).
-
-## MODE_TRIBE — an Electribe-style rhythm machine (2026-11-21)
-
-**Named DRUMS since 2026-11-25** (the owner: "remplace DRUMS par TRIBE, le tout nommé par DRUMS"): `MENU_TRIBE` is the
-SEQNC tab's first item, labelled "DRUMS", and `kModes[MODE_TRIBE].name` is "DRUMS" (the runner's `mode TRIBE` is an alias;
-`mode DRUMS` is TRIBE). The old DRUMS (`MODE_DRUM2`, named "DRUM2") left the menu; it stays reachable from GEST's drum row
-(`kGestSeqMode[]`: it edits GEST's drum patterns, which still play on the shared clock). MASTER's DRUMS track opens TRIBE
-and steps TRIBE's 8 patterns (`mixPatStep()`, `trQueue()`: at the bar's end while playing; `trPatFilled()`). Test `25`
-(the SEQNC tab), `39_master`. The sections below still say "DRUMS" for MODE_DRUM2's code.
-
-The owner: "fais ce que tu veux pour le electribe dans un mode à part, tant que tu ne touches pas aux autres modes"
-(propositions/19). DRUMS's 8 sounds (`playDrum()`, the defaults `kDrum2DefaultPitch` / `kDrum2DefaultDecay`, its own
-per-part pitch / decay / level) as 8 parts, 8 patterns of 16 steps (`TrMem`, PSRAM, `trEnsure()`), played on the shared
-clock by `trStepTick()` (called in the shared step block) and `trLoopTick()` (rolls between steps). A pattern change waits
-for the bar's end (`trQueued`), each part has a last step (polymeter: `trPos()` = bars x 16 + `drum2Step` modulo it),
-mute / solo, live erase (B2 held + a part key held), a loop over the step keys held under B2 (`trLoopPos`), roll (a
-part key held, P7 hits a step), motion sequence (P4-P6 with REC while playing, per step, "trigger hold"). A button held
-with a key marks `g_physJoyUsed` so its release does nothing. The DRUMS bus. The simulator's `simtKey()` now sets
-`keyState[][]` as the board's scan does. Test `53_tribe`.
-2026-11-24 (the owner: "j'adore le mode TRIBE [...] creuse encore ce mode", propositions 19 / 20): a step key held + P4-P6
-= that step's own values (D3, a p-lock in the motion arrays; a lit step pressed and released untouched goes off: `trHeld` /
-`trHeldEdit`); sequence FX (E10, B2 held + a 2nd-row key: REV / PING / RND, X2 / /2, IMPR / PAIR, OFF; `trDir`, `trSpeed`,
-`trOddEven`, `trMapStep()`; a tick is split into sub-steps, `trPlaySub()`, X2's second one from `trLoopTick()`;
-`trCurStep[]` is what each part played and what `trPos()` returns while playing); undo (E13, B2 held + JX left swaps the
-pattern with `TrMem::undo`, taken by `trSnap()` before each edit, once per REC take); the screen's lower part is a live
-help (`trDrawHelp()`: a step held, B2, B4, B1, a part key, else the overview), abbreviated and structured (the owner: "pas un
-gros bloc de texte"): a title (what is held) + its release alone, then up to 6 cells "KEY action". B3 (FX) held + the joystick with an FX on (E11, `trXyTick()`; the joystick alone until 2026-11-25): X / Y = two continuous params of the
-last FX switched on (`kTrXyParam[]`, stops `kTrXyCap[]`: FILT 8 kHz / Res 2.0, beyond pattern 2 hit full scale), back at the
-centre or at B3's release; the click (B3 held) = HOLD (`trXyClick()`). Test `67_tribe_xy` (`tribexya`, `tribexyb`, `tribexyhold`). Test `66_tribe_live` (the runner's
-`tribedelta`, `tribesubrate`, `tribeheld`, `triberec`).
-
-**DRUMS / TRIBE, 2026-11-27** (the owner: "je préfère utiliser la deuxième ligne pour les altérations"): row 1 arms an
-alteration (DRUM2's: 50% / RND / DBL, `trArmAlt[]`, `trSelFromAlt`, `drum2AltPopup()`), placed on the new steps
-(`TrPat::alt`), a step held + row 1 cycles its own (NRM 50% RND DBL); `trHitAlt()` plays them (DBL: the roll's second hit
-half a step later). Mute moved to B4 held + row 1 (solo is unreachable, `trSolo` kept). Test `74_drums_alterations`
-(`tribealts`, `tribearm`, `tribemute`).
-**DRUMS / TRIBE, 2026-11-25** (the owner: "4 drums et 4 FX, les FX à la fin"; "JX = pitch, JY = tempo"): DRUM2's 8 pads
-are KK1 SN1 CHH OHH, then the FX drums ZAP (`buildZapGraph()`, a triangle diving 4 octaves), SWP (`buildSweepGraph()`, noise
-through a falling resonant low-pass), BLP (`buildBlipGraph()`, a pulse chirping up) and RIS (`buildRiseGraph()`, a noise
-riser); `DRUM2_CH` 2 / `DRUM2_OH` 3. The FX drums are cooked at 22.05 kHz (`DrumSampleSpec::half`): the Pads heap holds the
-cooked samples whole, and 4 more at 44.1 took the SD samples' heads (tests 44, 54); `CK_TOM_HI` is no longer cooked. The
-clap and the tom left DRUMS / TRIBE / TRIG / EUCLI; FM1's generated kits and OMNI's rhythm keep the old layout (0 KK1 1 SN1
-2 ZAP 3 CLP 4 BNG 5 OHH 6 CHH 7 SWP) through `audioDrumLegacyHit()` (the clap and the tom on DRUMS2/3's pads 13 / 10, note
-and decay converted: they sound as before). Factory content moved: GEST's DRUMS patterns (claps -> snare, bongos -> BLP),
-TRIBE, TRIG, EUCLI's banks (KK1 SN1 CHH OHH / the 4 FX), the MIDI GM map. The joystick alone (no button) plays the picked
-drum in a burst (`drumJoyTick()`): JX its pitch +-12, JY its rate on the tempo (`kDrJoyDiv[]`: 1/4, 1/8, 1/16 at the centre,
-1/16 triplets, 1/32); the shared swing is no longer the joystick's in these two modes. Test `69_drums_fx_joystick`
-(`drumjoyhits`, `drumjoysemi`, `drumjoydiv`).
-
-**DRUMS / TRIBE, 2026-12-03** (the owner: "une option 8 steps [...] par défaut, afin que l'entièreté du séquenceur soit affichée [...] 16, 32
-ou 64"; "une grille de 8*1, 8*2, 8*4, 8*8"): a new / cleared pattern is `TR_DEF_LEN` 8 steps (factory patterns too; x2 = 16 / 32 / 64,
-/2 stops at 8); HWV2's B1 (PAS9-16) is hidden and its page forced to 1-8 while every part fits 8 (`trMaxLast()`). The screen draws the
-picked part's whole pattern in rows of 8 (`trGridRows()`: 1 / 2 / 4 / 8 rows, their height from the room), a triangle on the row(s) the
-keys show, the button row dropped on HWV2 (the strip has it). The tests written for 16 steps start with the runner's `tribe16`
-(`simtTribe16()`); runner `tribegrid`; test `sim_hwv2/19_drums_8pas`.
-**Every sequencer at 8 steps (2026-12-03**, the owner: "je veux que tous les séquenceurs soient init à 8 step"; picked: 8 or 16, the PSRAM has
-no room for 64 everywhere): METAL, MACHINE, SIREN, TRIG, ALEA (a `len` / `plen` per pattern in their PSRAM memory), SAMPS / DRUM2 (`ss2PatLen`,
-`drum2PatLen`, a `len` in GEST's bank structs, copied by `seqPatStore()` / `seqPatLoad()`), FM1 / FM2 (`fmT[].len` from 8, /2 stops at 8). Played
-at the shared clock's step modulo the length (`xxPlayed()`; TRIG's groove keeps the clock's step, `tgFire(cs)`); main.cpp's `seqCurLen()` /
-`seqLenChange()` / `seqLenJoy()` (F2 held + JY: x2 / /2, the 2nd half a copy or what /2 hid) and `hwv2Short8()` (B1 hidden at 8, DRUMS too);
-a cleared pattern 8 again (`g_seqInitLen`). 303S has no step grid (a ring of notes), untouched. The tests written for 16 steps start with the
-runner's `seq16` (`simtSeq16()`: sets `g_seqInitLen` 16, allocates nothing: an allocated sequencer plays in the background); runner `seqlen`;
-test `sim_hwv2/23_seq_8pas`.
-**Entering a mode from the menu with encoder B's push** no longer fires that mode's push action at its release (`s_hwv2BMenuPush`): it opened
-DRUMS's "SUPPRIMER PAT" at each entry and the first key only closed it (the owner: "les drums ne se jouent pas"); FM1 changed category.
-**The automation: PLAY held + a knob** (2026-12-03, the owner: "je veux que le bouton play soit en réalité un bouton rec d'automation [...]
-comme un genre de LFO, mais manuel. Un double-clic sur ce bouton annulera le LFO"; picked: the loop on the tempo, the
-hold's length rounded up to the beat (2026-12-04, 16 at most; was 1 / 2 / 4 bars); the lane stays on its parameter, in the background; a double click removes the newest): `src/auto_rec.inc` (8 lanes in PSRAM,
-32 bins a bar). PLAY no longer is B1 (`hwv2InButton()`: play is F1, the menu A's push or F1 held). A lane = a knob K1-K4 + `AutoCtx` (the mode,
-overlay, FX, FM track and each mode's pad / page / held step: METAL, MACHINE, SIREN, TRIBE, TRIG, ALEA, SAMPS, DRUM2, FM1); "abs" where
-`potLive()` gives a norm (replayed by steering the parameter back to the curve: no drift), else "rel" (the turns, the loop's sum taken back
-at the wrap). The mode pots' dispatch is a function since (`modePotsDispatch()`, was inline in `loop()`): `autoApply()` sets the lane's context,
-one knob's `rawDelta`, calls it, restores everything; no popup meanwhile (`g_autoReplay` in `msgShow()` / `potPopupShow()` / `bigPopupShow()`).
-A lane replaying another mode (or with the menu open) runs `modePotsDispatch()` with the joystick at rest (`autoApply()`): it also holds FM1's
-joystick (patterns, pages, length), and an FM1 lane replaying changed FM1's patterns while the stick moved the menu (the owner, 2026-12-03).
-METAL's joystick too (the owner, same day: "aussi avec la modulation du joystick en mode metal"): lanes k 4 (JX) / 5 (JY), the stick's
-place a bin (`autoRecJoy()`, no button held), replayed through `g_autoJoyVal` / `g_autoJoyOn` (`mtTick()` takes them while the stick rests
-at its centre; elsewhere `autoTick()` calls `mtJoySet()`; runner `autojoytune`, `autojoydecay`). 303S since 2026-12-04 (the owner: "fonctionne aussi en 303D"): its K1-K4 (RESO ENVMOD DECAY CUTOFF) have a `potLive()` and move by `rawDelta` from the value (were `pots[].value` absolute; test `sim_hwv2/25_automation_303s`). Not reached: the modes that map `pots[].value` absolutely (I303, BREAK, DJ...: see the recurring bug classes), FX > LFO's own pots,
-R1-R3 / VOLUME. Runner `autolanes`, `autorec`, `autobeats`, `autokind`, `autonorm1..4`; test `sim_hwv2/24_automation`.
-**The knobs' catch on an enumeration** (2026-12-03, the owner: METAL's type "on n'arrive pas à changer la valeur sans faire varier entièrement le
-potard"): a `potLive()` value with N choices says `potEnum(N)` (norm v / (N - 1)); `hwv2PotsToAccum()` then keeps it caught within half a
-choice and, caught, sends small steps (0.04 a pass, `enDriving`) until the mode's value is the one the knob points at, whatever the mode's own
-step scale. Set in METAL / MACHINE / MOD / NOISE / SIREN / TRIBE's roll / TRIG's condition / the FX's enum params / FX > LFO's K4. Test
-`sim_hwv2/22_catch_types`.
-
 ## MODE_NOISE — a coloured noise to test the screen (2026-12-03, `src/modes/noise.inc`, AUTRE tab)
 
 The owner: "un noise coloré réglable en taille, en couleur, en forme, en vitesse d'évolution afin de tester les capacités de l'écran". Full
@@ -441,21 +330,6 @@ test `sim_hwv2/20_noise`. FX > LFO (OVERLAY_FX_MOD): P7 / K4 = the parameter mod
 catch), runner `fxlfo NAME`, `fxlfoparam`, test `sim_hwv2/21_fx_lfo_k4`. `potLive()` shows the FX's values for any FX on only in TRIBE,
 TRIG, ALEA, SAMPS, DRUM2 (their pots are the FX's then); SIREN, METAL, MACHINE only with the FX grid open (METAL's pop-up showed an LFO'd
 LPF's values over its own, 2026-12-03).
-
-## MODE_TRIG — Elektron-style trigs (2026-11-21)
-
-The owner: look at the Digitone II custom firmwares, "easy: do it directly, normal: in a dedicated mode, complex: a
-proposition" (propositions/20; Overtone, Digiwerk... are GPL/AGPL: design references only). Easy, done directly: the FX
-LFOs' `MODSHAPE_DJVU` ("Deja vu": 8 random values looped, each redrawn 1 time in 8, `modDjvuNext()`; test
-`56_lfo_dejavu`). Normal, MODE_TRIG: DRUMS's 8 sounds (`playDrum()`, as TRIBE), 8 patterns (`TgMem`, PSRAM, `tgEnsure()`):
-parameter locks (a step key held + P4-P6, `TgPat::lock`, `TG_NOLOCK`; a lit step released without an edit goes off,
-`tgHeld` / `tgHeldEdit`), trig conditions (P7 with a step held, `TGC_*`, `tgCondOk()`: A:B on `tgLoops`, the pattern's
-loops since play, FILL = B2 held, PRE = the part's last conditional result), and Overtone's GROOVE (`kTgGrooves[]`,
-weights per cycle step, P2; DRIFT P7, `tgGrooveCycle()`): the shared clock stays straight in TRIG (not a `rhythmJoy`
-mode), each tick schedules the NEXT step at its groove offset (`tgStepTick()` / `tgSchedule()`, two slots, fired in
-`tgLoopTick()`), so a step lands early or late. B4 = next pattern (at the bar's end), B4 held + JX / JY as TRIBE (JY up:
-the part's locks; `fm1ClearSi` 6). The DRUMS bus. Test `57_trig` (the runner's `trighits`, `trigcond`, `trigoff`,
-`trigsteps`, `trigpat`).
 
 ## MODE_RACK — the friend's module rack
 
@@ -599,28 +473,8 @@ The UI posts `audioSirenSet(voice, params, gate, trigger)`, `audioSirenJoy()`, `
 block, `srLoopTick()`), P2 = the page (SON / LFO / ENV / DUB), the joystick alone bends / speeds the LFOs. Test `72_siren`
 (`sirenvoices`, `sirenpat`, `sirensteps`, `sirenpage`, `sirenpad`, `sirenrec`).
 
-## MODE_METAL and MODE_LOOP (2026-12-01, the owner: "fais METAL et LOOP", from Overtone's machines)
+## MODE_LOOP (2026-12-01)
 
-**METAL** (`src/modes/metal.inc`, SEQNC tab): SOPHIE's metallic FM percussion, **ported** from Matt Estela's Sophie for Schwung
-(`src/metal_sophie.inc`, MIT, its notice kept; PIPE / BOOM from digisophie, MIT; Overtone itself is AGPL: design only). The voice
-is the original's line for line with marked "GrvEP:" changes: 6 voices (12), a sine table, pitch / index / filter coefficients
-every 8 samples, the drive / crush curves at note-on, the Ring delay int16 in PSRAM (`metalAlloc()`, 18 KB, before the arena) and
-skipped while its mix and feedback are 0, a 7th model KICK (the original gives pad 1 that topology). SIREN's layout: 16 pads, 16
-steps, 8 patterns (`MtMem`, `mtStepTick()` in the shared step block; encoder B's clear: `fm1ClearSi` 8), P2 / HWV2's B3 the page
-(SON FM GRAIN FILTRE RING), JX the hits' pitch, JY their length. The hits go through a multi-producer ring (`audioMetalHit()`),
-the pads' patches are `audioMetalSetPad()`. On the DRUMS bus (`kMetalLevel` 1.8: its kick ~ DRUMS's). Test `75_metal`
-(`metalvoices`, `metalpat`, `metalsteps`, `metalpage`, `metalpad`, `metalmodel`). Pages since 2026-12-01: SON = TUNE DECAY NIVEAU MODELE
-(the owner: "régler le volume de chaque drums"), FM = COULEUR METAL FEEDBACK SWEEP, GRAIN = CRUSH DRIVE M.DECAY FB MODE (`kMtSlot[]`).
-Voices by quality: ECO 3 (computed at half the rate, `metalSetHalfRate()`: half the cost but duller, 30-50 % less brightness measured),
-NORMAL 4, HAUTE 6. Board (2026-12-01): a pattern 0.61-0.65, 4 voices at once ~1220-1250 us a block (0.85): in METAL the FX are refused only past
-a full block (load 1.0, not `qFxLoadMax()`: the owner, 2026-12-01, "accepter les craquements").
-A pad the current pattern does not use has its LED off (2026-12-04, METAL and MACHINE: `mtPadUsed()` / `mcPadUsed()`). A pad hit again takes its own sounding voice (2026-12-02, `metAllocate(pad)`, a marked "GrvEP:" change; the owner: four kicks in a row
-under a big DELAY "un gros grésillement": four long kick voices, board load 1.08 and ~60 dropouts a second -> 0.69, none). MACHINE
-(`machine_dsp.inc`) still takes a new voice per hit (cheaper voices).
-METAL's steps' own settings (2026-12-02, "comme pour le mode DRUMS [...] changer les paramètres des drums placées"): `MtMem::lk`
-(pitch, length in 1/8 octaves, level; `MT_NOLOCK`), a step key held + K1-K3 (`mtHeld`, `mtHeldEdit`, `mtHeldWasOn`: a lit step released
-untouched goes off), applied by `mtStepTick()` through `audioMetalHit()`'s tune / decay / velocity. Runner `metallocks`,
-`metalstep1pitch`, `metalstep1lvl`; test `75_metal`.
 **LOOP** (`src/modes/loop.inc`, SAMPL tab), **a looper of the input since 2026-12-02** (the owner: "brancher une guitare, de jouer des
 notes, de looper ce qu'on vient de jouer, d'ajuster la taille et la vitesse"; the first LOOP, a bar in 16 slices, is
 `src/modes/loop_slices_old.inc`, not built, structure/CLEANUP.md 3a4): MICRO's input (input 1 / 2, PGA + digital gain, the monitor
@@ -634,39 +488,57 @@ rows: mutes / length /2 x2 speed x1 whole / jumps 0-75 % / held cut, input cut, 
 Tests `76_loop` (HWV1: the output resampled), `sim_hwv2/16_loop` (`loopstate`, `looplayers`, `looplen`, `loopspeed`, `loopsounding`...).
 The simulator's `micin` feeds silence once used (the monitor replayed its last block: a 128-frame buzz).
 
-## MODE_DRUMS2 — DRUMS and METAL merged (2026-12-08, `src/modes/drums2.inc`)
+## MODE_DRUMS2 = "DRUMS" — the one drum machine (2026-12-08 / 09, `src/modes/drums2.inc`)
 
-The owner: "un mode DRUMS2, qui viendra fusionner les 2 modes DRUMS et METAL [...] Fusionne le plus naturellement possible" (not MODE_DRUM2,
-the old DRUMS). SEQNC tab, after MACHN (at the end: inserted after DRUMS it moved the places tests 25 / 73 expect). 16 drums: 0-7 METAL's first eight (their own `MetalPatch` in `DxMem::mp`, on the METAL engine's pads
-16-23: `METAL_ENGINE_PADS` 24, played at pads 0-7's notes, a "GrvEP:" change in metal_sophie.inc; METAL's own kit untouched), 8-15 DRUMS's
-(`playDrum()`, their pitch / decay / level in `DxMem`). Two banks of 8 on the pad keys, **F4 = the other bank** (my reading of "F4 pour
-naviguer entre les 16 DRUMS"); B1 the steps' page (hidden at 8), B2 the pads' 2nd function = DRUMS's alterations (NRM 50% RND DBL, armed per
-drum, a step held + one: that step's; F4 held + one: mute), B3 the sound page (METAL's 5, `mtFmtP()` / `mtEditP()` / `mtFactoryPatch()`
-split out of metal.inc for it; a DRUMS drum: SON), a step held + K1-K3 its own pitch / length / level, encoder B the 8 patterns (clear:
-`fm1ClearSi` 10), F2 held + JY 8..64 steps (`dxLenChange()`), DRUMS's grid of rows of 8. `DxMem` ~33 KB PSRAM (`dxEnsure()`), in `kPj[]`.
-`dxStepTick()` in the shared step block, `dxLoopTick()` (DBL's 2nd hits) every pass. Runner metrics `dx*` (`simtDrums2()`); test
-`sim_hwv2/49_drums2`.
+The owner (2026-12-08): "un mode DRUMS2, qui viendra fusionner les 2 modes DRUMS et METAL"; then (2026-12-09) "renommer DRUMS2 en DRUMS,
+supprimer définitivement METAL et DRUMS, intégrer ALEA, TRIG et MACHINE dans DRUMS", SIREN kept. **METAL, the old DRUMS (MODE_TRIBE), ALEA,
+TRIG and MACHINE are deleted** (their code, menu entries, runner metrics and tests; not listed in CLEANUP: the owner asked "définitivement");
+`MODE_DRUMS2` is the SEQNC tab's first item, named "DRUMS" (`mode DRUMS` / `mode DRUMS2` in the runner). The old DRUMS that GEST edits
+(MODE_DRUM2, "DRUM2") stays. AppMode / MenuItem lost 5 entries each: the recents key is "recent3", and a project restores its mode by NAME
+(`pjModeName`; DRUMS2 / METAL / TRIG / ALEA / MACHN -> DRUMS; a project's TRIBE / METAL... data and DRUMS2's old `DxMem` are skipped: sizes changed).
+- **16 drums, one model list each** (`DxMem::model[]`, K4 on the SON page, `dxSetModel()`): 0-7 DRUMS's sounds (`playDrum()`, their pitch /
+  decay / level in `dPitch` / `dDecay` / `dLevel`), 8-14 METAL's 7 models (SOPHIE's voice, a `MetalPatch` per drum in `mp[]`, on the METAL
+  engine's pads 0..15: `audioMetalHit(pad, ...)`), 15-30 MACHINE's 16 models (`MachinePatch` in `mc[]`, the MACHINE engine's pads 0..15:
+  `audioMachineHit()`), 31 SAMPLE. The factory kit: 1-8 METAL's first eight, 9-16 DRUMS's eight (`dxFactoryModel()`). A drum keeps its own
+  name while it has its factory model, else its model's. `src/modes/drum_voices.inc` keeps METAL's / MACHINE's tables and editors
+  (`mtFactoryPatch` / `mtFmtP` / `mtEditP`, `mcFactoryPatch` / `mcFmtP` / `mcEditP`), B3 their pages (METAL 5, MACHINE 2: SON / TIMBRE).
+- **SAMPLE (ALEA's idea)**: a file of the card on one of the sampler's keys 32..39 (`DX_SMP_KEY_BASE`, `DX_SMP_KEYS` 8: 8 sample drums at
+  most, `dxSmpKey[]`; the 32 user keys untouched, ALEA's head reserves in audio_engine.cpp kept), drawn at random by ALEA's walk (`dxpTick()`:
+  a few entries a `loop()` pass, `alAudioSeconds()` under 5 s, folders "grv" / "." skipped, `DxPick`'s history / folders / dead folders through
+  `audioModeMem()`); B3 on a SAMPLE drum = a new draw, F4 + B3 = the one before; at most 3 streamed at once (`dxStreamRoom()`). Its path is in
+  `DxMem::path[]` (projects reload it, `dxAfterLoad()`).
+- **TRIG's conditions**: a step held + K4 (`DXC_*`, `kDxCondName`: 1:2..4:4 on the pattern's loops, %, FILL = F4 held, PRE, 1ST...; bits 3-7 of
+  `st`, `dxCondOk()`). **TRIG's groove**: F4 held + K1 GROOVE (`kDxGrooves`, 11) / K2 DRIFT per pattern; each tick schedules the NEXT step at
+  its offset (`dxSchedule()`, two slots tagged by `dxTickN`, fired by `dxLoopTick()`). F4's release after K1 / K2 does not switch the bank.
+- From DRUMS2: two banks of 8 on the pad keys (F4 the other), B1 the steps' page (hidden at 8), B2 the pads' 2nd function = the alterations
+  (NRM 50% RND DBL, armed per drum; a step held + one: that step's; F4 held + one: mute), a step held + K1-K3 its pitch / length / level,
+  encoder B the 8 patterns (1 empty, 2-4 from the factory), F2 held + JY 8..64 steps, the grid of rows of 8, `fm1ClearSi` 10.
+- **The joystick alone = DRUM2's burst** (2026-12-09, the owner: "un trigger qui répète le drums, en fréquence et en pitch"; `dxJoySet()` /
+  `dxJoyBurst()`): the picked drum again and again, JX +-12 semitones, JY 1/4 .. 1/32 on the tempo, not recorded; the automation's joystick
+  lanes replay it (runner `dxjoyhits`, `dxjoydiv`).
+- MASTER's DRUMS track is DRUMS's (`dxPatStep()`, `dxPatFilled()`); METAL / MACHINE's peak reaches its meter (`g_drumSynPeak`).
+- The engines stay in audio_engine.cpp: **METAL** = SOPHIE's metallic FM percussion **ported** from Matt Estela's Sophie for Schwung
+  (`src/metal_sophie.inc`, MIT, its notice kept; PIPE / BOOM from digisophie, MIT; Overtone itself is AGPL: design only), "GrvEP:" changes
+  marked (voices by quality ECO 3 at half rate / NORMAL 4 / HAUTE 6, a pad hit again takes its own voice `metAllocate(pad)`, the Ring delay
+  int16 in PSRAM `metalAlloc()`, `METAL_ENGINE_PADS` 32: POLY's drums on 24..31); **MACHINE** = `src/machine_dsp.inc` (after the idea of
+  Overtone's MACHINEDRUM, none of its code: analog 0-7, FM 8-11, physical 12-15, `kMacGain[]`, 6 voices). Both on the DRUMS bus.
+Runner metrics `dx*` (`simtDrums2()`: `dxmod`, `dxcond1`, `dxcondskip`, `dxgroove`, `dxdrift`, `dxoff`, `dxsmps`, `dxsmpready`,
+`dxdrawing`, `dxhist`, `dxdpitch`, `dxheld`...), verbs `drumsmodel M`, `drumsfile PATH`; tests `sim_hwv2/49_drums2`, `51_drums_fusion`.
 
 ## MODE_POLYR ("POLY") — a length and a time base per drum (2026-12-09, `src/modes/polyr.inc`)
 
 The owner: "un système de drums multi tempo, que le kick soit sur 8 temps, le clap sur 7, un hihat sur 11 [...] un mode dédié, dérivé de
 DRUMS2". SEQNC tab, after DRUMS2. DRUMS2's 16 drums, keys, alterations, steps' settings, banks (F4), 8 patterns (`PyMem`, ~10 KB PSRAM, in
 `kPj[]`; `fm1ClearSi` 11); its METAL drums on the METAL engine's pads 24..31 (`METAL_ENGINE_PADS` 32). Each drum of a pattern: LONGUEUR 1..16
-(polymeter; 64 at first, the owner: "limiter [...] à 16"), BASE (`kPyRate[]`: 1/16 1/8 1/4 1/32 1/8T 1/16T, or 1 / 2 / 4 MES = its N steps fill that many bars: polyrhythm), DECALAGE (its
+(polymeter; 64 at first, the owner: "limiter [...] à 16"), BASE (`kPyRate[]`: a step's note value 1/32 1/16 1/8 1/4 1/2 1 2 4, 1 = a bar; the owner simplified it on 2026-12-09, the triplets and "N steps in M bars" went), DECALAGE (its
 steps rotated) and COUPS (k hits spread evenly: Euclidean) = B3's first page RYTHME (K1-K4), then the sound's pages. The clock: the shared
 one read finely (`pyAdvance()`: the position in 1/1024 of a 16th from the step block, `pyStepTick()`, and between steps from
 `drum2LastStepMs`, `pyLoopTick()`), a hit each time a drum's step index changes. Screen: the bank's 8 drums as lanes, each its cycle across
 the width; K1-K4's values on screen (no pot pop-up). Runner metrics `py*`; test `sim_hwv2/50_poly` (3 / 4 / 5 against each other over 4 bars:
 the exact hit counts).
 
-## MODE_MACHINE and MODE_MOD (2026-12-01, the owner: "ajouter de OVERTONE un mode MACHINE, et un mode MOD")
+## MODE_MOD (2026-12-01, from Overtone)
 
-**MACHINE** (`src/modes/machine.inc`, SEQNC tab, menu "MACHN"): drums synthesized from scratch after the idea of Overtone's MACHINEDRUM
-machine (none of its code): `src/machine_dsp.inc` (included in audio_engine.cpp after metal_sophie.inc: it uses `metSinT()` and SIREN's
-`sirExp2()`), 16 models in three families (analog 0-7: KICK SNARE CL.HAT OP.HAT CLAP TOM COWBELL RIM; FM 8-11; physical 12-15: PEAU BARRE
-CLOCHE TUBE, banks of two-pole resonators struck), each model's make-up `kMacGain[]` (measured), 6 voices, the DRUMS bus. The mode is
-METAL's (generated from it: `mc*`), 2 pages SON (TUNE DECAY NIVEAU MODELE) / TIMBRE (TON BRUIT PUNCH DRIVE), `fm1ClearSi` 9. Test
-`78_machine` (`mac*`). Board load: to measure.
 **MOD** (`src/modes/mod.inc`, GENER tab): 16 recipes (`kMoRecipes[]`: an FX of the grid and an LFO on one of its parameters, in beats),
 a key toggles one (4 at once, on `gModSlots[6..9]`: `MOD_SLOT_COUNT` 10, the FX automation keeps 0-3); its FX switched on with the recipe's
 settings (refused like any FX when the CPU is short), off again with its last recipe (`s_moFxOurs`); they keep running after the mode is

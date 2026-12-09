@@ -1,7 +1,7 @@
-# TITRE METAL — percussions FM
+# TITRE DRUMS — percussions FM (METAL)
 # La vidéo de présentation de METAL (tools/anim/grvanim.py video tools/anim/metal.txt -> docs/videos/metal.mp4).
 seq16
-mode METAL
+mode DRUMS
 wait 400
 outboost 6
 film @FILM @FPS

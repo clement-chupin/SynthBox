@@ -94,7 +94,7 @@ wait 200
 hwbtn B3 press
 wait 200
 expect fm1notes == 0
-mode METAL
+mode DRUMS
 wait 300
 # LOAD : le projet listé, chargé (encodeur B poussé), FM1 rendu tel quel
 mode LOAD
@@ -106,8 +106,8 @@ expect mode == FM1
 expect fm1instno == 12
 expect fm1notes >= 2
 expect pjknob1 > -100000
-# la 4e option du panneau (2026-12-05) : charger sans passer par LOAD. Dans METAL : B1 + B3, B tourné ouvre la liste, B poussé charge
-mode METAL
+# la 4e option du panneau (2026-12-05) : charger sans passer par LOAD. Dans DRUMS : B1 + B3, B tourné ouvre la liste, B poussé charge
+mode DRUMS
 wait 300
 hwbtn B1 down
 hwbtn B3 down
@@ -141,7 +141,7 @@ hwpad 0 0 press
 wait 100
 expect pjopen == 0
 # le joystick = l'encodeur B (2026-12-05, « une redondance pour la navigation entre l'encodeur B et le joystick ») : Y ouvre la liste
-mode METAL
+mode DRUMS
 wait 300
 hwbtn B1 down
 hwbtn B3 down

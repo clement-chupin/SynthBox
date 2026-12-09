@@ -1,4 +1,4 @@
-# Les écrans de référence des styles (tools/styles/styles.py) : SLICER, 303S, FM1, METAL dans le simulateur HWV2.
+# Les écrans de référence des styles (tools/styles/styles.py) : SLICER, 303S, FM1, METAL (les percussions METAL de DRUMS) dans le simulateur HWV2.
 # (lancé par styles.py : simulator/build_hwv2/grvep_sim --test tools/styles/captures.txt, OUT remplacé par le dossier des captures)
 sdbeat sl/k8.wav 4 120 100
 sleep 2000
@@ -24,7 +24,7 @@ hwpad 1 1 down
 wait 200
 screen ppm OUT/fm1.ppm
 hwpad 1 1 up
-mode METAL
+mode DRUMS
 wait 400
 hwpad 2 0 press
 wait 100

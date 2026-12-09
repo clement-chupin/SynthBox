@@ -1,7 +1,8 @@
 # 79 — MOD (2026-12-01, « un mode MOD composé de FX modulant le son actuellement joué ») : 16 recettes (un FX de la grille et un LFO sur un
 # de ses paramètres, au tempo) ; une touche allume / éteint la sienne (4 à la fois) ; K1-K4 la profondeur, la vitesse, la forme, le centre.
 bpm 120
-mode DRUMS
+# une batterie en fond : DRUM2 (les motifs de GEST), son motif 2
+mode DRUM2
 wait 200
 btn 4 press
 wait 100

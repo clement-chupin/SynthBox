@@ -185,15 +185,6 @@ static void djPots();
 static void djTick();
 static void djDraw(char* buf, size_t bufN);
 static void djLeds();
-static CtrlLabels mcLabels();                                                      // machine.inc
-static void mcEnter(uint8_t prev);
-static void mcExit(uint8_t next);
-static void mcButton(uint8_t btn, bool pressed);
-static void mcKey(uint8_t row, uint8_t col, bool pressed);
-static void mcPots();
-static void mcTick();
-static void mcDraw(char* buf, size_t bufN);
-static void mcLeds();
 static CtrlLabels moLabels();                                                      // mod.inc
 static void moEnter(uint8_t prev);
 static void moButton(uint8_t btn, bool pressed);
@@ -202,15 +193,6 @@ static void moPots();
 static void moTick();
 static void moDraw(char* buf, size_t bufN);
 static void moLeds();
-static CtrlLabels mtLabels();                                                      // metal.inc
-static void mtEnter(uint8_t prev);
-static void mtExit(uint8_t next);
-static void mtButton(uint8_t btn, bool pressed);
-static void mtKey(uint8_t row, uint8_t col, bool pressed);
-static void mtPots();
-static void mtTick();
-static void mtDraw(char* buf, size_t bufN);
-static void mtLeds();
 
 #define MODE_ONLY(id, name, flags) {id, name, flags, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr}
 static constexpr ModeDesc kModes[] = {
@@ -252,9 +234,6 @@ static constexpr ModeDesc kModes[] = {
     MODE_ONLY(MODE_BREAK,     "BREAK",   MF_SEQ),    // its own transport / clock (breakPlaying)
     MODE_ONLY(MODE_RACK,      "RACK",    0),
     MODE_ONLY(MODE_FELUCA,    "FM1",     0),         // its pattern stops when it is left
-    MODE_ONLY(MODE_ALEA,      "ALEA",    MF_SEQ),
-    MODE_ONLY(MODE_TRIBE,     "DRUMS",   MF_SEQ),   // named DRUMS since 2026-11-25 (the runner also takes TRIBE)
-    MODE_ONLY(MODE_TRIG,      "TRIG",    MF_SEQ),
     MODE_ONLY(MODE_MASTER,    "MASTER",  MF_SEQ),    // the mixer: leaves the filters as they are
     {MODE_SIREN, "SIREN", MF_SEQ, srEnter, srExit, nullptr, srButton, srKey, srPots, srTick, srDraw, srLeds, srLabels},
     {MODE_PARAM, "PARAM", 0, parEnter, parExit, nullptr, parButton, parKey, parPots, parTick, parDraw, parLeds, parLabels},
@@ -262,15 +241,13 @@ static constexpr ModeDesc kModes[] = {
     {MODE_MICRO, "MICRO", 0, micEnter, micExit, micPlay, micButton, micKey, micPots, micTick, micDraw, micLeds, micLabels},
     {MODE_LOOP, "LOOP", 0, lpEnter, lpExit, lpPlay, lpButton, lpKey, lpPots, lpTick, lpDraw, lpLeds, lpLabels},
     {MODE_DUO, "DUO", 0, duoEnter, duoExit, duoPlay, duoButton, duoKey, duoPots, duoTick, duoDraw, duoLeds, duoLabels},
-    {MODE_MACHINE, "MACHN", MF_SEQ, mcEnter, mcExit, nullptr, mcButton, mcKey, mcPots, mcTick, mcDraw, mcLeds, mcLabels},
     {MODE_MOD, "MOD", 0, moEnter, nullptr, nullptr, moButton, moKey, moPots, moTick, moDraw, moLeds, moLabels},
-    {MODE_METAL, "METAL", MF_SEQ, mtEnter, mtExit, nullptr, mtButton, mtKey, mtPots, mtTick, mtDraw, mtLeds, mtLabels},
     {MODE_NOISE, "NOISE", 0, noEnter, nullptr, nullptr, noButton, noKey, noPots, noTick, noDraw, noLeds, noLabels},
     {MODE_SLICER, "SLICER", 0, slEnter, slExit, slPlayBtn, slButton, slKey, slPots, slTick, slDraw, slLeds, slLabels},
     {MODE_LOAD, "LOAD", 0, ldEnter, nullptr, nullptr, ldButton, ldKey, ldPots, ldTick, ldDraw, ldLeds, ldLabels},
     {MODE_GRAIN, "GRANU", 0, grEnter, grExit, grPlay, grButton, grKey, grPots, grTick, grDraw, grLeds, grLabels},
     {MODE_BEAT, "BEAT", 0, btEnter, btExit, btPlayBtn, btButton, btKey, btPots, btTick, btDraw, btLeds, btLabels},
-    {MODE_DRUMS2, "DRUMS2", MF_SEQ, dxEnter, dxExit, nullptr, dxButton, dxKey, dxPots, dxTick, dxDraw, dxLeds, dxLabels},
+    {MODE_DRUMS2, "DRUMS", MF_SEQ, dxEnter, dxExit, nullptr, dxButton, dxKey, dxPots, dxTick, dxDraw, dxLeds, dxLabels},
     {MODE_POLYR, "POLY", MF_SEQ, pyEnter, pyExit, nullptr, pyButton, pyKey, pyPots, pyTick, pyDraw, pyLeds, pyLabels},
 };
 #undef MODE_ONLY

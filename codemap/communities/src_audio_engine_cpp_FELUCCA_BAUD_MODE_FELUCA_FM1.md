@@ -1,6 +1,6 @@
 # src/audio_engine.cpp § FELUCCA / BAUD (MODE_FELUCA, "FM1")
 
-src/audio_engine.cpp, lines 3137-3283, 13 functions.
+src/audio_engine.cpp, lines 3174-3320, 13 functions.
 
 > The Felucca-Engines and the VA engine (felucca_host.c), voices of their own like the strum's, mixed in audioEngineRenderBlock() before the master FX. The host runs on the audio thread only: the UI's requests go through a small queue (single consumer; producers serialized by a mutex: loop() and audioHandlerTask both call here), applied at the start of a block. Rendered only while one of the two modes is open.
 
@@ -10,16 +10,16 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (16), [src/main.cpp 
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 3137 | `fePush(FeCmd c)` | One Felucca voice peaks near VOICE_FS (24000) at full amplitude, the VA's presets carry their own Level (often -10..-20 dB): each its make-up, then the VOL p... | load |
-| 3152 | `feHostInit()` | The host of the rate (g_fe32: src/felucca_host_32k.c), made at its first use; | fe_init |
-| 3157 | `feRateSwitch(bool to32)` | the audio stopped (audioSetSampleRate()) | feHostInit, fe_all_off, fe_knob_set, fe_load_inst_hold, fe_part |
-| 3169 | `feService()` | audio thread | fe_all_off, fe_knob_set, fe_load_inst_hold, fe_note_off, fe_note_on, fe_part, load |
-| 3192 | `audioFeOpen(bool open)` |  | fePush |
-| 3196 | `fePart(int part)` |  |  |
-| 3197 | `audioFeLoad(int inst, bool hold, int part)` |  | fePart, fePush, fe_inst_engine, fe_inst_gain, fe_inst_knob |
-| 3204 | `audioFeNoteOn(uint8_t note, float vel, int part)` |  | fePart, fePush |
-| 3208 | `audioFeNoteOff(uint8_t note, int part)` |  | fePart, fePush |
-| 3209 | `audioFeAllOff(int part)` | part -1: both | fePart, fePush |
-| 3216 | `audioFeKnob(int k, int value, int part)` | The knobs as the UI last set them: the loaded instrument's own values from audioFeLoad() on, then each audioFeKnob(). | fePart, fePush |
-| 3221 | `audioFeKnobValue(int k, int part)` |  | fePart |
-| 3224 | `audioFeJoy(float x, float y, int part)` | The joystick alone in FM1 (SAMPLER_PLAN.md step 1): X bends +-2 semitones, Y up opens the filter, down closes it (+-40 knob steps; | fePart |
+| 3174 | `fePush(FeCmd c)` | One Felucca voice peaks near VOICE_FS (24000) at full amplitude, the VA's presets carry their own Level (often -10..-20 dB): each its make-up, then the VOL p... | load |
+| 3189 | `feHostInit()` | The host of the rate (g_fe32: src/felucca_host_32k.c), made at its first use; | fe_init |
+| 3194 | `feRateSwitch(bool to32)` | the audio stopped (audioSetSampleRate()) | feHostInit, fe_all_off, fe_knob_set, fe_load_inst_hold, fe_part |
+| 3206 | `feService()` | audio thread | fe_all_off, fe_knob_set, fe_load_inst_hold, fe_note_off, fe_note_on, fe_part, load |
+| 3229 | `audioFeOpen(bool open)` |  | fePush |
+| 3233 | `fePart(int part)` |  |  |
+| 3234 | `audioFeLoad(int inst, bool hold, int part)` |  | fePart, fePush, fe_inst_engine, fe_inst_gain, fe_inst_knob |
+| 3241 | `audioFeNoteOn(uint8_t note, float vel, int part)` |  | fePart, fePush |
+| 3245 | `audioFeNoteOff(uint8_t note, int part)` |  | fePart, fePush |
+| 3246 | `audioFeAllOff(int part)` | part -1: both | fePart, fePush |
+| 3253 | `audioFeKnob(int k, int value, int part)` | The knobs as the UI last set them: the loaded instrument's own values from audioFeLoad() on, then each audioFeKnob(). | fePart, fePush |
+| 3258 | `audioFeKnobValue(int k, int part)` |  | fePart |
+| 3261 | `audioFeJoy(float x, float y, int part)` | The joystick alone in FM1 (SAMPLER_PLAN.md step 1): X bends +-2 semitones, Y up opens the filter, down closes it (+-40 knob steps; | fePart |

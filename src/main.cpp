@@ -2934,41 +2934,24 @@ static bool s_fm1ClearByB3 = false;   // the clear popup opened by HWV2's B3 in 
 static void fm1ClearAskOpen(uint8_t si = 2) { fm1ClearAsk = true; fm1ClearSel = 1; fm1ClearSi = si; fm1ClearByEnc = false; }
 static void seqPatClear(uint8_t si);
 static void msgShow(const char* label, const char* text);
-static void alPatClear();      // ALEA's (fm1ClearSi 4: its own 4 patterns, not GEST's bank)
-static uint8_t alCurPat();
-static void trPatClear();      // TRIBE's (fm1ClearSi 5)
-static uint8_t trCurPat();
-static void tgPatClear();      // TRIG's (fm1ClearSi 6)
-static uint8_t tgCurPat();
 static void srPatClear();      // SIREN's (fm1ClearSi 7, src/modes/siren.inc)
 static uint8_t srCurPat();
-static void mtPatClear();      // METAL's (fm1ClearSi 8, src/modes/metal.inc)
-static uint8_t mtCurPat();
-static void mtStepTick();
-static void mtPatStep(int d);
 // The 16-step sequencers' pattern length (2026-12-03, the owner: "je veux que tous les séquenceurs soient init à 8 step"): 8 by default,
 // the keys show it whole (HWV2's B1 PAS9-16 hidden); F2 (B2) held + JY up = 16 (the 2nd half a copy, or what a /2 hid comes back), down
 // = 8 again (the 2nd half kept, silent). Played from the shared clock's step modulo the length. DRUMS (8..64) and FM1 (8..128) have their
-// own (trLenChange(), fm1LenChange()). Each mode's xxLen() / xxLenChange(); seqCurLen() / seqLenChange() pick the current mode's.
-static uint8_t mtLen();
-static void mtLenChange(bool twice);
-static uint8_t mcLen();
-static void mcLenChange(bool twice);
+// own (dxLenChange(), fm1LenChange()). Each mode's xxLen() / xxLenChange(); seqCurLen() / seqLenChange() pick the current mode's.
 static uint8_t srLen();
 static void srLenChange(bool twice);
-static uint8_t tgLen();
-static void tgLenChange(bool twice);
-static uint8_t alPatLen();
-static void alLenChange(bool twice);
 static int  seqCurLen();             // the current mode's pattern length, -1: not one of these sequencers
 static bool seqLenJoy();             // F2 held + JY: x2 / /2 (true while F2 is held: the joystick is that, not the sound)
 static void seqLenPopup(const char* mode, int len, bool twice, bool back);
 static void seqLenLimit(const char* mode, bool twice);
-static void mtPageNext();
-static const char* mtPageLabel();
 static void lpStepTick();
-static void mcPatClear();      // MACHINE's (fm1ClearSi 9, src/modes/machine.inc)
-static void dxPatClear();      // DRUMS2's (fm1ClearSi 10, src/modes/drums2.inc)
+static void dxPatClear();      // DRUMS's (fm1ClearSi 10, src/modes/drums2.inc)
+static void dxPatStep(int d);
+static uint8_t dxCurPat();
+static uint8_t dxShownPat();
+static bool dxPatFilled(uint8_t pat);
 static uint8_t dxCurPat();
 static void dxStepTick();
 static void dxLoopTick();
@@ -2984,11 +2967,6 @@ static void pyLoopTick();
 static void pyPatStep(int d);
 static bool pyModeBtn(int i, char* lbl, size_t n, bool act);
 static bool pyPotLive(int i, char* out, size_t n, float* norm);
-static uint8_t mcCurPat();
-static void mcStepTick();
-static void mcPatStep(int d);
-static void mcPageNext();
-static const char* mcPageLabel();
 static void srStepTick();
 static void srLoopTick();
 static uint8_t srMixPat();
@@ -2997,12 +2975,7 @@ static bool srPatFilled(uint8_t pat);
 static void fm1ClearAskClose(bool validate) {
     fm1ClearAsk = false; fm1ClearByEnc = false;
     if (!validate || fm1ClearSel != 0) return;
-    if (fm1ClearSi == 4) { alPatClear(); return; }
-    if (fm1ClearSi == 5) { trPatClear(); return; }
-    if (fm1ClearSi == 6) { tgPatClear(); return; }
     if (fm1ClearSi == 7) { srPatClear(); return; }
-    if (fm1ClearSi == 8) { mtPatClear(); return; }
-    if (fm1ClearSi == 9) { mcPatClear(); return; }
     if (fm1ClearSi == 10) { dxPatClear(); return; }
     if (fm1ClearSi == 11) { pyPatClear(); return; }
     if (fm1ClearSi == 2) { fm1SeqClear(); fm1RecCursor = 0; msgShow("PATTERN", "EFFACE"); }   // (the shown FM track's)
@@ -4083,7 +4056,7 @@ static const MenuItem kMenuCatGener[] = {
     MENU_NOOB, MENU_LIFE, MENU_SWARM, MENU_GEN, MENU_EXP, MENU_EXP2, MENU_EXP3, MENU_MOD
 };
 static const MenuItem kMenuCatSeq[] = {
-    MENU_TRIBE, MENU_DR2, MENU_303S2, MENU_FELUCA, MENU_FM2, MENU_SS2, MENU_ALEA, MENU_TRIG, MENU_SIREN, MENU_METAL, MENU_MACHINE, MENU_DRUMS2, MENU_POLYR, MENU_GEST, MENU_EUCLI, MENU_MASTER
+    MENU_DRUMS2, MENU_DR2, MENU_303S2, MENU_FELUCA, MENU_FM2, MENU_SS2, MENU_SIREN, MENU_POLYR, MENU_GEST, MENU_EUCLI, MENU_MASTER
 };
 static const MenuItem kMenuCatAut[] = {
     MENU_PARAM, MENU_LOAD, MENU_INPUT, MENU_NOISE, MENU_LIGHT, MENU_LIGHTPLAY, MENU_ABOUT, MENU_SD, MENU_ANIM, MENU_VID, MENU_LANIM, MENU_PCMCLEAN, MENU_USB, MENU_IMPORT, MENU_MIDI
@@ -4156,7 +4129,7 @@ static bool menuLayParse(const char* key, const char* val) {
 }
 
 // RECNT tab: most-recently-picked menu items, newest first, persisted in NVS so it
-// survives a power cycle (namespace "grvep", key "recent2" — one byte per MenuItem; "recent" held the numbering
+// survives a power cycle (namespace "grvep", key "recent3" — one byte per MenuItem; "recent2" held the numbering before the drum modes merged (2026-12-09), "recent" the one
 // before the 2026-11-13 mode removals, ignored so it never opens another mode).
 #define MENU_RECENT_MAX 24   // (9 until 2026-12-07, the owner: 24, a tab's most)
 static MenuItem s_menuRecent[MENU_RECENT_MAX];
@@ -4180,7 +4153,7 @@ static void menuRecentLoad() {
     Preferences prefs;
     uint8_t buf[MENU_RECENT_MAX] = {};
     size_t n = 0;
-    if (prefs.begin("grvep", true)) { n = prefs.getBytes("recent2", buf, sizeof(buf)); prefs.end(); }
+    if (prefs.begin("grvep", true)) { n = prefs.getBytes("recent3", buf, sizeof(buf)); prefs.end(); }
     s_menuRecentCount = 0;
     for (size_t i = 0; i < n; i++)
         if (buf[i] < MENU_ITEM_COUNT && menuItemListed(buf[i]))
@@ -4200,7 +4173,7 @@ static void menuRecentPush(MenuItem item) {
     uint8_t buf[MENU_RECENT_MAX];
     for (uint8_t i = 0; i < n; i++) buf[i] = (uint8_t)s_menuRecent[i];
     Preferences prefs;
-    if (prefs.begin("grvep", false)) { prefs.putBytes("recent2", buf, n); prefs.end(); }
+    if (prefs.begin("grvep", false)) { prefs.putBytes("recent3", buf, n); prefs.end(); }
 }
 
 // ==================== VID STATE ====================
@@ -4347,6 +4320,8 @@ static inline void potPopupFrameTick() {
     s_potPopupMovedComputed = false;
 }
 
+// A mode drew its own F1-F4 row this frame (drawBtnRow() / fKeysDraw()): HWV2's strip does not add its own (hwv2DrawStrip()).
+static bool g_fRowDrawn = false;
 struct CtrlLabels {
     const char* p2; const char* p4; const char* p5; const char* p6; const char* p7;
     const char* b1; const char* b2; const char* b3; const char* b4;
@@ -4369,8 +4344,8 @@ static const uint8_t* btnMap(AppMode m) {
         case MODE_OMNI: case MODE_OMNI2: case MODE_STONE: return kB1FxB;
         case MODE_RACK: return kRack;
         case MODE_SAMPLE: case MODE_DRUM2: case MODE_DR2: case MODE_GROOVE: case MODE_EUCLI:
-        case MODE_303S2: case MODE_BREAK: case MODE_GEST: case MODE_303S: case MODE_SS2: case MODE_SYSEQ: case MODE_ALEA:
-        case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2: case MODE_POLYR:
+        case MODE_303S2: case MODE_BREAK: case MODE_GEST: case MODE_303S: case MODE_SS2: case MODE_SYSEQ:
+        case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR:
         case MODE_LIFE: case MODE_SWARM: case MODE_GEN:
             return kB2Fx;
         default: return kId;
@@ -5400,7 +5375,7 @@ static int8_t fxTriggerBtn(AppMode m) {
         case MODE_SAMPLE: case MODE_DRUM2:
         case MODE_DR2: case MODE_GROOVE:
         case MODE_EUCLI: case MODE_303S2: case MODE_BREAK: case MODE_GEST:
-        case MODE_303S: case MODE_SS2: case MODE_SYSEQ: case MODE_ALEA: case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2: case MODE_POLYR:
+        case MODE_303S: case MODE_SS2: case MODE_SYSEQ: case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR:
         case MODE_LIFE: case MODE_SWARM: case MODE_GEN:
         case MODE_DJ:   // F2: FX (the owner, 2026-12-02: "F1 play / pause, F2 FX, F3 file select, F4 rec")
         case MODE_DUO:  // (DJ's layout since 2026-12-02)
@@ -5630,90 +5605,7 @@ bool isVidFile(const char* name) {
     return ext && strcasecmp(ext,".bvid")==0;
 }
 
-// ==================== ALEA — DRUMS with random SD samples (the owner, 2026-11-21) ====================
-// « un mode drums mais avec des samples choisis aléatoirement sur la carte SD... La première rangée joue le sample, la
-// deuxième sélectionne un sample aléatoire, la troisième revient en arrière, la quatrième est le séquenceur » (16 steps
-// on 2 pages). 8 pads on the sampler's keys 32-39 (ALEA_KEY_BASE), their own 4 patterns, the SAMPL track's gain.
-// A random pick walks the card from its root (a random entry per folder, folders and short audio files alike) a few
-// entries per loop() pass (alPickTick()): never a long stall, never a listing of the whole card. "Short": what converts
-// in a moment and fits a drum: under ALEA_MAX_SEC, read from the file's header (alAudioSeconds(): a WAV's data size over
-// its byte rate, an MP3's Xing / Info frame count or else its bitrate), and checked again once loaded (the converted
-// length). The first entry fills the 8 pads (2026-11-21, the owner: "init avec des sons ... que des samples de moins de 5
-// secondes"), quietly.
-#define ALEA_MAX_SEC 5.0f
-struct AleaMem { char path[ALEA_PADS][128]; char hist[ALEA_PADS][ALEA_HIST][128];
-                 char fwd[ALEA_PADS][ALEA_HIST][128];                // the sounds stepped back from (the joystick's right)
-                 uint8_t seq[ALEA_PATS][ALEA_PADS][ALEA_STEPS];      // the patterns: 0 off, 1 on
-                 int8_t  lk[ALEA_PATS][3][ALEA_PADS][ALEA_STEPS];    // a step's own pitch / length / volume (AL_NOLOCK:
-                                                                     // the pad's): ALK_PITCH semitones, ALK_LEN alLen x 100,
-                                                                     // ALK_VOL dB (2026-11-22, the owner: "modifier
-                                                                     // individuellement les paramètres de chaque sample placé")
-                 uint8_t hdr[1024];                                  // alAudioSeconds()'s read of an MP3's start
-                 char dirs[16][128];                                 // the folders a short sound came from (AL_DIRS)
-                 char dead[8][128];                                  // folders without any sound (AL_DEAD): not entered
-                 uint8_t plen[ALEA_PATS]; };                         // a pattern's length: 8 (SEQ_DEF_LEN) or 16 (seqLenChange())
-static AleaMem*      alMem = nullptr;                     // PSRAM (smpBigAlloc), at the first entry
-static uint8_t       alHistN[ALEA_PADS] = {}, alFwdN[ALEA_PADS] = {};
-static int8_t        alDiceHeld = -1;                     // the 2nd row's key held (its pad): the joystick browses its sounds
-static bool          alDiceJoy = false;                   // ... and it was used: the release draws nothing
-static bool          alLoaded[ALEA_PADS] = {};
-static bool          alWantPlay[ALEA_PADS] = {};          // play once its file is ready (a new pick, a step back)
-static uint8_t       alPat = 0, alSel = 0, alPage = 0;   // (alPage: unused since the 16 steps fit, 2026-11-21)
-static bool          alRecArmed = false;
-static float         alPitch[ALEA_PADS] = {};                         // semitones
-static float         alLen[ALEA_PADS] = {1, 1, 1, 1, 1, 1, 1, 1};     // 1 = the whole sound
-static float         alVolDb[ALEA_PADS] = {};
-static unsigned long alFlashMs[ALEA_PADS] = {};
-static uint8_t       alPickQueue = 0;                     // the pads waiting for a pick (bits)
-static uint8_t       alPickQuiet = 0;                     // their new sound is not played when ready (the first fill)
-static int8_t        alPickPad = -1;                      // the pad being picked for
-static uint8_t       alPickFails = 0;                     // the pick's tries that came back empty (gives up at AL_PICK_TRIES)
-static bool          alFillGaveUp = false;                // the card has no short sound: the entry's fill stops asking
-#define AL_PICK_TRIES 64                                  // (was 16: a card of long tracks left pads empty, the owner 2026-11-21)
-#define AL_DIRS 16                                        // the folders learned (AleaMem::dirs), for the retries
-#define AL_DIVERSE_TRIES 8                                // a sound from a folder already on the pads is refused (by
-                                                          // chance, more often the more pads use it) this many times a
-                                                          // pick (its own count: long files no longer use it up)
-#define AL_DEAD 8
-                                                          // (2026-11-22, the owner: "les pas tirent les mêmes sons / mêmes
-                                                          // dossiers")
-#define AL_HERE_TRIES 6                                   // a file too long: other entries of the same folder first (a drum
-                                                          // folder's neighbours are short too), then from the root again
-
-#define AL_NOLOCK (-128)
-enum : uint8_t { ALK_PITCH, ALK_LEN, ALK_VOL };
-static int8_t  alHeld = -1;                               // the step key held (0-15): P4-P6 set that step's own values
-static bool    alHeldEdit = false, alHeldWasOn = false;   // ... turned (its release keeps it lit) / it was lit before
-static bool  alEnsure() {
-    if (alMem) return true;
-    if (!(alMem = (AleaMem*)audioModeMem(sizeof(AleaMem)))) return false;
-    memset(alMem, 0, sizeof(AleaMem));
-    memset(alMem->lk, (uint8_t)AL_NOLOCK, sizeof alMem->lk);
-    memset(alMem->plen, g_seqInitLen, sizeof alMem->plen);
-    return true;
-}
-static uint8_t alPatLen() { return alMem && alMem->plen[alPat] == ALEA_STEPS ? ALEA_STEPS : SEQ_DEF_LEN; }
-static uint8_t alPlayed() { return (uint8_t)(drum2Step % alPatLen()); }
-static void alLenChange(bool twice) {   // x2 / /2 (8 <-> 16): the 2nd half a copy, or what a /2 hid
-    if (!alEnsure()) return;
-    if (twice == (alPatLen() == ALEA_STEPS)) { seqLenLimit("ALEA", twice); return; }
-    bool back = false;
-    if (twice) {
-        for (int p = 0; p < ALEA_PADS && !back; p++) for (int st = 8; st < 16 && !back; st++) {
-            back = alMem->seq[alPat][p][st] != 0;
-            for (int k = 0; k < 3 && !back; k++) back = alMem->lk[alPat][k][p][st] != AL_NOLOCK;
-        }
-        if (!back) for (int p = 0; p < ALEA_PADS; p++) for (int st = 0; st < 8; st++) {
-            alMem->seq[alPat][p][8 + st] = alMem->seq[alPat][p][st];
-            for (int k = 0; k < 3; k++) alMem->lk[alPat][k][p][8 + st] = alMem->lk[alPat][k][p][st];
-        }
-    }
-    alMem->plen[alPat] = twice ? ALEA_STEPS : SEQ_DEF_LEN;
-    seqLenPopup("ALEA", alMem->plen[alPat], twice, back);
-}
-static void alStepUnlock(uint8_t pat, uint8_t pad, uint8_t step) {
-    for (uint8_t k = 0; k < 3; k++) alMem->lk[pat][k][pad][step] = AL_NOLOCK;
-}
+// ==================== Shared by the sequencers (were in TRIBE's block until the drum modes merged, 2026-12-09) ====================
 // A WAV's / MP3's length in seconds from its header, or -1 when it cannot be read.
 static uint32_t alLe32(const uint8_t* b) { return b[0] | (b[1] << 8) | (b[2] << 16) | ((uint32_t)b[3] << 24); }
 static uint32_t alBe32(const uint8_t* b) { return ((uint32_t)b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]; }
@@ -5743,9 +5635,9 @@ static float alAudioSeconds(File& f, bool mp3) {
     uint32_t tag = 0;
     if (f.read(h, 10) == 10 && !memcmp(h, "ID3", 3))
         tag = 10 + (((uint32_t)(h[6] & 0x7F) << 21) | ((h[7] & 0x7F) << 14) | ((h[8] & 0x7F) << 7) | (h[9] & 0x7F));
-    if (!f.seek(tag) || !alEnsure()) return -1.0f;
-    uint8_t* const buf = alMem->hdr;
-    const int n = (int)f.read(buf, sizeof alMem->hdr);
+    static uint8_t* buf = nullptr;   // (PSRAM, 1 KB, at the first MP3)
+    if (!f.seek(tag) || (!buf && !(buf = (uint8_t*)smpBigAlloc(1024)))) return -1.0f;
+    const int n = (int)f.read(buf, 1024);
     for (int i = 0; i + 4 <= n; i++) {
         if (buf[i] != 0xFF || (buf[i + 1] & 0xE0) != 0xE0) continue;
         const uint8_t ver = (buf[i + 1] >> 3) & 3, layer = (buf[i + 1] >> 1) & 3;
@@ -5765,533 +5657,12 @@ static float alAudioSeconds(File& f, bool mp3) {
     }
     return -1.0f;
 }
-static float alDecayMs(uint8_t p) { return alLen[p] >= 0.99f ? 0.0f : 30.0f * powf(100.0f, alLen[p]); }
-static float alGain(uint8_t p)    { return alVolDb[p] <= -39.5f ? 0.0f : powf(10.0f, alVolDb[p] / 20.0f); }
-static const char* alFileName(uint8_t p) {
-    if (!alMem || !alMem->path[p][0]) return "";
-    const char* s = strrchr(alMem->path[p], '/'); return s ? s + 1 : alMem->path[p];
-}
-static float alLenMs(float len) { return len >= 0.99f ? 0.0f : 30.0f * powf(100.0f, len); }
-static float alDbGain(float db) { return db <= -39.5f ? 0.0f : powf(10.0f, db / 20.0f); }
-// A step's values: its own (lk) or else the pad's.
-static float alStepPitch(uint8_t pad, int step) {
-    const int8_t v = step >= 0 ? alMem->lk[alPat][ALK_PITCH][pad][step] : AL_NOLOCK;
-    return v == AL_NOLOCK ? alPitch[pad] : (float)v;
-}
-static float alStepLen(uint8_t pad, int step) {
-    const int8_t v = step >= 0 ? alMem->lk[alPat][ALK_LEN][pad][step] : AL_NOLOCK;
-    return v == AL_NOLOCK ? alLen[pad] : v / 100.0f;
-}
-static float alStepVol(uint8_t pad, int step) {
-    const int8_t v = step >= 0 ? alMem->lk[alPat][ALK_VOL][pad][step] : AL_NOLOCK;
-    return v == AL_NOLOCK ? alVolDb[pad] : (float)v;
-}
-// At most AL_MAX_STREAMS sounds read from the card at once: the board's card gives ~70 reads a second, ~3 streams; 8 long
-// sounds sequenced underran 30-60 times a second (crackles everywhere, 2026-11-22). A new streamed hit past it stops the
-// oldest streamed one still sounding: its tail cut, the rest clean. The short ones are held whole (kAleaWholeMax).
-#define AL_MAX_STREAMS 3
-static unsigned long alHitMs[ALEA_PADS] = {};
-static bool alStopped[ALEA_PADS] = {};   // stopped here since its last hit (the engine still says it sounds for a block)
-// A streamed pad sounding, or hit in the last 60 ms (its note not yet taken by the engine: several pads on one step)
-static bool alStreamOn(uint8_t q) {
-    const uint8_t k = (uint8_t)(ALEA_KEY_BASE + q);
-    return !alStopped[q] && audioKeyStreamed(k) && (audioKeySounding(k) || millis() - alHitMs[q] < 60);
-}
-static void alStreamRoom(uint8_t pad) {
-    if (!audioKeyStreamed((uint8_t)(ALEA_KEY_BASE + pad))) return;
-    for (;;) {
-        int n = 0, oldest = -1;
-        for (uint8_t q = 0; q < ALEA_PADS; q++) {
-            if (q == pad || !alStreamOn(q)) continue;
-            n++;
-            if (oldest < 0 || (long)(alHitMs[q] - alHitMs[oldest]) < 0) oldest = q;
-        }
-        if (n < AL_MAX_STREAMS || oldest < 0) return;
-        audioStopKey((uint8_t)(ALEA_KEY_BASE + oldest));
-        alStopped[oldest] = true;
-    }
-}
-// step -1: the pad's own values (a key, a new pick); 0-15: that step's
-static bool alPlay(uint8_t pad, float vel, int step = -1) {
-    if (!alMem || !alMem->path[pad][0] || !audioKeyLoaded((uint8_t)(ALEA_KEY_BASE + pad))) return false;
-    alStreamRoom(pad);
-    alHitMs[pad] = millis(); alStopped[pad] = false;
-    audioPlayKeyEx((uint8_t)(ALEA_KEY_BASE + pad), vel, false, alStepPitch(pad, step), alLenMs(alStepLen(pad, step)),
-                   alDbGain(alStepVol(pad, step)));
-    alFlashMs[pad] = millis();
-    return true;
-}
-static void alSetPath(uint8_t pad, const char* path) {
-    snprintf(alMem->path[pad], sizeof alMem->path[pad], "%s", path);
-    audioLoadKey(alMem->path[pad], (uint8_t)(ALEA_KEY_BASE + pad));
-    alLoaded[pad] = false;
-    alWantPlay[pad] = true;
-}
-// The 3rd row's "back": the pad's previous sample (the one replaced by the last pick).
-static void alPush(char (*st)[128], uint8_t& n, const char* path) {   // a bounded stack: the oldest dropped when full
-    if (n >= ALEA_HIST) { memmove(st[0], st[1], sizeof(st[0]) * (ALEA_HIST - 1)); n = ALEA_HIST - 1; }
-    snprintf(st[n++], 128, "%s", path);
-}
-static void alNavPopup(uint8_t pad) {
-    char top[12], val[8];
-    snprintf(top, sizeof top, "PAD %d", pad + 1);
-    if (alFwdN[pad]) snprintf(val, sizeof val, "-%d", alFwdN[pad]); else snprintf(val, sizeof val, "DERNIER");
-    bigPopupShow(top, val, alFileName(pad));
-}
-static bool alBack(uint8_t pad) {   // the joystick's left: the sound before (the current one kept for the right)
-    if (!alMem || !alHistN[pad]) return false;
-    char p[128]; snprintf(p, sizeof p, "%s", alMem->hist[pad][--alHistN[pad]]);
-    if (alMem->path[pad][0]) alPush(alMem->fwd[pad], alFwdN[pad], alMem->path[pad]);
-    alSetPath(pad, p);
-    return true;
-}
-static bool alForward(uint8_t pad) {   // the joystick's right: back towards the last drawn
-    if (!alMem || !alFwdN[pad]) return false;
-    char p[128]; snprintf(p, sizeof p, "%s", alMem->fwd[pad][--alFwdN[pad]]);
-    if (alMem->path[pad][0]) alPush(alMem->hist[pad], alHistN[pad], alMem->path[pad]);
-    alSetPath(pad, p);
-    return true;
-}
-static void alPickRequest(uint8_t pad) { if (alEnsure() && sdReady) alPickQueue |= (uint8_t)(1u << pad); }
-// The mode's entry: every empty pad gets a random sound, without playing it.
-static void alFillEmpty() {
-    if (!alEnsure() || !sdReady || alFillGaveUp) return;
-    for (uint8_t p = 0; p < ALEA_PADS; p++)
-        if (!alMem->path[p][0] && !(alPickQueue & (1u << p)) && alPickPad != (int8_t)p) {
-            alPickQueue |= (uint8_t)(1u << p); alPickQuiet |= (uint8_t)(1u << p);
-        }
-}
-
-// The walk: count a folder's entries, draw one, read on to it; a folder is entered, a file is checked (its size).
-enum : uint8_t { AP_IDLE, AP_COUNT, AP_SEEK };
-static uint8_t apState = AP_IDLE, apDepth = 0;
-static File    apDir;
-static String  apPath;
-static int     apCount = 0, apTarget = 0, apIdx = 0;
-static uint8_t apHere = 0;                                // the tries made in this folder
-static uint8_t alDirN = 0, alDeadN = 0, alDivN = 0;                                // AleaMem::dirs in use: one try in two starts from one of them
-                                                          // (a card of long tracks and a few drum folders), the least
-                                                          // used by the pads first (was: always the last one, so the 8
-                                                          // pads all came from one folder)
-static bool alInDir(const char* path, const char* dir) {   // the file's own folder is dir
-    const char* sl = strrchr(path, '/');
-    if (!sl) return false;
-    const size_t n = (size_t)(sl - path);
-    return n ? (strlen(dir) == n && !strncmp(path, dir, n)) : !strcmp(dir, "/");
-}
-static int alDirUses(const char* dir) {
-    int k = 0;
-    for (uint8_t p = 0; p < ALEA_PADS; p++) k += alMem->path[p][0] && alInDir(alMem->path[p], dir);
-    return k;
-}
-static bool alPathUsed(const char* path, uint8_t pad) {   // on a pad already, or in this pad's history
-    for (uint8_t p = 0; p < ALEA_PADS; p++) if (!strcmp(alMem->path[p], path)) return true;
-    for (uint8_t i = 0; i < alHistN[pad]; i++) if (!strcmp(alMem->hist[pad][i], path)) return true;
-    return false;
-}
-static void alDirLearn(const char* dir) {
-    for (uint8_t i = 0; i < alDirN; i++) if (!strcmp(alMem->dirs[i], dir)) return;
-    const uint8_t i = alDirN < AL_DIRS ? alDirN++ : (uint8_t)random(AL_DIRS);
-    snprintf(alMem->dirs[i], 128, "%s", dir);
-}
-// A retry's start: a learned folder (the least used by the pads, ties drawn), or one of its parents, drawn (the owner's
-// card, 2026-11-22: 6 folders at the root, the short sounds all under /sample: from the root a walk reached it one time in
-// 6, and the retries went back to the 2 leaf folders found first; from /sample a walk sees its 16 folders). Sets apDepth.
-static String alDirPick() {
-    int best = 1 << 30, n = 0; uint8_t pick = 0;
-    for (uint8_t i = 0; i < alDirN; i++) {
-        const int k = alDirUses(alMem->dirs[i]);
-        if (k < best) { best = k; n = 0; }
-        if (k == best && random(++n) == 0) pick = i;
-    }
-    const String leaf = alMem->dirs[pick];
-    int depth = 0;
-    for (unsigned i = 1; i < leaf.length(); i++) depth += leaf[i] == '/';
-    if (leaf != "/") depth++;                              // "/a/b": 2
-    if (depth < 1) { apDepth = 0; return leaf; }
-    const int lvl = 1 + (int)random(depth);                // 1 .. depth
-    int at = 0;
-    for (int l = 0; l < lvl; l++) { const int nx = leaf.indexOf('/', at + 1); at = nx < 0 ? (int)leaf.length() : nx; }
-    apDepth = (uint8_t)lvl;
-    return leaf.substring(0, at);
-}
-static bool alDead(const char* path) {
-    for (uint8_t i = 0; i < alDeadN; i++) if (!strcmp(alMem->dead[i], path)) return true;
-    return false;
-}
-static void alDeadLearn(const char* path) {
-    if (alDead(path) || !strcmp(path, "/")) return;
-    const uint8_t i = alDeadN < AL_DEAD ? alDeadN++ : (uint8_t)random(AL_DEAD);
-    snprintf(alMem->dead[i], 128, "%s", path);
-}
-static bool alSkipDir(const char* n) {
-    return n[0] == '.' || !strncasecmp(n, "grv", 3) || !strcasecmp(n, "System Volume Information");
-}
-static bool alEligible(const char* n, bool isDir) { return n[0] != '.' && (isDir ? !alSkipDir(n) : isAudioFile(n)); }
-static void apOpen() {
-    if (apDir) apDir.close();
-    apDir = SD.open(apPath.c_str());
-    apCount = apIdx = 0; apHere = 0;
-    apState = apDir ? AP_COUNT : AP_IDLE;
-}
-static void apRestart() { apPath = "/"; apDepth = 0; apOpen(); }
-static void apFail() {   // this try found nothing: from the root again, or give up
-    if (++alPickFails >= AL_PICK_TRIES) {
-        if (apDir) apDir.close();
-        const bool quiet = alPickPad >= 0 && (alPickQuiet & (1u << alPickPad));
-        // this pad found nothing: the fill goes on with the next ones (and asks again for it); it stops (until the next
-        // entry) when no pad found any
-        if (!alDirN) { alFillGaveUp = true; alPickQuiet = 0; alPickQueue = 0; }
-        else if (alPickPad >= 0) alPickQuiet &= (uint8_t)~(1u << alPickPad);
-        apState = AP_IDLE; alPickPad = -1;
-        if (!quiet || alFillGaveUp) bigPopupShow("ALEA", "VIDE", "PAS DE SON COURT");
-        return;
-    }
-    if (alDirN && (alPickFails & 1)) { apPath = alDirPick(); apOpen(); return; }
-    apRestart();
-}
-static void alPickDone(uint8_t pad, const String& full) {
-    if (apDir) apDir.close();
-    apState = AP_IDLE; alPickPad = -1;
-    // the replaced sample: the pad's history; a new draw from a step back keeps the sounds stepped over in it too
-    while (alFwdN[pad]) {
-        if (alMem->path[pad][0]) alPush(alMem->hist[pad], alHistN[pad], alMem->path[pad]);
-        snprintf(alMem->path[pad], 128, "%s", alMem->fwd[pad][--alFwdN[pad]]);
-    }
-    if (alMem->path[pad][0]) alPush(alMem->hist[pad], alHistN[pad], alMem->path[pad]);
-    alSetPath(pad, full.c_str());
-    if (alPickQuiet & (1u << pad)) { alWantPlay[pad] = false; alPickQuiet &= (uint8_t)~(1u << pad); }
-}
-static void alPickTick() {
-    if (apState == AP_IDLE) {
-        if (!alPickQueue || !sdReady || !alMem) return;
-        for (uint8_t p = 0; p < ALEA_PADS; p++)
-            if (alPickQueue & (1u << p)) { alPickQueue &= (uint8_t)~(1u << p); alPickPad = (int8_t)p; break; }
-        alPickFails = 0; alDivN = 0;
-        apRestart();
-        return;
-    }
-    for (int n = 0; n < 24 && apState != AP_IDLE; n++) {
-        bool isDir = false;
-        const String full = apDir.getNextFileName(&isDir);
-        if (!full.length()) {                                  // the end of the folder
-            if (apState == AP_COUNT) {
-                if (!apCount) { alDeadLearn(apPath.c_str()); apFail(); return; }   // nothing to draw here, ever
-                apTarget = (int)random(apCount); apIdx = 0;
-                apDir.close(); apDir = SD.open(apPath.c_str());
-                if (!apDir) { apFail(); return; }
-                apState = AP_SEEK;
-            } else { apFail(); return; }                       // (the folder changed under the walk)
-            continue;
-        }
-        const int sl = full.lastIndexOf('/');
-        const String name = sl >= 0 ? full.substring(sl + 1) : full;
-        if (!alEligible(name.c_str(), isDir)) continue;
-        if (isDir && alDeadN && alDead(((apPath == "/" ? String("/") : apPath + "/") + name).c_str())) continue;
-        if (apState == AP_COUNT) { apCount++; continue; }
-        if (apIdx++ != apTarget) continue;
-        const String path = (apPath == "/" ? String("/") : apPath + "/") + name;
-        if (isDir) {
-            if (++apDepth > 6) { apFail(); return; }
-            apPath = path; apOpen();
-            return;
-        }
-        const bool mp3 = !strcasecmp(strrchr(name.c_str(), '.'), ".mp3");
-        File f = SD.open(path.c_str());
-        const float sec = f ? alAudioSeconds(f, mp3) : -1.0f;
-        if (f) f.close();
-        const uint8_t pad = (uint8_t)alPickPad;
-        if (sec <= 0.0f || sec > ALEA_MAX_SEC || !strcmp(path.c_str(), alMem->path[pad])) {
-            if (apCount > 1 && ++apHere < AL_HERE_TRIES) {         // another entry of this folder
-                apTarget = (int)random(apCount); apIdx = 0;
-                apDir.close(); apDir = SD.open(apPath.c_str());
-                if (apDir) continue;
-            }
-            apFail(); return;
-        }
-        alDirLearn(apPath.c_str());
-        // variety: a folder the pads already use (this one's own sound counts) is refused by chance, the more pads the
-        // likelier, while the tries last; a sound on a pad or in this pad's history: another entry of this folder
-        const int k = alDirUses(apPath.c_str());
-        if (k && alDivN < AL_DIVERSE_TRIES && random(1 + 2 * k) != 0) { alDivN++; apFail(); return; }
-        if (alPathUsed(path.c_str(), pad) && alPickFails < AL_PICK_TRIES / 2) {
-            if (apCount > 1 && ++apHere < AL_HERE_TRIES) {
-                apTarget = (int)random(apCount); apIdx = 0;
-                apDir.close(); apDir = SD.open(apPath.c_str());
-                if (apDir) continue;
-            }
-            apFail(); return;
-        }
-        alPickDone(pad, path);
-        return;
-    }
-}
-// Each loop() pass: the walk, the pads' load state, the hit asked while a file was loading.
-static void alLoopTick() {
-    if (!alMem) return;
-    alPickTick();
-    for (uint8_t p = 0; p < ALEA_PADS; p++) {
-        if (!alMem->path[p][0]) { alLoaded[p] = false; continue; }
-        alLoaded[p] = audioKeyLoaded((uint8_t)(ALEA_KEY_BASE + p));
-        if (alLoaded[p] && audioKeyLengthMs((uint8_t)(ALEA_KEY_BASE + p)) > (uint32_t)(ALEA_MAX_SEC * 1000.0f) + 50) {
-            // longer than its header said (a VBR MP3 without its frame count): dropped, the pad drawn again
-            alMem->path[p][0] = 0; alLoaded[p] = false;
-            if (alWantPlay[p]) alPickQueue |= (uint8_t)(1u << p);
-            else { alPickQueue |= (uint8_t)(1u << p); alPickQuiet |= (uint8_t)(1u << p); }
-            continue;
-        }
-        if (alWantPlay[p] && alLoaded[p]) { alWantPlay[p] = false; if (currentMode == MODE_ALEA) alPlay(p, 0.8f); }
-        else if (!alLoaded[p] && audioKeyError((uint8_t)(ALEA_KEY_BASE + p))) {
-            // unreadable / not convertible: the pad drawn again (quietly unless a hit asked for it)
-            if (!alWantPlay[p]) alPickQuiet |= (uint8_t)(1u << p);
-            alWantPlay[p] = false;
-            alMem->path[p][0] = 0;
-            audioStopKey((uint8_t)(ALEA_KEY_BASE + p));
-            alPickQueue |= (uint8_t)(1u << p);
-        }
-    }
-    // every pad a sound while in the mode (the card mounted after the entry, a pick given up and a pad emptied)
-    if (currentMode == MODE_ALEA && apState == AP_IDLE && !alPickQueue) alFillEmpty();
-}
-static void alPatClear() {
-    if (alMem) { memset(alMem->seq[alPat], 0, sizeof alMem->seq[alPat]); memset(alMem->lk[alPat], (uint8_t)AL_NOLOCK, sizeof alMem->lk[alPat]); alMem->plen[alPat] = g_seqInitLen; }
-    msgShow("PATTERN", "EFFACE");
-}
-static uint8_t alCurPat() { return alPat; }
-
-// ==================== TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21) ====================
-// « tu peux faire ce que tu veux pour le electribe dans un mode à part, tant que tu ne touches pas aux autres modes »
-// (propositions/19-idees-electribe.md). DRUMS's 8 sounds as 8 parts, 8 patterns of 16 steps on the shared clock, and:
-//  - a pattern change waits for the end of the bar (E1), picked by B4 held + a part key = pattern 1-8 (E8);
-//  - a last step per part (E3: polymeter; the steps past it kept, silent);
-//  - the 2nd row mutes a part, B4 held + it solos (E6);
-//  - B2 held + a part key erases that part as the playhead passes (E4); B2 held + step keys loops those steps (E9);
-//  - a part key held while playing rolls (E5: P7 = 1-4 hits a step; written on the steps with REC);
-//  - motion sequence (E2): with REC on and playing, P4-P6 (pitch, decay, level) are kept per step and replayed on each hit
-//    ("trigger hold"); B4 held + JY up clears the part's motion, JY down the pattern (the sequencers' popup).
-// 2026-11-24 (the owner: "creuse encore ce mode, notamment grâce aux propositions 19 et 20"):
-//  - a step key held + P4-P6 = that step's own pitch / decay / level (D3, the Elektron p-lock; the same per-step values as
-//    the motion); a lit step pressed and released without a turn goes off;
-//  - sequence FX (E10), B2 held + a 2nd-row key: REV / PING / RND (direction), X2 / /2 (speed), IMPAIR / PAIR (the odd or
-//    even steps only), OFF; they change the order the steps are read in, at no audio cost;
-//  - undo (E13): B2 held + the joystick left swaps the pattern with its copy from before the last edit (again: redo);
-//  - the screen's lower part says, live, what the keys do with the buttons / keys held (trDrawHelp()).
-#define TR_PARTS 8
-#define TR_STEPS 64      // a part's steps: up to 4 pages of 16 (the owner, 2026-11-25: "jusqu'à 64"), its last[] 1..64
-#define TR_BAR   16      // the shared clock's steps a bar
-#define TR_DEF_LEN 8     // a new / cleared pattern's length (the owner, 2026-12-03: "une option 8 steps [...] par défaut, afin que l'entièreté
-                         // du séquenceur soit affichée": the 8 step keys show it whole; x2 = 16, 32, 64)
-#define TR_PATS  8
-#define TR_NOMOT (-128)
-enum : uint8_t { TRM_PITCH, TRM_DECAY, TRM_LEVEL, TRM_COUNT };
-struct TrPat { uint8_t on[TR_PARTS][TR_STEPS]; int8_t mot[TRM_COUNT][TR_PARTS][TR_STEPS]; uint8_t last[TR_PARTS];
-               uint8_t alt[TR_PARTS][TR_STEPS]; };   // alt: the step's alteration (0 NRM 1 50% 2 RND 3 DBL, as DRUM2's; 2026-11-27)
-struct TrMem { TrPat pat[TR_PATS]; TrPat undo; int8_t undoPat; };   // undo: pattern undoPat before the last edit
-static TrMem*        trMem = nullptr;                    // PSRAM (smpBigAlloc), at the first entry
-static uint8_t       trCur = 0, trSel = 0;
-static int8_t        trQueued = -1;                      // the pattern waiting for the bar's end
-static bool          trMute[TR_PARTS] = {}, trSolo[TR_PARTS] = {};   // (solo: unreachable since 2026-11-27, B4 + row 1 = mute)
-static uint8_t       trArmAlt[TR_PARTS] = {};           // row 1 (2026-11-27, the owner: "la deuxième ligne pour les altérations"):
-static bool          trSelFromAlt = false;              //   the alteration a part's row-1 key arms, placed on new steps
-static bool          trRecArmed = false;
-static int8_t        trPitch[TR_PARTS] = {};             // semitones from the sound's own pitch, -24..24
-static int8_t        trDecay[TR_PARTS] = {};             // -64..63: the decay x 2^(v/32) (x0.25..x4)
-static int8_t        trLevel[TR_PARTS] = {80, 80, 80, 80, 80, 80, 80, 80};   // 0..100 %
-static uint8_t       trRoll = 2;                         // hits a step while a part key is held, 1..4
-static uint32_t      trBars = 0;                         // bars since the transport started (the parts' positions)
-static unsigned long trFlashMs[TR_PARTS] = {}, trKeyDownMs[TR_PARTS] = {};
-static unsigned long trRollAt[TR_PARTS] = {};            // the next roll hit (0: none)
-static uint8_t       trRollLeft[TR_PARTS] = {};
-static unsigned long trRollGapMs = 0;
-static int8_t        trLoopPos = -1;                     // B2 + step keys: the looped step playing (-1: none)
-static int8_t        trHeld = -1;                        // the step key held (P4-P6 lock it), -1: none
-static bool          trHeldEdit = false, trHeldWasOn = false;
-// Several step keys held at once (the owner, 2026-12-01: "modifier les paramètres de plusieurs [pas] en maintenant appuyées plusieurs
-// touches"): P4-P6 and row 1 edit every step held; each keeps its own "released untouched: off" (bit = the step). trHeld = the last one.
-static uint64_t      trHeldSet = 0, trHeldOnSet = 0, trHeldEditSet = 0;
 // A lit step pressed again and released: off only after a short tap untouched (2026-12-05, the owner: "quand je modifie un élément
 // spécifique dans DRUMS ou METAL, si je réappuie sur le bouton, ça reset la modification et le potard"): a knob K1-K4 moved while it
 // was held, even before it caught its value (g_kMoves, HWV2's hwv2PotsToAccum()), or a hold of kStepKeepMs keeps it.
 static uint32_t g_kMoves = 0;
 static constexpr uint32_t kStepKeepMs = 400;
 static bool stepKeptOnRelease(uint32_t pressMs, uint32_t pressMoves) { return g_kMoves != pressMoves || millis() - pressMs >= kStepKeepMs; }
-static uint32_t      trPressMs[64], trPressMoves[64];   // each step key's press: stepKeptOnRelease()
-static void trHeldClear() { trHeld = -1; trHeldSet = trHeldOnSet = trHeldEditSet = 0; }
-static bool          trRecSnapped = false;               // the undo copy taken for this REC take
-static bool          trUndone = false;                   // the last undo not undone again (the popup's word)
-// Sequence FX (E10): how the steps are read. Direction 0 forward / 1 REV / 2 PING / 3 RND; speed 0 / 1 X2 / 2 /2;
-// steps 0 all / 1 IMPAIR (1, 3, 5...) / 2 PAIR (2, 4, 6...).
-enum : uint8_t { TRS_REV, TRS_PING, TRS_RND, TRS_X2, TRS_HALF, TRS_ODD, TRS_EVEN, TRS_OFF, TRS_COUNT };
-static const char* const kTrSfxName[TRS_COUNT] = {"REV", "PING", "RND", "X2", "/2", "IMPR", "PAIR", "OFF"};
-static uint8_t       trDir = 0, trSpeed = 0, trOddEven = 0;
-static uint8_t       trCurStep[TR_PARTS] = {};           // each part's step now (what the last tick played)
-static unsigned long trHalfAt = 0, trHalfMs = 0;         // X2: the half-step between two clock steps
-static uint32_t      trHalfSub = 0;
-static uint8_t       trPrevStep[TR_PARTS] = {};          // tests: the step before (trCurStep's previous value)
-static unsigned long trSubTimes[8] = {};                 // tests: the last 8 sub-steps' times (the steps read a second)
-static uint8_t       trSubIdx = 0;
-
-static bool trEnsure() {
-    if (trMem) return true;
-    if (!(trMem = (TrMem*)audioModeMem(sizeof(TrMem)))) return false;
-    memset(trMem, 0, sizeof(TrMem));
-    trMem->undoPat = -1;
-    for (uint8_t p = 0; p < TR_PATS; p++) {
-        memset(trMem->pat[p].mot, (uint8_t)TR_NOMOT, sizeof trMem->pat[p].mot);
-        memset(trMem->pat[p].last, TR_DEF_LEN, sizeof trMem->pat[p].last);
-    }
-    // Pattern 1: a plain beat; pattern 2: the same against hats on 12 steps, a BLP on 7, an open hat on 5 (polymeter), a
-    // ZAP at the bar's end (2026-11-25 layout: KK1 SN1 CHH OHH ZAP SWP BLP RIS). 8 steps since 2026-12-03 (x2: the same twice).
-    for (uint8_t q = 0; q < 2; q++) {
-        TrPat& P = trMem->pat[q];
-        for (uint8_t s = 0; s < TR_BAR; s += 8) P.on[0][s] = 1;              // kick
-        P.on[1][4] = P.on[1][12] = 1;                                         // snare
-    }
-    for (uint8_t s = 2; s < TR_BAR; s += 4) trMem->pat[0].on[2][s] = 1;      // closed hat
-    TrPat& P2 = trMem->pat[1];
-    for (uint8_t s = 0; s < 12; s++) P2.on[2][s] = (s % 3) != 2;  P2.last[2] = 12;
-    P2.on[6][3] = 1; P2.last[6] = 7;
-    P2.on[3][0] = 1; P2.last[3] = 5;
-    P2.on[4][7] = P2.on[4][15] = 1;
-    return true;
-}
-static bool trAudible(uint8_t p) {
-    bool anySolo = false;
-    for (uint8_t i = 0; i < TR_PARTS; i++) anySolo |= trSolo[i];
-    return anySolo ? trSolo[p] : !trMute[p];
-}
-static bool trSfxOn() { return trDir || trSpeed || trOddEven; }
-// Long patterns (2026-11-25): the bar the playing pattern started at (a new one starts at its step 1), the page of 16
-// shown on the step keys (-1: the one the picked part plays; a step held keeps its own).
-static uint32_t trOrgBar = 0;
-static int8_t   trView = -1;
-static uint8_t trPatPagesUsed() {   // the longest part's pages
-    if (!trMem) return 1;
-    uint8_t m = 1;
-    for (uint8_t p = 0; p < TR_PARTS; p++) m = max(m, trMem->pat[trCur].last[p]);
-    return (uint8_t)((m + TR_BAR - 1) / TR_BAR);
-}
-static uint8_t trMaxLast() {   // the longest part's length
-    uint8_t m = 1;
-    if (trMem) for (uint8_t p = 0; p < TR_PARTS; p++) m = max(m, trMem->pat[trCur].last[p]);
-    return m;
-}
-static int trGridRows() {   // the screen's rows of 8: 1, 2, 4, 8 (8, 16, 32, 64 steps)
-    const int n = (trMaxLast() + 7) / 8;
-    return n <= 1 ? 1 : n <= 2 ? 2 : n <= 4 ? 4 : 8;
-}
-static uint8_t trPagesNav() { return (uint8_t)min(TR_STEPS / TR_BAR, trPatPagesUsed() + 1); }   // one more: to go longer
-static uint8_t trPos(uint8_t p, int ahead = 0);
-static uint8_t trShownPage() {
-    if (trHeld >= 0) return (uint8_t)(trHeld / TR_BAR);
-    if (trView >= 0 && trView < trPagesNav()) return (uint8_t)trView;
-    return drum2Playing ? (uint8_t)(trPos(trSel < TR_PARTS ? trSel : 0, 0) / TR_BAR) : 0;
-}
-// Part p's step at sub-step `sub` (the clock's steps since the start, x2 under X2, /2 under /2), through the sequence FX.
-static uint8_t trMapStep(uint8_t p, uint32_t sub) {
-    const uint8_t L = trMem && trMem->pat[trCur].last[p] ? trMem->pat[trCur].last[p] : TR_BAR;
-    uint32_t Lv = trOddEven == 1 ? (L + 1u) / 2u : trOddEven == 2 ? L / 2u : L;
-    if (!Lv) Lv = 1;
-    uint32_t j;
-    switch (trDir) {
-        case 1:  j = Lv - 1 - sub % Lv; break;
-        case 2:  if (Lv < 2) j = 0; else { const uint32_t k = sub % (2 * Lv - 2); j = k < Lv ? k : 2 * Lv - 2 - k; } break;
-        case 3:  j = (uint32_t)random((long)Lv); break;
-        default: j = sub % Lv; break;
-    }
-    uint32_t st = trOddEven == 1 ? 2 * j : trOddEven == 2 ? 2 * j + 1 : j;
-    return (uint8_t)(st < L ? st : L - 1);
-}
-static uint8_t trPos(uint8_t p, int ahead) {         // the part's step now (ahead 1: the next one)
-    if (trLoopPos >= 0) return (uint8_t)trLoopPos;
-    if (drum2Playing && (ahead == 0 || trSfxOn())) return trCurStep[p];   // (a sequence FX: no "next" to guess)
-    return trMapStep(p, (trBars - trOrgBar) * TR_BAR + drum2Step + ahead);
-}
-// Undo (E13): a copy of the current pattern before an edit; trUndo() swaps it back (and again: redo).
-static void trSnap() {
-    if (!trMem) return;
-    trMem->undo = trMem->pat[trCur]; trMem->undoPat = (int8_t)trCur; trUndone = false;
-}
-static void trRecSnap() { if (!trRecSnapped) { trSnap(); trRecSnapped = true; } }
-static void trUndo() {
-    if (!trMem || trMem->undoPat != (int8_t)trCur) { bigPopupShow("DRUMS", "RIEN", "A ANNULER"); return; }
-    const TrPat t = trMem->pat[trCur]; trMem->pat[trCur] = trMem->undo; trMem->undo = t;
-    trUndone = !trUndone; trRecSnapped = false;
-    bigPopupShow("DRUMS", trUndone ? "ANNULE" : "RETABLI", "B2 + JOY GAUCHE: L'INVERSE");
-}
-// B2 held + a 2nd-row key: a sequence FX on / off (one per group: direction, speed, odd / even).
-static void trSfxKey(uint8_t i) {
-    bool on = false;
-    switch (i) {
-        case TRS_REV:  trDir = trDir == 1 ? 0 : 1; on = trDir == 1; break;
-        case TRS_PING: trDir = trDir == 2 ? 0 : 2; on = trDir == 2; break;
-        case TRS_RND:  trDir = trDir == 3 ? 0 : 3; on = trDir == 3; break;
-        case TRS_X2:   trSpeed = trSpeed == 1 ? 0 : 1; on = trSpeed == 1; break;
-        case TRS_HALF: trSpeed = trSpeed == 2 ? 0 : 2; on = trSpeed == 2; break;
-        case TRS_ODD:  trOddEven = trOddEven == 1 ? 0 : 1; on = trOddEven == 1; break;
-        case TRS_EVEN: trOddEven = trOddEven == 2 ? 0 : 2; on = trOddEven == 2; break;
-        default:       trDir = trSpeed = trOddEven = 0; break;
-    }
-    if (trSpeed != 1) trHalfAt = 0;
-    bigPopupShow("SEQ FX", kTrSfxName[i < TRS_COUNT ? i : TRS_OFF], i == TRS_OFF ? "TOUS COUPES" : (on ? "OUI" : "NON"));
-}
-// One hit: the step's motion values where it has some, the part's own values elsewhere.
-static void trHit(uint8_t p, int step, float velMul, int semi = 0) {   // semi: the joystick burst's shift (drumJoyTick())
-    int pitch = trPitch[p], dec = trDecay[p], lvl = trLevel[p];
-    if (trMem && step >= 0) {
-        const TrPat& P = trMem->pat[trCur];
-        if (P.mot[TRM_PITCH][p][step] != TR_NOMOT) pitch = P.mot[TRM_PITCH][p][step];
-        if (P.mot[TRM_DECAY][p][step] != TR_NOMOT) dec   = P.mot[TRM_DECAY][p][step];
-        if (P.mot[TRM_LEVEL][p][step] != TR_NOMOT) lvl   = P.mot[TRM_LEVEL][p][step];
-    }
-    const uint8_t note = (uint8_t)constrain((int)kDrum2DefaultPitch[p] + pitch + semi, 0, 127);
-    const float   dms  = kDrum2DefaultDecay[p] * powf(2.0f, dec / 32.0f);
-    const float   vel  = constrain(lvl / 100.0f * 1.25f * velMul, 0.0f, 2.0f);
-    if (vel <= 0.001f) return;
-    playDrum(p, vel, note, dms);
-    trFlashMs[p] = millis();
-}
-// A sequenced step with its alteration: 50 % one time in two, RND a pitch +-12 at random, DBL a 2nd hit half a step later
-// (the roll's mechanism). The row-1 key plays what it arms the same way.
-static const uint8_t kTrAltHue[4] = {80, 40, 213, 128};   // NRM, 50% amber, RND magenta, DBL cyan (DRUM2's)
-static void trHitAlt(uint8_t p, int step, uint8_t alt, unsigned long stepMs) {
-    switch (alt) {
-        case 1: if (random(2)) trHit(p, step, 1.0f); break;
-        case 2: trHit(p, step, 1.0f, (int)random(25) - 12); break;
-        case 3: trHit(p, step, 1.0f); trRollLeft[p] = 1; trRollGapMs = stepMs / 2; trRollAt[p] = millis() + trRollGapMs; break;
-        default: trHit(p, step, 1.0f); break;
-    }
-}
-static void trQueue(uint8_t pat) {
-    pat %= TR_PATS;
-    char v[6]; snprintf(v, sizeof v, "P%d", pat + 1);
-    if (!drum2Playing || pat == trCur) { trCur = pat; trQueued = -1; bigPopupShow("DRUMS  MOTIF", v, ""); }
-    else { trQueued = (int8_t)pat; bigPopupShow("DRUMS  MOTIF", v, "A LA FIN DE LA MESURE"); }
-}
-static void trPatClear() {
-    if (!trMem) return;
-    trSnap();
-    TrPat& P = trMem->pat[trCur];
-    memset(P.on, 0, sizeof P.on);
-    memset(P.mot, (uint8_t)TR_NOMOT, sizeof P.mot);
-    memset(P.alt, 0, sizeof P.alt);
-    memset(P.last, TR_DEF_LEN, sizeof P.last);
-    trView = -1;
-    msgShow("PATTERN", "EFFACE");
-}
-static uint8_t trCurPat() { return trCur; }
-// B2 held + JX right: the next page (SUIVI -> 1 -> 2 ... -> SUIVI); B2 held + JY up: x2, down: /2 (2026-11-25).
-static void trPageNext() {
-    const int n = trPagesNav();
-    int v = trView < 0 || trView >= n ? 0 : trView + 1;
-    if (v >= n) v = -1;
-    trView = (int8_t)v;
-    char pb[12];
-    if (v < 0) snprintf(pb, sizeof pb, "SUIVI"); else snprintf(pb, sizeof pb, "%d / %d", v + 1, n);
-    char sub[24] = "LA PAGE QUI JOUE";
-    if (v >= 0) snprintf(sub, sizeof sub, "PAS %d-%d", v * TR_BAR + 1, v * TR_BAR + TR_BAR);
-    bigPopupShow("DRUMS  PAGE", pb, sub);
-}
 static void seqLenPopup(const char* mode, int len, bool twice, bool back) {
     char vb[12]; snprintf(vb, sizeof vb, "%d PAS", len);
     char tt[24]; snprintf(tt, sizeof tt, "%s  %s", mode, twice ? "x2" : "/2");
@@ -6329,12 +5700,8 @@ static void dr2LenChange(bool twice) {   // DRUM2: x2 / /2 (8 <-> 16), as the ot
 }
 static int seqCurLen() {
     switch (currentMode) {
-        case MODE_METAL: return mtLen();
         case MODE_DRUMS2: return dxLen();
-        case MODE_MACHINE: return mcLen();
         case MODE_SIREN: return srLen();
-        case MODE_TRIG: return tgLen();
-        case MODE_ALEA: return alPatLen();
         case MODE_SS2: return ss2SeqView ? ss2PatLen : -1;
         case MODE_DRUM2: return drum2PatLen;
         default: return -1;
@@ -6342,12 +5709,8 @@ static int seqCurLen() {
 }
 static void seqLenChange(bool twice) {
     switch (currentMode) {
-        case MODE_METAL: mtLenChange(twice); break;
         case MODE_DRUMS2: dxLenChange(twice); break;
-        case MODE_MACHINE: mcLenChange(twice); break;
         case MODE_SIREN: srLenChange(twice); break;
-        case MODE_TRIG: tgLenChange(twice); break;
-        case MODE_ALEA: alLenChange(twice); break;
         case MODE_SS2: ss2LenChange(twice); break;
         case MODE_DRUM2: dr2LenChange(twice); break;
         default: break;
@@ -6360,202 +5723,7 @@ static bool seqLenJoy() {
     if (fabsf(jy) > 0.6f) { if (!held) seqLenChange(jy < 0); held = true; } else held = false;
     return true;
 }
-// x2: every part twice as long, its new half a copy of the first (unless it still holds what a /2 hid: it comes
-// back); /2: every part half as long, the rest kept, silent. The pattern's longest part: 16 .. 64.
-static void trLenChange(bool twice) {
-    if (!trMem) return;
-    TrPat& P = trMem->pat[trCur];
-    uint8_t mx = 1;
-    for (uint8_t p = 0; p < TR_PARTS; p++) mx = max(mx, P.last[p]);
-    if (twice && mx * 2 > TR_STEPS) { bigPopupShow("DRUMS  LONGUEUR", "64 PAS", "LE MAXIMUM"); return; }
-    if (!twice && mx <= TR_DEF_LEN) { bigPopupShow("DRUMS  LONGUEUR", "8 PAS", "LE MINIMUM"); return; }
-    trSnap();
-    bool back = false;
-    for (uint8_t p = 0; p < TR_PARTS; p++) {
-        const uint8_t L = P.last[p] ? P.last[p] : TR_BAR;
-        if (twice) {
-            bool hidden = false;
-            for (int st = L; st < 2 * L && !hidden; st++) {
-                hidden = P.on[p][st] != 0;
-                for (uint8_t m = 0; m < TRM_COUNT && !hidden; m++) hidden = P.mot[m][p][st] != TR_NOMOT;
-            }
-            back |= hidden;
-            if (!hidden) for (int st = 0; st < L; st++) {
-                P.on[p][L + st] = P.on[p][st]; P.alt[p][L + st] = P.alt[p][st];
-                for (uint8_t m = 0; m < TRM_COUNT; m++) P.mot[m][p][L + st] = P.mot[m][p][st];
-            }
-            P.last[p] = (uint8_t)(2 * L);
-        } else P.last[p] = (uint8_t)max(1, L / 2);
-    }
-    if (trView >= trPagesNav()) trView = -1;
-    char vb[12]; snprintf(vb, sizeof vb, "%d PAS", twice ? mx * 2 : mx / 2);
-    bigPopupShow(twice ? "DRUMS  x2" : "DRUMS  /2", vb, twice ? (back ? "LA SUITE CACHEE REVIENT" : "LA 2E MOITIE = COPIE")
-                                                                : "LA 2E MOITIE EST GARDEE");
-}
-// B2 held + step keys: the steps held (the lowest / highest), or false.
-static bool trLoopRange(uint8_t& lo, uint8_t& hi) {
-    if (currentMode != MODE_TRIBE || !g_physHeld[1]) return false;
-    lo = 0xFF; hi = 0;
-    for (uint8_t r = 2; r < 4; r++) for (uint8_t c = 0; c < KBD_COLS; c++) if (keyState[r][c]) {
-        const uint8_t s = (uint8_t)(trShownPage() * TR_BAR + (r == 3 ? 0 : 8) + (KBD_COLS - 1 - c));
-        lo = min(lo, s); hi = max(hi, s);
-    }
-    return lo != 0xFF;
-}
-// One sub-step (a clock step, or X2's half-step): each part's step through the sequence FX, the hits, the live erase, the roll.
-static void trPlaySub(uint32_t sub, unsigned long subMs) {
-    TrPat& P = trMem->pat[trCur];
-    trSubTimes[trSubIdx++ & 7] = millis();
-    const bool here = currentMode == MODE_TRIBE;
-    for (uint8_t p = 0; p < TR_PARTS; p++) {
-        const uint8_t s = trLoopPos >= 0 ? (uint8_t)trLoopPos : trMapStep(p, sub), col = (uint8_t)(KBD_COLS - 1 - p);
-        trPrevStep[p] = trCurStep[p]; trCurStep[p] = s;
-        if (here && g_physHeld[1] && keyState[0][col]) {           // live erase
-            P.on[p][s] = 0; P.alt[p][s] = 0;
-            for (uint8_t m = 0; m < TRM_COUNT; m++) P.mot[m][p][s] = TR_NOMOT;
-            continue;
-        }
-        const bool roll = here && keyState[0][col] && !g_physHeld[1] && !g_physHeld[3]
-                       && trKeyDownMs[p] && millis() - trKeyDownMs[p] > 150;
-        if (roll && trRecArmed) { trRecSnap(); P.on[p][s] = 1; }
-        if (P.on[p][s] && !roll && trAudible(p)) trHitAlt(p, s, P.alt[p][s], subMs);
-        else if (roll && trAudible(p)) trHit(p, s, 1.0f);
-        if (roll && trRoll > 1) { trRollLeft[p] = (uint8_t)(trRoll - 1); trRollGapMs = subMs / trRoll; trRollAt[p] = millis() + trRollGapMs; }
-    }
-}
-// The shared clock's step (called after drum2Step moved on): the bar's end, the loop, then the sub-steps (sequence FX speed).
-static void trStepTick(unsigned long stepMs) {
-    if (!trMem) return;
-    if (drum2Step == 0) {
-        trBars++;
-        if (trQueued >= 0) { trCur = (uint8_t)trQueued; trQueued = -1; trRecSnapped = false; trOrgBar = trBars; trView = -1; }
-    }
-    uint8_t lo, hi;
-    if (trLoopRange(lo, hi)) trLoopPos = (int8_t)((trLoopPos >= lo && trLoopPos < hi) ? trLoopPos + 1 : lo);
-    else trLoopPos = -1;
-    const uint32_t raw = (trBars - trOrgBar) * TR_BAR + drum2Step;   // from the pattern's start (long parts: its step 1)
-    if (trSpeed == 2) { if (!(raw & 1)) trPlaySub(raw / 2, stepMs * 2); return; }   // /2: one step in two
-    if (trSpeed == 1) {                                                                // X2: this one and a half-step
-        trPlaySub(raw * 2, stepMs / 2);
-        trHalfSub = raw * 2 + 1; trHalfMs = stepMs / 2; trHalfAt = millis() + trHalfMs;
-        return;
-    }
-    trPlaySub(raw, stepMs);
-}
-// Each loop() pass: the rolls' hits between the steps; the bars count from the transport's start.
-static void trLoopTick() {
-    if (!trMem) return;
-    if (!drum2Playing) { trBars = 0; trOrgBar = 0; trLoopPos = -1; trHalfAt = 0; }
-    const unsigned long now = millis();
-    if (trHalfAt && now >= trHalfAt) { trHalfAt = 0; trPlaySub(trHalfSub, trHalfMs); }
-    for (uint8_t p = 0; p < TR_PARTS; p++)
-        if (trRollLeft[p] && now >= trRollAt[p]) {
-            if (trAudible(p)) trHit(p, trPos(p), 0.8f);
-            trRollAt[p] = --trRollLeft[p] ? now + trRollGapMs : 0;
-        }
-}
-static bool anyFxActive();
-// TRIBE's XY (the owner, 2026-11-24: "le joystick ne sert à rien quand je n'appuie pas sur les touches"; proposition 19
-// E11, the Electribe's master FX on its X/Y pad with HOLD): with an FX on and nothing held, the joystick alone drives
-// two of its parameters (kTrXyParam[]: continuous ones only, never a type or a division) from their own values, as far
-// as their min / max at the stops (X right / Y up = more); back at the centre they return to those values. The click
-// freezes them (HOLD) and the joystick is free; a 2nd click lets them go back. The FX driven: the last switched on.
-static const int8_t kTrXyParam[FX_COUNT][2] = {
-    {0, 1},   // FILT     Cut / Res
-    {0, 1},   // DRIVE    Drv / Tone
-    {1, 0},   // REVERB   Live / Lvl
-    {0, -1},  // CHORUS   Lvl
-    {2, 3},   // FLANGER  Dep / FB
-    {2, 0},   // DELAY    FB / Lvl
-    {0, 2},   // EQ       Low / Hi
-    {2, 3},   // PHASER   Dep / FB
-    {1, 0},   // CRUSH    Down / Bits
-    {0, 2},   // TAPE     Wow / Age
-    {1, -1},  // TREMOLO  Dep
-    {0, 1},   // RINGMOD  Freq / Mix
-    {0, 1},   // COMPRESS Thresh / Ratio
-    {2, 3},   // SLICER   Dep / Len
-    {1, 2},   // DUCK     Dep / Rel
-    {0, 1},   // RESO     Note / FB
-};
-// The XY's stop where the parameter's own maximum is harsh (0: its maximum). FILT open at 12-18 kHz with Res 2.5-3 peaked
-// at full scale on pattern 2 (the factory drums), with clicks; 10 kHz / 2.2 still reached 32 546; 8 kHz / 2.0 stays under (tests/sim/67_tribe_xy.txt).
-static const float kTrXyCap[FX_COUNT][2] = { {8000.0f, 2.0f} };
-static int8_t trXyFx = -1;               // the FX whose values the XY moved (-1: none moved)
-static float  trXyBase[2], trXyLast[2];  // their values before / as the XY set them
-static bool   trXyHold = false;
-static int8_t trXyTarget() {
-    if (fxLastActivated >= 0 && fxList[fxLastActivated].active) return fxLastActivated;
-    for (int i = (int)fxOrderCount - 1; i >= 0; i--) if (fxList[fxOrderList[i]].active) return (int8_t)fxOrderList[i];
-    return -1;
-}
-static float trXyNorm(uint8_t fx, uint8_t p, float v) {
-    const FxEffect& e = fxList[fx];
-    const float mn = e.paramMin[p], mx = e.paramMax[p];
-    if (mx <= mn) return 0.0f;
-    v = constrain(v, mn, mx);
-    return (fx == 0 && p == 0 && mn > 0.0f) ? logf(v / mn) / logf(mx / mn) : (v - mn) / (mx - mn);
-}
-static float trXyDenorm(uint8_t fx, uint8_t p, float n) {
-    const FxEffect& e = fxList[fx];
-    const float mn = e.paramMin[p], mx = e.paramMax[p];
-    return (fx == 0 && p == 0 && mn > 0.0f) ? mn * powf(mx / mn, n) : mn + (mx - mn) * n;
-}
-// Back to the values the XY found (those a pot changed meanwhile are kept).
-static void trXyRestore() {
-    if (trXyFx < 0) return;
-    const uint8_t fx = (uint8_t)trXyFx;
-    for (uint8_t a = 0; a < 2; a++) {
-        const int8_t p = kTrXyParam[fx][a];
-        if (p >= 0 && fxList[fx].params[p] == trXyLast[a]) fxList[fx].params[p] = trXyBase[a];
-    }
-    applyFxEffect(fx, true);   // (FILT's cutoff glides there: lpfSmoothCut)
-    trXyFx = -1;
-}
-static void trXyTick() {
-    const int8_t fx = trXyTarget();
-    // 2026-11-25: under B3 (the FX button) held, its punch grid open; the joystick alone plays the drum (drumJoyTick())
-    const bool free = currentMode == MODE_TRIBE && !menuOpen && !fm1ClearAsk && s_fxBtnPressMs != 0;
-    if (currentMode != MODE_TRIBE || (trXyFx >= 0 && trXyFx != fx)) { trXyHold = false; trXyRestore(); }
-    if (trXyHold || fx < 0) return;
-    if (!free) { trXyRestore(); return; }
-    const float dz = 0.12f;
-    const float jx = constrain(cachedJoyX / 64.0f, -1.0f, 1.0f), jy = constrain(-cachedJoyY / 64.0f, -1.0f, 1.0f);
-    if (fabsf(jx) < dz && fabsf(jy) < dz) { trXyRestore(); return; }
-    s_fxBtnPunched = true;   // B3's release goes back to the mode (not to the FX menu)
-    if (trXyFx < 0) {
-        trXyFx = fx;
-        for (uint8_t a = 0; a < 2; a++) { const int8_t p = kTrXyParam[fx][a]; trXyBase[a] = trXyLast[a] = p >= 0 ? fxList[fx].params[p] : 0.0f; }
-    }
-    char vb[24] = "";
-    int vn = 0;
-    for (uint8_t a = 0; a < 2; a++) {
-        const int8_t p = kTrXyParam[fx][a];
-        if (p < 0) continue;
-        const float d = a ? jy : jx;
-        const float m = fabsf(d) < dz ? 0.0f : fminf((fabsf(d) - dz) / (0.95f - dz), 1.0f);   // the stop from 95 %
-        const float nb = trXyNorm((uint8_t)fx, (uint8_t)p, trXyBase[a]);
-        const float cap = kTrXyCap[fx][a] > 0.0f ? trXyNorm((uint8_t)fx, (uint8_t)p, kTrXyCap[fx][a]) : 1.0f;
-        const float n = d > 0 ? nb + fmaxf(cap - nb, 0.0f) * m : nb * (1.0f - m);
-        const float v = m == 0.0f ? trXyBase[a] : trXyDenorm((uint8_t)fx, (uint8_t)p, n);   // exact at rest
-        fxList[fx].params[p] = trXyLast[a] = v;
-        char f[8];
-        if (const char* en = fxEnumName((uint8_t)fx, (uint8_t)p)) snprintf(f, sizeof f, "%s", en); else fmtFloat(f, sizeof f, v);
-        vn += snprintf(vb + vn, sizeof vb - vn, "%s%s", vn ? " " : "", f);
-    }
-    applyFxEffect((uint8_t)fx, true);
-    potPopupShow(fxCellName((uint8_t)fx), vb);
-}
-// The joystick click in TRIBE: HOLD on (the values stay) / off (back). Without an FX: false (the click opens the menu).
-static bool trXyClick() {
-    if (trXyHold) { trXyHold = false; trXyRestore(); bigPopupShow("XY", "HOLD OFF", ""); return true; }
-    if (trXyTarget() < 0) return false;
-    if (trXyFx < 0) { bigPopupShow("XY", "POUSSE LE JOY", "PUIS CLIC: HOLD"); return true; }
-    trXyHold = true;
-    bigPopupShow("XY", "HOLD", "CLIC: RELACHE");
-    return true;
-}
-// DRUMS / TRIBE: the joystick alone (no button held) plays the picked drum in a burst while it is pushed (the owner,
+// DRUM2 (GEST's drum row): the joystick alone (no button held) plays the picked drum in a burst while it is pushed (the owner,
 // 2026-11-25: "utilise le joystick quand je n'appuie sur aucun bouton pour jouer la drum actuelle [...] JX = pitch, JY =
 // tempo"): JX its pitch (+-12 semitones), JY the burst's rate on the tempo (kDrJoyDiv[]: down 1/4, 1/8, centre 1/16, up
 // 1/16 triplets, 1/32). The shared clock's swing is not the joystick's in these two modes. The hits are not recorded.
@@ -6567,8 +5735,7 @@ static unsigned long drJoyNextMs = 0;
 static int           drJoySemi = 0;
 static uint32_t      drJoyHits = 0;                      // the test runner's "drumjoyhits"
 static void drumJoyTick() {
-    const bool tribe = currentMode == MODE_TRIBE, drums = currentMode == MODE_DRUM2;
-    const bool free = (tribe || drums) && !menuOpen && s_overlay == OVERLAY_NONE && !fm1ClearAsk
+    const bool free = currentMode == MODE_DRUM2 && !menuOpen && s_overlay == OVERLAY_NONE && !fm1ClearAsk
                    && !g_physHeld[0] && !g_physHeld[1] && !g_physHeld[2] && !g_physHeld[3];
     const float jx = constrain(cachedJoyX / 64.0f, -1.0f, 1.0f), jy = constrain(-cachedJoyY / 64.0f, -1.0f, 1.0f);
     if (!free || fmaxf(fabsf(jx), fabsf(jy)) < 0.3f) { drJoyOn = false; return; }
@@ -6577,11 +5744,7 @@ static void drumJoyTick() {
     drJoyPerBeat = kDrJoyDiv[jy < -0.7f ? 0 : jy < -0.35f ? 1 : jy <= 0.35f ? 2 : jy <= 0.7f ? 3 : 4];
     if (!drJoyOn) { drJoyOn = true; drJoyIdx = 0; drJoyNextMs = now; }
     if ((long)(now - drJoyNextMs) < 0) return;
-    if (tribe) {
-        if (!trEnsure()) return;
-        const uint8_t p = trSel < TR_PARTS ? trSel : 0;
-        trHit(p, -1, 1.0f, drJoySemi);
-    } else {
+    {
         const uint8_t p = (uint8_t)drum2SelPad;
         playDrum(p, drum2Volume[p], (uint8_t)constrain((int)drum2Pitch[p] + drJoySemi, 0, 127), drum2Decay[p]);
         drum2PadFlashMs[p] = now;
@@ -6589,327 +5752,6 @@ static void drumJoyTick() {
     drJoyHits++;
     drJoyNextMs = now + (unsigned long)fmaxf(10.0f, 60000.0f / bpmF() / (float)drJoyPerBeat);
     drJoyIdx++;
-}
-// The screen's lower part (y 90-127): what the keys do now, from what is held (the owner, 2026-11-24: "le texte
-// d'explication n'est pas clair, affiche en temps réel les possibilités selon les touches pressées"). Priority: a step
-// held, B2, B4, B1, a part key, else the overview.
-static inline bool q2(const char* k) { return k[0] == 'P' && k[1] >= '4' && k[1] <= '7' && !k[2]; }   // "P4".."P7" alone
-static void trDrawHelp(uint8_t sp) {
-    // Abbreviated and structured (the owner, 2026-11-24: "pas un gros bloc de texte [...] abrégé et structuré"): a title
-    // (what is held, inverted) and what its release alone does, then up to 6 cells "KEY action" on 3 rows of 2.
-    struct Cell { const char* k; const char* v; };
-    Cell C[6] = {};
-    const char* title = "AIDE";
-    const char* rel = "JOY: RAFALE <>PITCH ^TEMPO";
-    char t[16] = "", r[20] = "";
-    bool sfxRow = false;
-    int8_t partHeld = -1;
-    for (uint8_t k = 0; k < KBD_COLS; k++) if (keyState[0][k]) partHeld = (int8_t)(KBD_COLS - 1 - k);
-    if (trHeld >= 0) {
-        const bool lit = trMem && trMem->pat[trCur].on[sp][trHeld];
-        const int nh = __builtin_popcountll(trHeldSet);
-        if (nh > 1) snprintf(t, sizeof t, "%d PAS %s", nh, kDrum2Labels[sp]);
-        else snprintf(t, sizeof t, "PAS %d %s", trHeld + 1, kDrum2Labels[sp]);
-        title = t;
-        rel = (trHeldWasOn && !trHeldEdit && !stepKeptOnRelease(trPressMs[trHeld], trPressMoves[trHeld])) ? "LACHE: EFFACE" : (lit ? "LACHE: GARDE" : "");
-        C[0] = {"P4", "PITCH"}; C[1] = {"P5", "DECAY"}; C[2] = {"P6", "NIVEAU"}; C[3] = {"P7", "ROLL"}; C[4] = {"RG2", "ALTER."};
-    } else if (g_physHeld[1]) {
-        title = "B2"; rel = "SEUL:REC  JOY^ x2  JOYv /2";
-        C[0] = {"BAS", "EFFACE"}; C[1] = {"PAS", "BOUCLE"}; C[2] = {"JOY<", "ANNULER"}; C[3] = {"JOY>", "PAGE"};
-        sfxRow = true;
-    } else if (g_physHeld[3]) {
-        title = "B4"; rel = "SEUL: MOTIF+1";
-        C[0] = {"BAS", "MOTIF 1-8"}; C[1] = {"RG2", "MUET"}; C[2] = {"PAS", "DERNIER"};
-        C[3] = {"JOY<>", "MOTIF"}; C[4] = {"JOYv", "EFFACE"}; C[5] = {"JOY^", "MOTION"};
-    } else if (g_physHeld[0]) {
-        title = "B1"; rel = "";
-        C[0] = {"LACHE", "PLAY/STOP"}; C[1] = {"0,6 S", "MENU"};
-    } else if (partHeld >= 0) {
-        title = kDrum2Labels[partHeld];
-        if (drum2Playing) { snprintf(r, sizeof r, "ROLL x%d", trRoll); rel = r; } else rel = "B1: ROLL";
-        C[0] = {"P7", "NB ROLL"}; C[1] = {"P4-6", "SON"}; C[2] = {"B2", trRecArmed ? "REC ACTIF" : "ENREG."};
-    } else {
-        static char pgv[12];
-#ifdef GRVEP_HWV2
-        { const int b = trShownPage() * TR_BAR + ((hwv2Page() & 1) ? 8 : 0); snprintf(pgv, sizeof pgv, "PAS %d-%d", b + 1, b + 8); }
-#else
-        { const int b = trShownPage() * TR_BAR; snprintf(pgv, sizeof pgv, "PAS %d-%d", b + 1, b + TR_BAR); }
-#endif
-        C[0] = {"BAS", "PARTIE"}; C[1] = {"RG2", "ALTER."}; C[2] = {"HAUT", pgv}; C[3] = {"PAS+P4-6", "CE PAS"};
-        C[4] = (trRecArmed && drum2Playing) ? Cell{"P4-6", "MOTION"} : Cell{"B2", "REC +"};
-        C[5] = {"B4", "MOTIF +"};
-        const int8_t xf = trXyTarget();
-        if (xf >= 0) {   // an FX on: the pots and the joystick play it
-            static char xyv[16];
-            const int8_t p0 = kTrXyParam[xf][0], p1 = kTrXyParam[xf][1];
-            snprintf(xyv, sizeof xyv, "%s%s%s", fxList[xf].paramNames[p0], p1 >= 0 ? "/" : "", p1 >= 0 ? fxList[xf].paramNames[p1] : "");
-            C[3] = {"P4-7", "EFFET"};
-            C[5] = trXyHold ? Cell{"CLIC", "LIBERE XY"} : Cell{"B3+JOY", xyv};
-            title = fxCellName((uint8_t)xf);
-            rel = trXyHold ? "XY FIGE" : "JOY: RAFALE";
-        }
-    }
-    oled.setFont(u8g2_font_4x6_tf);
-    oled.drawHLine(0, 90, 128);
-    const int tw = (int)strlen(title) * 4 + 3;
-    oled.drawBox(0, 92, tw, 7);
-#ifdef GRVEP_HWV2
-    char tt[16]; snprintf(tt, sizeof tt, "%s", title);
-    if (tt[0] == 'B' && tt[1] >= '1' && tt[1] <= '4' && !tt[2]) { tt[0] = 'F'; title = tt; }
-#endif
-    oled.setDrawColor(0); oled.drawStr(2, 98, title); oled.setDrawColor(1);
-    oled.drawStr(tw + 4, 98, rel);
-    for (int i = 0; i < 6; i++) {
-        if (!C[i].k) continue;
-#ifdef GRVEP_HWV2
-        // on the colour screen's tiles; P4..P7 named after their knobs (K1..K4) and in their colour
-        const int x = (i & 1) * 64, y = 110 + (i >> 1) * 8;
-        char kn[12]; snprintf(kn, sizeof kn, "%s", C[i].k);
-        for (char* q = kn; *q; q++) {
-            if (q[0] == 'P' && q[1] >= '4' && q[1] <= '7') { q[0] = 'K'; q[1] = (char)(q[1] - 3); }
-            else if (q[0] == '-' && q[1] >= '4' && q[1] <= '7' && q >= kn + 2 && q[-2] == 'K') q[1] = (char)(q[1] - 3);   // P4-6: K1-3
-            else if (q[0] == 'B' && q[1] >= '1' && q[1] <= '4' && (q == kn || q[-1] == '+')) q[0] = 'F';   // the old buttons: F1..F4
-        }
-        // the keys (2026-11-30): the steps on the top two rows, the parts on the bottom two (as the first board), row 2's functions under B2
-        if (!strcmp(C[i].k, "RG2")) snprintf(kn, sizeof kn, "B2>BAS");
-        if (q2(C[i].k)) colRect(x, y - 6, 64, 8, GC_POT(C[i].k[1] - '4'));
-        const char* ks = kn;
-#else
-        const int x = (i & 1) * 64, y = 106 + (i >> 1) * 8;
-        const char* ks = C[i].k;
-#endif
-        const int kw = (int)strlen(ks) * 4 + 1;
-        oled.drawFrame(x, y - 6, kw + 2, 8);
-        oled.drawStr(x + 2, y, ks);
-        oled.drawStr(x + kw + 4, y, C[i].v);
-    }
-    if (sfxRow) {   // the 2nd row's 8 keys under B2: lit = on (3 letters: a 15-pixel cell)
-        static const char* const kShort[TRS_COUNT] = {"REV", "A/R", "RND", "X2", "/2", "IMP", "PAI", "OFF"};
-        const int y = 122;
-        for (uint8_t k = 0; k < TRS_COUNT; k++) {
-            const int cx = k * 16;
-            const bool on = (k <= TRS_RND && trDir == k + 1) || ((k == TRS_X2 || k == TRS_HALF) && trSpeed == k - TRS_X2 + 1)
-                         || ((k == TRS_ODD || k == TRS_EVEN) && trOddEven == k - TRS_ODD + 1);
-            if (on) { oled.drawBox(cx, y - 6, 15, 8); oled.setDrawColor(0); } else oled.drawFrame(cx, y - 6, 15, 8);
-            oled.drawStr(cx + 2, y, kShort[k]);
-            oled.setDrawColor(1);
-        }
-    }
-}
-
-// ==================== TRIG — Elektron-style trigs (the owner, 2026-11-21) ====================
-// « intéresse-toi aux firmwares custom créés pour le Digitone 2 [...] si la contribution est normale, fais-la dans un mode
-// dédié » (propositions/20-idees-digitone.md). DRUMS's 8 sounds as 8 parts (as TRIBE), with what the Elektron sequencers
-// and the Digitone II custom firmwares (Overtone: AGPL, a design reference only, no code taken) bring:
-//  - parameter locks: a step key held + P4-P6 = that step's own pitch / decay / level (the Elektron gesture), P7 its trig
-//    condition; a lit step pressed and released without a turn goes off;
-//  - trig conditions: probability, A:B (the pattern's loops since play), FILL / !FILL (B2 held), PRE / !PRE (the part's
-//    last conditional trig played or not), 1ST / !1ST;
-//  - GROOVE (Overtone's): a weight per step over a cycle (24 = straight), presets on P2, DRIFT on P7 moving the weights at
-//    each cycle; the hits are scheduled one step ahead from the shared clock, so a step lands early as well as late.
-#define TG_PARTS 8
-#define TG_STEPS 16
-#define TG_PATS  8
-#define TG_NOLOCK (-128)
-enum : uint8_t { TGL_PITCH, TGL_DECAY, TGL_LEVEL, TGL_COUNT };
-enum : uint8_t { TGC_ALWAYS, TGC_P12, TGC_P25, TGC_P50, TGC_P75,
-                 TGC_1_2, TGC_2_2, TGC_1_3, TGC_2_3, TGC_3_3, TGC_1_4, TGC_2_4, TGC_3_4, TGC_4_4,
-                 TGC_FILL, TGC_NFILL, TGC_PRE, TGC_NPRE, TGC_1ST, TGC_N1ST, TGC_COUNT };
-static const char* const kTgCondName[TGC_COUNT] = {
-    "TOUJOURS", "12%", "25%", "50%", "75%", "1:2", "2:2", "1:3", "2:3", "3:3", "1:4", "2:4", "3:4", "4:4",
-    "FILL", "!FILL", "PRE", "!PRE", "1ER", "!1ER" };
-struct TgPat { uint8_t on[TG_PARTS][TG_STEPS]; uint8_t cond[TG_PARTS][TG_STEPS]; int8_t lock[TGL_COUNT][TG_PARTS][TG_STEPS];
-               uint8_t len; };   // len: 8 (SEQ_DEF_LEN) or 16 (seqLenChange())
-struct TgMem { TgPat pat[TG_PATS]; };
-// The grooves: a weight per step of a cycle (24 = a straight 16th); the cycle's steps keep its total length.
-struct TgGroove { const char* name; uint8_t len; uint8_t w[8]; };
-static const TgGroove kTgGrooves[] = {
-    { "STRT", 1, {24} },
-    { "SW54", 2, {26, 22} },                       // 16th swing, the 2nd 16th at 54 % of the pair
-    { "SW58", 2, {28, 20} },
-    { "SW62", 2, {30, 18} },
-    { "SW66", 2, {32, 16} },
-    { "SW71", 2, {34, 14} },
-    { "8S58", 4, {28, 28, 20, 20} },               // 8th swing: the off-beat 8th late, its 16ths between
-    { "8S66", 4, {32, 32, 16, 16} },
-    { "PUSH", 2, {20, 28} },                       // the off-beat 16ths early
-    { "LAZY", 8, {24, 24, 24, 30, 18, 24, 24, 24} },   // steps 5 and 13 (the snare's) laid back
-    { "SHFL", 4, {32, 16, 30, 18} },
-};
-#define TG_GROOVES ((uint8_t)(sizeof kTgGrooves / sizeof kTgGrooves[0]))
-static TgMem*        tgMem = nullptr;                    // PSRAM (smpBigAlloc), at the first entry
-static uint8_t       tgCur = 0, tgSel = 0, tgGroove = 0;
-static int8_t        tgQueued = -1;
-static bool          tgMute[TG_PARTS] = {}, tgPre[TG_PARTS] = {};
-static int8_t        tgPitch[TG_PARTS] = {}, tgDecay[TG_PARTS] = {};
-static int8_t        tgLevel[TG_PARTS] = {80, 80, 80, 80, 80, 80, 80, 80};
-static uint8_t       tgDrift = 0;                        // 0..100 %
-static float         tgW[8] = {24};                      // this cycle's weights (the groove + its drift)
-static uint32_t      tgLoops = 0;                        // the pattern's loops since play (A:B, 1ST)
-static unsigned long tgFlashMs[TG_PARTS] = {};
-static int8_t        tgHeld = -1;                        // the step key held (P4-P7 lock it)
-static bool          tgHeldEdit = false, tgHeldWasOn = false;
-static int8_t        tgPendStep[2] = {-1, -1};           // the steps scheduled ahead (groove), and when
-static unsigned long tgPendAt[2] = {};
-static uint32_t      tgHits[TG_PARTS] = {};              // hits since play (the test runner's "trighits")
-static int32_t       tgLastOddOff = 0;                   // the last odd step's offset, ms (the runner's "trigoff")
-
-static bool tgEnsure() {
-    if (tgMem) return true;
-    if (!(tgMem = (TgMem*)audioModeMem(sizeof(TgMem)))) return false;
-    memset(tgMem, 0, sizeof(TgMem));
-    for (uint8_t p = 0; p < TG_PATS; p++) { memset(tgMem->pat[p].lock, (uint8_t)TG_NOLOCK, sizeof tgMem->pat[p].lock); tgMem->pat[p].len = g_seqInitLen; }
-    // Pattern 1: a beat whose conditions show: the kick's 4th hit 1:2, hats 75 %, an open hat on FILL, a snare ghost
-    // after the clap only when the hat before it played (PRE), the ghost quieter (a level lock).
-    TgPat& P = tgMem->pat[0];
-    for (uint8_t s = 0; s < TG_STEPS; s += 4) P.on[0][s] = 1;
-    P.on[0][14] = 1; P.cond[0][14] = TGC_1_2;
-    P.on[1][4] = P.on[1][12] = 1;
-    for (uint8_t s = 2; s < TG_STEPS; s += 2) { P.on[2][s] = 1; P.cond[2][s] = (s % 4) ? TGC_P75 : TGC_ALWAYS; }   // CHH
-    P.on[3][15] = 1; P.cond[3][15] = TGC_FILL;   // OHH
-    P.on[1][7] = 1; P.cond[1][7] = TGC_PRE; P.lock[TGL_LEVEL][1][7] = 35;
-    return true;
-}
-static uint8_t tgCurPat() { return tgCur; }
-static uint8_t tgLen() { return tgMem && tgMem->pat[tgCur].len == TG_STEPS ? TG_STEPS : SEQ_DEF_LEN; }
-static uint8_t tgPlayed() { return (uint8_t)(drum2Step % tgLen()); }   // the step playing (the shared clock's, in the pattern)
-static void tgLenChange(bool twice) {   // x2 / /2 (8 <-> 16): the 2nd half a copy, or what a /2 hid
-    if (!tgEnsure()) return;
-    TgPat& P = tgMem->pat[tgCur];
-    if (twice == (tgLen() == TG_STEPS)) { seqLenLimit("TRIG", twice); return; }
-    bool back = false;
-    if (twice) {
-        for (int p = 0; p < TG_PARTS && !back; p++) for (int st = 8; st < 16 && !back; st++) {
-            back = P.on[p][st] || P.cond[p][st] != TGC_ALWAYS;
-            for (uint8_t l = 0; l < TGL_COUNT && !back; l++) back = P.lock[l][p][st] != TG_NOLOCK;
-        }
-        if (!back) for (int p = 0; p < TG_PARTS; p++) for (int st = 0; st < 8; st++) {
-            P.on[p][8 + st] = P.on[p][st]; P.cond[p][8 + st] = P.cond[p][st];
-            for (uint8_t l = 0; l < TGL_COUNT; l++) P.lock[l][p][8 + st] = P.lock[l][p][st];
-        }
-    }
-    P.len = twice ? TG_STEPS : SEQ_DEF_LEN;
-    seqLenPopup("TRIG", P.len, twice, back);
-}
-static void tgPatClear() {
-    if (!tgMem) return;
-    TgPat& P = tgMem->pat[tgCur];
-    memset(P.on, 0, sizeof P.on); memset(P.cond, 0, sizeof P.cond);
-    memset(P.lock, (uint8_t)TG_NOLOCK, sizeof P.lock);
-    P.len = g_seqInitLen;
-    msgShow("PATTERN", "EFFACE");
-}
-static void tgQueue(uint8_t pat) {
-    pat %= TG_PATS;
-    char v[6]; snprintf(v, sizeof v, "P%d", pat + 1);
-    if (!drum2Playing || pat == tgCur) { tgCur = pat; tgQueued = -1; bigPopupShow("TRIG  MOTIF", v, ""); }
-    else { tgQueued = (int8_t)pat; bigPopupShow("TRIG  MOTIF", v, "A LA FIN DE LA MESURE"); }
-}
-static bool tgFill() { return currentMode == MODE_TRIG && g_physHeld[1]; }
-static bool tgCondOk(uint8_t p, uint8_t c) {
-    bool ok;
-    switch (c) {
-        case TGC_ALWAYS: return true;
-        case TGC_PRE:    return tgPre[p];
-        case TGC_NPRE:   return !tgPre[p];
-        case TGC_P12: ok = random(100) < 12; break;
-        case TGC_P25: ok = random(100) < 25; break;
-        case TGC_P50: ok = random(100) < 50; break;
-        case TGC_P75: ok = random(100) < 75; break;
-        case TGC_FILL:  ok = tgFill(); break;
-        case TGC_NFILL: ok = !tgFill(); break;
-        case TGC_1ST:   ok = tgLoops == 0; break;
-        case TGC_N1ST:  ok = tgLoops > 0; break;
-        default: {   // A:B
-            static const uint8_t kA[] = {1, 2, 1, 2, 3, 1, 2, 3, 4}, kB[] = {2, 2, 3, 3, 3, 4, 4, 4, 4};
-            const uint8_t i = (uint8_t)(c - TGC_1_2);
-            ok = i < 9 && (tgLoops % kB[i]) == (uint32_t)(kA[i] - 1);
-        }
-    }
-    tgPre[p] = ok;   // PRE reads the part's last conditional trig (not PRE / !PRE themselves)
-    return ok;
-}
-static int8_t tgLockOr(const TgPat& P, uint8_t l, uint8_t p, int8_t s, int8_t dflt) {
-    return (s >= 0 && P.lock[l][p][s] != TG_NOLOCK) ? P.lock[l][p][s] : dflt;
-}
-static void tgHit(uint8_t p, int8_t step, float velMul) {
-    const TgPat& P = tgMem->pat[tgCur];
-    const int pitch = tgLockOr(P, TGL_PITCH, p, step, tgPitch[p]);
-    const int dec   = tgLockOr(P, TGL_DECAY, p, step, tgDecay[p]);
-    const int lvl   = tgLockOr(P, TGL_LEVEL, p, step, tgLevel[p]);
-    const uint8_t note = (uint8_t)constrain((int)kDrum2DefaultPitch[p] + pitch, 0, 127);
-    const float   dms  = kDrum2DefaultDecay[p] * powf(2.0f, dec / 32.0f);
-    const float   vel  = constrain(lvl / 100.0f * 1.25f * velMul, 0.0f, 2.0f);
-    tgFlashMs[p] = millis();
-    if (vel <= 0.001f) return;
-    playDrum(p, vel, note, dms);
-    tgHits[p]++;
-}
-// The groove: the cycle's weights again (the drift moves each one by up to +-25 % x DRIFT), then a step's offset from
-// the straight grid, ms.
-static void tgGrooveCycle() {
-    const TgGroove& g = kTgGrooves[tgGroove < TG_GROOVES ? tgGroove : 0];
-    for (uint8_t i = 0; i < g.len; i++)
-        tgW[i] = g.w[i] * (1.0f + (tgDrift / 100.0f) * 0.25f * (random(-1000, 1001) / 1000.0f));
-}
-static int32_t tgOffsetMs(uint8_t s, unsigned long stepMs) {
-    const TgGroove& g = kTgGrooves[tgGroove < TG_GROOVES ? tgGroove : 0];
-    if (g.len < 2) return 0;
-    const uint8_t c = (uint8_t)(s % g.len);
-    float sum = 0.0f, cum = 0.0f;
-    for (uint8_t i = 0; i < g.len; i++) { sum += tgW[i]; if (i < c) cum += tgW[i]; }
-    if (sum <= 0.0f) return 0;
-    const float off = (float)stepMs * ((float)g.len * cum / sum - (float)c);
-    return (int32_t)lroundf(constrain(off, -0.9f * (float)stepMs, 0.9f * (float)stepMs));
-}
-static void tgFire(uint8_t cs) {   // cs: the shared clock's step (the groove's cycle), its step in the pattern below
-    const uint8_t s = (uint8_t)(cs % tgLen());
-    if (s == 0) {
-        tgLoops++;   // (the clock starts on step 2: its first bar, partial, is loop 0)
-        if (tgQueued >= 0) { tgCur = (uint8_t)tgQueued; tgQueued = -1; }
-    }
-    const TgGroove& g = kTgGrooves[tgGroove < TG_GROOVES ? tgGroove : 0];
-    if (g.len && (cs % g.len) == g.len - 1) tgGrooveCycle();   // the next cycle's drift
-    const TgPat& P = tgMem->pat[tgCur];
-    for (uint8_t p = 0; p < TG_PARTS; p++)
-        if (P.on[p][s] && tgCondOk(p, P.cond[p][s]) && !tgMute[p]) tgHit(p, (int8_t)s, 1.0f);
-}
-// Two slots: a step scheduled late (+ offset) is still waiting when the next one is scheduled. A slot holds a step
-// waiting (>= 0), a step fired (-2 - step: the clock reaching it plays nothing more) or nothing (-1).
-static void tgSchedule(uint8_t s, unsigned long at) {
-    const int k = tgPendStep[0] < 0 ? 0 : tgPendStep[1] < 0 ? 1 : (tgPendAt[0] <= tgPendAt[1] ? 0 : 1);
-    if (tgPendStep[k] >= 0) tgFire((uint8_t)tgPendStep[k]);   // (never: an offset stays under a step)
-    tgPendStep[k] = (int8_t)s; tgPendAt[k] = at;
-}
-static bool tgKnown(uint8_t s) {
-    for (int k = 0; k < 2; k++) if (tgPendStep[k] == (int8_t)s || tgPendStep[k] == (int8_t)(-2 - (int)s)) return true;
-    return false;
-}
-// The shared clock's step (drum2Step just moved on): this step plays now unless it was scheduled at the last one; the
-// next one is scheduled at its groove's time.
-static void tgStepTick(unsigned long stepMs) {
-    if (!tgMem) return;
-    const uint8_t s = (uint8_t)drum2Step, nx = (uint8_t)((s + 1) % TG_STEPS);
-    if (!tgKnown(s)) { tgFire(s); if (s & 1) tgLastOddOff = 0; }   // not scheduled (the transport's first step): now
-    const int32_t off = tgOffsetMs(nx, stepMs);
-    tgSchedule(nx, millis() + (unsigned long)((int32_t)stepMs + off));
-    if (nx & 1) tgLastOddOff = off;
-}
-static void tgLoopTick() {
-    if (!tgMem) return;
-    if (!drum2Playing) {
-        tgPendStep[0] = tgPendStep[1] = -1; tgLoops = 0;
-        for (uint8_t p = 0; p < TG_PARTS; p++) tgHits[p] = 0;
-        for (uint8_t p = 0; p < TG_PARTS; p++) tgPre[p] = false;
-        return;
-    }
-    const unsigned long now = millis();
-    for (int k = 0; k < 2; k++)
-        if (tgPendStep[k] >= 0 && (long)(now - tgPendAt[k]) >= 0) {
-            const uint8_t s = (uint8_t)tgPendStep[k];
-            tgPendStep[k] = (int8_t)(-2 - (int8_t)s);   // fired: kept as "done" until the clock reaches it
-            tgFire(s);
-        }
 }
 
 // Plain photos browsable alongside .bvid in MODE_VID / DRUM2-anim — auto-converted
@@ -7685,23 +6527,6 @@ static CtrlLabels ctrlLabelsForLogical(AppMode m) {
             for (uint8_t s=0;s<GRAN2_MAX_SAMPLES;s++) if(gran2[s].loaded||!gran2[s].path.isEmpty()){anyLoaded=true;break;}
             return {"-", "START", "END", "POS", "SIZE", "FX", "MODE", "TARGET", anyLoaded?"CLEAR":"AUTOMAP"};
         }
-        case MODE_TRIBE:
-            if (anyFxActive())
-                return {"-", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "PLAY", "FX", "REC", "MOTIF"};
-            if (trHeld >= 0) return {"-", "L.PITCH", "L.DECAY", "L.NIVEAU", "ROLL", "PLAY", "FX", "REC", "MOTIF"};
-            return {"-", "PITCH", "DECAY", "NIVEAU", "ROLL", "PLAY", "FX", "REC", "MOTIF"};
-        case MODE_TRIG:     // a step held: P4-P6 lock it, P7 its condition; else the part's values, P2 the groove, P7 drift
-            if (anyFxActive())
-                return {"-", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "PLAY", "FX", "FILL", "MOTIF"};
-            if (tgHeld >= 0) return {"GROOVE", "L.PITCH", "L.DECAY", "L.NIVEAU", "COND", "PLAY", "FX", "FILL", "MOTIF"};
-            return {"GROOVE", "PITCH", "DECAY", "NIVEAU", "DRIFT", "PLAY", "FX", "FILL", "MOTIF"};
-        case MODE_ALEA: {   // B4: the next pattern
-            const char* b4 = "MOTIF";
-            if (anyFxActive())
-                return {"-", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "PLAY", "FX", "REC", b4};
-            if (alHeld >= 0) return {"-", "PAS.PIT", "PAS.DUR", "PAS.VOL", "-", "PLAY", "FX", "REC", b4};
-            return {"-", "PITCH", "DUREE", "VOLUME", "-", "PLAY", "FX", "REC", b4};
-        }
         case MODE_SS2: {   // (the view's own words: B2 REC / the 8 first files of the folder, B4 the other view)
             const char* b2 = ss2SeqView ? "REC" : "AUTO 8";
             const char* b4 = ss2SeqView ? "FICHIERS" : "PAS";
@@ -7836,6 +6661,7 @@ static void drawBtnRow(AppMode m, int y) {
     bool any = false;
     for (int i = 0; i < 4; i++) if (b[i] && b[i][0] && strcmp(b[i], "-") != 0) any = true;
     if (!any) return;
+    g_fRowDrawn = true;
     oled.setFont(u8g2_font_4x6_tf);
     for (int i = 0; i < 4; i++) {
         int cx = i * 32; // 4 equal 32px columns across the 128px-wide display
@@ -7950,11 +6776,11 @@ static bool     s_volCaught = true;
 static void mixGainApply(int b, float d);
 static int modeBus(AppMode m) {
     switch (m) {
-        case MODE_DRUM2: case MODE_EUCLI: case MODE_GROOVE: case MODE_TRIBE: case MODE_TRIG: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2: case MODE_POLYR: return MIX_DRUMS;
+        case MODE_DRUM2: case MODE_EUCLI: case MODE_GROOVE: case MODE_DRUMS2: case MODE_POLYR: return MIX_DRUMS;
         case MODE_303S: case MODE_303S2: case MODE_I303:                           return MIX_303;
         case MODE_FELUCA:                                                          return fmEd ? MIX_FM2 : MIX_FM1;
         case MODE_SS2: case MODE_SAMPLE: case MODE_STONE: case MODE_GRANULAR2:
-        case MODE_BREAK: case MODE_DJ: case MODE_ALEA: case MODE_LOOP: case MODE_SLICER: case MODE_BEAT: case MODE_GRAIN: return MIX_SAMPLES;
+        case MODE_BREAK: case MODE_DJ: case MODE_LOOP: case MODE_SLICER: case MODE_BEAT: case MODE_GRAIN: return MIX_SAMPLES;
         case MODE_RACK:                                                            return MIX_RACK;
         case MODE_SIREN:                                                           return MIX_SIREN;
         case MODE_NOOB: case MODE_NOOB2: case MODE_LIGHTPLAY:                      return MIX_SYNTH;
@@ -8090,7 +6916,7 @@ static const uint8_t kMixHue[MIX_COUNT] = {0, 160, 213, 85, 21, 45, 128, 190};
 static const int8_t kMixSeq[MIX_COUNT] = {-1, 0, 3, 1, 2, SEQ_FM2, -1, -1};   // each track's sequencer (seqPatSelect()), -1: none
 // The joystick click opens the selected track's mode (the owner, 2026-11-19: "le clic sur une ligne dans le mode
 // master accède au mode en question"), as the menu would (dispatchMenuItem()); the click there comes back (mixDrill).
-static const MenuItem kMixMenu[MIX_COUNT] = {MENU_NOOB, MENU_TRIBE, MENU_SS2, MENU_303S2, MENU_FELUCA, MENU_FM2, MENU_RACK, MENU_SIREN};
+static const MenuItem kMixMenu[MIX_COUNT] = {MENU_NOOB, MENU_DRUMS2, MENU_SS2, MENU_303S2, MENU_FELUCA, MENU_FM2, MENU_RACK, MENU_SIREN};
 static bool mixDrill = false;               // the current mode was opened from MASTER: its click returns there
 constexpr float kMixDbMin = -36.0f, kMixDbMax = 12.0f, kMixDbPerTurn = 24.0f;
 constexpr float kMixMeterFloor = -48.0f;    // dBFS at the meters' bottom
@@ -8180,20 +7006,9 @@ static void mixerTick() {
 }
 
 // A track's pattern (its sequencer's, GEST's 8 slots): d = -1 / +1.
-// The DRUMS track is TRIBE's since 2026-11-25 (TRIBE is DRUMS): its own 8 patterns, queued at the bar's end.
-static bool trPatFilled(uint8_t pat) {
-    if (!trMem) return false;
-    const TrPat& t = trMem->pat[pat % TR_PATS];
-    for (int p = 0; p < TR_PARTS; p++) for (int s = 0; s < TR_STEPS; s++) if (t.on[p][s]) return true;
-    return false;
-}
+// The DRUMS track is DRUMS's (DRUMS2's code) since 2026-12-09: its own 8 patterns, queued at the bar's end.
 static void mixPatStep(int b, int d) {
-    if (b == MIX_DRUMS) {
-        trEnsure();
-        const int cur = trQueued >= 0 ? trQueued : trCur;
-        trQueue((uint8_t)((cur + d + TR_PATS) % TR_PATS));
-        return;
-    }
+    if (b == MIX_DRUMS) { dxPatStep(d); return; }
     if (b == MIX_SIREN) { srMixStep(d); return; }
     const int si = kMixSeq[b];
     if (si < 0) { msgShow(kMixName[b], "PAS DE MOTIF"); return; }
@@ -8220,7 +7035,7 @@ static void mixPotTrack() {
     bool used[MIX_COUNT] = {};
     for (int b = 0; b < MIX_COUNT && n < 4; b++) {
         const int si = kMixSeq[b];
-        const bool seqOn = b == MIX_DRUMS ? drum2Playing && trPatFilled(trCur)
+        const bool seqOn = b == MIX_DRUMS ? drum2Playing && dxPatFilled(dxCurPat())
                          : b == MIX_SIREN ? drum2Playing && srPatFilled(srMixPat())
                                           : si >= 0 && drum2Playing && g_patFilled[si][gestActPat[si]];
         if (mixActive(b) || seqOn) { mixPotMap[n++] = (int8_t)b; used[b] = true; }
@@ -8325,7 +7140,7 @@ static void drawMixer(char *buf, size_t bufSz) {
         else                               snprintf(buf, bufSz, "%+.1fdB", mixDb[b]);
         oled.drawStr(126 - oled.getStrWidth(buf), y + 7, buf);
         if (kMixSeq[b] >= 0 || b == MIX_SIREN) {                       // its pattern (DRUMS: TRIBE's; SIREN its own)
-            char pb[8]; snprintf(pb, sizeof pb, "M%d", b == MIX_DRUMS ? (trQueued >= 0 ? trQueued : trCur) + 1
+            char pb[8]; snprintf(pb, sizeof pb, "M%d", b == MIX_DRUMS ? dxShownPat() + 1
                                                      : b == MIX_SIREN ? srMixPat() + 1
                                                                        : gestActPat[kMixSeq[b]] + 1);
             oled.drawStr(nx + nw + 4, y + 7, pb);
@@ -8531,10 +7346,7 @@ void switchMode(AppMode newMode) {
     fm1ClearAsk = false;   // the clear popup belongs to the mode left
     // FM1's SD kit keeps the sample keys while its pattern may play in the background; SAMPL / SAMPS take them back
     if (newMode == MODE_SAMPLE || newMode == MODE_SS2) fm1KitsRelease();
-    if (newMode == MODE_ALEA) { alFillGaveUp = false; alDiceHeld = -1; alHeld = -1; alFillEmpty(); }
     if (newMode == MODE_DRUM2) drum2Held = -1;
-    if (newMode == MODE_TRIBE) { trEnsure(); trHeldClear(); }
-    if (newMode == MODE_TRIG) { tgEnsure(); tgHeld = -1; }
     // the host back to FM1's instrument, whose pattern plays in the background, once OMNI (its own instrument) is left
     if (currentMode == MODE_OMNI && newMode != MODE_OMNI && audioReady && !fm1IsKit(fmT[0].inst)) audioFeLoad(fmT[0].inst);   // (OMNI borrows FM1's part)
     if (currentMode==MODE_NOOB2 || currentMode==MODE_OMNI2) {
@@ -9023,10 +7835,8 @@ static void dispatchMenuItem(MenuItem item) {
         case MENU_INPUT:     switchMode(MODE_INPUT);     break;
         case MENU_MICRO:     switchMode(MODE_MICRO);     break;
         case MENU_DUO:       switchMode(MODE_DUO);       break;
-        case MENU_METAL:     switchMode(MODE_METAL);     break;
         case MENU_DRUMS2:    switchMode(MODE_DRUMS2);    break;
         case MENU_POLYR:     switchMode(MODE_POLYR);     break;
-        case MENU_MACHINE:   switchMode(MODE_MACHINE);   break;
         case MENU_MOD:       switchMode(MODE_MOD);       break;
         case MENU_NOISE:     switchMode(MODE_NOISE);     break;
         case MENU_SLICER:    switchMode(MODE_SLICER);    break;
@@ -9041,9 +7851,6 @@ static void dispatchMenuItem(MenuItem item) {
         case MENU_303S:      switchMode(MODE_303S);         break;
         case MENU_I303:      switchMode(MODE_I303);         break;
         case MENU_SS2:       switchMode(MODE_SS2); if(sdReady) sdListDir("/"); break;
-        case MENU_ALEA:      switchMode(MODE_ALEA); break;
-        case MENU_TRIBE:     switchMode(MODE_TRIBE); break;
-        case MENU_TRIG:      switchMode(MODE_TRIG); break;
         case MENU_ANIM:      switchMode(MODE_ANIM);  break;
         case MENU_VID:       switchMode(MODE_VID);   break;
         case MENU_LANIM:     switchMode(MODE_LANIM); break;
@@ -9412,7 +8219,7 @@ static void overlayFxToggle(uint8_t opt) {
     fxSelected = opt;
     const float cost = opt < sizeof(kFxCostUs) / sizeof(kFxCostUs[0]) ? kFxCostUs[opt] / 1451.0f : 0.1f;
     // METAL: the owner accepts its crackles rather than refused FX (2026-12-01: "accepter les craquements"): only past a full block
-    const float loadMax = currentMode == MODE_METAL || currentMode == MODE_DRUMS2 || currentMode == MODE_POLYR ? 1.0f : qFxLoadMax();
+    const float loadMax = currentMode == MODE_DRUMS2 || currentMode == MODE_POLYR ? 1.0f : qFxLoadMax();
     if (!fxList[opt].active && audioLoad() > 0.0f && audioLoad() + cost > loadMax) {   // (FX_LOAD_MAX: NORMAL's; the quality profile, MODE_PARAM)
         char b[16]; snprintf(b, sizeof b, "CPU %d%%", (int)lroundf(audioLoad() * 100.0f));
         msgShow("FX REFUSE", b);
@@ -9826,7 +8633,7 @@ static void synthTemplateInitPresetBrowser(AppMode m) {
 static int seqIsPlaying() {
     switch (currentMode) {
         case MODE_DRUM2: case MODE_303S: case MODE_303S2: case MODE_GEST: case MODE_SS2: case MODE_SYSEQ: case MODE_MASTER:
-        case MODE_ALEA: case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2: case MODE_POLYR: case MODE_MOD:
+        case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR: case MODE_MOD:
             return drum2Playing ? 1 : 0;
         case MODE_DR2:    return dr2Playing ? 1 : 0;
         case MODE_FELUCA: return fm1Playing ? 1 : 0;
@@ -9929,7 +8736,7 @@ static void seqTransportToggle(bool local) {
                    for(uint8_t i=0;i<syseqActiveCnt;i++) synsNoteOff(syseqActive[i]); syseqActiveCnt=0; syseqActiveIsFull=false;
                    if(s303CurNote){audioT303NoteOff(s303CurNote);s303CurNote=0;} t303SlideActive=false; audioT303PitchBend(1.0f); ss2CurSlot=0xFF; }
             break;
-        case MODE_SS2: case MODE_ALEA: case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2: case MODE_POLYR: case MODE_MOD:
+        case MODE_SS2: case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR: case MODE_MOD:
             drum2Playing = !drum2Playing;
             if (drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); ss2CurSlot=0xFF; }
             else {
@@ -10288,7 +9095,7 @@ static void handleButtonLogical(uint8_t btn, bool pressed) {
                     }
                     case MODE_DRUM2: case MODE_DR2: case MODE_GROOVE:
                     case MODE_EUCLI: case MODE_303S: case MODE_303S2: case MODE_BREAK: case MODE_GEST:
-                    case MODE_SS2: case MODE_SYSEQ: case MODE_MASTER: case MODE_ALEA: case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2: case MODE_POLYR:
+                    case MODE_SS2: case MODE_SYSEQ: case MODE_MASTER: case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR:
                         seqTransportToggle(true);
                         break;
                     case MODE_GEN:
@@ -10672,36 +9479,6 @@ static void handleButtonLogical(uint8_t btn, bool pressed) {
                 }
             }
             break;
-        case MODE_TRIBE:
-            // B1 = play (above); B2 = REC, B3 = FX (kB2Fx), B4 = the next pattern (at the bar's end while playing).
-            // (A button used with a key or the joystick while held does not fire here: g_physJoyUsed.)
-            if (btn==1) {
-                OverlayType old=s_overlay; s_overlay=OVERLAY_NONE; s_overlayCloseAt=0;
-                if (old!=OVERLAY_FX) s_overlay=OVERLAY_FX;
-            }
-            if (btn==2) { trRecArmed = !trRecArmed; trRecSnapped = false; msgShow("REC", trRecArmed ? "ARME (POTARDS: MOTION)" : "OFF"); }
-            if (btn==3 && trEnsure()) trQueue((uint8_t)((trQueued >= 0 ? trQueued : trCur) + 1));
-            break;
-        case MODE_TRIG:
-            // B1 = play (above); B2 held = FILL (tgFill(): nothing on its release), B3 = FX, B4 = the next pattern
-            if (btn==1) {
-                OverlayType old=s_overlay; s_overlay=OVERLAY_NONE; s_overlayCloseAt=0;
-                if (old!=OVERLAY_FX) s_overlay=OVERLAY_FX;
-            }
-            if (btn==3 && tgEnsure()) tgQueue((uint8_t)((tgQueued >= 0 ? tgQueued : tgCur) + 1));
-            break;
-        case MODE_ALEA:
-            // B1 = play (above); B2 = REC, B3 = FX (btnMap()'s kB2Fx), B4 = the page of steps on the top row
-            if (btn==1) {
-                OverlayType old=s_overlay; s_overlay=OVERLAY_NONE; s_overlayCloseAt=0;
-                if (old!=OVERLAY_FX) s_overlay=OVERLAY_FX;
-            }
-            if (btn==2) { alRecArmed = !alRecArmed; msgShow("REC", alRecArmed ? "ARME" : "OFF"); }
-            if (btn==3) {   // B4: the next of its 4 patterns (the steps are all on rows 3-4 since 2026-11-21: no pages)
-                alPat = (uint8_t)((alPat + 1) % ALEA_PATS);
-                char b[8]; snprintf(b, sizeof b, "%d/%d", alPat + 1, ALEA_PATS); msgShow("PATTERN", b);
-            }
-            break;
         case MODE_SS2:
             // B1(btn0)=Play handled in btn==0 block above
             if (btn==1) {  // B2: FX overlay
@@ -11051,14 +9828,9 @@ static int hwv2PatSi() {   // the mode's fm1ClearSi, -1: no patterns
     if (menuOpen || s_overlay != OVERLAY_NONE) return -1;
     if ((currentMode == MODE_FELUCA && fm1Browsing) || (currentMode == MODE_SS2 && !ss2SeqView)) return -1;   // a file browser: B's push picks
     switch (currentMode) {
-    case MODE_TRIBE:  return 5;
-    case MODE_TRIG:   return 6;
-    case MODE_ALEA:   return 4;
     case MODE_SIREN:  return 7;
-    case MODE_METAL:  return 8;
     case MODE_DRUMS2: return 10;
     case MODE_POLYR:  return 11;
-    case MODE_MACHINE: return 9;
     case MODE_FELUCA: return 2;
     case MODE_DRUM2:  return 0;
     case MODE_303S2:  return 1;
@@ -11069,17 +9841,9 @@ static int hwv2PatSi() {   // the mode's fm1ClearSi, -1: no patterns
 static void hwv2PatStep(int d) {
     char pb[24];
     switch (currentMode) {
-    case MODE_TRIBE: mixPatStep(MIX_DRUMS, d); break;
     case MODE_SIREN: mixPatStep(MIX_SIREN, d); break;
-    case MODE_METAL: mtPatStep(d); break;
     case MODE_DRUMS2: dxPatStep(d); break;
     case MODE_POLYR: pyPatStep(d); break;
-    case MODE_MACHINE: mcPatStep(d); break;
-    case MODE_TRIG:  if (tgEnsure()) tgQueue((uint8_t)(((tgQueued >= 0 ? tgQueued : tgCur) + d + TG_PATS) % TG_PATS)); break;
-    case MODE_ALEA:
-        alPat = (uint8_t)((alPat + d + ALEA_PATS) % ALEA_PATS);
-        snprintf(pb, sizeof pb, "%d/%d", alPat + 1, ALEA_PATS); msgShow("PATTERN", pb);
-        break;
     case MODE_FELUCA:
         fm1PatSelect((fm1Queued >= 0 ? fm1Queued : fm1Cur) + d);
         if (fm1Queued >= 0) snprintf(pb, sizeof pb, "%d/%d A LA FIN DE LA MESURE", fm1Queued + 1, FM1_PATS);
@@ -11107,7 +9871,7 @@ static void fm1InstStep(int d) {
     msgShow(fm1CatName(fm1Inst), fm1Name(fm1Inst));
 }
 static bool hwv2Short8() {   // a sequencer whose pattern is 8 steps: its keys show it whole (B1's 9-16 hidden)
-    return currentMode == MODE_TRIBE ? trMaxLast() <= 8 : seqCurLen() == 8;
+    return seqCurLen() == 8;
 }
 static bool s_hwv2BTurned = false;   // encoder B turned while pushed: its release clears nothing
 static bool s_hwv2BMenuPush = false; // encoder B's push picked a menu item: its release does nothing in the mode it opened
@@ -11276,7 +10040,7 @@ static void hwv2KnobLeds(float* kv, uint8_t* caught) {
 // first board's left half, the low notes).
 int hwv2LayoutFor(AppMode m) {
     switch (m) {
-    case MODE_DRUM2: case MODE_SS2: case MODE_ALEA: case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2: case MODE_POLYR: return HWV2_LAYOUT_FOLD;
+    case MODE_DRUM2: case MODE_SS2: case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR: return HWV2_LAYOUT_FOLD;
     case MODE_FELUCA: return fm1IsKit(fm1Inst) ? HWV2_LAYOUT_COLS : HWV2_LAYOUT_NOTES;   // (a kit: its 32 sample keys, two pages)
     case MODE_LIGHTPLAY: case MODE_I303: case MODE_RACK: case MODE_SYSEQ: return HWV2_LAYOUT_NOTES;   // (MICRO: COLS, its 16 samples)
     default: return HWV2_LAYOUT_COLS;
@@ -11301,10 +10065,8 @@ static bool hwv2ColsUsesHalf(AppMode m) {   // a COLS mode whose keys' right hal
 }
 static const char* hwv2FoldAltName(AppMode m, bool alt) {
     switch (m) {
-    case MODE_TRIG:  return alt ? "MUTES" : "PARTS";
-    case MODE_ALEA:  return alt ? "DES" : "PADS";
     case MODE_SS2:   return alt ? "ALTER" : "PADS";
-    case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2: case MODE_POLYR: return alt ? "PAD9-16" : "PAD1-8";
+    case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR: return alt ? "PAD9-16" : "PAD1-8";
     case MODE_LOOP:  return alt ? "TR9-16" : "TR1-8";
     default:         return alt ? "ALTER" : "DRUMS";
     }
@@ -11343,9 +10105,6 @@ static bool hwv2ModeBtn(int i, char* lbl, size_t n, bool act) {
         if (i == 0 && hwv2Short8()) return false;   // (8 steps: the keys show them all)
         if (i == 0) { if (act) hwv2SetPage(pg ^ 1); snprintf(lbl, n, "%s", (hwv2Page() & 1) ? "PAS9-16" : "PAS1-8"); return true; }
         if (i == 1) { if (act) hwv2SetPage(pg ^ 2); snprintf(lbl, n, "%s", hwv2FoldAltName(currentMode, hwv2Page() & 2)); return true; }
-        if (i == 2 && currentMode == MODE_TRIBE) { if (act) trPageNext(); snprintf(lbl, n, "PAGE %d", trShownPage() + 1); return true; }
-        if (i == 2 && currentMode == MODE_METAL) { if (act) mtPageNext(); snprintf(lbl, n, "%s", mtPageLabel()); return true; }
-        if (i == 2 && currentMode == MODE_MACHINE) { if (act) mcPageNext(); snprintf(lbl, n, "%s", mcPageLabel()); return true; }
         return false;
     }
     if (lay == HWV2_LAYOUT_COLS && i == 0 && hwv2ColsUsesHalf(currentMode)) {
@@ -11444,14 +10203,11 @@ static void hwv2QuickTick() {
 // the mode leaves uncoloured follow it (hwv2ColTheme()).
 uint8_t modeAccent(AppMode m) {
     switch (m) {
-        case MODE_TRIBE: case MODE_DRUM2: case MODE_EUCLI: case MODE_GROOVE:            return GC_ORANGE;
-        case MODE_TRIG:                                                                    return GC_PINK;
-        case MODE_ALEA: case MODE_SS2:                                                     return GC_LIME;
+        case MODE_DRUM2: case MODE_EUCLI: case MODE_GROOVE:            return GC_ORANGE;
+        case MODE_SS2:                                                     return GC_LIME;
         case MODE_SIREN:                                                                   return GC_RED;
-        case MODE_METAL:                                                                   return GC_SAND;
         case MODE_DRUMS2:                                                                  return GC_ORANGE;
         case MODE_POLYR:                                                                   return GC_CYAN;
-        case MODE_MACHINE:                                                                 return GC_TEAL;
         case MODE_MOD:                                                                     return GC_VIOLET;
         case MODE_NOISE:                                                                   return GC_CYAN;
         case MODE_FELUCA:                                                                  return GC_CYAN;
@@ -11504,6 +10260,25 @@ static void hwv2DrawStrip() {
     oled.drawStr(2, 142, b);
     if (drum2Playing) oled.drawTriangle(48, 134, 48, 144, 56, 139); else oled.drawBox(48, 135, 8, 8);
     if (menuOpen) hwv2BattIcon(104, 134);   // (the menus only: the modes keep their strip)
+    // F1..F4 (the old B1..B4: ctrlLabelsFor()'s button labels, in the physical order), when the mode did not draw them itself (the owner,
+    // 2026-12-09: "pour tous les modes, quand F1-4 ont des fonctionnalités, je veux afficher une barre qui résume leurs fonctions, comme
+    // dans FM1"): each a number in a box and its action, on y 144..151
+    if (!menuOpen && s_overlay == OVERLAY_NONE && !g_fRowDrawn) {
+        const CtrlLabels L = ctrlLabelsFor(currentMode);
+        const char* f[4] = {L.b1, L.b2, L.b3, L.b4};
+        oled.setFont(u8g2_font_4x6_tf);
+        for (int i = 0; i < 4; i++) {
+            if (!f[i] || !f[i][0] || !strcmp(f[i], "-")) continue;
+            const int x = i * 32;
+            oled.drawBox(x, 144, 6, 7);
+            const char tag[2] = {(char)('1' + i), 0};
+            oled.setDrawColor(0); oled.drawStr(x + 1, 150, tag); oled.setDrawColor(1);
+            char l[8]; snprintf(l, sizeof l, "%.6s", f[i]);
+            oled.drawStr(x + 8, 150, l);
+            colRect(x, 144, 32, 8, GC_WHITE, GC_BLACK);
+        }
+    }
+    g_fRowDrawn = false;
     // B1..B3: the mode's buttons (hwv2ModeBtn()), each in its colour (on whole tiles: x 0 / 44 / 88)
     static const uint8_t kBtnCol[3] = {GC_ORANGE, GC_CYAN, GC_YELLOW};
     for (int i = 0; i < 3; i++) {
@@ -11702,7 +10477,7 @@ static void drawClearAsk() {   // the sequencers' "Effacer PAT ? OK <-> ANNULER"
     oled.setDrawColor(0); oled.drawBox(8, 44, 112, 40); oled.setDrawColor(1);
     colBgRect(8, 44, 112, 40, GC_UNSET);   // (opaque over a screen's canvas)
     oled.drawFrame(8, 44, 112, 40);
-    const int pn = (fm1ClearSi == 4 ? alCurPat() : fm1ClearSi == 5 ? trCurPat() : fm1ClearSi == 6 ? tgCurPat() : fm1ClearSi == 7 ? srCurPat() : fm1ClearSi == 8 ? mtCurPat() : fm1ClearSi == 9 ? mcCurPat() : fm1ClearSi == 10 ? dxCurPat() : fm1ClearSi == 11 ? pyCurPat()
+    const int pn = (fm1ClearSi == 7 ? srCurPat() : fm1ClearSi == 10 ? dxCurPat() : fm1ClearSi == 11 ? pyCurPat()
                   : fm1ClearSi == 2 ? fm1Cur : gestActPat[fm1ClearSi]) + 1;
     if (fm1ClearByEnc) {   // (HWV2's encoder B: its push again validates, anything else cancels)
         snprintf(b, sizeof(b), "SUPPRIMER PAT %d", pn);
@@ -11799,6 +10574,7 @@ static void keyCell(int c, int y, uint8_t icon, const char* txt, bool on, uint8_
 // F1-F4 as rounded buttons (DJ, DUO: the owner, 2026-12-02, "sépare les F1-4 des 16 touches"): each its "Fn" tag inverted and its
 // action, the whole button lit when on; green, F4 red while on (REC)
 static void fKeysDraw(int y, const char* const txt[4], const bool on[4]) {
+    g_fRowDrawn = true;
     oled.setFont(u8g2_font_4x6_tf);
     for (int c = 0; c < 4; c++) {
         const int x = c * 32 + 1;
@@ -11848,8 +10624,7 @@ static bool potLive(int i, char* out, size_t n, float* norm) {
         potEnum(k);
         return true;
     }
-    const bool fxPots = (s_overlay == OVERLAY_FX && fxList[fxSelected].active) || anyFxActive() && (currentMode == MODE_TRIBE || currentMode == MODE_TRIG || currentMode == MODE_ALEA
-                                          || currentMode == MODE_SS2 || currentMode == MODE_DRUM2);   // (SIREN, METAL, MACHINE: the FX's only while the
+    const bool fxPots = (s_overlay == OVERLAY_FX && fxList[fxSelected].active) || anyFxActive() && (currentMode == MODE_SS2 || currentMode == MODE_DRUM2);   // (SIREN, DRUMS: the FX's only while the
                                           // FX grid is open, as their pots: an FX left on showed its values in their pop-up, 2026-12-03)
     if (fxPots) {   // P4-P7 are the FX's (applyFxPots(fxSelected))
         const FxEffect& e = fxList[fxSelected];
@@ -11863,10 +10638,8 @@ static bool potLive(int i, char* out, size_t n, float* norm) {
     }
     switch (currentMode) {
         case MODE_SIREN: return srPotLive(i, out, n, norm);
-        case MODE_METAL: return mtPotLive(i, out, n, norm);
         case MODE_DRUMS2: return dxPotLive(i, out, n, norm);
         case MODE_POLYR: return pyPotLive(i, out, n, norm);
-        case MODE_MACHINE: return mcPotLive(i, out, n, norm);
         case MODE_LOOP:  return lpPotLive(i, out, n, norm);
         case MODE_MICRO: return micPotLive(i, out, n, norm);
         case MODE_DUO:   return duoPotLive(i, out, n, norm);
@@ -11883,45 +10656,6 @@ static bool potLive(int i, char* out, size_t n, float* norm) {
                 case 2: snprintf(out, n, "%.0f%%", t303Duration * 100.0f); *norm = constrain(t303Duration, 0.0f, 1.0f); return true;
                 default: snprintf(out, n, "%.0fHz", t303Cutoff); *norm = constrain(logf(fmaxf(t303Cutoff, 80.0f) / 80.0f) / logf(25.0f), 0.0f, 1.0f); return true;
             }
-        case MODE_TRIBE: {
-            const uint8_t sp = trSel < TR_PARTS ? trSel : 0;
-            int v[3] = {trPitch[sp], trDecay[sp], trLevel[sp]};
-            if (trHeld >= 0 && trMem)
-                for (int k = 0; k < 3; k++) { const int8_t m = trMem->pat[trCur].mot[k][sp][trHeld]; if (m != TR_NOMOT) v[k] = m; }
-            switch (i) {
-                case 0: snprintf(out, n, "%+d", v[0]); *norm = (v[0] + 24) / 48.0f; return true;
-                case 1: snprintf(out, n, "x%.2f", powf(2.0f, v[1] / 32.0f)); *norm = (v[1] + 64) / 127.0f; return true;
-                case 2: snprintf(out, n, "%d%%", v[2]); *norm = v[2] / 100.0f; return true;
-                default: snprintf(out, n, "x%d", trRoll); *norm = (trRoll - 1) / 3.0f; potEnum(4); return true;
-            }
-        }
-        case MODE_TRIG: {
-            const uint8_t sp = tgSel < TG_PARTS ? tgSel : 0;
-            int v[3] = {tgPitch[sp], tgDecay[sp], tgLevel[sp]};
-            if (tgHeld >= 0 && tgMem) {
-                for (int k = 0; k < 3; k++) { const int8_t m = tgMem->pat[tgCur].lock[k][sp][tgHeld]; if (m != TG_NOLOCK) v[k] = m; }
-                if (i == 3) { const uint8_t c = tgMem->pat[tgCur].cond[sp][tgHeld]; snprintf(out, n, "%s", kTgCondName[c]); *norm = c / (float)(TGC_COUNT - 1); potEnum(TGC_COUNT); return true; }
-            }
-            switch (i) {
-                case 0: snprintf(out, n, "%+d", v[0]); *norm = (v[0] + 24) / 48.0f; return true;
-                case 1: snprintf(out, n, "x%.2f", powf(2.0f, v[1] / 32.0f)); *norm = (v[1] + 64) / 127.0f; return true;
-                case 2: snprintf(out, n, "%d%%", v[2]); *norm = v[2] / 100.0f; return true;
-                default: snprintf(out, n, "%d%%", tgDrift); *norm = tgDrift / 100.0f; return true;
-            }
-        }
-        case MODE_ALEA: {
-            const uint8_t sp = alSel < ALEA_PADS ? alSel : 0;
-            const bool st = alHeld >= 0 && alMem;
-            const float pit = st ? alStepPitch(sp, alHeld) : alPitch[sp];
-            const float len = st ? alStepLen(sp, alHeld) : alLen[sp];
-            const float db  = st ? alStepVol(sp, alHeld) : alVolDb[sp];
-            switch (i) {
-                case 0: snprintf(out, n, "%+d", (int)lroundf(pit)); *norm = (pit + 24.0f) / 48.0f; return true;
-                case 1: potLiveMs(out, n, alLenMs(len)); *norm = len; return true;
-                case 2: if (db <= -39.5f) snprintf(out, n, "OFF"); else snprintf(out, n, "%+.0fdB", db); *norm = (db + 40.0f) / 48.0f; return true;
-                default: return false;
-            }
-        }
         case MODE_SS2: {
             const uint8_t sp = ss2SelSlot < SS2_SLOTS ? ss2SelSlot : 0;
             switch (i) {
@@ -12456,7 +11190,7 @@ void drawScreen(bool blockWait) {
                 static const char* an[] = {"Up","Dn","UD","Rnd"};
                 static const char* ol[] = {"-2","-1"," 0","+1"};
                 Scale cs = noteMap.getScale();
-                for (int i = 0; i < (int)SCALE_COUNT; i++) {
+                for (int i = 0; i < 6; i++) {   // (sn[]: the first 6; GAMME has the 12)
                     bx[i].avail = true; strncpy(bx[i].l1, sn[i], sizeof(bx[i].l1)-1);
                     bx[i].sel = (cs == (Scale)i);
                 }
@@ -14075,233 +12809,6 @@ void drawScreen(bool blockWait) {
                 break;
             }
             // ---- SS2 — Sample Step Sequencer ----
-            case MODE_TRIBE: {
-                const uint8_t sp = trSel < TR_PARTS ? trSel : 0;
-                const TrPat* P = trMem ? &trMem->pat[trCur] : nullptr;
-                oled.setFont(u8g2_font_5x7_tf);
-                if (trQueued >= 0) snprintf(buf,sizeof(buf),"DRUMS %s %d  P%d>P%d",drum2Playing?"[>]":"[ ]",bpm,trCur+1,trQueued+1);
-                else               snprintf(buf,sizeof(buf),"DRUMS %s %d  P%d",drum2Playing?"[>]":"[ ]",bpm,trCur+1);
-                oled.drawStr(0,7,buf);
-                {   // the pages (long patterns): the shown one filled, a line under the one the picked part plays
-                    const int npg = trPagesNav(), pg = trShownPage(), pl = drum2Playing ? trPos(sp) / TR_BAR : -1;
-                    for (int q = 0; q < npg; q++) {
-                        const int x = 128 - (npg - q) * 6;
-                        if (q == pg) oled.drawBox(x, 1, 5, 5); else oled.drawFrame(x, 1, 5, 5);
-                        if (q == pl) oled.drawHLine(x, 7, 5);
-                    }
-                }
-                oled.drawHLine(0,9,128);
-#ifndef GRVEP_HWV2
-                drawBtnRow(MODE_TRIBE, 17);
-#endif
-                // the picked part's whole pattern, rows of 8 steps (the owner, 2026-12-03: "une grille de 8*1, 8*2, 8*4, 8*8 pour 8 16 32
-                // 64 step, et indiqué la ligne actuellement affichée sur les touches"): the rows the keys show marked on the left, past
-                // the part's last step a dot, the step playing inverted, a step with motion a line under it (rows tall enough)
-                const uint8_t last = P ? P->last[sp] : TR_BAR;
-                const int nRows = trGridRows();
-#ifdef GRVEP_HWV2
-                const int gTop = 11;
-                const int keyRow0 = trShownPage() * 2 + ((hwv2Page() & 1) ? 1 : 0), keyRows = 1;
-#else
-                const int gTop = 18;
-                const int keyRow0 = trShownPage() * 2, keyRows = 2;
-#endif
-                const int pitch = min(15, (47 - gTop) / nRows), ch = pitch - 1;
-                const int gY = gTop + (nRows == 1 ? 7 : 0);
-                for (int r = 0; r < nRows; r++) {
-                    const int cy = gY + r * pitch;
-                    if (r >= keyRow0 && r < keyRow0 + keyRows) {   // the keys' row: a triangle
-                        const int my = cy + ch / 2;
-                        oled.drawTriangle(1, my - min(3, ch / 2 + 1), 1, my + min(3, ch / 2 + 1), 6, my);
-                    }
-                    for (int sc = 0; sc < 8; sc++) {
-                        const uint8_t step = (uint8_t)(r * 8 + sc);
-                        const int cx = 8 + sc * 15;
-                        if (step >= last) { oled.drawPixel(cx + 7, cy + ch / 2); continue; }
-                        const bool on = P && P->on[sp][step];
-                        const bool cur = drum2Playing && step == trPos(sp);
-                        const int bh = ch >= 9 ? ch - 3 : ch;            // (tall rows: room for the motion line)
-                        if (on) oled.drawBox(cx, cy, 14, bh);
-                        else if (bh >= 5) oled.drawFrame(cx, cy, 14, bh);
-                        else oled.drawHLine(cx + 4, cy + bh / 2, 6);
-                        if (cur) { oled.setDrawColor(2); oled.drawBox(cx, cy, 14, bh); oled.setDrawColor(1); }
-                        if (ch >= 9 && P) {
-                            bool m = false;
-                            for (uint8_t k = 0; k < TRM_COUNT; k++) m |= P->mot[k][sp][step] != TR_NOMOT;
-                            if (m) oled.drawHLine(cx + 2, cy + ch - 1, 10);
-                        }
-                        if (trHeld == (int8_t)step && bh >= 5) { oled.setDrawColor(2); oled.drawFrame(cx + 3, cy + 2, 8, bh - 4); oled.setDrawColor(1); }
-                    }
-                }
-                oled.drawHLine(0,47,128);
-                // the 8 parts: name, inverted when picked, struck out when silent (mute / another's solo)
-                oled.setFont(u8g2_font_4x6_tf);
-                for (uint8_t p = 0; p < TR_PARTS; p++) {
-                    const int cx = p * 16;
-                    if (p == sp) { oled.drawBox(cx, 49, 15, 9); oled.setDrawColor(0); }
-                    else oled.drawFrame(cx, 49, 15, 9);
-                    oled.drawStr(cx + 2, 56, kDrum2Labels[p]);
-                    if (!trAudible(p)) oled.drawLine(cx + 1, 57, cx + 13, 50);
-                    oled.setDrawColor(1);
-                }
-                oled.drawHLine(0,59,128);
-                oled.setFont(u8g2_font_5x7_tf);
-                snprintf(buf,sizeof(buf),"%s  DERNIER %d  ROLL x%d",kDrum2Labels[sp],last,trRoll);
-                oled.drawStr(0,67,buf);
-                oled.drawHLine(0,69,128);
-                oled.setFont(u8g2_font_4x6_tf);
-                if (trHeld >= 0 && P) {   // the held step's values (its own where it has some)
-                    const uint8_t hs=(uint8_t)trHeld;
-                    auto mv=[&](uint8_t m,int d){ const int8_t v=P->mot[m][sp][hs]; return v==TR_NOMOT?d:(int)v; };
-                    snprintf(buf,sizeof(buf),"PAS %d: P%+d DEC x%.2f NIV %d%%",hs+1,mv(TRM_PITCH,trPitch[sp]),
-                             powf(2.0f,mv(TRM_DECAY,trDecay[sp])/32.0f),mv(TRM_LEVEL,trLevel[sp]));
-                } else snprintf(buf,sizeof(buf),"P%+d DEC x%.2f NIV %d%%",trPitch[sp],powf(2.0f,trDecay[sp]/32.0f),trLevel[sp]);
-                oled.drawStr(0,77,buf);
-                if(trRecArmed){
-                    oled.drawRBox(0,80,82,9,2);
-                    oled.setDrawColor(0); oled.drawStr(4,87,"REC + MOTION"); oled.setDrawColor(1);
-                }
-                if (trSfxOn()) {          // the sequence FX on, right of REC
-                    char sq[20]; int n=0;
-                    if (trDir)     n+=snprintf(sq+n,sizeof(sq)-n,"%s ",kTrSfxName[trDir-1]);
-                    if (trSpeed)   n+=snprintf(sq+n,sizeof(sq)-n,"%s ",kTrSfxName[TRS_X2+trSpeed-1]);
-                    if (trOddEven) n+=snprintf(sq+n,sizeof(sq)-n,"%s",kTrSfxName[TRS_ODD+trOddEven-1]);
-                    oled.drawStr(85,87,sq);
-                }
-                trDrawHelp(sp);
-                {   drumScreenColors(sp, -1, trRecArmed);
-#ifdef GRVEP_HWV2
-                    colRect(0, 8, 128, 40, kDrumCol[sp & 7]);
-#endif
-                    // what K1..K4 change, in their colours: pitch, decay, level (the line under), the roll (right of the line above)
-                    const int o = trHeld >= 0 ? 24 : 0;
-                    colRect(o, 72, 16, 8, GC_POT(0)); colRect(o + 16, 72, 40, 8, GC_POT(1)); colRect(o + 56, 72, 40, 8, GC_POT(2));
-                    colRect(88, 64, 40, 8, GC_POT(3)); }
-                break;
-            }
-            case MODE_TRIG: {
-                const uint8_t sp = tgSel < TG_PARTS ? tgSel : 0;
-                const TgPat* P = tgMem ? &tgMem->pat[tgCur] : nullptr;
-                oled.setFont(u8g2_font_5x7_tf);
-                if (tgQueued >= 0) snprintf(buf,sizeof(buf),"TRIG %s %d P%d>P%d %s",drum2Playing?"[>]":"[ ]",bpm,tgCur+1,tgQueued+1,kTgGrooves[tgGroove].name);
-                else               snprintf(buf,sizeof(buf),"TRIG %s %d P%d %s",drum2Playing?"[>]":"[ ]",bpm,tgCur+1,kTgGrooves[tgGroove].name);
-                oled.drawStr(0,7,buf);
-                oled.drawHLine(0,9,128);
-                drawBtnRow(MODE_TRIG, 17);
-                // the picked part's 16 steps: a conditional trig hollow in the middle, a locked one underlined
-                for(int half=0;half<(tgLen()>8?2:1);half++){   // (rows of 8: one row = 8 steps)
-                    const int cy=18+half*15;
-                    for(int sc=0;sc<8;sc++){
-                        const uint8_t step=(uint8_t)(half*8+sc);
-                        const int cx=sc*16;
-                        const bool on=P&&P->on[sp][step];
-                        const bool cond=on&&P->cond[sp][step]!=TGC_ALWAYS;
-                        bool lock=false;
-                        if (on) for (uint8_t l=0;l<TGL_COUNT;l++) lock |= P->lock[l][sp][step]!=TG_NOLOCK;
-                        const bool cur=drum2Playing&&step==tgPlayed();
-                        if(cur){ oled.drawBox(cx,cy,15,13); if(!on){oled.setDrawColor(0);oled.drawBox(cx+2,cy+3,11,7);oled.setDrawColor(1);} }
-                        else if(on){ oled.drawBox(cx+1,cy+1,13,11); if(cond){oled.setDrawColor(0);oled.drawBox(cx+4,cy+4,7,5);oled.setDrawColor(1);} }
-                        else oled.drawFrame(cx,cy,15,13);
-                        if (lock) oled.drawHLine(cx+1,cy+13,13);
-                        if (tgHeld==(int8_t)step) oled.drawFrame(cx-1,cy-1,17,15);
-                    }
-                }
-                oled.drawHLine(0,47,128);
-                oled.setFont(u8g2_font_5x7_tf);
-                if (tgHeld >= 0 && P) {
-                    const uint8_t st=(uint8_t)tgHeld;
-                    snprintf(buf,sizeof(buf),"%s PAS %d: %s",kDrum2Labels[sp],st+1,kTgCondName[P->cond[sp][st]]);
-                    oled.drawStr(0,56,buf);
-                    oled.setFont(u8g2_font_4x6_tf);
-                    char a[8],b[8],c[8];
-                    const int8_t lp=P->lock[TGL_PITCH][sp][st], ld=P->lock[TGL_DECAY][sp][st], ll=P->lock[TGL_LEVEL][sp][st];
-                    if(lp==TG_NOLOCK) snprintf(a,sizeof a,"--"); else snprintf(a,sizeof a,"%+d",lp);
-                    if(ld==TG_NOLOCK) snprintf(b,sizeof b,"--"); else snprintf(b,sizeof b,"x%.2f",powf(2.0f,ld/32.0f));
-                    if(ll==TG_NOLOCK) snprintf(c,sizeof c,"--"); else snprintf(c,sizeof c,"%d%%",ll);
-                    snprintf(buf,sizeof(buf),"LOCKS PT %s DEC %s NIV %s",a,b,c);
-                    oled.drawStr(0,65,buf);
-                } else {
-                    snprintf(buf,sizeof(buf),"%s %s",kDrum2Labels[sp],tgMute[sp]?"(MUET)":"");
-                    oled.drawStr(0,56,buf);
-                    oled.setFont(u8g2_font_4x6_tf);
-                    snprintf(buf,sizeof(buf),"P%+d DEC x%.2f NIV %d%% DRIFT %d%%",tgPitch[sp],powf(2.0f,tgDecay[sp]/32.0f),tgLevel[sp],tgDrift);
-                    oled.drawStr(0,65,buf);
-                }
-                if (tgFill()) {
-                    oled.drawRBox(0,70,40,9,2);
-                    oled.setDrawColor(0); oled.drawStr(4,77,"FILL"); oled.setDrawColor(1);
-                }
-                oled.setFont(u8g2_font_4x6_tf);
-                oled.drawStr(0,91,"BAS: PARTIE  2E: MUET");
-                oled.drawStr(0,98,"HAUT: PAS (TENU + P4-P6: LOCK,");
-                oled.drawStr(0,105,"P7: CONDITION)  P2: GROOVE");
-                oled.drawStr(0,112,"B2 TENU: FILL  B4+BAS: MOTIF");
-                oled.drawStr(0,119,"B4+JOY: MOTIFS/EFFACER/LOCKS");
-                drumScreenColors(sp, drum2Playing ? tgPlayed() : -1, false);
-                colRect(0, 88, 128, 40, GC_GREY);   // (TRIG's help: plain lines)
-                break;
-            }
-            case MODE_ALEA: {
-                const uint8_t sp = alSel < ALEA_PADS ? alSel : 0;
-                oled.setFont(u8g2_font_5x7_tf);
-                snprintf(buf,sizeof(buf),"ALEA %s %d PAD%d M%d",drum2Playing?"[>]":"[ ]",bpm,sp+1,alPat+1);
-                oled.drawStr(0,7,buf);
-                oled.drawHLine(0,9,128);
-                drawBtnRow(MODE_ALEA, 17);
-                // the picked pad's steps (1-8: the top row of keys, 9-16: the 3rd; one row at 8 steps)
-                for(int half=0;half<(alPatLen()>8?2:1);half++){
-                    const int cy=18+half*15;
-                    for(int sc=0;sc<8;sc++){
-                        const uint8_t step=(uint8_t)(half*8+sc);
-                        const int cx=sc*16;
-                        const bool on=alMem&&alMem->seq[alPat][sp][step];
-                        const bool cur=drum2Playing&&(step==alPlayed());
-                        if(cur){ oled.drawBox(cx,cy,15,14); if(!on){oled.setDrawColor(0);oled.drawBox(cx+2,cy+3,11,8);oled.setDrawColor(1);} }
-                        else if(on) oled.drawBox(cx+1,cy+1,13,12);
-                        else oled.drawFrame(cx,cy,15,14);
-                    }
-                }
-                oled.drawHLine(0,47,128);
-                // the 8 pads: their file's first letters ("..." while it loads)
-                oled.setFont(u8g2_font_4x6_tf);
-                for (uint8_t pad = 0; pad < ALEA_PADS; pad++) {
-                    const int cx = pad * 16;
-                    char nb[5] = "--";
-                    if (alMem && alMem->path[pad][0]) snprintf(nb, sizeof nb, alLoaded[pad] ? "%.3s" : "...", alFileName(pad));
-                    if (pad == sp) { oled.drawBox(cx, 49, 15, 9); oled.setDrawColor(0); }
-                    else oled.drawFrame(cx, 49, 15, 9);
-                    oled.drawStr(cx + 2, 56, nb);
-                    oled.setDrawColor(1);
-                }
-                oled.drawHLine(0,59,128);
-                oled.setFont(u8g2_font_5x7_tf);
-                const bool picking = alPickPad==(int8_t)sp || (alPickQueue&(1u<<sp));
-                if (picking) snprintf(buf,sizeof(buf),"TIRAGE AU HASARD...");
-                else snprintf(buf,sizeof(buf),"%.25s",(alMem&&alMem->path[sp][0])?alFileName(sp):"(vide: 2E RANGEE)");
-                oled.drawStr(0,67,buf);
-                oled.drawHLine(0,69,128);
-                oled.setFont(u8g2_font_4x6_tf);
-                {   // the pad's values, or the held step's own ("PAS n")
-                    const int hs = (alHeld >= 0 && alMem) ? alHeld : -1;
-                    const float ms=alLenMs(hs >= 0 ? alStepLen(sp, hs) : alLen[sp]);
-                    const float db = hs >= 0 ? alStepVol(sp, hs) : alVolDb[sp];
-                    const int pi = (int)(hs >= 0 ? alStepPitch(sp, hs) : alPitch[sp]);
-                    char lb[10], vb[8];
-                    if(ms<=0.0f) snprintf(lb,sizeof(lb),"TOUT"); else if(ms<1000.0f) snprintf(lb,sizeof(lb),"%.0fms",ms); else snprintf(lb,sizeof(lb),"%.1fs",ms/1000.0f);
-                    if(db<=-39.5f) snprintf(vb,sizeof(vb),"OFF"); else snprintf(vb,sizeof(vb),"%+.0fdB",db);
-                    if (hs >= 0) snprintf(buf,sizeof(buf),"PAS %d: P%+d DUR %s VOL %s",hs+1,pi,lb,vb);
-                    else snprintf(buf,sizeof(buf),"P%+d DUR %s VOL %s HIST %d",pi,lb,vb,alHistN[sp]+alFwdN[sp]);
-                    oled.drawStr(0,77,buf); }
-                if(alRecArmed){
-                    oled.drawRBox(0,80,50,9,2);
-                    oled.setDrawColor(0); oled.drawStr(4,87,"REC ARM"); oled.setDrawColor(1);
-                }
-                oled.drawStr(0,98,"BAS: JOUE   2E: HASARD");   // (a step held + P4-P6: its own values)
-                oled.drawStr(0,105,"2E TENUE+JOY: SONS D'AVANT");
-                oled.drawStr(0,112,"3E-4E: LES 16 PAS  B4: MOTIF");
-                oled.drawStr(0,119,"B4+JOY: MOTIFS / EFFACER");
-                break;
-            }
             case MODE_SS2: {
                 static const char* kSs2AltName[SS2_ALTS]={"NRM","REV","RND","50%"};
                 const uint8_t sp = ss2SelSlot < SS2_SLOTS ? ss2SelSlot : 0;
@@ -15997,132 +14504,6 @@ static void updateLedsAndShow()
                 }
                 break;
             }
-            case MODE_TRIBE: {
-                // Row 0 the parts (lit while they sound, dim when silent), row 1 mute (green: plays, red: muted, white:
-                // solo), rows 2-3 the picked part's steps (dark past its last step, the loop's steps white).
-                const unsigned long now = millis();
-                const TrPat* P = trMem ? &trMem->pat[trCur] : nullptr;
-                for(int r=0;r<KBD_NOTE_ROWS;r++) for(int c=0;c<KBD_COLS;c++){
-                    int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-                    if(idx<0||idx>=NUM_LEDS+4) continue;
-                    int li=crdToIdx(idx,0);
-                    if(li<0||li>=NUM_LEDS) continue;
-                    const uint8_t part=(uint8_t)(KBD_COLS-1-c);
-                    const uint8_t hue=(uint8_t)(part*32);
-                    if (r >= 2) {
-                        const uint8_t step=(uint8_t)(trShownPage()*TR_BAR+(r==3?0:8)+part);
-                        const uint8_t ph=(uint8_t)(trSel*32);
-                        if (!P || step >= P->last[trSel]) { leds[li]=keyState[r][c]?CHSV(ph,200,120):CHSV(0,0,0); continue; }
-                        const bool on=P->on[trSel][step];
-                        const bool cur=drum2Playing&&step==trPos(trSel);
-                        if (keyState[r][c])    leds[li]=CHSV(ph,200,255);
-                        else if (cur && on)    leds[li]=CHSV(0,0,255);
-                        else if (cur)          leds[li]=CHSV(ph,255,80);
-                        else if (on && P->alt[trSel][step]) leds[li]=CHSV(kTrAltHue[P->alt[trSel][step]&3],200,170);   // an altered step
-                        else if (on)           leds[li]=CHSV(ph,240,140);
-                        else                   leds[li]=CHSV(ph,220,10);
-                    } else if (r == 1 && g_physHeld[1]) {   // B2 held: the sequence FX (lit = on; OFF red)
-                        const uint8_t k=part;
-                        const bool on=(k<=TRS_RND&&trDir==k+1)||((k==TRS_X2||k==TRS_HALF)&&trSpeed==k-TRS_X2+1)
-                                    ||((k==TRS_ODD||k==TRS_EVEN)&&trOddEven==k-TRS_ODD+1);
-                        const uint8_t gh=k<=TRS_RND?160:(k<=TRS_HALF?64:(k<=TRS_EVEN?200:0));
-                        leds[li]=keyState[r][c]?CHSV(0,0,255):(k==TRS_OFF?CHSV(0,255,trSfxOn()?140:30):CHSV(gh,on?120:230,on?255:35));
-                    } else if (r == 1 && g_physHeld[3]) {   // B4 held: the mutes (green / red)
-                        leds[li]=keyState[r][c]?CHSV(0,0,255):(trAudible(part)?CHSV(96,230,part==trSel?120:45):CHSV(0,255,part==trSel?120:45));
-                    } else if (r == 1) {                    // the alteration each key arms, brighter when armed on the picked part
-                        const uint8_t a=trArmAlt[part];
-                        if (keyState[r][c])      leds[li]=CHSV(0,0,255);
-                        else                     leds[li]=CHSV(kTrAltHue[a?a:1],a?220:120,(trSelFromAlt&&part==trSel)?200:(a?60:15));
-                    } else {
-                        const bool hit=(now-trFlashMs[part]<80);
-                        if (keyState[r][c]||hit)  leds[li]=CHSV(hue,180,255);
-                        else if (part==trSel)     leds[li]=CHSV(hue,200,120);
-                        else                      leds[li]=CHSV(hue,220,trAudible(part)?40:6);
-                    }
-                }
-                break;
-            }
-            case MODE_TRIG: {
-                // Row 0 the parts (lit while they sound), row 1 mute (green / red), rows 2-3 the picked part's steps: a
-                // plain trig in the part's colour, a conditional one amber, a locked one paler; the playhead white.
-                const unsigned long now = millis();
-                const TgPat* P = tgMem ? &tgMem->pat[tgCur] : nullptr;
-                for(int r=0;r<KBD_NOTE_ROWS;r++) for(int c=0;c<KBD_COLS;c++){
-                    int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-                    if(idx<0||idx>=NUM_LEDS+4) continue;
-                    int li=crdToIdx(idx,0);
-                    if(li<0||li>=NUM_LEDS) continue;
-                    const uint8_t part=(uint8_t)(KBD_COLS-1-c);
-                    const uint8_t hue=(uint8_t)(part*32);
-                    if (r >= 2) {
-                        const uint8_t step=(uint8_t)((r==3?0:8)+part);
-                        const uint8_t ph=(uint8_t)(tgSel*32);
-                        if (step >= tgLen()) { leds[li]=CHSV(0,0,0); continue; }   // (8 steps: the first board's 2nd row is off)
-                        const bool on=P&&P->on[tgSel][step];
-                        const bool cond=on&&P->cond[tgSel][step]!=TGC_ALWAYS;
-                        bool lock=false;
-                        if (on) for (uint8_t l=0;l<TGL_COUNT;l++) lock |= P->lock[l][tgSel][step]!=TG_NOLOCK;
-                        const bool cur=drum2Playing&&step==tgPlayed();
-                        if (keyState[r][c])    leds[li]=CHSV(ph,200,255);
-                        else if (cur && on)    leds[li]=CHSV(0,0,255);
-                        else if (cur)          leds[li]=CHSV(ph,255,80);
-                        else if (cond)         leds[li]=CHSV(32,240,lock?110:150);
-                        else if (on)           leds[li]=CHSV(ph,lock?140:240,140);
-                        else                   leds[li]=CHSV(ph,220,10);
-                    } else if (r == 1) {
-                        if (keyState[r][c])      leds[li]=CHSV(0,0,255);
-                        else if (!tgMute[part])  leds[li]=CHSV(96,230,part==tgSel?120:45);
-                        else                     leds[li]=CHSV(0,255,part==tgSel?120:45);
-                    } else {
-                        const bool hit=(now-tgFlashMs[part]<80);
-                        if (keyState[r][c]||hit)  leds[li]=CHSV(hue,180,255);
-                        else if (part==tgSel)     leds[li]=CHSV(hue,200,120);
-                        else                      leds[li]=CHSV(hue,220,tgMute[part]?6:40);
-                    }
-                }
-                break;
-            }
-            case MODE_ALEA: {
-                // Row 0 the pads (lit while they sound), row 1 the dice (white; blinks red while its pad is drawn / loads), rows
-                // 2-3 the picked pad's 16 steps (row 3, the top one, 1-8).
-                const unsigned long now = millis();
-                for(int r=0;r<KBD_NOTE_ROWS;r++) for(int c=0;c<KBD_COLS;c++){
-                    int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-                    if(idx<0||idx>=NUM_LEDS+4) continue;
-                    int li=crdToIdx(idx,0);
-                    if(li<0||li>=NUM_LEDS) continue;
-                    const uint8_t pad=(uint8_t)(KBD_COLS-1-c);
-                    const uint8_t hue=(uint8_t)(pad*32);
-                    const bool has = alMem && alMem->path[pad][0];
-                    if (r >= 2) {
-                        const uint8_t step=(uint8_t)((r==3?0:8)+pad);
-                        if (step >= alPatLen()) { leds[li]=CHSV(0,0,0); continue; }   // (8 steps: the first board's 2nd row is off)
-                        const bool on=alMem&&alMem->seq[alPat][alSel][step];
-                        const bool cur=drum2Playing&&(step==alPlayed());
-                        const uint8_t ph=(uint8_t)(alSel*32);
-                        if (keyState[r][c])    leds[li]=CHSV(ph,200,255);
-                        else if (cur && on)    leds[li]=CHSV(0,0,255);
-                        else if (cur)          leds[li]=CHSV(ph,255,80);
-                        else if (on)           leds[li]=CHSV(ph,240,140);
-                        else                   leds[li]=CHSV(ph,220,10);
-                    } else if (r == 1) {
-                        const bool picking = alPickPad==(int8_t)pad || (alPickQueue&(1u<<pad)) || (has && !alLoaded[pad]);
-                        if (keyState[r][c])    leds[li]=CHSV(0,0,255);
-                        else if (picking) {    // red blink (as the board shows it: code green, see the menu's kShownRed)
-                            const uint8_t v=((now/120)&1)?220:20;
-                            leds[li]=CRGB(0,v,0);
-                        }
-                        else                   leds[li]=CHSV(0,0,pad==alSel?90:25);
-                    } else {
-                        const bool hit=(now-alFlashMs[pad]<80);
-                        if (keyState[r][c]||hit) leds[li]=CHSV(hue,180,255);
-                        else if (pad==alSel)     leds[li]=CHSV(hue,200,120);
-                        else if (has)            leds[li]=CHSV(hue,220,40);
-                        else                     leds[li]=CHSV(0,255,4);
-                    }
-                }
-                break;
-            }
             case MODE_SS2: {
                 // As DRUMS's: row 0 the pads (lit while they sound), row 1 their alteration, rows 2-3 the selected
                 // pad's steps (steps view); the files view: the pads on rows 0-1, rows 2-3 the steps dim.
@@ -17171,181 +15552,6 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
                 } else {
                     playI303Off(note);
                 }
-            }
-            break;
-        }
-        case MODE_TRIBE: {
-            // Row 0 the parts (play + pick; B4 held: pattern 1-8, B2 held: erase it live), row 1 the alterations (a step held:
-            // its own; B4 held: mute; B2 held: the sequence FX), rows 2-3 the picked part's 16 steps (B4 held: its last step; B2 held: loop the steps
-            // held; alone: an empty step lights at the press, a lit one goes off at its release unless locked meanwhile).
-            if (!trEnsure()) break;
-            TrPat& P = trMem->pat[trCur];
-            const uint8_t c7 = (uint8_t)(KBD_COLS - 1 - col);
-            if (row >= 2) {
-                const uint8_t step = (uint8_t)(trShownPage() * TR_BAR + (row == 3 ? 0 : 8) + c7);   // the page shown
-                if (!pressed) {
-                    const uint64_t bit = 1ull << step;
-                    if (trHeldSet & bit) {
-                        if ((trHeldOnSet & bit) && !(trHeldEditSet & bit) && !stepKeptOnRelease(trPressMs[step], trPressMoves[step])) {
-                            P.on[trSel][step] = 0; P.alt[trSel][step] = 0;
-                            for (uint8_t m = 0; m < TRM_COUNT; m++) P.mot[m][trSel][step] = TR_NOMOT;
-                        }
-                        trHeldSet &= ~bit; trHeldOnSet &= ~bit; trHeldEditSet &= ~bit;
-                        if (trHeld == (int8_t)step) {   // the last one held left: another still held, else none
-                            trHeld = trHeldSet ? (int8_t)(63 - __builtin_clzll(trHeldSet)) : -1;
-                            trHeldWasOn = trHeld >= 0 && (trHeldOnSet >> trHeld & 1); trHeldEdit = trHeld >= 0 && (trHeldEditSet >> trHeld & 1);
-                        }
-                    }
-                    break;
-                }
-                if (g_physHeld[3]) {
-                    g_physJoyUsed[3] = true;
-                    trSnap();
-                    P.last[trSel] = (uint8_t)(step + 1);
-                    char v[4]; snprintf(v, sizeof v, "%d", step + 1);
-                    bigPopupShow(kDrum2Labels[trSel], v, "DERNIER PAS");
-                } else if (g_physHeld[1]) {
-                    g_physJoyUsed[1] = true;           // the loop: trStepTick() reads the keys held
-                } else {
-                    if (!trHeldSet) trSnap();   // (one undo for the keys held together)
-                    trHeld = (int8_t)step; trHeldEdit = false; trHeldWasOn = P.on[trSel][step];
-                    const uint8_t armed = trSelFromAlt ? trArmAlt[trSel] : 0;
-                    if (!trHeldWasOn) {
-                        P.on[trSel][step] = 1; P.alt[trSel][step] = armed;
-                        for (uint8_t m = 0; m < TRM_COUNT; m++) P.mot[m][trSel][step] = TR_NOMOT;
-                    } else if (trSelFromAlt && P.alt[trSel][step] != armed) {   // an alteration armed: it replaces the step's
-                        P.alt[trSel][step] = armed; trHeldWasOn = false;
-                    }
-                    const uint64_t bit = 1ull << step;
-                    trHeldSet |= bit; trHeldEditSet &= ~bit;
-                    if (trHeldWasOn) trHeldOnSet |= bit; else trHeldOnSet &= ~bit;
-                    trPressMs[step] = millis(); trPressMoves[step] = g_kMoves;
-                }
-                break;
-            }
-            if (!pressed) break;
-            const uint8_t part = c7;
-            if (row == 1) {
-                if (g_physHeld[1]) { g_physJoyUsed[1] = true; trSfxKey(part); break; }          // sequence FX
-                if (g_physHeld[3]) {                                                             // B4 held: mute
-                    g_physJoyUsed[3] = true;
-                    trMute[part] = !trMute[part];
-                    bigPopupShow(kDrum2Labels[part], trMute[part] ? "MUET" : "SON", "");
-                    break;
-                }
-                if (trHeld >= 0 && P.on[trSel][trHeld]) {                                       // steps held: their alteration
-                    const uint8_t m = (uint8_t)((P.alt[trSel][trHeld] + 1) & 3);                 // (the last one's next, on all)
-                    for (uint8_t s2 = 0; s2 < TR_STEPS; s2++)
-                        if ((trHeldSet >> s2 & 1) && P.on[trSel][s2]) P.alt[trSel][s2] = m;
-                    trHeldEdit = true; trHeldEditSet = trHeldSet;
-                    drum2AltPopup(trSel, m);
-                    break;
-                }
-                // the alteration armed on this part (50% -> RND -> DBL -> 50%), placed on its new steps; heard as armed
-                trSel = part; trHeldClear(); trSelFromAlt = true;
-                trArmAlt[part] = (uint8_t)(trArmAlt[part] == 0 || trArmAlt[part] >= 3 ? 1 : trArmAlt[part] + 1);
-                drum2AltPopup(part, trArmAlt[part]);
-                trHitAlt(part, -1, trArmAlt[part], (unsigned long)(60000.0f / bpmF() / 4.0f));
-                break;
-            }
-            if (g_physHeld[3]) { g_physJoyUsed[3] = true; trQueue(part); break; }          // pattern set
-            if (g_physHeld[1]) {                                                             // live erase
-                g_physJoyUsed[1] = true; trSel = part; trHeldClear();
-                trSnap();
-                bigPopupShow(kDrum2Labels[part], "EFFACE", "TANT QUE TU TIENS");
-                break;
-            }
-            if (trSelFromAlt) { trSelFromAlt = false; drum2AltPopup(part, 0); }   // back to plain steps: said once
-            trSel = part; trHeldClear();
-            trKeyDownMs[part] = millis();
-            trHit(part, -1, 0.9f);
-            if (trRecArmed && drum2Playing) {
-                const unsigned long stepMs = (unsigned long)(60000.0f / bpmF()) / 4;
-                trRecSnap();
-                P.on[part][trPos(part, millis() - drum2LastStepMs > stepMs / 2 ? 1 : 0)] = 1;
-            }
-            break;
-        }
-        case MODE_TRIG: {
-            // Row 0 the parts (play + pick; B4 held: pattern 1-8), row 1 mute, rows 2-3 the picked part's 16 steps: an
-            // empty step lights at the press, a lit one goes off at its release unless it was locked meanwhile (P4-P7).
-            if (!tgEnsure()) break;
-            TgPat& P = tgMem->pat[tgCur];
-            const uint8_t c7 = (uint8_t)(KBD_COLS - 1 - col);
-            if (row >= 2) {
-                const uint8_t step = (uint8_t)((row == 3 ? 0 : 8) + c7);
-                if (step >= tgLen()) break;               // (8 steps: past the pattern)
-                if (pressed) {
-                    tgHeld = (int8_t)step; tgHeldEdit = false; tgHeldWasOn = P.on[tgSel][step];
-                    if (!tgHeldWasOn) {
-                        P.on[tgSel][step] = 1; P.cond[tgSel][step] = TGC_ALWAYS;
-                        for (uint8_t l = 0; l < TGL_COUNT; l++) P.lock[l][tgSel][step] = TG_NOLOCK;
-                    }
-                } else if (tgHeld == (int8_t)step) {
-                    if (tgHeldWasOn && !tgHeldEdit) {
-                        P.on[tgSel][step] = 0; P.cond[tgSel][step] = TGC_ALWAYS;
-                        for (uint8_t l = 0; l < TGL_COUNT; l++) P.lock[l][tgSel][step] = TG_NOLOCK;
-                    }
-                    tgHeld = -1;
-                }
-                break;
-            }
-            if (!pressed) break;
-            const uint8_t part = c7;
-            if (row == 1) {
-                tgMute[part] = !tgMute[part];
-                bigPopupShow(kDrum2Labels[part], tgMute[part] ? "MUET" : "SON", "");
-                break;
-            }
-            if (g_physHeld[3]) { g_physJoyUsed[3] = true; tgQueue(part); break; }          // pattern set
-            tgSel = part; tgHeld = -1;
-            tgHit(part, -1, 0.9f);
-            break;
-        }
-        case MODE_ALEA: {
-            // Row 0 plays the pad (and picks it; REC + playing: written on the nearest step); row 1 draws a new random
-            // sample for it at the release, or, held, the joystick left / right browses its previous sounds (the owner,
-            // 2026-11-21: "afin de libérer une ligne permettant au séquenceur d'être complet"); rows 2-3 the picked pad's
-            // 16 steps (the top row 1-8, as DRUMS's).
-            const uint8_t pad = (uint8_t)(KBD_COLS - 1 - col);
-            if (pad >= ALEA_PADS || !alEnsure()) break;
-            if (row >= 2 && !pressed) {   // a step released: a lit one pressed without an edit goes off
-                const int8_t step = (int8_t)((row == 3 ? 0 : 8) + pad);
-                if (alHeld == step) {
-                    if (alHeldWasOn && !alHeldEdit) { alMem->seq[alPat][alSel][step] = 0; alStepUnlock(alPat, alSel, (uint8_t)step); }
-                    alHeld = -1;
-                }
-                break;
-            }
-            if (row == 1 && !pressed) {
-                if (alDiceHeld == (int8_t)pad) {
-                    if (!alDiceJoy) {
-                        if (!sdReady) bigPopupShow("ALEA", "SD ?", "PAS DE CARTE");
-                        else alPickRequest(pad);
-                    }
-                    alDiceHeld = -1;
-                }
-                break;
-            }
-            if (!pressed) break;
-            if (row >= 2) {   // held: P4-P6 set this step's own pitch / length / volume (as TRIG's locks)
-                const uint8_t step = (uint8_t)((row == 3 ? 0 : 8) + pad);
-                if (step >= alPatLen()) break;               // (8 steps: past the pattern)
-                alHeld = (int8_t)step; alHeldEdit = false;
-                alHeldWasOn = alMem->seq[alPat][alSel][step] != 0;
-                if (!alHeldWasOn) { alMem->seq[alPat][alSel][step] = 1; alStepUnlock(alPat, alSel, step); }
-                break;
-            }
-            alSel = pad; alHeld = -1;
-            if (row == 0) {
-                alPlay(pad, 0.8f);
-                if (alRecArmed && drum2Playing) {
-                    const unsigned long stepMs = (unsigned long)(60000.0f / bpmF()) / 4;
-                    const uint8_t nearSt = (uint8_t)(((millis() - drum2LastStepMs > stepMs / 2) ? drum2Step + 1 : drum2Step) % alPatLen());   // (not "near": a macro on Windows)
-                    alMem->seq[alPat][pad][nearSt] = 1;
-                }
-            } else {
-                alDiceHeld = (int8_t)pad; alDiceJoy = false;   // the draw waits for the release (the joystick may browse)
             }
             break;
         }
@@ -19043,214 +17249,6 @@ static void modePotsDispatch() {
                 if(chI303 && audioReady) { audioT303Params(t303Cutoff,t303EffReso(),t303EffEnvMod(),t303Decay); i303ApplyLength(); }
                 break;
             }
-            case MODE_TRIBE: {
-                const int potKey = MODE_TRIBE * 4096 + trSel * 32 + trHeld + 1;   // potAcc(): a pad / step change starts from zero
-                if (anyFxActive()) { applyFxPots(fxSelected); break; }
-                // P4-P6: the picked part's pitch / decay / level; with REC on and playing, kept on its step (motion);
-                // a step key held: that step's own (a p-lock, D3). P7: the roll's hits a step.
-                if (!trEnsure()) break;
-                const uint8_t sp = trSel;
-                if (trHeld >= 0) {
-                    TrPat& PL = trMem->pat[trCur];
-                    const uint8_t hs = (uint8_t)trHeld;
-                    char lb[20];
-                    auto relL = [](float& acc, float d, float k) { acc += d * k; const int n = (int)acc; acc -= (float)n; return n; };
-                    float &l3 = potAcc(3, potKey), &l4 = potAcc(4, potKey), &l5 = potAcc(5, potKey);
-                    auto lockEdit = [&](uint8_t m, float d, float& acc, float k, int lo, int hi, int dflt) {
-                        const int n = relL(acc, d, k);
-                        if (!n && PL.mot[m][sp][hs] != TR_NOMOT) return false;
-                        for (uint8_t s2 = 0; s2 < TR_STEPS; s2++) {   // every step held, each from its own value
-                            if (s2 != hs && !(trHeldSet >> s2 & 1)) continue;
-                            int8_t& v = PL.mot[m][sp][s2];
-                            v = (int8_t)constrain((v == TR_NOMOT ? dflt : v) + n, lo, hi);
-                        }
-                        trHeldEdit = true; trHeldEditSet = trHeldSet;
-                        return true;
-                    };
-                    const bool many = __builtin_popcountll(trHeldSet) > 1;
-                    if (fabsf(pots[3].rawDelta) > 0.0001f && lockEdit(TRM_PITCH, pots[3].rawDelta, l3, 48.0f, -24, 24, trPitch[sp])) {
-                        snprintf(lb, sizeof lb, "%+d", PL.mot[TRM_PITCH][sp][hs]); potPopupShow(many ? "PAS* PITCH" : "PAS PITCH", lb);
-                    }
-                    if (fabsf(pots[4].rawDelta) > 0.0001f && lockEdit(TRM_DECAY, pots[4].rawDelta, l4, 128.0f, -64, 63, trDecay[sp])) {
-                        snprintf(lb, sizeof lb, "x%.2f", powf(2.0f, PL.mot[TRM_DECAY][sp][hs] / 32.0f)); potPopupShow(many ? "PAS* DECAY" : "PAS DECAY", lb);
-                    }
-                    if (fabsf(pots[5].rawDelta) > 0.0001f && lockEdit(TRM_LEVEL, pots[5].rawDelta, l5, 100.0f, 0, 100, trLevel[sp])) {
-                        snprintf(lb, sizeof lb, "%d%%", PL.mot[TRM_LEVEL][sp][hs]); potPopupShow(many ? "PAS* NIVEAU" : "PAS NIVEAU", lb);
-                    }
-                    if (fabsf(pots[6].rawDelta) > 0.0001f) {
-                        float& acc = potAcc(6, potKey);
-                        trRoll = (uint8_t)grvClamp(trRoll + relL(acc, pots[6].rawDelta, 8.0f), 1, 4);
-                        snprintf(lb, sizeof lb, "x%d", trRoll); potPopupShow("ROLL", lb);
-                    }
-                    break;
-                }
-                const bool mot = trRecArmed && drum2Playing;
-                TrPat& P = trMem->pat[trCur];
-                const uint8_t st = trPos(sp);
-                char pb[20];
-                auto rel = [](float& acc, float d, float k) { acc += d * k; const int n = (int)acc; acc -= (float)n; return n; };
-                if (fabsf(pots[3].rawDelta) > 0.0001f) {
-                    float& acc = potAcc(3, potKey);
-                    trPitch[sp] = (int8_t)grvClamp(trPitch[sp] + rel(acc, pots[3].rawDelta, 48.0f), -24, 24);
-                    if (mot) { trRecSnap(); P.mot[TRM_PITCH][sp][st] = trPitch[sp]; }
-                    snprintf(pb, sizeof pb, mot ? "%+d M" : "%+d", trPitch[sp]); potPopupShow("PITCH", pb);
-                }
-                if (fabsf(pots[4].rawDelta) > 0.0001f) {
-                    float& acc = potAcc(4, potKey);
-                    trDecay[sp] = (int8_t)grvClamp(trDecay[sp] + rel(acc, pots[4].rawDelta, 128.0f), -64, 63);
-                    if (mot) { trRecSnap(); P.mot[TRM_DECAY][sp][st] = trDecay[sp]; }
-                    snprintf(pb, sizeof pb, mot ? "x%.2f M" : "x%.2f", powf(2.0f, trDecay[sp] / 32.0f)); potPopupShow("DECAY", pb);
-                }
-                if (fabsf(pots[5].rawDelta) > 0.0001f) {
-                    float& acc = potAcc(5, potKey);
-                    trLevel[sp] = (int8_t)grvClamp(trLevel[sp] + rel(acc, pots[5].rawDelta, 100.0f), 0, 100);
-                    if (mot) { trRecSnap(); P.mot[TRM_LEVEL][sp][st] = trLevel[sp]; }
-                    snprintf(pb, sizeof pb, mot ? "%d%% M" : "%d%%", trLevel[sp]); potPopupShow("NIVEAU", pb);
-                }
-                if (fabsf(pots[6].rawDelta) > 0.0001f) {
-                    float& acc = potAcc(6, potKey);
-                    trRoll = (uint8_t)grvClamp(trRoll + rel(acc, pots[6].rawDelta, 8.0f), 1, 4);
-                    snprintf(pb, sizeof pb, "x%d", trRoll); potPopupShow("ROLL", pb);
-                }
-                break;
-            }
-            case MODE_TRIG: {
-                const int potKey = MODE_TRIG * 4096 + tgSel * 32 + tgHeld + 1;   // potAcc(): a pad / step change starts from zero
-                if (anyFxActive()) { applyFxPots(fxSelected); break; }
-                // A step held: P4-P6 lock its pitch / decay / level, P7 its condition. Else P4-P6 the picked part's own
-                // values, P7 the groove's drift; P2 the groove.
-                if (!tgEnsure()) break;
-                const uint8_t sp = tgSel;
-                TgPat& P = tgMem->pat[tgCur];
-                char pb[24];
-                auto rel = [](float& acc, float d, float k) { acc += d * k; const int n = (int)acc; acc -= (float)n; return n; };
-                if (fabsf(pots[1].rawDelta) > 0.0001f) {
-                    float& acc = potAcc(1, potKey);
-                    tgGroove = (uint8_t)grvClamp((int)tgGroove + rel(acc, pots[1].rawDelta, 16.0f), 0, TG_GROOVES - 1);
-                    tgGrooveCycle();
-                    potPopupShow("GROOVE", kTgGrooves[tgGroove].name);
-                }
-                if (tgHeld >= 0) {
-                    const uint8_t st = (uint8_t)tgHeld;
-                    float &a3 = potAcc(3, potKey), &a4 = potAcc(4, potKey), &a5 = potAcc(5, potKey), &a6 = potAcc(6, potKey);
-                    auto lockEdit = [&](uint8_t l, float d, float& acc, float k, int lo, int hi, int8_t dflt) {
-                        int8_t& v = P.lock[l][sp][st];
-                        const int n = rel(acc, d, k);
-                        if (!n && v != TG_NOLOCK) return false;
-                        v = (int8_t)constrain((v == TG_NOLOCK ? dflt : v) + n, lo, hi);
-                        tgHeldEdit = true;
-                        return true;
-                    };
-                    if (fabsf(pots[3].rawDelta) > 0.0001f && lockEdit(TGL_PITCH, pots[3].rawDelta, a3, 48.0f, -24, 24, tgPitch[sp])) {
-                        snprintf(pb, sizeof pb, "%+d", P.lock[TGL_PITCH][sp][st]); potPopupShow("LOCK PITCH", pb);
-                    }
-                    if (fabsf(pots[4].rawDelta) > 0.0001f && lockEdit(TGL_DECAY, pots[4].rawDelta, a4, 128.0f, -64, 63, tgDecay[sp])) {
-                        snprintf(pb, sizeof pb, "x%.2f", powf(2.0f, P.lock[TGL_DECAY][sp][st] / 32.0f)); potPopupShow("LOCK DECAY", pb);
-                    }
-                    if (fabsf(pots[5].rawDelta) > 0.0001f && lockEdit(TGL_LEVEL, pots[5].rawDelta, a5, 100.0f, 0, 100, tgLevel[sp])) {
-                        snprintf(pb, sizeof pb, "%d%%", P.lock[TGL_LEVEL][sp][st]); potPopupShow("LOCK NIVEAU", pb);
-                    }
-                    if (fabsf(pots[6].rawDelta) > 0.0001f) {
-                        const int n = rel(a6, pots[6].rawDelta, 24.0f);
-                        if (n) P.cond[sp][st] = (uint8_t)constrain((int)P.cond[sp][st] + n, 0, TGC_COUNT - 1);
-                        tgHeldEdit = true;
-                        char top[16]; snprintf(top, sizeof top, "%s  PAS %d", kDrum2Labels[sp], st + 1);
-                        bigPopupShow(top, kTgCondName[P.cond[sp][st]], "CONDITION");
-                    }
-                    break;
-                }
-                if (fabsf(pots[3].rawDelta) > 0.0001f) {
-                    float& acc = potAcc(3, potKey);
-                    tgPitch[sp] = (int8_t)grvClamp(tgPitch[sp] + rel(acc, pots[3].rawDelta, 48.0f), -24, 24);
-                    snprintf(pb, sizeof pb, "%+d", tgPitch[sp]); potPopupShow("PITCH", pb);
-                }
-                if (fabsf(pots[4].rawDelta) > 0.0001f) {
-                    float& acc = potAcc(4, potKey);
-                    tgDecay[sp] = (int8_t)grvClamp(tgDecay[sp] + rel(acc, pots[4].rawDelta, 128.0f), -64, 63);
-                    snprintf(pb, sizeof pb, "x%.2f", powf(2.0f, tgDecay[sp] / 32.0f)); potPopupShow("DECAY", pb);
-                }
-                if (fabsf(pots[5].rawDelta) > 0.0001f) {
-                    float& acc = potAcc(5, potKey);
-                    tgLevel[sp] = (int8_t)grvClamp(tgLevel[sp] + rel(acc, pots[5].rawDelta, 100.0f), 0, 100);
-                    snprintf(pb, sizeof pb, "%d%%", tgLevel[sp]); potPopupShow("NIVEAU", pb);
-                }
-                if (fabsf(pots[6].rawDelta) > 0.0001f) {
-                    float& acc = potAcc(6, potKey);
-                    tgDrift = (uint8_t)grvClamp((int)tgDrift + rel(acc, pots[6].rawDelta, 100.0f), 0, 100);
-                    snprintf(pb, sizeof pb, "%d%%", tgDrift); potPopupShow("DRIFT", pb);
-                }
-                break;
-            }
-            case MODE_ALEA: {
-                const int potKey = MODE_ALEA * 4096 + alSel * 32 + alHeld + 1;   // potAcc(): a pad / step change starts from zero
-                if (anyFxActive()) { applyFxPots(fxSelected); break; }
-                // P4-P7: the picked pad's pitch, length, volume (as SAMPS's); a step key held: that step's own
-                const uint8_t sp = alSel < ALEA_PADS ? alSel : 0;
-                char pb[20];
-                if (alHeld >= 0 && alMem) {
-                    const uint8_t st = (uint8_t)alHeld;
-                    int8_t* lk[3] = {&alMem->lk[alPat][ALK_PITCH][sp][st], &alMem->lk[alPat][ALK_LEN][sp][st],
-                                     &alMem->lk[alPat][ALK_VOL][sp][st]};
-                    char lb[16];
-                    if (fabsf(pots[3].rawDelta) > 0.0001f) {
-                        float& acc = potAcc(3, potKey);
-                        acc += pots[3].rawDelta * 48.0f;
-                        const int d = (int)acc;
-                        if (d) {
-                            acc -= (float)d;
-                            *lk[0] = (int8_t)constrain((int)lroundf(alStepPitch(sp, st)) + d, -24, 24);
-                            alHeldEdit = true;
-                        }
-                        snprintf(lb, sizeof lb, "PAS %d PITCH", st + 1);
-                        snprintf(pb, sizeof pb, "%+d", (int)alStepPitch(sp, st)); potPopupShow(lb, pb);
-                    }
-                    if (fabsf(pots[4].rawDelta) > 0.0001f) {
-                        *lk[1] = (int8_t)lroundf(constrain(alStepLen(sp, st) + pots[4].rawDelta, 0.0f, 1.0f) * 100.0f);
-                        alHeldEdit = true;
-                        const float ms = alLenMs(alStepLen(sp, st));
-                        if (ms <= 0.0f) snprintf(pb, sizeof pb, "TOUT");
-                        else if (ms < 1000.0f) snprintf(pb, sizeof pb, "%.0fms", ms);
-                        else snprintf(pb, sizeof pb, "%.1fs", ms / 1000.0f);
-                        snprintf(lb, sizeof lb, "PAS %d DUREE", st + 1); potPopupShow(lb, pb);
-                    }
-                    if (fabsf(pots[5].rawDelta) > 0.0001f) {
-                        float& accV = potAcc(5, potKey);
-                        accV += pots[5].rawDelta * 48.0f;
-                        const int d = (int)accV;
-                        if (d) {
-                            accV -= (float)d;
-                            *lk[2] = (int8_t)constrain((int)lroundf(alStepVol(sp, st)) + d, -40, 8);
-                            alHeldEdit = true;
-                        }
-                        const float db = alStepVol(sp, st);
-                        if (db <= -39.5f) snprintf(pb, sizeof pb, "OFF"); else snprintf(pb, sizeof pb, "%+.0fdB", db);
-                        snprintf(lb, sizeof lb, "PAS %d VOLUME", st + 1); potPopupShow(lb, pb);
-                    }
-                    break;
-                }
-                if (fabsf(pots[3].rawDelta) > 0.0001f) {
-                    float& acc = potAcc(3, potKey);
-                    acc += pots[3].rawDelta * 48.0f;
-                    const int st = (int)acc;
-                    if (st) { acc -= (float)st; alPitch[sp] = constrain(alPitch[sp] + (float)st, -24.0f, 24.0f); }
-                    snprintf(pb, sizeof pb, "%+d", (int)alPitch[sp]); potPopupShow("PITCH", pb);
-                }
-                if (fabsf(pots[4].rawDelta) > 0.0001f) {
-                    alLen[sp] = constrain(alLen[sp] + pots[4].rawDelta, 0.0f, 1.0f);
-                    const float ms = alDecayMs(sp);
-                    if (ms <= 0.0f) snprintf(pb, sizeof pb, "TOUT");
-                    else if (ms < 1000.0f) snprintf(pb, sizeof pb, "%.0fms", ms);
-                    else snprintf(pb, sizeof pb, "%.1fs", ms / 1000.0f);
-                    potPopupShow("DUREE", pb);
-                }
-                if (fabsf(pots[5].rawDelta) > 0.0001f) {
-                    alVolDb[sp] = constrain(alVolDb[sp] + pots[5].rawDelta * 48.0f, -40.0f, 8.0f);
-                    if (alVolDb[sp] <= -39.5f) snprintf(pb, sizeof pb, "OFF");
-                    else snprintf(pb, sizeof pb, "%+.0fdB", alVolDb[sp]);
-                    potPopupShow("VOLUME", pb);
-                }
-                break;
-            }
             case MODE_SS2: {
                 const int potKey = MODE_SS2 * 4096 + ss2SelSlot * 32;   // potAcc(): a pad / step change starts from zero
                 // FX params editable via pots 3-6 whenever any FX is active (not just when overlay is open)
@@ -20292,99 +18290,8 @@ void loop() {
         } else jyH = false;
     }
 
-    trXyTick();
     if (currentMode == MODE_SS2 || currentMode == MODE_DRUM2) seqLenJoy();   // F2 held + JY: x2 / /2 (the others: their own tick)
     drumJoyTick();
-    // TRIBE: B4 held + JX = the previous / next pattern (queued), JY down = clear it (popup), JY up = clear the picked
-    // part's motion
-    if (currentMode == MODE_TRIBE && !menuOpen && s_overlay == OVERLAY_NONE && trMem) {
-        static bool jxH = false, jyH = false, undoH = false;
-        static bool pgH = false, lnH = false;
-        if (!fm1ClearAsk && joyUnderHold(1)) {               // B2 held + the joystick left: undo (again: redo)
-            if (cachedJoyX / 64.0f < -0.6f) { if (!undoH) trUndo(); undoH = true; }
-            else undoH = false;
-            if (cachedJoyX / 64.0f > 0.6f) { if (!pgH) trPageNext(); pgH = true; } else pgH = false;          // right: the page
-            const float jy2 = cachedJoyY / 64.0f;                                                              // (positive: down)
-            if (fabsf(jy2) > 0.6f) { if (!lnH) trLenChange(jy2 < 0); lnH = true; } else lnH = false;           // up x2, down /2
-        } else undoH = pgH = lnH = false;
-        const bool nav = fm1ClearAsk || joyUnderHold(3);
-        const float jx = nav ? cachedJoyX / 64.0f : 0.0f, jy = nav ? cachedJoyY / 64.0f : 0.0f;
-        if (fm1ClearAsk) {
-            if (jx < -0.6f) fm1ClearSel = 0; else if (jx > 0.6f) fm1ClearSel = 1;
-            jxH = true;
-        } else if (fabsf(jx) > 0.6f) {
-            if (!jxH) trQueue((uint8_t)(((trQueued >= 0 ? trQueued : trCur) + (jx > 0 ? 1 : TR_PATS - 1)) % TR_PATS));
-            jxH = true;
-        } else jxH = false;
-        if (jy > 0.6f) { if (!jyH && !fm1ClearAsk) fm1ClearAskOpen(5); jyH = true; }
-        else if (jy < -0.6f && !fm1ClearAsk) {
-            if (!jyH) {
-                trSnap();
-                for (uint8_t m = 0; m < TRM_COUNT; m++) memset(trMem->pat[trCur].mot[m][trSel], (uint8_t)TR_NOMOT, TR_STEPS);
-                bigPopupShow(kDrum2Labels[trSel], "MOTION", "EFFACEE");
-            }
-            jyH = true;
-        } else jyH = false;
-    }
-
-    // TRIG: B4 held + JX = the pattern (at the bar's end), JY down = clear it, JY up = the picked part's locks and conditions
-    if (currentMode == MODE_TRIG && !menuOpen && s_overlay == OVERLAY_NONE && tgMem && !seqLenJoy()) {   // (F2 held + JY: x2 / /2)
-        static bool jxH = false, jyH = false;
-        const bool nav = fm1ClearAsk || joyUnderHold(3);
-        const float jx = nav ? cachedJoyX / 64.0f : 0.0f, jy = nav ? cachedJoyY / 64.0f : 0.0f;
-        if (fm1ClearAsk) {
-            if (jx < -0.6f) fm1ClearSel = 0; else if (jx > 0.6f) fm1ClearSel = 1;
-            jxH = true;
-        } else if (fabsf(jx) > 0.6f) {
-            if (!jxH) tgQueue((uint8_t)(((tgQueued >= 0 ? tgQueued : tgCur) + (jx > 0 ? 1 : TG_PATS - 1)) % TG_PATS));
-            jxH = true;
-        } else jxH = false;
-        if (jy > 0.6f) { if (!jyH && !fm1ClearAsk) fm1ClearAskOpen(6); jyH = true; }
-        else if (jy < -0.6f && !fm1ClearAsk) {
-            if (!jyH) {
-                TgPat& P = tgMem->pat[tgCur];
-                memset(P.cond[tgSel], 0, TG_STEPS);
-                for (uint8_t l = 0; l < TGL_COUNT; l++) memset(P.lock[l][tgSel], (uint8_t)TG_NOLOCK, TG_STEPS);
-                bigPopupShow(kDrum2Labels[tgSel], "LOCKS", "EFFACES");
-            }
-            jyH = true;
-        } else jyH = false;
-    }
-
-    // ALEA: B4 held + JX = its 4 patterns, + JY down = clear one (the same popup as the other sequencers')
-    if (currentMode == MODE_ALEA && !menuOpen && s_overlay == OVERLAY_NONE && alDiceHeld >= 0 && !fm1ClearAsk) {
-        // a 2nd-row key held: left = the pad's previous sound, right = back towards the last drawn (each plays)
-        static bool dxH = false;
-        const uint8_t pad = (uint8_t)alDiceHeld;
-        const float jx = cachedJoyX / 64.0f;
-        if (fabsf(jx) > 0.6f) {
-            if (!dxH) {
-                alDiceJoy = true;
-                const bool moved = jx < 0 ? alBack(pad) : alForward(pad);
-                if (moved) alNavPopup(pad);
-                else bigPopupShow("ALEA", "--", jx < 0 ? "PAS DE SON AVANT" : "DEJA LE DERNIER");
-            }
-            dxH = true;
-        } else dxH = false;
-        if (fabsf(cachedJoyY / 64.0f) > 0.6f) alDiceJoy = true;
-    } else if (currentMode == MODE_ALEA && !menuOpen && s_overlay == OVERLAY_NONE && !seqLenJoy()) {   // (F2 held + JY: x2 / /2)
-        static bool jxH = false, jyH = false;
-        const bool nav = fm1ClearAsk || joyUnderHold(3);
-        const float jx = nav ? cachedJoyX / 64.0f : 0.0f, jy = nav ? cachedJoyY / 64.0f : 0.0f;
-        if (fm1ClearAsk) {
-            if (jx < -0.6f) fm1ClearSel = 0; else if (jx > 0.6f) fm1ClearSel = 1;
-            jxH = true;
-        } else if (fabsf(jx) > 0.6f) {
-            if (!jxH) {
-                alPat = (uint8_t)((alPat + (jx > 0 ? 1 : ALEA_PATS - 1)) % ALEA_PATS);
-                char b[8]; snprintf(b, sizeof b, "%d/%d", alPat + 1, ALEA_PATS);
-                msgShow("PATTERN", b);
-            }
-            jxH = true;
-        } else jxH = false;
-        if (jy > 0.6f) { if (!jyH && !fm1ClearAsk) fm1ClearAskOpen(4); jyH = true; } else jyH = false;
-    }
-
     // DRUMS / 303S / SYNS: B4 held = clear the active pattern (handleButton()'s PAT/CLR).
     if ((currentMode==MODE_DRUM2 || currentMode==MODE_303S2 || currentMode==MODE_SYSEQ) && seqB4PressMs != 0
         && !seqB4LongFired && millis() - seqB4PressMs >= SEQ_B4_LONGPRESS_MS) {
@@ -20541,8 +18448,6 @@ void loop() {
                 menuOpen = true; s_overlay = OVERLAY_NONE; s_overlayCloseAt = 0;
                 audioAllNotesOff(); menuRow = 0; menuCol = 0; menuOnTabBar = true;
             }
-            joyLongFired = true;
-        } else if (currentMode==MODE_TRIBE && (s_fxBtnPressMs != 0 || trXyHold) && trXyClick()) {   // the XY's HOLD (B3 held)
             joyLongFired = true;
         } else if (currentMode==MODE_GROOVE) {   // GROOVE's grid (off the menu since 2026-11-13, structure/CLEANUP.md) -> EUCLI
             switchMode(MODE_EUCLI);
@@ -20934,11 +18839,10 @@ void loop() {
         // joystick navigates); elsewhere it plays its own mode's sound (SAMPLER_PLAN.md step 1, 2026-11-18: it used to
         // swing the background drums from any mode, RACK's cursor moves included).
         const bool rhythmJoy = currentMode == MODE_DRUM2 || currentMode == MODE_EUCLI || currentMode == MODE_GEST
-                            || (currentMode == MODE_SS2 && ss2SeqView) || currentMode == MODE_ALEA || currentMode == MODE_TRIBE || currentMode == MODE_GROOVE || currentMode == MODE_SYSEQ
+                            || (currentMode == MODE_SS2 && ss2SeqView) || currentMode == MODE_GROOVE || currentMode == MODE_SYSEQ
                             || (currentMode == MODE_DR2 && dr2Instrument != DR2_INSTR_T303);
         const bool joyOwn = !rhythmJoy || menuOpen || g_physHeld[0] || g_physHeld[1] || g_physHeld[3]
-                         || (currentMode == MODE_ALEA && alDiceHeld >= 0)
-                         || currentMode == MODE_TRIBE || currentMode == MODE_DRUM2;   // the joystick plays the drum (drumJoyTick())
+                         || currentMode == MODE_DRUM2;   // the joystick plays the drum (drumJoyTick())
         float jx   = joyOwn ? 0.0f : constrain(cachedJoyX/64.0f, -1.0f, 1.0f);
         float jy   = joyOwn ? 0.0f : constrain(cachedJoyY/64.0f, -1.0f, 1.0f);
         float swing = fmaxf(jx, 0.0f) * 0.34f;
@@ -21066,17 +18970,10 @@ void loop() {
                 }
             }
 
-            // ---- ALEA's pads at the same shared step (in the background too) ----
-            if (alMem) for (uint8_t pad = 0; pad < ALEA_PADS; pad++)
-                if (alMem->seq[alPat][pad][alPlayed()]) alPlay(pad, 0.7f, alPlayed());
-            trStepTick(waitMs);   // TRIBE's parts
             srStepTick();         // SIREN's pads (src/modes/siren.inc)
-            mtStepTick();         // METAL's (src/modes/metal.inc)
-            dxStepTick();         // DRUMS2's (src/modes/drums2.inc)
+            dxStepTick();         // DRUMS's (src/modes/drums2.inc)
             pyStepTick();         // POLY's (src/modes/polyr.inc)
-            mcStepTick();         // MACHINE's (src/modes/machine.inc)
             lpStepTick();         // LOOP's slices, in its mode (src/modes/loop.inc)
-            tgStepTick(waitMs);   // TRIG's (its groove schedules the next step)
 
             // ---- SS2 (SAMPS) pads at same shared step (always, regardless of current view) ----
             {
@@ -21522,13 +19419,9 @@ void loop() {
     }
 
 
-    // ---- ALEA: the random pick's walk, its pads' load state ----
-    alLoopTick();
-    trLoopTick();
     srLoopTick();
     dxLoopTick();
     pyLoopTick();
-    tgLoopTick();   // TRIG's steps scheduled by its groove
 
     // ---- SS2: poll audioKeyLoaded for each slot ----
     if (currentMode==MODE_SS2) {
@@ -23008,7 +20901,7 @@ void loop() {
 // handleButton(), the FX grid's toggle — so a test exercises the real code, not a copy.
 bool simtSetMode(const char* name) {
     static const struct { const char* n; AppMode m; } kAlias[] = {
-        {"303S2", MODE_303S2}, {"TRIBE", MODE_TRIBE}, {"FM2", MODE_FELUCA}, {"GRAIN", MODE_GRAIN},
+        {"303S2", MODE_303S2}, {"DRUMS2", MODE_DRUMS2}, {"FM2", MODE_FELUCA}, {"GRAIN", MODE_GRAIN},
     };
     int found = -1;
     for (auto& a : kAlias) if (!strcasecmp(a.n, name)) found = a.m;
@@ -23169,8 +21062,14 @@ int      simtPlaying()  { return seqIsPlaying(); }
 void     simtStopTransport() { if (seqIsPlaying() == 1) seqTransportToggle(true); }   // the USB bridge's end
 uint32_t simtSeqSteps() { return g_seqStepsTaken; }
 uint32_t simtDrumPat() { return gestActPat[0] + 1u; }   // DRUMS's active pattern, 1-8
-// ALEA: its pads with a ready file, the longest of their sounds (ms), the picked pad's history
-uint32_t simtAleaLoaded() { uint32_t n = 0; for (uint8_t p = 0; p < ALEA_PADS; p++) n += alLoaded[p]; return n; }
+float simtAudioSeconds(const char* path) {   // ALEA's header reading, on any card file
+    File f = SD.open(path);
+    if (!f) return -1.0f;
+    const char* ext = strrchr(path, '.');
+    const float s = alAudioSeconds(f, ext && !strcasecmp(ext, ".mp3"));
+    f.close();
+    return s;
+}
 // The runner's "djvurepeat": of 56 Deja Vu values (after the first loop), how many repeat the one 8 before (the loop
 // repeats, and drifts a little).
 uint32_t simtDjvuRepeat() {
@@ -23181,22 +21080,6 @@ uint32_t simtDjvuRepeat() {
     for (int i = 8; i < 64; i++) if (v[i] == v[i - 8]) n++;
     return n;
 }
-uint32_t simtTrigHits()  { return tgHits[tgSel]; }
-uint32_t simtTrigCond()  { return tgMem ? tgMem->pat[tgCur].cond[tgSel][0] : 0; }
-int32_t  simtTrigOff()   { return tgLastOddOff; }
-uint32_t simtTrigSteps() { uint32_t n = 0; if (tgMem) for (uint8_t s = 0; s < TG_STEPS; s++) n += tgMem->pat[tgCur].on[tgSel][s]; return n; }
-uint32_t simtTrigPat()   { return tgCur + 1; }
-uint32_t simtAleaMaxMs() { uint32_t m = 0; for (uint8_t p = 0; p < ALEA_PADS; p++) if (alLoaded[p]) m = max(m, audioKeyLengthMs((uint8_t)(ALEA_KEY_BASE + p))); return m; }
-uint32_t simtAleaHist() { return alHistN[alSel]; }
-uint32_t simtAleaSteps() { uint32_t n = 0; if (alMem) for (uint8_t s = 0; s < ALEA_STEPS; s++) n += alMem->seq[alPat][alSel][s]; return n; }
-bool simtAleaSet(int pad, const char* path) {   // a given file on an ALEA pad (a test's fixed kit, instead of a draw)
-    if (pad < 0 || pad >= ALEA_PADS || !alEnsure()) return false;
-    alPickQueue &= (uint8_t)~(1u << pad); alPickQuiet &= (uint8_t)~(1u << pad);
-    alSetPath((uint8_t)pad, path);
-    alWantPlay[pad] = false;
-    return true;
-}
-int32_t simtAleaLock(int k) { return alMem ? alMem->lk[alPat][k][alSel][0] : AL_NOLOCK; }   // step 1 of the picked pad
 // DRUMS's selected pad: 0 its pitch, 1 its decay (ms, 0 = whole), 2 its volume (dB, -99 = off), 3 the pad's index
 double simtDrumPad(int f) {
     const int p = drum2SelPad;
@@ -23209,71 +21092,12 @@ int32_t simtDrumStep0(int f) {   // step 1 of DRUMS's selected pad: 0 vel, 1 mod
     const uint8_t sp = (uint8_t)drum2SelPad;
     return f == 0 ? drum2SeqVel[sp][0] : f == 1 ? drum2SeqMod[sp][0] : f == 2 ? drum2SeqDec[sp][0] : drum2SeqPitchOff[sp][0];
 }
-uint32_t simtAleaStreams() {   // ALEA's streamed sounds sounding now
-    uint32_t n = 0;
-    for (uint8_t p = 0; p < ALEA_PADS; p++) n += !alStopped[p] && audioKeyStreamed((uint8_t)(ALEA_KEY_BASE + p)) && audioKeySounding((uint8_t)(ALEA_KEY_BASE + p));
-    return n;
-}
-uint32_t simtAleaDirs() {   // the distinct folders among the pads' sounds
-    if (!alMem) return 0;
-    uint32_t n = 0;
-    for (uint8_t p = 0; p < ALEA_PADS; p++) {
-        if (!alMem->path[p][0]) continue;
-        const char* sl = strrchr(alMem->path[p], '/'); const size_t len = sl ? (size_t)(sl - alMem->path[p]) : 0;
-        bool seen = false;
-        for (uint8_t q = 0; q < p && !seen; q++)
-            seen = alMem->path[q][0] && strrchr(alMem->path[q], '/') - alMem->path[q] == (long)len && !strncmp(alMem->path[q], alMem->path[p], len);
-        n += !seen;
-    }
-    return n;
-}
-uint32_t simtAleaDup() {    // the pads sharing a sound with an earlier pad
-    if (!alMem) return 0;
-    uint32_t n = 0;
-    for (uint8_t p = 0; p < ALEA_PADS; p++)
-        for (uint8_t q = 0; q < p; q++) if (alMem->path[p][0] && !strcmp(alMem->path[p], alMem->path[q])) { n++; break; }
-    return n;
-}
-float simtAudioSeconds(const char* path) {   // ALEA's header reading, on any card file
-    File f = SD.open(path);
-    if (!f) return -1.0f;
-    const char* ext = strrchr(path, '.');
-    const float s = alAudioSeconds(f, ext && !strcasecmp(ext, ".mp3"));
-    f.close();
-    return s;
-}
-// TRIBE: its pattern (1-8), the picked part's last step, the steps on in its pattern (every part)
-uint32_t simtTribePat() { return trCur + 1u; }
 // the clear popup: 0 closed, 1 open, 2 opened by HWV2's encoder B
 uint32_t simtClearAsk() { return fm1ClearAsk ? (fm1ClearByEnc ? 2u : 1u) : 0u; }
 // The runner's "tribe16": every DRUMS pattern at 16 steps, the default before 2026-12-03 (the tests written for it)
 int simtSeqLen() { return seqCurLen(); }   // the runner's seqlen: the current 16-step sequencer's pattern length (-1: none)
-void simtTribe16() {   // (and the old factory kick on every 4th step: patterns 1-2)
-    if (!trEnsure()) return;
-    for (auto& P : trMem->pat) for (uint8_t p = 0; p < TR_PARTS; p++) if (P.last[p] == TR_DEF_LEN) P.last[p] = TR_BAR;
-    for (uint8_t q = 0; q < 2; q++) trMem->pat[q].on[0][4] = trMem->pat[q].on[0][12] = 1;
-    trMem->pat[1].on[4][7] = trMem->pat[1].on[4][15] = 0; trMem->pat[1].on[4][14] = 1;
-}
-uint32_t simtTribeLast() { return trMem ? trMem->pat[trCur].last[trSel] : 0; }
-uint32_t simtTribeMot() { uint32_t n = 0; if (trMem) for (auto& m : trMem->pat[trCur].mot) for (int8_t v : m[trSel]) n += v != TR_NOMOT; return n; }
-// TRIBE: the picked part's last move (its step minus the one before, modulo its last step: 1 forward, last-1 reversed)
-uint32_t simtTribeDelta() { const uint8_t L = trMem && trMem->pat[trCur].last[trSel] ? trMem->pat[trCur].last[trSel] : TR_BAR;
-                            return (uint32_t)((trCurStep[trSel] + L - trPrevStep[trSel]) % L); }
-// TRIBE: the steps read a second (over the last 8: 8 at 120 BPM, 16 under X2, 4 under /2)
-float    simtTribeSubRate() { unsigned long lo = ~0ul, hi = 0; for (unsigned long t : trSubTimes) { if (!t) return 0; lo = min(lo, t); hi = max(hi, t); }
-                              return hi > lo ? 7000.0f / (float)(hi - lo) : 0.0f; }
-uint32_t simtTribeHeld() { return (uint32_t)(trHeld + 1); }
-uint32_t simtTribeRec() { return trRecArmed ? 1u : 0u; }
 // The joystick burst (drumJoyTick()): 0 hits since boot, 1 its pitch shift, 2 its hits per beat
 double simtDrumJoy(int k) { return k == 0 ? (double)drJoyHits : k == 1 ? (double)drJoySemi : (double)drJoyPerBeat; }
-int32_t simtTribePitch() { return trPitch[trSel < TR_PARTS ? trSel : 0]; }
-// TRIBE's XY: k 0 / 1 = the driven FX's two values (the FX switched on last), 2 = HOLD
-double simtTribeXy(int k) {
-    if (k == 2) return trXyHold ? 1.0 : 0.0;
-    const int8_t fx = trXyTarget();
-    if (fx < 0 || kTrXyParam[fx][k] < 0) return -1.0;
-    return fxList[fx].params[kTrXyParam[fx][k]];
-}
 // Long patterns (2026-11-25): FM1's length, position (1-based, 0 stopped), page shown, pattern, steps with notes in its
 // length, page chosen (0 = SUIVI); DRUMS's page shown, longest part, page chosen, the picked part's position.
 uint32_t simtSeqLong(int k) {
@@ -23284,23 +21108,13 @@ uint32_t simtSeqLong(int k) {
         case 3: return fm1Cur + 1u;
         case 4: { uint32_t n = 0; for (int st = 0; st < fm1CurLen(); st++) n += fm1StepHasNote(fm1Pat[st]); return n; }
         case 5: return fm1View + 1u;
-        case 6: return trShownPage() + 1u;
-        case 7: { uint32_t m = 0; if (trMem) for (uint8_t v : trMem->pat[trCur].last) m = max<uint32_t>(m, v); return m; }
-        case 8: return (uint32_t)(trView + 1);
-        case 9: return drum2Playing ? trPos(trSel < TR_PARTS ? trSel : 0) + 1u : 0u;
         case 10: return fm1Rec ? 1u : 0u;
         case 11: return fm1RecCursor + 1u;
-        case 12: { uint32_t n = 0; if (trMem) for (int st = 0; st < TR_STEPS; st++) n += trMem->pat[trCur].on[trSel][st] && trMem->pat[trCur].alt[trSel][st]; return n; }
-        case 13: return trArmAlt[trSel < TR_PARTS ? trSel : 0];
-        case 14: return trMute[trSel < TR_PARTS ? trSel : 0] ? 1u : 0u;
-        case 15: return trSel + 1u;
         case 16: return (uint32_t)fm1Inst + 1u;
         case 17: return fe_inst_cat(fm1Inst) + 1u;
-        case 18: return (uint32_t)trGridRows();
     }
     return 0;
 }
-uint32_t simtTribeSteps() { uint32_t n = 0; if (trMem) for (auto& r : trMem->pat[trCur].on) for (uint8_t v : r) n += v; return n; }
 // The LED under key (row, col) as 0xRRGGBB (same index math as updateLedsAndShow()).
 uint32_t simtKeyLed(uint8_t r, uint8_t c) {
     int li = crdToIdx((KBD_ROWS - 1 - r) * KBD_COLS + (KBD_COLS - 1 - c), 0);
@@ -23385,15 +21199,14 @@ static int16_t g_ioScratch[1024];
 #include "modes/noise.inc"
 #include "modes/browser.inc"   // (the file browser: MICRO, DJ, SLICER)
 #include "modes/micro.inc"
-#include "modes/metal.inc"
-#include "modes/drums2.inc"   // (after METAL's: its patches' helpers)
+#include "modes/drum_voices.inc"   // METAL / MACHINE's patches (the modes merged into DRUMS, 2026-12-09)
+#include "modes/drums2.inc"
 #include "modes/polyr.inc"    // (after DRUMS2's: its names and colours)
 #include "modes/loop.inc"
 #include "modes/dj.inc"
 #include "modes/slicer.inc"   // (after dj.inc: its file browser)
 #include "modes/inrec.inc"    // (after micro.inc and dj.inc: MICRO's input settings, DJ's browser)
 #include "modes/duo.inc"
-#include "modes/machine.inc"
 #include "modes/mod.inc"
 #include "modes/beat.inc"   // (after micro.inc: SAMPL's kit)
 #include "modes/grain.inc"  // (after browser.inc / micro.inc: the files, the input's settings)
@@ -23406,14 +21219,12 @@ static int16_t g_ioScratch[1024];
 #include "scale_menu.inc"   // GAMME: the keyboard's scale (FX double-tapped)
 
 // The runner's seq16: every 16-step sequencer's patterns at 16 steps, the default before 2026-12-03 (the tests written for it start with it,
-// as DRUMS's tribe16): METAL, MACHINE, SIREN, TRIG, ALEA, SAMPS / DRUM2 (live and GEST's bank), FM1 / FM2 (their 8 -> 16).
+// as DRUMS's tribe16 was): SIREN, SAMPS / DRUM2 (live and GEST's bank), FM1 / FM2 (their 8 -> 16).
+void dxSeq16();   // modes/drums2.inc
 void simtSeq16() {
-    g_seqInitLen = 16;   // (what is allocated later starts at 16; nothing allocated here: an allocated sequencer plays in the background)
-    if (mtMem) memset(mtMem->len, MT_STEPS, sizeof mtMem->len);
-    if (mcMem) memset(mcMem->len, MC_STEPS, sizeof mcMem->len);
+    g_seqInitLen = 16;
+    dxSeq16();   // (what is allocated later starts at 16; nothing allocated here: an allocated sequencer plays in the background)
     if (srMem) memset(srMem->plen, SR_STEPS, sizeof srMem->plen);
-    if (tgMem) for (auto& P : tgMem->pat) P.len = TG_STEPS;
-    if (alMem) memset(alMem->plen, ALEA_STEPS, sizeof alMem->plen);
     ss2PatLen = SS2_STEPS; drum2PatLen = DR2_STEPS;
     for (int p = 0; p < GEST_PATS; p++) { g_sampsPats[p].len = SS2_STEPS; g_drumPats[p].len = DR2_STEPS; }
     for (int t = 0; t < 2; t++) for (int p = 0; p < GEST_PATS; p++) if (fmT[t].len[p] == SEQ_DEF_LEN) fmT[t].len[p] = 16;
@@ -23426,8 +21237,7 @@ static void audioRateResync() {
     audioSetFxOrder(fxOrderList, fxOrderCount);
     applyAllFx();
     mixDirty = true;
-    if (mtMem) for (uint8_t p = 0; p < METAL_PADS; p++) mtSendPad(p);
-    if (mcMem) for (uint8_t p = 0; p < MACHINE_PADS; p++) mcSendPad(p);
+    for (uint8_t p = 0; p < 16; p++) { dxSendPad(p); pySendPad(p); }   // (DRUMS / POLY's METAL and MACHINE drums)
     srSendFx();
     dr2T303Inited = false;
 }

@@ -31,7 +31,9 @@ knob K4 0.25
 wait 50
 expect pot7 > 0.24
 expect pot7 < 0.26
-# une autre valeur sous le potentiomètre (DRUMS : K1 = la hauteur de la partie, 0 au milieu = 0,5) le lâche
+# une autre valeur sous le potentiomètre (DRUMS : K1 = le TUNE de son kick, loin de 0,95) le lâche
+knob K1 0.95
+wait 50
 mode DRUMS
 wait 300
 expect caught1 == 0

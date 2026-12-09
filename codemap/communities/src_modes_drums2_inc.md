@@ -1,55 +1,107 @@
 # src/modes/drums2.inc
 
-src/modes/drums2.inc, lines 51-527, 43 functions.
+src/modes/drums2.inc, lines 39-1120, 95 functions.
 
-> MODE_DRUMS2: DRUMS and METAL in one drum machine (2026-12-08, the owner: "un mode DRUMS2, qui viendra fusionner les 2 modes DRUMS et METAL [...] Fusionne le plus naturellement possible les différents éléments des 2 modes"). 16 drums: 0-7 METAL's first eight (KICK RIM SNARE CLAP SNARE2 LOWTOM CL.HH FL.TOM, SOPHIE's FM percussion: their own patches on the METAL engine's pads 16..23, so METAL's kit stays its own), 8-15 DRUMS's eight (KK1 SN1 CHH OHH ZAP SWP BLP RIS, playDrum(): their pitch, decay, level). Two banks of 8 on the pad keys: F4 switches METAL <-> DRUMS (the same place in the other bank picked). The keys (FOLD): the top two rows = 8 steps of the picked drum's pattern, B1 the next 8 (a pattern of 8 / 16 / 32 / 64 steps: F2 held + JY up x2, down /2, as every sequencer); the bottom two = the bank's 8 drums (a key plays its drum with its armed alteration and picks it),
+> MODE_DRUMS2, named "DRUMS": every drum machine of GrvEP in one (2026-12-08: DRUMS and METAL merged, the owner: "un mode DRUMS2, qui viendra fusionner les 2 modes DRUMS et METAL"; 2026-12-09: "rationnaliser les modes de drums [...] renommer DRUMS2 en DRUMS, et supprimer définitivement les anciens METAL et DRUMS [...] ALEA, TRIG et MACHINE [...] intégrés leurs fonctionnalités / sons clés dans DRUMS"; their modes are gone, git 507a577 has them). 16 drums, each its MODELE from one list (K4 on the sound's first page): DRUMS's eight cooked sounds (KK1 SN1 CHH OHH ZAP SWP BLP RIS, playDrum()), METAL's seven models (SOPHIE's FM percussion, src/metal_sophie.inc, the METAL engine's pads 0..15), MACHINE's sixteen (drums synthesized from scratch, src/machine_dsp.inc, its pads 0..15) and SAMPLE: a short file of the card drawn at random (ALEA's walk,
 
-Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (14), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (14), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (7), [include/grv_color.h](./include_grv_color_h.md) (7), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (5), [src/main.cpp](./src_main_cpp.md) (5), [src/modes/metal.inc](./src_modes_metal_inc.md) (3), [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](./src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) (3), [src/hwv2/hwv2_map.cpp](./src_hwv2_hwv2_map_cpp.md) (3), [src/metal_sophie.inc](./src_metal_sophie_inc.md) (2), [src/main.cpp § MIDI CLOCK (proposition 07)](./src_main_cpp_MIDI_CLOCK_proposition_07.md) (2), [src/smp_import.cpp](./src_smp_import_cpp.md) (1)
+Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (41), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (19), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (12), [src/modes/drum_voices.inc](./src_modes_drum_voices_inc.md) (10), [src/main.cpp](./src_main_cpp.md) (9), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (7), [include/grv_color.h](./include_grv_color_h.md) (7), [src/main.cpp § SAMPLE BROWSER](./src_main_cpp_SAMPLE_BROWSER.md) (5), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (5), [src/main.cpp § MIDI CLOCK (proposition 07)](./src_main_cpp_MIDI_CLOCK_proposition_07.md) (3), [src/hwv2/hwv2_map.cpp](./src_hwv2_hwv2_map_cpp.md) (3), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (3)
 
-Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (16), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (10), [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](./src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) (2), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (2), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (2), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (2), [src/project.inc](./src_project_inc.md) (1)
+Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (32), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (14), [src/hw_test.cpp](./src_hw_test_cpp.md) (8), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (5), [src/main.cpp § MODE_MASTER: the mixer](./src_main_cpp_MODE_MASTER_the_mixer.md) (4), [src/main.cpp § SAMPLE BROWSER](./src_main_cpp_SAMPLE_BROWSER.md) (2), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (2), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (2), [src/auto_rec.inc](./src_auto_rec_inc.md) (1), [src/project.inc](./src_project_inc.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 51 | `dxIsMetal(uint8_t pad)` |  |  |
-| 52 | `dxOn(uint8_t pat, uint8_t pad, uint8_t s)` |  |  |
-| 53 | `dxAlt(uint8_t pat, uint8_t pad, uint8_t s)` |  |  |
-| 54 | `dxSetAlt(uint8_t pat, uint8_t pad, uint8_t s, uint8_t a)` |  |  |
-| 55 | `dxLen()` |  |  |
-| 56 | `dxPages()` |  | dxLen |
-| 57 | `dxSendPad(uint8_t i)` |  | audioMetalSetPad |
-| 59 | `dxEnsure()` |  | dxSendPad, mtFactoryPatch, smpBigAlloc |
-| 80 | `dxHasLock(uint8_t pat, uint8_t pad, uint8_t step)` |  |  |
-| 84 | `dxLkVal(int k, const int8_t* l)` | (the drum's: +0, x1, 85 %) |  |
-| 86 | `dxHit(uint8_t pad, float vel, float semi = 0.0f, float decMul =...)` | One hit: vel 0..1 (85 % = a step's own level unset), semi / decMul from the step (and the alterations), the joystick's on top. | audioMetalHit, dxIsMetal, millis, playDrum |
-| 96 | `dxHitAlt(uint8_t pad, uint8_t alt, float vel, float semi, float de...)` | With its alteration (DRUMS's): 50% one time in two, RND a pitch +-12 at random, DBL a 2nd hit half a step later. | bpmF, dxHit, millis, random |
-| 109 | `dxHitStep(uint8_t pad, uint8_t step)` |  | dxAlt, dxHitAlt, dxLkVal |
-| 115 | `dxStepTick()` | the shared step block (loop()), at each new drum2Step | dxHitStep, dxLen, dxOn, dxPages |
-| 126 | `dxLoopTick()` | loop(), every mode: DBL's 2nd hits; the bars from the transport's start | dxHit, millis |
-| 133 | `dxQueue(uint8_t pat)` |  | bigPopupShow, dxPages |
-| 139 | `dxPatStep(int d)` |  | dxEnsure, dxQueue |
-| 140 | `dxCurPat()` |  |  |
-| 141 | `dxPatClear()` |  | msgShow |
-| 151 | `dxLenChange(bool twice)` | x2: every drum twice as long, the new half a copy of the first (unless it still holds what a /2 hid: it comes back); | bigPopupShow, dxEnsure, dxHasLock, dxLen, dxPages, seqLenPopup |
-| 170 | `dxPageNext()` | B1: the next 8 steps on the keys | bigPopupShow, dxPages |
-| 176 | `dxSndPages()` | B3: the sound's next page (a DRUMS drum has one) | dxIsMetal |
-| 177 | `dxSndLabel()` |  | dxIsMetal |
-| 178 | `dxSndNext()` |  | dxSndLabel, dxSndPages, potPopupShow |
-| 179 | `dxBankFlip()` |  | bigPopupShow, dxIsMetal, dxSndPages |
-| 184 | `dxAltPopup(uint8_t a, const char* what)` |  | bigPopupShow |
-| 185 | `dxFirstHeld()` |  |  |
-| 188 | `dxLabels()` |  | dxIsMetal, fxParamName |
-| 196 | `dxEnter(uint8_t prev)` |  | dxEnsure, dxPages, dxSndPages |
-| 197 | `dxExit(uint8_t next)` |  |  |
-| 198 | `dxButton(uint8_t btn, bool pressed)` | the logical buttons (btnMap kB2Fx): 1 FX, 2 REC, 3 the bank | dxBankFlip, msgShow |
-| 208 | `dxModeBtn(int i, char* lbl, size_t n, bool act)` | HWV2's B1..B3: the steps' page (hidden at 8 steps), the drums' 2nd function (the alterations), the sound's page | dxPageNext, dxPages, dxSndLabel, dxSndNext, hwv2Page, hwv2SetPage |
-| 221 | `dxKey(uint8_t row, uint8_t col, bool pressed)` |  | bigPopupShow, bpmF, dxAlt, dxAltPopup, dxEnsure, dxFirstHeld, dxHitAlt, dxLen +5 |
-| 279 | `dxFmt(int k, char* o, size_t n, float* norm)` | The picked drum's value k on its sound page, as shown, and its place in its range. | dxIsMetal, mtFmtP |
-| 289 | `dxLkFmt(int k, const int8_t* l, char* o, size_t n, float* norm)` |  | dxLkVal |
-| 295 | `dxPotLive(int i, char* out, size_t n, float* norm)` |  | dxFirstHeld, dxFmt, dxLkFmt |
-| 305 | `dxPots()` |  | applyFxPots, dxEnsure, dxFirstHeld, dxFmt, dxIsMetal, dxLkFmt, dxLkVal, dxSendPad +4 |
-| 347 | `dxTick()` |  | dxPatStep, fm1ClearAskOpen, joyUnderHold, seqLenJoy |
-| 366 | `dxGridRows()` |  | dxPages |
-| 368 | `dxDraw(char* buf, size_t bufN)` |  | colRect, drawBtnRow, dxAlt, dxEnsure, dxFirstHeld, dxFmt, dxGridRows, dxHasLock +7 |
-| 461 | `dxPadUsed(uint8_t pad)` |  | dxLen, dxOn |
-| 466 | `dxLeds()` |  | crdToIdx, dxAlt, dxHasLock, dxLen, dxOn, dxPadUsed, millis |
-| 505 | `simtDrums2(int k)` | The runner's metrics: 0 the pattern (1-based), 1 the picked drum (1-based), 2 its steps on, 3 the length, 4 the keys' page (1-based), 5 the sound's page, 6 t... | dxAlt, dxEnsure, dxHasLock, dxIsMetal, dxLen, dxLkVal, dxOn |
+| 39 | `dxSrcOf(uint8_t m)` | The models, one list: DRUMS's 8, METAL's 7, MACHINE's 16, SAMPLE |  |
+| 113 | `dxSrc(uint8_t pad)` |  | dxSrcOf |
+| 114 | `dxIsMetal(uint8_t pad)` |  | dxSrc |
+| 115 | `dxOn(uint8_t pat, uint8_t pad, uint8_t s)` |  |  |
+| 116 | `dxAlt(uint8_t pat, uint8_t pad, uint8_t s)` |  |  |
+| 117 | `dxSetAlt(uint8_t pat, uint8_t pad, uint8_t s, uint8_t a)` |  |  |
+| 118 | `dxCond(uint8_t pat, uint8_t pad, uint8_t s)` |  |  |
+| 119 | `dxSetCond(uint8_t pat, uint8_t pad, uint8_t s, uint8_t c)` |  |  |
+| 120 | `dxLen()` |  |  |
+| 121 | `dxPages()` |  | dxLen |
+| 122 | `dxFactoryModel(uint8_t pad)` | the factory kit's model of this drum | mtFactoryPatch |
+| 126 | `dxModelName(uint8_t m)` |  |  |
+| 132 | `dxFamilyName(uint8_t m)` |  | dxSrcOf |
+| 133 | `dxFileName(uint8_t pad)` |  |  |
+| 138 | `dxPadName(uint8_t pad)` | The drum's name: the factory kit's own (KICK, RIM...) while it has its factory model, else its model's (a sample: its file) | dxFactoryModel, dxFileName, dxModelName |
+| 144 | `dxSendPad(uint8_t i)` |  | audioMachineSetPad, audioMetalSetPad, dxSrc |
+| 149 | `dxSmpLoad(uint8_t pad)` | a SAMPLE drum's file into its key | audioLoadKey |
+| 155 | `dxSmpAssign(bool load)` | The SAMPLE drums' keys: each keeps its own, the others get the free ones (8 at most); | audioStopKey, dxSmpLoad |
+| 168 | `dxSmpCount(int except)` |  |  |
+| 170 | `dxEnsure()` |  | audioModeMem, dxFactoryModel, dxSendPad, mcFactoryPatch, mtFactoryPatch |
+| 210 | `dxPickEnsure()` |  | audioModeMem |
+| 216 | `dxPick(uint8_t pad, bool quiet)` |  | dxPickEnsure |
+| 221 | `dxpInDir(const char* path, const char* dir)` |  |  |
+| 227 | `dxpDirUses(const char* dir)` |  | dxpInDir |
+| 232 | `dxpPathUsed(const char* path, uint8_t pad)` |  |  |
+| 237 | `dxpDirLearn(const char* dir)` |  | random |
+| 242 | `dxpDirPick()` | a learned folder (the least used by the drums, ties drawn), or one of its parents | dxpDirUses, random |
+| 260 | `dxpDead(const char* path)` |  |  |
+| 261 | `dxpDeadLearn(const char* path)` |  | dxpDead, random |
+| 266 | `dxpEligible(const char* n, bool isDir)` |  | isAudioFile |
+| 271 | `dxpOpen()` |  |  |
+| 277 | `dxpRestart()` |  | dxpOpen |
+| 278 | `dxpFail()` | this try found nothing: from the root again (or a learned folder), or give up | bigPopupShow, dxpDirPick, dxpOpen, dxpRestart |
+| 289 | `dxHistPush(uint8_t pad, const char* path)` |  |  |
+| 294 | `dxSmpSet(uint8_t pad, const char* path, bool play)` |  | dxSmpLoad |
+| 299 | `dxpDone(uint8_t pad, const String& full)` |  | dxHistPush, dxSmpSet |
+| 307 | `dxpTick()` |  | alAudioSeconds, dxpDead, dxpDeadLearn, dxpDirLearn, dxpDirUses, dxpDone, dxpEligible, dxpFail +4 |
+| 362 | `dxSmpBack(uint8_t pad)` | the sound before | dxSmpSet |
+| 370 | `dxHasLock(uint8_t pat, uint8_t pad, uint8_t step)` |  |  |
+| 374 | `dxLkVal(int k, const int8_t* l)` | (the drum's: +0, x1, 85 %) |  |
+| 378 | `dxStreamOn(uint8_t q)` | At most 3 sample drums streamed from the card at once (ALEA's: ~70 card reads a second, ~3 streams): a new streamed hit past it stops the oldest. | audioKeySounding, audioKeyStreamed, millis |
+| 383 | `dxStreamRoom(uint8_t pad)` |  | audioKeyStreamed, audioStopKey, dxStreamOn |
+| 397 | `dxSmpLenMs(int dec)` | (0: the whole sound) |  |
+| 399 | `dxHit(uint8_t pad, float vel, float semi = 0.0f, float decMul =...)` | One hit: vel 0..1 (85 % = a step's own level unset), semi / decMul from the step (and the alterations), the joystick's on top. | audioKeyLoaded, audioMachineHit, audioMetalHit, audioPlayKeyEx, dxSmpLenMs, dxSrcOf, dxStreamRoom, millis +1 |
+| 427 | `dxHitAlt(uint8_t pad, uint8_t alt, float vel, float semi, float de...)` | With its alteration: 50% one time in two, RND a pitch +-12 at random, DBL a 2nd hit half a step later. | bpmF, dxHit, millis, random |
+| 440 | `dxHitStep(uint8_t pat, uint8_t pad, uint8_t step)` |  | dxAlt, dxHitAlt, dxLkVal |
+| 446 | `dxFill()` | F4 held |  |
+| 447 | `dxCondOk(uint8_t p, uint8_t c)` |  | dxFill, random |
+| 470 | `dxFire(uint8_t pat, uint8_t st)` |  | dxCond, dxCondOk, dxHitStep, dxOn |
+| 481 | `dxGr()` | The groove: the cycle's weights again (the drift moves each one by up to +-25 % x DRIFT), then a step's offset from the straight grid |  |
+| 482 | `dxGrooveCycle()` |  | dxGr, random |
+| 486 | `dxOffsetMs(uint8_t cs, unsigned long stepMs)` | cs: the shared clock's step (0..15) | dxGr |
+| 496 | `dxPendHas(int32_t n)` |  |  |
+| 497 | `dxSchedule(int32_t n, uint8_t pat, uint8_t st, uint32_t at)` |  | dxFire |
+| 502 | `dxStepTick()` | the shared step block (loop()), at each new drum2Step | bpmF, dxFire, dxGr, dxGrooveCycle, dxLen, dxOffsetMs, dxPages, dxPendHas +2 |
+| 525 | `dxLoopTick()` | loop(), every mode: the draws, the samples' load state, the groove's steps, DBL's 2nd hits | audioKeyError, audioKeyLengthMs, audioKeyLoaded, audioStopKey, dxFire, dxHit, dxPick, dxpTick +1 |
+| 554 | `dxQueue(uint8_t pat)` |  | bigPopupShow, dxPages |
+| 560 | `dxPatStep(int d)` |  | dxEnsure, dxQueue |
+| 561 | `dxCurPat()` |  |  |
+| 562 | `dxShownPat()` | (the pattern queued, else the one playing) |  |
+| 563 | `dxPatFilled(uint8_t pat)` | (MASTER's DRUMS track) |  |
+| 568 | `dxPatClear()` |  | msgShow |
+| 579 | `dxLenChange(bool twice)` | x2: every drum twice as long, the new half a copy of the first (unless it still holds what a /2 hid: it comes back); | bigPopupShow, dxEnsure, dxHasLock, dxLen, dxPages, seqLenPopup |
+| 598 | `dxPageNext()` | B1: the next 8 steps on the keys | bigPopupShow, dxPages |
+| 604 | `dxSndPages()` | B3: the sound's next page (METAL 5, MACHINE 2, DRUMS / SAMPLE 1) | dxSrc |
+| 608 | `dxSndLabel()` |  | dxSrc |
+| 612 | `dxSndNext()` |  | dxSndLabel, dxSndPages, potPopupShow |
+| 613 | `dxParName(int k)` |  | dxSrc |
+| 621 | `dxBankFlip()` |  | bigPopupShow, dxSndPages |
+| 626 | `dxAltPopup(uint8_t a, const char* what)` |  | bigPopupShow |
+| 627 | `dxFirstHeld()` |  |  |
+| 630 | `dxSetModel(uint8_t pad, int m)` | A drum's model changed (K4 on the first page): its sound from the new family's factory values (a METAL / MACHINE drum moved within its family keeps its setti... | bigPopupShow, dxPick, dxSendPad, dxSmpAssign, dxSmpCount, dxSndPages, dxSrcOf, grvClamp +2 |
+| 667 | `dxLabels()` |  | dxParName, fxParamName |
+| 674 | `dxEnter(uint8_t prev)` |  | dxEnsure, dxPages, dxSndPages |
+| 675 | `dxExit(uint8_t next)` |  |  |
+| 676 | `dxButton(uint8_t btn, bool pressed)` | the logical buttons (btnMap kB2Fx): 1 FX, 2 REC, 3 the bank | dxBankFlip, msgShow |
+| 687 | `dxModeBtn(int i, char* lbl, size_t n, bool act)` | HWV2's B1..B3: the steps' page (hidden at 8 steps), the drums' 2nd function (the alterations), the sound's page (a SAMPLE drum: a new sound; | bigPopupShow, dxPageNext, dxPages, dxPick, dxSmpBack, dxSndLabel, dxSndNext, dxSrc +3 |
+| 713 | `dxKey(uint8_t row, uint8_t col, bool pressed)` |  | bigPopupShow, bpmF, dxAlt, dxAltPopup, dxEnsure, dxFirstHeld, dxHitAlt, dxLen +6 |
+| 771 | `dxFmt(int k, char* o, size_t n, float* norm)` | The picked drum's value k on its sound page, as shown, and its place in its range. | dxModelName, dxSmpLenMs, dxSrc, mcFmtP, mtFmtP, potEnum |
+| 790 | `dxLkFmt(int k, const int8_t* l, char* o, size_t n, float* norm)` |  | dxLkVal |
+| 796 | `dxCondFmt(uint8_t c, char* o, size_t n, float* norm)` |  | potEnum |
+| 797 | `dxGrFmt(int k, char* o, size_t n, float* norm)` |  | potEnum |
+| 801 | `dxPotLive(int i, char* out, size_t n, float* norm)` |  | dxCond, dxCondFmt, dxFirstHeld, dxFmt, dxGrFmt, dxLkFmt |
+| 812 | `dxPots()` |  | applyFxPots, dxCond, dxCondFmt, dxEnsure, dxFirstHeld, dxFmt, dxGrFmt, dxGrooveCycle +12 |
+| 883 | `dxJoySet(float jx, float jy)` | JX every hit's pitch (+-12), JY its length (up longer) |  |
+| 888 | `dxTick()` |  | dxJoySet, dxPatStep, fm1ClearAskOpen, joyUnderHold, seqLenJoy |
+| 907 | `dxGridRows()` |  | dxPages |
+| 910 | `dxDraw(char* buf, size_t bufN)` |  | colRect, drawBtnRow, dxAlt, dxCond, dxCondFmt, dxEnsure, dxFamilyName, dxFileName +15 |
+| 1017 | `dxPadUsed(uint8_t pad)` |  | dxLen, dxOn |
+| 1022 | `dxLeds()` |  | crdToIdx, dxAlt, dxCond, dxHasLock, dxLen, dxOn, dxPadUsed, millis |
+| 1058 | `dxAfterLoad()` | After a project's load: the sounds sent, the sample drums' keys and files again | dxSendPad, dxSmpAssign |
+| 1071 | `simtDrums2(int k)` | The runner's metrics: 0 the pattern (1-based), 1 the picked drum (1-based), 2 its steps on, 3 the length, 4 the keys' page (1-based), 5 the sound's page, 6 t... | dxAlt, dxCond, dxEnsure, dxHasLock, dxIsMetal, dxLen, dxLkVal, dxOn |
+| 1106 | `dxSeq16()` | The runner's seq16: DRUMS's patterns of 8 already made go to 16 (the tests written for 16 steps) |  |
+| 1108 | `simtDrums2Model(int m)` | The runner's dxmodel / dxset: the picked drum's model (one list); | dxEnsure, dxSetModel |
+| 1109 | `simtDrums2Sample(const char* path)` |  | dxEnsure, dxHistPush, dxPickEnsure, dxSetModel, dxSmpSet |

@@ -6,7 +6,7 @@ src/machine_dsp.inc, lines 40-254, 11 functions.
 
 Calls into: [src/metal_sophie.inc](./src_metal_sophie_inc.md) (2), [src/audio_engine.cpp § SIREN (MODE_SIREN)](./src_audio_engine_cpp_SIREN_MODE_SIREN.md) (2)
 
-Called from: [src/modes/machine.inc](./src_modes_machine_inc.md) (3), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (1)
+Called from: [src/modes/drums2.inc](./src_modes_drums2_inc.md) (2), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

@@ -3,7 +3,7 @@
 
     python3 web/grvmini/make_sd.py
 
-Le runner HWV2 (simulator/build_hwv2/grvep_sim --test) joue les pads de METAL et de MACHINE, des notes de quelques instruments de FM1,
+Le runner HWV2 (simulator/build_hwv2/grvep_sim --test) joue les pads de DRUMS (ses modèles METAL et MACHINE), des notes de quelques instruments de FM1,
 des boucles à 120 BPM, et enregistre chaque son (`wav`) ; ce script les passe en mono, coupe le silence, normalise à -1 dBFS et les range :
 SAMPLES/PERCUS_METAL, SAMPLES/PERCUS_MACHINE, SAMPLES/NOTES_FM1, SAMPLES/BOUCLES_120BPM, SAMPLES/TEXTURES. Aucun son d'un tiers.
 """
@@ -28,8 +28,12 @@ def script(tmp):
         L.extend(body)
         L.append("wav stop")
 
-    for mode, folder in (("METAL", "PERCUS_METAL"), ("MACHN", "PERCUS_MACHINE")):
-        L += [f"mode {mode}", "wait 400"]
+    L += ["mode DRUMS", "wait 400"]   # (METAL and MACHINE live in DRUMS since 2026-12-09: its first bank, then MACHINE's models on it)
+    for folder in ("PERCUS_METAL", "PERCUS_MACHINE"):
+        if folder == "PERCUS_MACHINE":
+            for i in range(8):
+                L += [f"hwpad {2 + i // 4} {i % 4} press", f"drumsmodel {15 + i}"]
+            L += ["wait 2000"]
         for i in range(8):
             r, c = 2 + i // 4, i % 4
             take(f"{folder}/{folder.split('_')[1]}_{i + 1:02d}", "hit", [f"hwpad {r} {c} press 60", "wait 1600"])

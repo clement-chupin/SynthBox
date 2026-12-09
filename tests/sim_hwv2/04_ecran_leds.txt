@@ -1,7 +1,7 @@
 # HWV2 : l'écran 128 x 160 (les modes en haut, la bande d'état en bas : le tempo, la lecture, les accès rapides B1-B3) et les LED que la
 # première carte n'avait pas (F1-F4 = B1-B4 dans leurs couleurs, les potentiomètres leur valeur, le VU-mètre la sortie).
 mode DRUMS
-tribe16   # (les motifs à 16 pas : le défaut avant le 2026-12-03, ce test a été écrit pour eux)
+seq16
 bpm 120
 wait 300
 screen check golden/drums_ecran.pbm

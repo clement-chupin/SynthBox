@@ -40,29 +40,32 @@ wait 50
 expect drumpadpitch == 31
 expect drumpadvol < -10
 
-# ---- TRIBE : le kick à -5, puis le clap ; la fenêtre des potards montre tout de suite les valeurs du clap (son cadran
+# ---- DRUMS (TRIBE jusqu'au 2026-12-09 ; deux drums de DRUMS, KK1 et OHH, sur la banque METAL) : le kick à -5, puis le clap ; la fenêtre des potards montre tout de suite les valeurs du clap (son cadran
 # aussi, pas la position du potard), et un cran du clap part de son 0 (le reste du kick ne passe pas au clap). Sur la
 # carte, le bruit des capteurs peut ajouter un cran : des fourchettes.
-mode TRIBE
-tribe16   # (les motifs à 16 pas : le défaut avant le 2026-12-03, ce test a été écrit pour eux)
+mode DRUMS
+seq16
 wait 300
+tap 0 4
+drumsmodel 3
 tap 0 7
+drumsmodel 0
 wait 50
 turn 4 -0.1
 wait 50
-expect tribepitch <= -4
-expect tribepitch >= -5
+expect dxdpitch <= -4
+expect dxdpitch >= -5
 tap 0 4
 wait 50
-expect tribepitch == 0
+expect dxdpitch == 0
 turn 7 0.006
 wait 50
 oled check golden/potards_clap.pbm
 turn 4 0.03
 wait 50
-expect tribepitch >= 1
-expect tribepitch <= 2
+expect dxdpitch >= 1
+expect dxdpitch <= 2
 tap 0 7
 wait 50
-expect tribepitch <= -4
-expect tribepitch >= -5
+expect dxdpitch <= -4
+expect dxdpitch >= -5

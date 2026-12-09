@@ -296,6 +296,7 @@ float g_busGain[MIX_COUNT] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
 std::atomic<int32_t> g_busGainQ12[MIX_COUNT] = {4096, 4096, 4096, 4096, 4096, 4096, 4096, 4096};
 static_assert(MIX_COUNT == 8, "the gains' initializers above");
 std::atomic<uint16_t> g_busPeak[MIX_COUNT] = {};
+std::atomic<uint16_t> g_drumSynPeak{0};   // METAL / MACHINE's peak (the DRUMS bus without a pad sounding: audioBusPeak())
 EnvParams g_mainEnv = {50, 200, 500, 0.5f};   // matches config.h's envTable[ENV_NORMAL]
 // Tracked so audioNoteOn() can apply config.h's shapeGain[] compensation — carried over
 // from the AMY-era headless RMS sweep but never actually wired into this engine's note-on
@@ -4045,10 +4046,11 @@ static void renderOthers() {
     if (sirenRender(sirL, sirR, kBlock)) mixBusScale(sirL, sirR, MIX_SIREN);
     else { memset(sirL, 0, sizeof(sirL)); memset(sirR, 0, sizeof(sirR)); }
     // METAL: SOPHIE's voices, on the DRUMS bus (its gain; the meter keeps the larger peak)
-    if (metalRender(metL, metR, kBlock)) mixBusScale(metL, metR, MIX_DRUMS);
+    auto synPeak = [](int32_t pk) { if (pk > (int32_t)g_drumSynPeak.load(std::memory_order_relaxed)) g_drumSynPeak.store((uint16_t)pk, std::memory_order_relaxed); };
+    if (metalRender(metL, metR, kBlock)) synPeak(mixBusScale(metL, metR, MIX_DRUMS));
     else { memset(metL, 0, sizeof(metL)); memset(metR, 0, sizeof(metR)); }
     // MACHINE: its synthesized drums, on the DRUMS bus
-    if (machineRender(macL, macR, kBlock)) mixBusScale(macL, macR, MIX_DRUMS);
+    if (machineRender(macL, macR, kBlock)) synPeak(mixBusScale(macL, macR, MIX_DRUMS));
     else { memset(macL, 0, sizeof(macL)); memset(macR, 0, sizeof(macR)); }
     // GRANU: its grains, on the SAMPLES bus
     if (grnRender(grnL, grnR, kBlock)) mixBusScale(grnL, grnR, MIX_SAMPLES);
@@ -7350,6 +7352,8 @@ float audioBusPeak(int bus) {
     if (bus == MIX_DRUMS || bus == MIX_SAMPLES) {
         const uint64_t on = g_padsReady ? pads_playing() : 0;
         if (!(bus == MIX_DRUMS ? (on & 0xFFFFull) : (on & ~0xFFFFull))) pk = 0.0f;
+        // METAL / MACHINE (DRUMS's synthesized drums) sound on the DRUMS bus without a pad: their own peak (2026-12-09)
+        if (bus == MIX_DRUMS) pk = fmaxf(pk, (float)g_drumSynPeak.exchange(0, std::memory_order_relaxed) / 32767.0f);
     }
     return pk;
 }

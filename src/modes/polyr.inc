@@ -2,11 +2,10 @@
 // kick soit sur 8 temps, le clap sur 7, un hihat sur 11 [...] un mode dédié, dérivé de DRUMS2, mais avec la possibilité d'avoir un nombre
 // de tempo différents pour chaque éléments").
 //
-// DRUMS2's 16 drums (0-7 METAL's first eight on the METAL engine's pads 24..31, their own patches; 8-15 DRUMS's), its keys, alterations,
+// DRUMS's 16 drums as DRUMS2 had them (0-7 METAL's first eight on the METAL engine's pads 24..31, their own patches; 8-15 DRUMS's), its keys, alterations,
 // steps' own settings, banks (F4), patterns (encoder B), REC. What is new: each drum of a pattern has
 //   - its LENGTH, 1..16 steps: it loops on it alone (polymeter: 8 against 7 against 11 meet again after 616 steps);
-//   - its BASE, the length of a step: 1/16, 1/8, 1/4, 1/32, 1/8T, 1/16T (polymeter), or 1 / 2 / 4 MES: its N steps fill exactly 1, 2 or 4
-//     bars (polyrhythm: 3 against 4 against 5);
+//   - its BASE, a step's note value: 1/32 1/16 1/8 1/4 1/2, or 1 / 2 / 4 bars a step (the owner simplified the list on 2026-12-09);
 //   - DECALAGE (its steps rotated, their settings with them) and COUPS (k hits spread evenly over its N steps: a Euclidean rhythm).
 // B3's first sound page is RYTHME (K1 LONGUEUR, K2 BASE, K3 DECALAGE, K4 COUPS), then the drum's sound pages (METAL's five / DRUMS's SON).
 // Every drum's position is the shared clock's, read finely: the step block (pyStepTick(), exact on the 16ths) and loop() between them
@@ -17,12 +16,12 @@
 
 #define PY_PADS   16
 #define PY_MT     8
-#define PY_MT_ENG (METAL_PADS + 8)   // the METAL engine's pads 24..31 (DRUMS2 has 16..23)
+#define PY_MT_ENG (METAL_PADS + 8)   // the METAL engine's pads 24..31 (DRUMS has 0..15)
 #define PY_STEPS  16         // a drum's length 1..16 (the owner, 2026-12-09: "limiter le nombre max de step de poly à 16")
 #define PY_PATS   8
 #define PY_NOLOCK (-128)
 #define PY_ON     1
-#define PY_RATES  9
+#define PY_RATES  8
 struct PyMem {
     uint8_t    st[PY_PATS][PY_PADS][PY_STEPS];         // bit 0 on, bits 1-2 the alteration
     int8_t     lk[PY_PATS][PY_PADS][PY_STEPS][3];      // a step's own pitch, length, level (DRUMS2's)
@@ -36,11 +35,12 @@ struct PyMem {
     uint8_t    arm[PY_PADS];
     uint8_t    mute[PY_PADS];
 };
-// A step's length in 16ths = num / den; den 0: the drum's N steps fill num 16ths (num / N each).
+// A step's length in 16ths = num / den; den 0: the drum's N steps fill num 16ths (num / N each; unused since 2026-12-09, the owner:
+// "simplifier le K2 base avec pour option 1/32, 1/16, 1/8, 1/4, 1/2, 1, 2, 4": a step of a note value, 1 = a bar).
 struct PyRate { const char* name; uint8_t num, den; };
+#define PY_RATE_DEF 1   // 1/16
 static const PyRate kPyRate[PY_RATES] = {
-    {"1/16", 1, 1}, {"1/8", 2, 1}, {"1/4", 4, 1}, {"1/32", 1, 2}, {"1/8T", 4, 3}, {"1/16T", 2, 3},
-    {"1 MES", 16, 0}, {"2 MES", 32, 0}, {"4 MES", 64, 0},
+    {"1/32", 1, 2}, {"1/16", 1, 1}, {"1/8", 2, 1}, {"1/4", 4, 1}, {"1/2", 8, 1}, {"1", 16, 1}, {"2", 32, 1}, {"4", 64, 1},
 };
 static PyMem*  pyMem = nullptr;                        // PSRAM (~10 KB), pyEnsure()
 static uint8_t pyCur = 0, pySel = 0, pyPage = 0, pySnd = 0;
@@ -87,18 +87,20 @@ static void pyEnsure() {
     memset(pyMem, 0, sizeof(PyMem));
     memset(pyMem->lk, (uint8_t)PY_NOLOCK, sizeof pyMem->lk);
     memset(pyMem->len, g_seqInitLen, sizeof pyMem->len);
+    memset(pyMem->rate, PY_RATE_DEF, sizeof pyMem->rate);
     for (int i = 0; i < PY_MT; i++) mtFactoryPatch(i, pyMem->mp[i]);
     for (int i = 0; i < PY_PADS - PY_MT; i++) pyMem->dLevel[i] = 80;
     pyResetIdx();
-    // pattern 1 empty; 2: the polymeter of the owner's friend (kick on 8, clap on 7, closed hat on 11, a rim on 5); 3: a polyrhythm over
-    // one bar (kick 4, snare 3, hat 5, the open hat 7 over 2 bars); 4: triplets against straight 16ths
+    // pattern 1 empty; 2: the polymeter of the owner's friend (kick on 8, clap on 7, closed hat on 11, a rim on 5), in 16ths; 3: the
+    // bases against each other (kick 4 quarters, snare 3 quarters, hat 3 of 5 eighths, the open hat 1 of 7 half notes); 4: 16ths,
+    // eighths, 32nds and a whole note
     auto set = [](int pat, int pad, int len, int rate, int k, int rot = 0) {
         pyMem->len[pat][pad] = (uint8_t)len; pyMem->rate[pat][pad] = (uint8_t)rate; pyMem->rot[pat][pad] = (uint8_t)rot;
         pyEuclid((uint8_t)pat, (uint8_t)pad, k, rot);
     };
-    set(1, 0, 8, 0, 3); set(1, 3, 7, 0, 1, 4); set(1, 6, 11, 0, 7); set(1, 1, 5, 0, 1, 2);
-    set(2, 8, 4, 6, 4); set(2, 9, 3, 6, 3); set(2, 10, 5, 6, 5); set(2, 11, 7, 7, 1, 3);
-    set(3, 0, 16, 0, 2); set(3, 9, 7, 1, 2, 2); set(3, 10, 12, 5, 9); set(3, 12, 5, 4, 1, 4);
+    set(1, 0, 8, 1, 3); set(1, 3, 7, 1, 1, 4); set(1, 6, 11, 1, 7); set(1, 1, 5, 1, 1, 2);
+    set(2, 8, 4, 3, 4); set(2, 9, 3, 3, 1); set(2, 10, 5, 2, 3); set(2, 11, 7, 4, 1, 3);
+    set(3, 0, 16, 1, 2); set(3, 9, 7, 2, 2, 2); set(3, 10, 12, 0, 9); set(3, 12, 5, 5, 1, 4);
     for (uint8_t i = 0; i < PY_MT; i++) pySendPad(i);
 }
 
@@ -194,7 +196,7 @@ static void pyPatClear() {
     memset(pyMem->st[pyCur], 0, sizeof pyMem->st[pyCur]);
     memset(pyMem->lk[pyCur], (uint8_t)PY_NOLOCK, sizeof pyMem->lk[pyCur]);
     memset(pyMem->len[pyCur], g_seqInitLen, sizeof pyMem->len[pyCur]);
-    memset(pyMem->rate[pyCur], 0, sizeof pyMem->rate[pyCur]);
+    memset(pyMem->rate[pyCur], PY_RATE_DEF, sizeof pyMem->rate[pyCur]);
     memset(pyMem->rot[pyCur], 0, sizeof pyMem->rot[pyCur]);
     pyPage = 0;
     msgShow("PATTERN", "EFFACE");
@@ -256,7 +258,7 @@ static CtrlLabels pyLabels() {
         return {"PAGE", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "PLAY", "FX", "REC", "BANQUE"};
     if (pyHeld) return {"PAGE", "PITCH", "DUREE", "NIVEAU", "-", "PLAY", "FX", "REC", "BANQUE"};
     if (pySnd == 0) return {"PAGE", kPyRyName[0], kPyRyName[1], kPyRyName[2], kPyRyName[3], "PLAY", "FX", "REC", "BANQUE"};
-    if (!pyIsMetal(pySel)) return {"PAGE", kDxDrPar[0], kDxDrPar[1], kDxDrPar[2], kDxDrPar[3], "PLAY", "FX", "REC", "BANQUE"};
+    if (!pyIsMetal(pySel)) return {"PAGE", kDxDrPar[0], kDxDrPar[1], kDxDrPar[2], "-", "PLAY", "FX", "REC", "BANQUE"};
     const char* const* n = kMtParamName[(pySnd - 1) % MT_PAGES];
     return {"PAGE", n[0], n[1], n[2], n[3], "PLAY", "FX", "REC", "BANQUE"};
 }
@@ -438,7 +440,10 @@ static void pyDraw(char* buf, size_t bufN) {
     oled.drawStr(0, 7, buf);
     if (!pyMem) { oled.setFont(u8g2_font_6x10_tf); oled.drawStr(22, 60, "MEMOIRE PLEINE"); return; }   // (the sequencers' reserve: audioModeMem())
     const uint8_t sp = pySel, bank = (uint8_t)(sp & PY_MT);
-    snprintf(buf, bufN, "%d %s", pyLen(), kPyRate[pyMem->rate[pyCur][sp] % PY_RATES].name);
+    {   // (a base of whole bars: "1 MES")
+        const char* rn = kPyRate[pyMem->rate[pyCur][sp] % PY_RATES].name;
+        snprintf(buf, bufN, "%d %s%s", pyLen(), rn, strchr(rn, '/') ? "" : " MES");
+    }
     oled.drawStr(127 - oled.getStrWidth(buf), 7, buf);
     oled.drawHLine(0, 9, 128);
 #ifndef GRVEP_HWV2
@@ -475,7 +480,10 @@ static void pyDraw(char* buf, size_t bufN) {
     const int infoY = lTop + 8 * lH + 1;
     oled.drawHLine(0, infoY - 1, 128);
     oled.setFont(u8g2_font_6x10_tf);
-    snprintf(buf, bufN, "%s %s", kDxPadName[sp], pyIsMetal(sp) ? kMtModelName[pyMem->mp[sp].model % METAL_MODELS] : "DRUMS");
+    {   // its name, then its METAL model's when they differ (KICK KICK: once)
+        const char* mn = pyIsMetal(sp) ? kMtModelName[pyMem->mp[sp].model % METAL_MODELS] : "DRUMS";
+        snprintf(buf, bufN, "%s %s", kDxPadName[sp], strcmp(kDxPadName[sp], mn) ? mn : "");
+    }
     oled.drawStr(0, infoY + 9, buf);
     oled.setFont(u8g2_font_5x7_tf);
     snprintf(buf, bufN, "ALT %s  %d COUPS", kDxAltName[pyMem->arm[sp] & 3], pyEucCount(pyCur, sp));
@@ -491,7 +499,7 @@ static void pyDraw(char* buf, size_t bufN) {
             snprintf(buf, bufN, GRV_POT_FMT " %-9s %s", GRV_POT_NUM(k), kN[k], v);
         } else {
             pyFmt(k, v, sizeof v, &nm);
-            const char* nmK = pySnd == 0 ? kPyRyName[k] : pyIsMetal(sp) ? kMtParamName[(pySnd - 1) % MT_PAGES][k] : kDxDrPar[k];
+            const char* nmK = pySnd == 0 ? kPyRyName[k] : pyIsMetal(sp) ? kMtParamName[(pySnd - 1) % MT_PAGES][k] : (k == 3 ? "-" : kDxDrPar[k]);
             snprintf(buf, bufN, GRV_POT_FMT " %-8s %s", GRV_POT_NUM(k), nmK, v);
         }
         oled.drawStr(0, kY + k * 8, buf);

@@ -153,7 +153,7 @@ static void gmGlyph(MenuItem it, int cx, int cy, unsigned long t) {
             oled.drawFrame(cx - 6, cy - 4, 5, 5); oled.drawFrame(cx + 2, cy - 1, 5, 5);
             oled.drawLine(cx - 1, cy - 2, cx + 2, cy + 1);
             break;
-        case MENU_SAMPLE: case MENU_SS2: case MENU_ALEA: case MENU_PCMCLEAN: case MENU_BREAK: {   // a waveform
+        case MENU_SAMPLE: case MENU_SS2: case MENU_PCMCLEAN: case MENU_BREAK: {   // a waveform
             static const uint8_t h[6] = {1, 3, 4, 2, 4, 1};
             for (int i = 0; i < 6; i++) oled.drawVLine(cx - 5 + i * 2, cy - h[i], 2 * h[i] + 1);
             break;
@@ -169,7 +169,7 @@ static void gmGlyph(MenuItem it, int cx, int cy, unsigned long t) {
             oled.drawLine(cx, cy, cx + (int)lroundf(cosf(a) * 4.0f), cy + (int)lroundf(sinf(a) * 4.0f));
             break;
         }
-        case MENU_TRIBE: case MENU_DR2: case MENU_TRIG: case MENU_EUCLI:                  // a drum
+        case MENU_DRUMS2: case MENU_DR2: case MENU_EUCLI:                                 // a drum
             oled.drawRFrame(cx - 5, cy - 4, 11, 4, 1);
             oled.drawVLine(cx - 5, cy - 2, 5); oled.drawVLine(cx + 5, cy - 2, 5); oled.drawHLine(cx - 4, cy + 3, 9);
             break;
@@ -201,20 +201,10 @@ static void gmGlyph(MenuItem it, int cx, int cy, unsigned long t) {
         case MENU_MOD:                                                                    // a wave and its LFO
             for (int x = -6; x <= 6; x++) oled.drawPixel(cx + x, cy + (int)lroundf(sinf((x + t * 0.01f) * 0.6f) * 4.0f));
             break;
-        case MENU_MACHINE:                                                                // a drum machine: pads and a knob
-            for (int i = 0; i < 4; i++) oled.drawBox(cx - 6 + i * 3, cy + 1, 2, 2);
-            oled.drawCircle(cx + 3, cy - 3, 2); oled.drawFrame(cx - 7, cy - 6, 15, 11);
-            break;
-        case MENU_DRUMS2:                                                                 // a cymbal over a pad
-            oled.drawLine(cx - 6, cy - 4, cx + 6, cy - 6); oled.drawVLine(cx, cy - 5, 4); oled.drawBox(cx - 5, cy + 1, 10, 4);
-            break;
         case MENU_POLYR:                                                                  // three rings of different sizes, a dot on each
             oled.drawCircle(cx, cy, 6); oled.drawCircle(cx, cy, 4); oled.drawCircle(cx, cy, 2);
             oled.drawPixel(cx + (int)lroundf(6 * cosf(t * 0.004f)), cy + (int)lroundf(6 * sinf(t * 0.004f)));
             oled.drawPixel(cx + (int)lroundf(4 * cosf(t * 0.0055f)), cy + (int)lroundf(4 * sinf(t * 0.0055f)));
-            break;
-        case MENU_METAL:                                                                  // a cymbal
-            oled.drawLine(cx - 6, cy - 1, cx + 6, cy - 3); oled.drawLine(cx - 6, cy, cx + 6, cy - 2); oled.drawVLine(cx, cy - 1, 6);
             break;
         case MENU_SIREN:                                                                  // a flashing beacon
             oled.drawDisc(cx, cy + 3, 3, U8G2_DRAW_UPPER_LEFT | U8G2_DRAW_UPPER_RIGHT); oled.drawHLine(cx - 4, cy + 4, 9);

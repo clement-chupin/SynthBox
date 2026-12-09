@@ -1,30 +1,32 @@
 # Le catch sur un « type » (le propriétaire, 2026-12-03 : « le mécanisme de catch des potards bug un peu quand c'est un type, comme
 # METAL > K3 Type [...] on n'arrive pas à changer la valeur sans faire varier entièrement le potard ») : une valeur à N choix (modèle,
 # type de filtre, forme...) prend, une fois rattrapée, le choix que le potard montre, quelle que soit l'échelle de pas du mode.
-mode METAL
+mode DRUMS
 wait 300
-# (le modèle du pad 1 : le dernier, potard tout en haut ; tant que le potard ne l'a pas atteint, rien ne bouge)
-knob K4 0.0
-wait 300
-knob K4 0.5
-wait 300
-expect metalmodel == 6
+# (le modèle du kick : 14, METAL KICK, sur une liste de 32 = 0.45 du potard ; tant que le potard ne l'a pas atteint ou croisé,
+# rien ne bouge)
+expect dxmod == 14
 knob K4 1.0
 wait 300
-expect metalmodel == 6
-# rattrapé : chaque position donne son modèle, dans les deux sens
-knob K4 0.45
+expect dxmod == 14
+knob K4 0.9
 wait 300
-expect metalmodel == 3
+expect dxmod == 14
+# croisé : rattrapé, chaque position donne son modèle, dans les deux sens
 knob K4 0.3
 wait 300
-expect metalmodel == 2
+expect dxmod == 9
 knob K4 0.0
 wait 300
-expect metalmodel == 0
-knob K4 0.85
+expect dxmod == 0
+knob K4 0.5
 wait 300
-expect metalmodel == 5
+expect dxmod >= 15
+expect dxmod <= 16
+knob K4 0.9
+wait 300
+expect dxmod >= 27
+expect dxmod <= 28
 # NOISE : la palette (K2) suit la position aussi
 mode NOISE
 wait 300

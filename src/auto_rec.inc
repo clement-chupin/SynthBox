@@ -16,11 +16,9 @@
 #define AUTO_BINS_BEAT (AUTO_BINS_BAR / 4)
 struct AutoCtx {
     AppMode mode; OverlayType ov; uint8_t fx, fm;
-    uint8_t mtSel_, mtPage_; uint16_t mtHeld_, mtHeldEdit_;
-    uint8_t mcSel_, mcPage_, srSel_, srPage_;
-    uint8_t trSel_; int8_t trHeld_; uint64_t trHeldSet_; bool trHeldEdit_;
-    uint8_t tgSel_; int8_t tgHeld_; bool tgHeldEdit_;
-    uint8_t alSel_; int8_t alHeld_; bool alHeldEdit_;
+    uint8_t dxSel_, dxPage_, dxSnd_; uint64_t dxHeld_, dxHeldEdit_;
+    uint8_t pySel_, pyPage_, pySnd_; uint64_t pyHeld_, pyHeldEdit_;
+    uint8_t srSel_, srPage_;
     uint8_t ss2Sel_; int8_t d2Sel_, d2Held_; bool d2HeldEdit_;
 };
 struct AutoLane {
@@ -40,20 +38,16 @@ static uint32_t s_autoOrder = 0;
 
 static void autoCtxGet(AutoCtx& c) {
     c.mode = currentMode; c.ov = s_overlay; c.fx = fxSelected; c.fm = fmEd;
-    c.mtSel_ = mtSel; c.mtPage_ = mtPage; c.mtHeld_ = mtHeld; c.mtHeldEdit_ = mtHeldEdit;
-    c.mcSel_ = mcSel; c.mcPage_ = mcPage; c.srSel_ = srSel; c.srPage_ = srPage;
-    c.trSel_ = trSel; c.trHeld_ = trHeld; c.trHeldSet_ = trHeldSet; c.trHeldEdit_ = trHeldEdit;
-    c.tgSel_ = tgSel; c.tgHeld_ = tgHeld; c.tgHeldEdit_ = tgHeldEdit;
-    c.alSel_ = alSel; c.alHeld_ = alHeld; c.alHeldEdit_ = alHeldEdit;
+    c.dxSel_ = dxSel; c.dxPage_ = dxPage; c.dxSnd_ = dxSnd; c.dxHeld_ = dxHeld; c.dxHeldEdit_ = dxHeldEdit;
+    c.pySel_ = pySel; c.pyPage_ = pyPage; c.pySnd_ = pySnd; c.pyHeld_ = pyHeld; c.pyHeldEdit_ = pyHeldEdit;
+    c.srSel_ = srSel; c.srPage_ = srPage;
     c.ss2Sel_ = ss2SelSlot; c.d2Sel_ = drum2SelPad; c.d2Held_ = drum2Held; c.d2HeldEdit_ = drum2HeldEdit;
 }
 static void autoCtxSet(const AutoCtx& c) {
     currentMode = c.mode; s_overlay = c.ov; fxSelected = c.fx; fmEd = c.fm;
-    mtSel = c.mtSel_; mtPage = c.mtPage_; mtHeld = c.mtHeld_; mtHeldEdit = c.mtHeldEdit_;
-    mcSel = c.mcSel_; mcPage = c.mcPage_; srSel = c.srSel_; srPage = c.srPage_;
-    trSel = c.trSel_; trHeld = c.trHeld_; trHeldSet = c.trHeldSet_; trHeldEdit = c.trHeldEdit_;
-    tgSel = c.tgSel_; tgHeld = c.tgHeld_; tgHeldEdit = c.tgHeldEdit_;
-    alSel = c.alSel_; alHeld = c.alHeld_; alHeldEdit = c.alHeldEdit_;
+    dxSel = c.dxSel_; dxPage = c.dxPage_; dxSnd = c.dxSnd_; dxHeld = c.dxHeld_; dxHeldEdit = c.dxHeldEdit_;
+    pySel = c.pySel_; pyPage = c.pyPage_; pySnd = c.pySnd_; pyHeld = c.pyHeld_; pyHeldEdit = c.pyHeldEdit_;
+    srSel = c.srSel_; srPage = c.srPage_;
     ss2SelSlot = c.ss2Sel_; drum2SelPad = c.d2Sel_; drum2Held = c.d2Held_; drum2HeldEdit = c.d2HeldEdit_;
 }
 // The same parameter: the same mode, overlay, FX / track, and what picks it in that mode (a held step: its own p-lock).
@@ -61,12 +55,9 @@ static bool autoCtxSame(const AutoCtx& a, const AutoCtx& b) {
     if (a.mode != b.mode || a.ov != b.ov) return false;
     if (a.ov == OVERLAY_FX || a.ov == OVERLAY_FX_MOD) return a.fx == b.fx;
     switch (a.mode) {
-        case MODE_METAL:   return a.mtSel_ == b.mtSel_ && a.mtPage_ == b.mtPage_ && a.mtHeld_ == b.mtHeld_;
-        case MODE_MACHINE: return a.mcSel_ == b.mcSel_ && a.mcPage_ == b.mcPage_;
+        case MODE_DRUMS2:  return a.dxSel_ == b.dxSel_ && a.dxSnd_ == b.dxSnd_ && a.dxHeld_ == b.dxHeld_;
+        case MODE_POLYR:   return a.pySel_ == b.pySel_ && a.pySnd_ == b.pySnd_ && a.pyHeld_ == b.pyHeld_;
         case MODE_SIREN:   return a.srSel_ == b.srSel_ && a.srPage_ == b.srPage_;
-        case MODE_TRIBE:   return a.trSel_ == b.trSel_ && a.trHeld_ == b.trHeld_;
-        case MODE_TRIG:    return a.tgSel_ == b.tgSel_ && a.tgHeld_ == b.tgHeld_;
-        case MODE_ALEA:    return a.alSel_ == b.alSel_ && a.alHeld_ == b.alHeld_;
         case MODE_SS2:     return a.ss2Sel_ == b.ss2Sel_;
         case MODE_DRUM2:   return a.d2Sel_ == b.d2Sel_ && a.d2Held_ == b.d2Held_;
         case MODE_FELUCA:  return a.fm == b.fm;
@@ -83,8 +74,8 @@ static uint8_t autoCount() { uint8_t n = 0; if (s_auto) for (int i = 0; i < AUTO
 uint32_t simtAuto(int what) {   // the runner's auto*: 0 the lanes, 1 recording, 2 the newest's beats, 3 its kind (1 abs, 2 rel)
     if (what == 0) return autoCount();
     if (what == 1) return s_autoRecOn ? 1u : 0u;
-    if (what == 8) return (uint32_t)lroundf(mtJoyTune * 10.0f + 1000.0f);   // METAL's joystick pitch: 1000 + tenths of a semitone
-    if (what == 9) return (uint32_t)lroundf(mtJoyDecay * 1000.0f);         // ... its length factor x 1000
+    if (what == 8) return (uint32_t)lroundf(dxJoyTune * 10.0f + 1000.0f);   // DRUMS's joystick pitch: 1000 + tenths of a semitone
+    if (what == 9) return (uint32_t)lroundf(dxJoyDecay * 1000.0f);         // ... its burst's rate (hits a beat) x 1000
     if (what >= 4 && what <= 7) { const float n = autoNorm(what - 4); return n < 0.0f ? 0u : (uint32_t)lroundf(n * 1000.0f); }   // K1..K4's norm x 1000
     int nw = -1;
     if (s_auto) for (int i = 0; i < AUTO_LANES; i++) if (s_auto[i].used && (nw < 0 || s_auto[i].order > s_auto[nw].order)) nw = i;
@@ -158,17 +149,17 @@ static void autoRecKnob(int k, float delta) {
     if (L.first < 0) L.first = (int16_t)bin;
     L.last = (int16_t)max<int>(L.last, bin);
 }
-// METAL's joystick alone (the owner, 2026-12-03: "je veux que le rec automation marche aussi avec la modulation du joystick en mode metal"):
+// DRUMS's joystick alone (METAL's until the drum modes merged; the owner, 2026-12-03: "je veux que le rec automation marche aussi avec la modulation du joystick en mode metal"):
 // a lane for JX (k 4) and one for JY (k 5), the stick's place (-1..1) each bin, recorded from its first move off the centre.
 static void autoRecJoy() {
-    if (currentMode != MODE_METAL || menuOpen || s_overlay != OVERLAY_NONE || fm1ClearAsk) return;
+    if (currentMode != MODE_DRUMS2 || menuOpen || s_overlay != OVERLAY_NONE || fm1ClearAsk) return;
     for (int b = 0; b < 4; b++) if (g_physHeld[b]) return;   // (a button held: the joystick navigates)
     const int bin = (int)s_autoRecPos;
     if (bin >= AUTO_BINS) return;
     for (int a = 0; a < 2; a++) {
         const float j = constrain((a ? cachedJoyY : cachedJoyX) / 64.0f, -1.0f, 1.0f);
         int li = -1;
-        for (int i = 0; i < AUTO_LANES; i++) if (s_auto[i].used && s_auto[i].k == 4 + a && s_auto[i].ctx.mode == MODE_METAL) {
+        for (int i = 0; i < AUTO_LANES; i++) if (s_auto[i].used && s_auto[i].k == 4 + a && s_auto[i].ctx.mode == MODE_DRUMS2) {
             if (s_auto[i].rec) { li = i; break; }
             if (fabsf(j) > 0.1f) s_auto[i].used = false;   // recorded again: the new one replaces it
         }
@@ -271,9 +262,9 @@ static void autoTick() {
             L.pos = fmodf(p1, nb);
         }
     }
-    // METAL's joystick: its mtTick() reads it while METAL is shown; elsewhere (its sequencer in the background) applied here, the centre
+    // DRUMS's joystick: its dxTick() reads it while DRUMS is shown; elsewhere (its sequencer in the background) applied here, the centre
     // again once its automation is gone
-    if (currentMode != MODE_METAL && (g_autoJoyOn[0] || g_autoJoyOn[1] || joyWas[0] || joyWas[1]))
-        mtJoySet(g_autoJoyOn[0] ? g_autoJoyVal[0] : 0.0f, g_autoJoyOn[1] ? g_autoJoyVal[1] : 0.0f);
+    if (currentMode != MODE_DRUMS2 && (g_autoJoyOn[0] || g_autoJoyOn[1] || joyWas[0] || joyWas[1]))
+        dxJoySet(g_autoJoyOn[0] ? g_autoJoyVal[0] : 0.0f, g_autoJoyOn[1] ? -g_autoJoyVal[1] : 0.0f);
     joyWas[0] = g_autoJoyOn[0]; joyWas[1] = g_autoJoyOn[1];
 }

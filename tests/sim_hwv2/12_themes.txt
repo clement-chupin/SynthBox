@@ -31,7 +31,7 @@ screen check golden/indus_menu_modes.pbm
 menu close
 wait 100
 mode DRUMS
-tribe16   # (les motifs à 16 pas : le défaut avant le 2026-12-03, ce test a été écrit pour eux)
+seq16
 wait 2500
 screen check golden/indus_drums.pbm
 # B4 : MINIMALISTE, les pages de cases comme avant

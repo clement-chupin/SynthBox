@@ -50,10 +50,6 @@ enum AppMode : uint8_t {
     MODE_FELUCA,    // "FM1": 128 instruments of the FM-1 custom firmwares (src/fm1_bank.inc: Felucca's engines, felucca/,
                     // MIT, unchanged; Baud Girl's VA pack on GrvEP's VA engine src/baud_va.inc; GrvEP's own on both)
                     // and a 16-step pattern (B2 play, B3 record)
-    MODE_ALEA,      // DRUMS with 8 pads of random SD samples (2026-11-21): row 0 plays, 1 a new random sample, 2 back,
-                    // 3 the 16 steps on 2 pages (keys 32-39 of the sampler, ALEA_KEY_BASE)
-    MODE_TRIBE,     // an Electribe-style rhythm machine on DRUMS's sounds (2026-11-21, propositions/19)
-    MODE_TRIG,      // Elektron-style trigs on DRUMS's sounds: p-locks, trig conditions, grooves (2026-11-21, propositions/20)
     MODE_MASTER,    // the mixer: each sound source's gain (P2-P7), its level meter, mute on the keys (audioSetBusGain())
     MODE_SIREN,     // a dub siren on 16 pads and 16 steps, its own delay and reverb (2026-11-27, src/modes/siren.inc)
     MODE_PARAM,     // the general settings: default BPM / volume, quality profile, interface (2026-11-27, src/modes/param.inc)
@@ -61,15 +57,13 @@ enum AppMode : uint8_t {
     MODE_MICRO,     // the device's audio input: listen, record to the card, play the take on the keys (2026-11-30, src/modes/micro.inc)
     MODE_LOOP,      // a bar of the output / input captured on the clock, 16 slices on a 16-step sequencer (2026-12-01, src/modes/loop.inc)
     MODE_DUO,       // the two inputs as a two-channel DJ mixer, after the EP-136 K.O. Sidekick (2026-12-01, src/modes/duo.inc)
-    MODE_MACHINE,   // drums synthesized from scratch: analog / FM / physical models (2026-12-01, src/modes/machine.inc, src/machine_dsp.inc)
     MODE_MOD,       // modulated FX on whatever plays: 16 recipes, LFOs on the master FX (2026-12-01, src/modes/mod.inc)
-    MODE_METAL,     // SOPHIE's metallic FM percussion on 16 pads and 16 steps (2026-12-01, src/modes/metal.inc, src/metal_sophie.inc)
     MODE_NOISE,     // a coloured noise to test the screen: grain, palette, shape, speed (2026-12-03, src/modes/noise.inc)
     MODE_SLICER,
     MODE_LOAD,      // a project saved by REC (B1 + B3) loaded, its mode entered (2026-12-04, src/project.inc)    // a sample cut at its transients into 8 slices, forward and reversed on the keys (2026-12-04, src/modes/slicer.inc)
     MODE_GRAIN,     // GRANU since 2026-12-08: a granular sampler on one buffer, after the Evil Pet (src/modes/grain.inc)
     MODE_BEAT,      // finger drumming on SAMPL's keys recorded in real time, after the MPC Sample (2026-12-08, src/modes/beat.inc)
-    MODE_DRUMS2,    // DRUMS and METAL merged: 16 drums (8 METAL + 8 DRUMS), alterations, 64 steps (2026-12-08, src/modes/drums2.inc; not MODE_DRUM2)
+    MODE_DRUMS2,    // "DRUMS" since 2026-12-09: the old DRUMS (TRIBE) and METAL merged, TRIG / ALEA / MACHINE gone; 16 drums (2026-12-08, src/modes/drums2.inc; not MODE_DRUM2)
     MODE_POLYR,     // "POLY": DRUMS2 with a length and a time base per drum, polymeter / polyrhythm (2026-12-09, src/modes/polyr.inc)
     MODE_COUNT
 };
@@ -108,18 +102,13 @@ enum MenuItem : uint8_t {
     MENU_RACK,
     MENU_FELUCA,
     MENU_MASTER,
-    MENU_ALEA,
-    MENU_TRIBE,
-    MENU_TRIG,
     MENU_FM2,        // MODE_FELUCA on its second track (2026-11-27)
     MENU_SIREN,
     MENU_PARAM,
     MENU_INPUT,
     MENU_MICRO,
-    MENU_METAL,
     MENU_LOOP,
     MENU_DUO,
-    MENU_MACHINE,
     MENU_MOD,
     MENU_NOISE,
     MENU_SLICER,
@@ -153,8 +142,7 @@ static const char* menuLabels[] = {   // in MenuItem's order
     "NOOB2","OMNI2",
     "BREAK",
     "RACK","FM1","MASTR",
-    "ALEA","DRUMS","TRIG",
-    "FM2","SIREN","PARAM","INPUT","MICRO","METAL","LOOP","DUO","MACHN","MOD","NOISE","SLICER","LOAD","BEAT","DRUMS2","POLY"
+    "FM2","SIREN","PARAM","INPUT","MICRO","LOOP","DUO","MOD","NOISE","SLICER","LOAD","BEAT","DRUMS","POLY"
 };
 static_assert(sizeof(menuLabels) / sizeof(menuLabels[0]) == MENU_ITEM_COUNT, "menuLabels[] follows MenuItem");
 #define MENU_ROWS ((MENU_ITEM_COUNT + MENU_COLS - 1) / MENU_COLS)
@@ -537,12 +525,9 @@ static const AmbientPresetDef kAmbientPresets[] = {
 #define SS2_STEPS    16
 #define SS2_KEY_BASE  0   // keyIdx 0-7
 
-// ==================== ALEA ====================
-#define ALEA_PADS      8
-#define ALEA_STEPS    16
-#define ALEA_PATS      4
-#define ALEA_HIST      8     // the previous samples a pad can go back to
-#define ALEA_KEY_BASE 32    // keyIdx 32-39 (SAMPLE_KEY_TOTAL)
+// ==================== DRUMS: its sample drums ====================
+#define DX_SMP_KEYS     8    // DRUMS's SAMPLE drums (ALEA's keys until the drum modes merged, 2026-12-09): 8 at most
+#define DX_SMP_KEY_BASE 32   // keyIdx 32-39 (SAMPLE_KEY_TOTAL)
 
 // ==================== MOD2 — Modular Synthesizer Algorithms ====================
 // Each algorithm is a distinct synthesis topology with 4 exposed patch parameters (P4-P7).

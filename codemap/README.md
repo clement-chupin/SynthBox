@@ -57,8 +57,8 @@ friend's graph-based DSP engine (`engine/`, vendored) behind one facade (`src/au
 
 | To change... | Look at | Notes |
 |---|---|---|
-| A mode's keys, knobs, screen, LEDs | `src/modes/NAME.inc` (BATT DIAG LANIM LIFE SIREN PARAM INPUT MICRO METAL LOOP DUO), else its `case MODE_X:` in main.cpp's switches (`handleNoteKeyAudio`, the pots block of `loop()`, `drawScreen`, `ledUpdateTask`) | `kModes[]` in `src/modes/mode_table.inc` gives each mode its hooks; `structure/TEMPLATES.md`, `structure/NEW_MODE_CHECKLIST.md` |
-| Add a mode | `src/config.h` (`AppMode`, `MenuItem`, `menuLabels[]`), `mode_table.inc`, a menu tab list in main.cpp (`kMenuCat*`), `dispatchMenuItem()`, `modeAccent()`, `hwv2LayoutFor()`, the transport lists (`seqIsPlaying`...) | grep a recent one (`MODE_DUO`, `MODE_METAL`) for every place |
+| A mode's keys, knobs, screen, LEDs | `src/modes/NAME.inc` (BATT DIAG LANIM LIFE SIREN PARAM INPUT MICRO LOOP DUO DRUMS2 (= DRUMS) POLYR), else its `case MODE_X:` in main.cpp's switches (`handleNoteKeyAudio`, the pots block of `loop()`, `drawScreen`, `ledUpdateTask`) | `kModes[]` in `src/modes/mode_table.inc` gives each mode its hooks; `structure/TEMPLATES.md`, `structure/NEW_MODE_CHECKLIST.md` |
+| Add a mode | `src/config.h` (`AppMode`, `MenuItem`, `menuLabels[]`), `mode_table.inc`, a menu tab list in main.cpp (`kMenuCat*`), `dispatchMenuItem()`, `modeAccent()`, `hwv2LayoutFor()`, the transport lists (`seqIsPlaying`...) | grep a recent one (`MODE_DUO`, `MODE_POLYR`) for every place |
 | A sound engine / the mix | `src/audio_engine.cpp` (its sections: SIREN, METAL, DUO, MICRO, RACK, FELUCCA / BAUD, SD streaming...) | the engine (`engine/`) is vendored: changes minimal and marked "GrvEP-fusion" |
 | The master FX, the punch, the limiter | `applyMasterFx`, `applyPunch`, `applyMasterLimiter` (audio_engine.cpp); `fxList[]` and the FX overlay in main.cpp | `kFxIdxToStage[]` follows `fxList[]`'s order |
 | The SD sampler, sample keys | audio_engine.cpp "SD streaming" (`smpAcquire`, `scanSources`, `smpLoaderTask`, `audioLoadKey`, `audioPlayKeyWin`), `src/smp_import.*` (`SmpImporter`, `SmpLiveWriter`) | the loader's own task, the card's reads on theirs |
@@ -73,7 +73,7 @@ friend's graph-based DSP engine (`engine/`, vendored) behind one facade (`src/au
 ## The big files and how they are cut
 
 - `src/main.cpp` (~22 000 lines): the UI and every mode not yet in `src/modes/`. Its sections (banners) are the communities
-  `src/main.cpp § NAME` in GRAPH_REPORT.md. The UI's state, then one section per mode (TB-303, DRUM2, TRIBE, TRIG, ALEA, RACK, FELUCCA...),
+  `src/main.cpp § NAME` in GRAPH_REPORT.md. The UI's state, then one section per mode (TB-303, DRUM2, RACK, FELUCCA...; DRUMS is src/modes/drums2.inc),
   the shared pieces (MENU, FX STATE, FX PUNCH, SEQUENCER TRANSPORT, MODE_MASTER, GENERAL SETTINGS, LANGUAGE, THEMES), then the big
   handlers (`handleNoteKeyAudio`, `handleButtonLogical`, `drawScreen`, `ledUpdateTask`), `setup()`, `loop()`, and the test API
   (`simt*`). The files of `src/modes/` are `#include`d at its end (they see its statics).

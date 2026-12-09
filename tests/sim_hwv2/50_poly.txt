@@ -1,4 +1,4 @@
-# POLY = DRUMS2 avec une longueur et une base de temps par drum (le propriétaire, 2026-12-09 : « que le kick soit sur 8 temps, le clap
+# POLY = DRUMS avec une longueur et une base de temps par drum (le propriétaire, 2026-12-09 : « que le kick soit sur 8 temps, le clap
 # sur 7, un hihat sur 11 [...] la possibilité d'avoir un nombre de tempo différents pour chaque éléments »).
 bpm 120
 mode POLY
@@ -16,7 +16,7 @@ wait 50
 expect pysel == 1
 expect pylen == 8
 expect pyhitsn == 3
-expect pyrate == 0
+expect pyrate == 1
 hwpad 2 3 press
 wait 50
 expect pylen == 7
@@ -40,7 +40,7 @@ hwpad 2 3 press
 wait 50
 expect pypadhits >= 11
 expect pypadhits <= 14
-# le motif 3 : polyrythmie sur une mesure (KK1 4, SN1 3, CHH 5 ; OHH 7 sur 2 mesures)
+# le motif 3 : les bases l'une contre l'autre (KK1 4 noires, SN1 1 coup sur 3 noires, CHH 3 sur 5 croches, OHH 1 sur 7 blanches)
 enc B 1
 wait 100
 expect pypat == 3
@@ -49,20 +49,20 @@ wait 100
 hwpad 2 1 press
 wait 50
 expect pysel == 10
-expect pyrate == 6
+expect pyrate == 3
 expect pylen == 3
-# 4 mesures (8 s à 120) : SN1 12 coups, CHH 20
+# 4 mesures (8 s à 120) : SN1 un coup toutes les 3 noires (6), CHH 3 sur 5 de 32 croches (19)
 hwfn 1 press
 wait 7950
 hwfn 1 press
 wait 300
-expect pypadhits >= 12
-expect pypadhits <= 15
+expect pypadhits >= 6
+expect pypadhits <= 7
 hwpad 2 2 press
 wait 50
 expect pysel == 11
-expect pypadhits >= 20
-expect pypadhits <= 23
+expect pypadhits >= 19
+expect pypadhits <= 21
 # la page RYTHME sur le motif 1 (vide) : K1 la longueur, K4 les coups (euclidien), K2 la base, K3 le décalage
 enc B -2
 wait 100
@@ -94,7 +94,7 @@ knob K2 0.75
 wait 300
 knob K2 0.75
 wait 300
-expect pyrate == 6
+expect pyrate == 5
 knob K3 0.0
 wait 100
 knob K3 0.25
@@ -114,8 +114,8 @@ hwbtn B3 press
 hwbtn B3 press
 wait 50
 expect pysnd == 0
-# DRUMS2 et METAL gardent leurs propres sons
-mode METAL
+# DRUMS garde son propre kit (les pads 0-15 du moteur METAL ; POLY a les siens, 24-31)
+mode DRUMS
 wait 200
 measure
 hwpad 2 0 press

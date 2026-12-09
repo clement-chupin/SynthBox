@@ -6,7 +6,7 @@ src/modes/grain.inc, lines 36-440, 34 functions.
 
 Calls into: [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](./src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) (47), [src/main.cpp](./src_main_cpp.md) (23), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (17), [include/grv_color.h](./include_grv_color_h.md) (16), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (14), [src/modes/browser.inc](./src_modes_browser_inc.md) (6), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (5), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (4), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (4), [src/modes/micro.inc](./src_modes_micro_inc.md) (2), [src/main.cpp § MODULATION-SLOT ENGINE](./src_main_cpp_MODULATION_SLOT_ENGINE.md) (1), [src/Leds.cpp](./src_Leds_cpp.md) (1)
 
-Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (30), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (6), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (1), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (1)
+Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (30), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (6), [src/hw_test.cpp](./src_hw_test_cpp.md) (2), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (1), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

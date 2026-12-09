@@ -1,12 +1,12 @@
 # Tous les séquenceurs démarrent à 8 pas (le propriétaire, 2026-12-03 : « je veux que tous les séquenceurs soient init à 8 step ») :
-# METAL, MACHINE, SIREN, TRIG, ALEA (et SAMPS, DRUM2) 8 ou 16 pas ; F2 tenu + le joystick en haut = x2, en bas = /2 ; à 8 pas, B1
-# (PAS9-16) est caché et les touches montrent tout. FM1 démarre aussi à 8 (8 .. 128).
-mode METAL
+# DRUMS, SIREN (et SAMPS, DRUM2) 8 ou 16 pas ; F2 tenu + le joystick en haut = x2, en bas = /2 ; à 8 pas, B1 (PAS9-16) est caché et
+# les touches montrent tout. FM1 démarre aussi à 8 (8 .. 128). (METAL, MACHINE, TRIG et ALEA sont dans DRUMS depuis le 2026-12-09.)
+mode DRUMS
 wait 200
 expect seqlen == 8
 hwbtn B1 press
 wait 100
-expect page == 1
+expect dxpage == 1
 hwfn 2 down
 wait 50
 joy 0 -1
@@ -25,42 +25,7 @@ wait 100
 expect seqlen == 16
 hwbtn B1 press
 wait 100
-expect page == 2
-hwbtn B1 press
-wait 100
-hwfn 2 down
-wait 50
-joy 0 -1
-wait 100
-joy 0 0
-hwfn 2 up
-wait 100
-expect seqlen == 8
-mode MACHN
-wait 200
-expect seqlen == 8
-hwbtn B1 press
-wait 100
-expect page == 1
-hwfn 2 down
-wait 50
-joy 0 -1
-wait 100
-joy 0 0
-hwfn 2 up
-wait 100
-expect seqlen == 8
-hwfn 2 down
-wait 50
-joy 0 1
-wait 100
-joy 0 0
-hwfn 2 up
-wait 100
-expect seqlen == 16
-hwbtn B1 press
-wait 100
-expect page == 2
+expect dxpage == 2
 hwbtn B1 press
 wait 100
 hwfn 2 down
@@ -106,82 +71,12 @@ joy 0 0
 hwfn 2 up
 wait 100
 expect seqlen == 8
-mode TRIG
-wait 200
-expect seqlen == 8
-hwbtn B1 press
-wait 100
-expect page == 1
-hwfn 2 down
-wait 50
-joy 0 -1
-wait 100
-joy 0 0
-hwfn 2 up
-wait 100
-expect seqlen == 8
-hwfn 2 down
-wait 50
-joy 0 1
-wait 100
-joy 0 0
-hwfn 2 up
-wait 100
-expect seqlen == 16
-hwbtn B1 press
-wait 100
-expect page == 2
-hwbtn B1 press
-wait 100
-hwfn 2 down
-wait 50
-joy 0 -1
-wait 100
-joy 0 0
-hwfn 2 up
-wait 100
-expect seqlen == 8
-mode ALEA
-wait 200
-expect seqlen == 8
-hwbtn B1 press
-wait 100
-expect page == 1
-hwfn 2 down
-wait 50
-joy 0 -1
-wait 100
-joy 0 0
-hwfn 2 up
-wait 100
-expect seqlen == 8
-hwfn 2 down
-wait 50
-joy 0 1
-wait 100
-joy 0 0
-hwfn 2 up
-wait 100
-expect seqlen == 16
-hwbtn B1 press
-wait 100
-expect page == 2
-hwbtn B1 press
-wait 100
-hwfn 2 down
-wait 50
-joy 0 -1
-wait 100
-joy 0 0
-hwfn 2 up
-wait 100
-expect seqlen == 8
-# METAL à 8 pas : un pas posé sur le pas 1 joue deux fois par mesure
-mode METAL
+# DRUMS à 8 pas : un pas posé sur le pas 1 joue deux fois par mesure
+mode DRUMS
 wait 200
 hwpad 0 0 press
 wait 100
-expect metalsteps == 1
+expect dxsteps == 1
 mode FM1
 wait 200
 expect fm1len == 8

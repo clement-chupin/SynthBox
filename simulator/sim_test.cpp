@@ -87,15 +87,14 @@ bool        simtRackType(int t);
 bool        simtRackVoices(int n);
 bool        simtRackWave(int w);
 int         simtFiltType();
-uint32_t    simtTribeDelta();
 uint32_t    simtSeqLong(int k);
 int         simtScale(int what);   // src/scale_menu.inc
 int         simtPadNote(int r, int c);
 uint32_t    simtSiren(int k);
-uint32_t    simtMetal(int k);
 uint32_t    simtDrums2(int k);
+void        simtDrums2Model(int m);
+bool        simtDrums2Sample(const char* path);
 uint32_t    simtPoly(int k);
-uint32_t    simtMachine(int k);
 int         simtMod(int k);
 uint32_t    simtLoop(int k);
 int         simtDuo(int k);
@@ -130,13 +129,8 @@ int         simtSetRate(int sr);
 int         audioSampleRate();
 void        simtSetTheme(const char* name);
 long        simtThemeSprites();
-float       simtTribeSubRate();
-uint32_t    simtTribeHeld();
 uint32_t    simtClearAsk();
-double      simtTribeXy(int k);
-int32_t     simtTribePitch();
 double      simtDrumJoy(int k);
-uint32_t    simtTribeRec();
 int         audioPunchMode();
 float       audioPunchRate();
 uint32_t    audioPunchLoopFrames();
@@ -158,28 +152,10 @@ int         simtOctave();
 int         simtPlaying();
 uint32_t    simtSeqSteps();
 uint32_t    simtDrumPat();
-uint32_t    simtAleaLoaded();
-uint32_t    simtAleaMaxMs();
 uint32_t    simtDjvuRepeat();
-uint32_t    simtTrigHits();
-uint32_t    simtTrigCond();
-int32_t     simtTrigOff();
-uint32_t    simtTrigSteps();
-uint32_t    simtTrigPat();
-uint32_t    simtAleaHist();
-uint32_t    simtAleaStreams();
-uint32_t    simtAleaSteps();
-bool        simtAleaSet(int pad, const char* path);
-int32_t     simtAleaLock(int k);
 int32_t     simtDrumStep0(int f);
 double      simtDrumPad(int f);
 int         audioKeysWhole(uint8_t from, uint8_t n);
-uint32_t    simtAleaDirs();
-uint32_t    simtAleaDup();
-uint32_t    simtTribePat();
-uint32_t    simtTribeLast();
-uint32_t    simtTribeSteps();
-uint32_t    simtTribeMot();
 float       simtAudioSeconds(const char* path);
 int         simtRackNodes();
 uint32_t    simtKeyLed(uint8_t r, uint8_t c);
@@ -191,7 +167,6 @@ static uint32_t g_notesOutBase = 0;
 static uint32_t g_clkOutBase = 0;
 
 void audioSetOutBoostDb(float db);   // audio_engine.cpp: the digital gain before the limiter (HWV2 board: +10 dB)
-void simtTribe16();
 uint32_t simtAuto(int what);
 void simtSeq16();
 int simtSeqLen();
@@ -515,7 +490,6 @@ bool run(const Line& L) {
         return true;
     }
     if (c == "fxlfo") { if (!need(2)) return false; if (!simtFxLfo(a[1].c_str())) { printf("  !!   l.%d: unknown FX %s\n", L.no, a[1].c_str()); return false; } return true; }
-    if (c == "tribe16") { simtTribe16(); return true; }
     if (c == "seq16")   { simtSeq16(); return true; }     // the 16-step sequencers at 16 steps (the old default)   // DRUMS's patterns at 16 steps (the old default)
     if (c == "govload") { if (!need(2)) return false; audioFeGovernTestLoad(atoi(a[1].c_str())); return true; }   // the FM voice governor sees this load (per mille; -1: measured)
     if (c == "dualcore") { if (!need(2)) return false; audioDualCoreSet(atoi(a[1].c_str()) != 0); return true; }   // the second core's jobs allowed (the simulator runs them at once)
@@ -623,12 +597,6 @@ bool run(const Line& L) {
     if (c == "fx")      { if (!need(3)) return false; if (!simtFx(a[1].c_str(), a[2] == "on")) { printf("  !!   l.%d: unknown FX %s\n", L.no, a[1].c_str()); return false; } return true; }
     if (c == "fxparam") { if (!need(4)) return false; if (!simtFxParam(a[1].c_str(), atoi(a[2].c_str()), atof(a[3].c_str()))) { printf("  !!   l.%d: bad fxparam\n", L.no); return false; } return true; }
     if (c == "click")   { g_simJoySW = true; waitMs(80); g_simJoySW = false; waitMs(80); return true; }   // joystick button
-    if (c == "aleaset") {   // aleaset PAD PATH (1-8, spaces as '|'): that file on ALEA's pad, instead of a draw
-        if (!need(3)) return false;
-        std::string pth = a[2]; for (char &ch : pth) if (ch == '|') ch = ' ';
-        if (!simtAleaSet(atoi(a[1].c_str()) - 1, pth.c_str())) { printf("  !!   l.%d: aleaset refused\n", L.no); return false; }
-        return true;
-    }
     if (c == "keyled") {   // keyled ROW COL on|off: the LED under that key (the LED task runs on its own thread: give it 50 ms)
         if (!need(4)) return false;
 #ifdef GRVEP_HWV2
@@ -672,6 +640,13 @@ bool run(const Line& L) {
     }
     if (c == "realtime") { if (!need(2)) return false; g_realtime = a[1] == "on"; g_rtStart = std::chrono::steady_clock::now(); g_rtAudioSec = 0; return true; }
     if (c == "t303wave") { if (!need(2)) return false; if (!simtT303Wave(a[1].c_str())) { printf("  !!   l.%d: unknown 303 wave %s\n", L.no, a[1].c_str()); return false; } return true; }
+    if (c == "drumsmodel") { if (!need(2)) return false; simtDrums2Model(atoi(a[1].c_str())); return true; }   // DRUMS: the picked drum's model (one list)
+    if (c == "drumsfile") {   // drumsfile PATH (spaces as '|'): that file on DRUMS's picked drum (SAMPLE), instead of a draw
+        if (!need(2)) return false;
+        std::string pth = a[1]; for (char &ch : pth) if (ch == '|') ch = ' ';
+        if (!simtDrums2Sample(pth.c_str())) { printf("  !!   l.%d: drumsfile refused\n", L.no); return false; }
+        return true;
+    }
     if (c == "sdprobe") {   // sdprobe NAME: a card file's length as ALEA reads it from its header (the metric probesec)
         if (!need(2)) return false;
         g_probeSec = simtAudioSeconds(("/" + a[1]).c_str());
@@ -937,23 +912,8 @@ bool run(const Line& L) {
         else if (what == "playing") v = simtPlaying();
         else if (what == "steps")   v = simtSeqSteps();
         else if (what == "drumpat") v = simtDrumPat();
-        else if (what == "alealoaded") v = simtAleaLoaded();
-        else if (what == "aleamaxms")  v = simtAleaMaxMs();
         else if (what == "djvurepeat") v = simtDjvuRepeat();
-        else if (what == "trighits")   v = simtTrigHits();
-        else if (what == "trigcond")   v = simtTrigCond();
-        else if (what == "trigoff")    v = simtTrigOff();
-        else if (what == "trigsteps")  v = simtTrigSteps();
-        else if (what == "trigpat")    v = simtTrigPat();
         else if (what == "aleaheads")  v = audioKeysWithHeads(32, 8);   // ALEA_KEY_BASE, ALEA_PADS
-        else if (what == "aleahist")   v = simtAleaHist();
-        else if (what == "aleadirs")   v = simtAleaDirs();
-        else if (what == "aleadup")    v = simtAleaDup();
-        else if (what == "aleastreams") v = simtAleaStreams();
-        else if (what == "aleasteps")  v = simtAleaSteps();
-        else if (what == "alealockpitch") v = simtAleaLock(0);
-        else if (what == "alealocklen")   v = simtAleaLock(1);
-        else if (what == "alealockvol")   v = simtAleaLock(2);
         else if (what == "drumpadpitch") v = simtDrumPad(0);
         else if (what == "drumpaddecay") v = simtDrumPad(1);
         else if (what == "drumpadvol")   v = simtDrumPad(2);
@@ -967,18 +927,10 @@ bool run(const Line& L) {
         else if (what == "filttype")   v = simtFiltType();
         else if (what == "punchrate")  v = audioPunchRate();
         else if (what == "punchloopms") v = audioPunchLoopFrames() * 1000.0 / (double)ENGINE_SR;
-        else if (what == "tribedelta") v = simtTribeDelta();
-        else if (what == "tribesubrate") v = simtTribeSubRate();
-        else if (what == "tribeheld")  v = simtTribeHeld();
         else if (what == "clearask")   v = simtClearAsk();
-        else if (what == "triberec")   v = simtTribeRec();
-        else if (what == "tribepitch") v = simtTribePitch();
         else if (what == "drumjoyhits")  v = simtDrumJoy(0);
         else if (what == "drumjoysemi")  v = simtDrumJoy(1);
         else if (what == "drumjoydiv") v = simtDrumJoy(2);
-        else if (what == "tribexya")   v = simtTribeXy(0);
-        else if (what == "tribexyb")   v = simtTribeXy(1);
-        else if (what == "tribexyhold") v = simtTribeXy(2);
         else if (what == "fm1len") v = simtSeqLong(0);
         else if (what == "sirenvoices") v = simtSiren(0);
         else if (what == "sirenpat")    v = simtSiren(1);
@@ -1001,6 +953,20 @@ bool run(const Line& L) {
         else if (what == "dxpitch1") v = simtDrums2(12);
         else if (what == "dxlocks") v = simtDrums2(13);
         else if (what == "dxmodel") v = simtDrums2(14);
+        else if (what == "dxmod") v = simtDrums2(15);       // the picked drum's model, one list (0-7 DRUMS, 8-14 METAL, 15-30 MACHINE, 31 SAMPLE)
+        else if (what == "dxcond1") v = simtDrums2(16);
+        else if (what == "dxgroove") v = simtDrums2(17);
+        else if (what == "dxdrift") v = simtDrums2(18);
+        else if (what == "dxsmpready") v = simtDrums2(19);
+        else if (what == "dxcondskip") v = simtDrums2(20);
+        else if (what == "dxoff") v = (int)simtDrums2(21) - 1000;
+        else if (what == "dxsmps") v = simtDrums2(22);
+        else if (what == "dxdrawing") v = simtDrums2(23);
+        else if (what == "dxhist") v = simtDrums2(24);
+        else if (what == "dxheld") v = simtDrums2(26);
+        else if (what == "dxjoyhits") v = simtDrums2(27);   // the joystick's burst: its hits since boot, its rate (hits a beat)
+        else if (what == "dxjoydiv") v = simtDrums2(28);
+        else if (what == "dxdpitch") v = (int)simtDrums2(25) - 100;
         else if (what == "pypat") v = simtPoly(0);
         else if (what == "pysel") v = simtPoly(1);
         else if (what == "pyhitsn") v = simtPoly(2);
@@ -1013,23 +979,6 @@ bool run(const Line& L) {
         else if (what == "pyrec") v = simtPoly(9);
         else if (what == "pypadhits") v = simtPoly(10);
         else if (what == "pystep") v = simtPoly(11);
-        else if (what == "metalvoices") v = simtMetal(0);
-        else if (what == "metalpat") v = simtMetal(1);
-        else if (what == "metalsteps") v = simtMetal(2);
-        else if (what == "metalpage") v = simtMetal(3);
-        else if (what == "metalpad") v = simtMetal(4);
-        else if (what == "metalrec") v = simtMetal(5);
-        else if (what == "metalmodel") v = simtMetal(6);
-        else if (what == "metallocks") v = simtMetal(7);
-        else if (what == "metalstep1pitch") v = (int)simtMetal(8) - 100;
-        else if (what == "metalstep1lvl") v = simtMetal(9);
-        else if (what == "macvoices") v = simtMachine(0);
-        else if (what == "macpat") v = simtMachine(1);
-        else if (what == "macsteps") v = simtMachine(2);
-        else if (what == "macpage") v = simtMachine(3);
-        else if (what == "macpad") v = simtMachine(4);
-        else if (what == "macrec") v = simtMachine(5);
-        else if (what == "macmodel") v = simtMachine(6);
         else if (what == "modon") v = simtMod(0);
         else if (what == "modsel") v = simtMod(1);
         else if (what == "moddepth") v = simtMod(2);
@@ -1070,9 +1019,6 @@ bool run(const Line& L) {
         else if (what == "fm1pat") v = simtSeqLong(3);
         else if (what == "fm1notes") v = simtSeqLong(4);
         else if (what == "fm1view") v = simtSeqLong(5);
-        else if (what == "tribepage") v = simtSeqLong(6);
-        else if (what == "tribelen") v = simtSeqLong(7);
-        else if (what == "tribegrid") v = simtSeqLong(18);
         else if (what == "seqlen")    v = simtSeqLen();
         else if (what == "autolanes") v = simtAuto(0);   // the automation (PLAY held + a knob): its lanes, recording, the newest's bars / kind
         else if (what == "autorec")   v = simtAuto(1);
@@ -1117,16 +1063,6 @@ bool run(const Line& L) {
         else if (what == "ldname") v = simtProj(14);    // ... the picked one's name: noun x 1000 + adjective (-1: none)
         else if (what == "ldreq") v = simtProj(15);     // ... the last action done (1 load, 2 delete, 3 name)
         else if (what == "fm1cat") v = simtSeqLong(17);      // its category (1-based)
-        else if (what == "tribealts") v = simtSeqLong(12);   // the picked part's altered steps
-        else if (what == "tribesel")  v = simtSeqLong(15);   // the picked part (1..8)
-        else if (what == "tribearm")  v = simtSeqLong(13);   // the alteration its row-1 key arms
-        else if (what == "tribemute") v = simtSeqLong(14);
-        else if (what == "tribeview") v = simtSeqLong(8);
-        else if (what == "tribepos") v = simtSeqLong(9);
-        else if (what == "tribepat")   v = simtTribePat();
-        else if (what == "tribelast")  v = simtTribeLast();
-        else if (what == "tribesteps") v = simtTribeSteps();
-        else if (what == "tribemot")   v = simtTribeMot();
         else if (what == "probesec")   v = g_probeSec;
         else if (what == "clkout")  v = g_simMidiClockOut - g_clkOutBase;
         else if (what == "notesout") v = g_simMidiNotesOut - g_notesOutBase;
