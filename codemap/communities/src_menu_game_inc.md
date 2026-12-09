@@ -1,6 +1,6 @@
 # src/menu_game.inc
 
-src/menu_game.inc, lines 28-621, 18 functions.
+src/menu_game.inc, lines 28-624, 18 functions.
 
 > The game interface of the main menu (2026-11-27, the owner: "une interface graphique organisée différemment, plus visuelle, avec des logos, des animations, et une méthode de navigation entre les menus comme un jeu vidéo"; picked in MODE_PARAM, g_set.ui == UI_GAME). Included at the end of main.cpp. A world map: each tab of the classic menu is a land (an island with its animated logo: the house = the recent modes, SYNTHE, SAMPLES, GENERATIF, SEQUENCES, ATELIER), joined to the house by paths; a little character walks to the land the joystick points at (gmMapMove(): the nearest land in that direction). The click (or B2, the cross's centre) enters the land: a village whose houses are its modes (an icon each), the character walking from door to door; the click
 
@@ -16,15 +16,15 @@ Called from: [src/menu_games.inc](./src_menu_games_inc.md) (48), [src/menu_style
 | 62 | `gmMapMove(int dx, int dy)` |  | gmLandPos |
 | 88 | `gmLogo(int cat, int cx, int cy, unsigned long t)` | ---- the lands' logos (about 18 x 18 around cx, cy), in the current draw colour; |  |
 | 140 | `gmGlyph(MenuItem it, int cx, int cy, unsigned long t)` | ---- the modes' icons (about 11 x 9 around cx, cy) |  |
-| 264 | `gmHero(int x, int y, bool walking, unsigned long t)` | The character, its feet at (x, y): a cap, a head, arms, legs walking or a breath when it stands. |  |
-| 275 | `gmWalk(float tx, float ty, unsigned long now, bool snap)` | The character walks towards (tx, ty), at the screen's own rate (dt from the last frame). |  |
-| 291 | `gmLandCol(int c)` | Each land's colour on the colour screen (include/grv_color.h; | menuItemAppMode, modeAccent |
-| 297 | `gmDrawMap(unsigned long t)` |  | colFillUnset, colRect, gmHero, gmLandCol, gmLandName, gmLandPos, gmLandShort, gmLogo +1 |
-| 349 | `gmDrawLand(unsigned long t)` |  | colRect, gmGlyph, gmHero, gmLandCol, gmLandName, gmLogo, menuCatItem, menuCatSize +3 |
-| 408 | `gmHeroHw(int x, int y, bool walking, unsigned long t)` | The character, in colour (7 x 11, feet at x, y): a red cap, an orange coat, two frames of walking. | colBgPx, colBgSprite, thHero |
-| 419 | `gmBgRoof(int ax, int ay, int x0, int x1, int by, uint8_t c)` | A filled triangle on the canvas (a roof), apex (ax, ay), base from (x0, by) to (x1, by). | colBgPx |
-| 427 | `gmDrawMapHw(unsigned long t)` |  | colBgDisc, colBgDither, colBgPx, colBgRRect, colBgRect, colBgVGrad, colRect, gmHeroHw +8 |
-| 500 | `gmDrawLandHw(unsigned long t)` |  | colBgDisc, colBgDither, colBgRRect, colBgRect, colBgVGrad, colRect, gmBgRoof, gmGlyph +12 |
-| 564 | `gmIris(unsigned long t)` |  | colBgRect |
-| 581 | `gmMenuPoll()` | A new view (the menu opened, a land entered or left): its time, for the iris, and the character put in place. | millis |
-| 586 | `gmDraw()` |  | colBgBegin, gdDraw, gdTarget, gmDrawLand, gmDrawLandHw, gmDrawMap, gmDrawMapHw, gmIris +5 |
+| 267 | `gmHero(int x, int y, bool walking, unsigned long t)` | The character, its feet at (x, y): a cap, a head, arms, legs walking or a breath when it stands. |  |
+| 278 | `gmWalk(float tx, float ty, unsigned long now, bool snap)` | The character walks towards (tx, ty), at the screen's own rate (dt from the last frame). |  |
+| 294 | `gmLandCol(int c)` | Each land's colour on the colour screen (include/grv_color.h; | menuItemAppMode, modeAccent |
+| 300 | `gmDrawMap(unsigned long t)` |  | colFillUnset, colRect, gmHero, gmLandCol, gmLandName, gmLandPos, gmLandShort, gmLogo +1 |
+| 352 | `gmDrawLand(unsigned long t)` |  | colRect, gmGlyph, gmHero, gmLandCol, gmLandName, gmLogo, menuCatItem, menuCatSize +3 |
+| 411 | `gmHeroHw(int x, int y, bool walking, unsigned long t)` | The character, in colour (7 x 11, feet at x, y): a red cap, an orange coat, two frames of walking. | colBgPx, colBgSprite, thHero |
+| 422 | `gmBgRoof(int ax, int ay, int x0, int x1, int by, uint8_t c)` | A filled triangle on the canvas (a roof), apex (ax, ay), base from (x0, by) to (x1, by). | colBgPx |
+| 430 | `gmDrawMapHw(unsigned long t)` |  | colBgDisc, colBgDither, colBgPx, colBgRRect, colBgRect, colBgVGrad, colRect, gmHeroHw +8 |
+| 503 | `gmDrawLandHw(unsigned long t)` |  | colBgDisc, colBgDither, colBgRRect, colBgRect, colBgVGrad, colRect, gmBgRoof, gmGlyph +12 |
+| 567 | `gmIris(unsigned long t)` |  | colBgRect |
+| 584 | `gmMenuPoll()` | A new view (the menu opened, a land entered or left): its time, for the iris, and the character put in place. | millis |
+| 589 | `gmDraw()` |  | colBgBegin, gdDraw, gdTarget, gmDrawLand, gmDrawLandHw, gmDrawMap, gmDrawMapHw, gmIris +5 |

@@ -205,6 +205,9 @@ static void gmGlyph(MenuItem it, int cx, int cy, unsigned long t) {
             for (int i = 0; i < 4; i++) oled.drawBox(cx - 6 + i * 3, cy + 1, 2, 2);
             oled.drawCircle(cx + 3, cy - 3, 2); oled.drawFrame(cx - 7, cy - 6, 15, 11);
             break;
+        case MENU_DRUMS2:                                                                 // a cymbal over a pad
+            oled.drawLine(cx - 6, cy - 4, cx + 6, cy - 6); oled.drawVLine(cx, cy - 5, 4); oled.drawBox(cx - 5, cy + 1, 10, 4);
+            break;
         case MENU_METAL:                                                                  // a cymbal
             oled.drawLine(cx - 6, cy - 1, cx + 6, cy - 3); oled.drawLine(cx - 6, cy, cx + 6, cy - 2); oled.drawVLine(cx, cy - 1, 6);
             break;

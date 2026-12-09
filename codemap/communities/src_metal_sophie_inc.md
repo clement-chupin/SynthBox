@@ -6,7 +6,7 @@ src/metal_sophie.inc, lines 43-435, 21 functions.
 
 Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (1)
 
-Called from: [src/audio_engine.cpp](./src_audio_engine_cpp.md) (4), [src/modes/metal.inc](./src_modes_metal_inc.md) (3), [src/audio_engine.cpp § SIREN (MODE_SIREN)](./src_audio_engine_cpp_SIREN_MODE_SIREN.md) (2), [src/machine_dsp.inc](./src_machine_dsp_inc.md) (2), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (1), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (1), [src/audio_engine.cpp § THE RATE AT RUN TIME (ECO = 32 kHz, 2026-12-07)](./src_audio_engine_cpp_THE_RATE_AT_RUN_TIME_ECO_32_kHz_2026_12_07.md) (1)
+Called from: [src/audio_engine.cpp](./src_audio_engine_cpp.md) (4), [src/modes/metal.inc](./src_modes_metal_inc.md) (3), [src/audio_engine.cpp § SIREN (MODE_SIREN)](./src_audio_engine_cpp_SIREN_MODE_SIREN.md) (2), [src/machine_dsp.inc](./src_machine_dsp_inc.md) (2), [src/modes/drums2.inc](./src_modes_drums2_inc.md) (2), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (1), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (1), [src/audio_engine.cpp § THE RATE AT RUN TIME (ECO = 32 kHz, 2026-12-07)](./src_audio_engine_cpp_THE_RATE_AT_RUN_TIME_ECO_32_kHz_2026_12_07.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

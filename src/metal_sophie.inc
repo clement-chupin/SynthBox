@@ -96,7 +96,7 @@ struct MetVoice {
 };
 MetVoice g_met[kMetVoices];
 int16_t *g_metDelay = nullptr;             // kMetVoices x kMetDelayLen (PSRAM)
-MetalPatch g_metPads[METAL_PADS];          // the pads' patches (UI-written; Live tails follow them)
+MetalPatch g_metPads[METAL_ENGINE_PADS];   // the pads' patches (UI-written; Live tails follow them); GrvEP: 16..23 DRUMS2's
 float g_metControlSlew = 0, g_metFeedbackSlew = 0, g_metControlSlewH = 0, g_metFeedbackSlewH = 0;
 int g_metStealSamples = 1, g_metStealSamplesH = 1;
 float g_metStealInv = 1.0f, g_metStealInvH = 1.0f;
@@ -129,7 +129,7 @@ MetVoice *metAllocate(int pad) {
 }
 // trigger_voice()
 void metTrigger(int pad_index, int note, float vel, float tuneOfs, float decayMul) {
-    if (pad_index < 0 || pad_index >= METAL_PADS) return;
+    if (pad_index < 0 || pad_index >= METAL_ENGINE_PADS) return;
     MetVoice *v = metAllocate(pad_index);
     const float tail = v->active ? v->last : 0.0f;
     const int stolen = v->active;
@@ -421,12 +421,12 @@ void metalAlloc() {   // audioInit(), before the arena: the voices' Ring delays 
     if (g_metDelay) memset(g_metDelay, 0, bytes);
     else Serial.println("metal: no memory for its Ring delays (Ring off)");
 }
-void audioMetalSetPad(uint8_t pad, const MetalPatch &p) { if (pad < METAL_PADS) g_metPads[pad] = p; }
+void audioMetalSetPad(uint8_t pad, const MetalPatch &p) { if (pad < METAL_ENGINE_PADS) g_metPads[pad] = p; }
 void audioMetalHit(uint8_t pad, float velocity, float tuneOfs, float decayMul) {
-    if (pad >= METAL_PADS) return;
+    if (pad >= METAL_ENGINE_PADS) return;
     const uint32_t t = g_metHitW.fetch_add(1, std::memory_order_relaxed);
     MetHit &h = g_metHits[t % kMetHitN];
-    h.pad = pad; h.note = (uint8_t)(36 + pad); h.vel = velocity; h.tune = tuneOfs; h.decayMul = decayMul;
+    h.pad = pad; h.note = (uint8_t)(36 + (pad >= METAL_PADS ? pad - METAL_PADS : pad)); h.vel = velocity; h.tune = tuneOfs; h.decayMul = decayMul;   // (GrvEP: DRUMS2's 16..23 at pads 0..7's notes)
     h.seq.store(t + 1, std::memory_order_release);
 }
 void metalSetHalfRate(bool half) { g_metHalf.store(half, std::memory_order_relaxed); }

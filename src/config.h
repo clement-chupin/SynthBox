@@ -69,6 +69,7 @@ enum AppMode : uint8_t {
     MODE_LOAD,      // a project saved by REC (B1 + B3) loaded, its mode entered (2026-12-04, src/project.inc)    // a sample cut at its transients into 8 slices, forward and reversed on the keys (2026-12-04, src/modes/slicer.inc)
     MODE_GRAIN,     // GRANU since 2026-12-08: a granular sampler on one buffer, after the Evil Pet (src/modes/grain.inc)
     MODE_BEAT,      // finger drumming on SAMPL's keys recorded in real time, after the MPC Sample (2026-12-08, src/modes/beat.inc)
+    MODE_DRUMS2,    // DRUMS and METAL merged: 16 drums (8 METAL + 8 DRUMS), alterations, 64 steps (2026-12-08, src/modes/drums2.inc; not MODE_DRUM2)
     MODE_COUNT
 };
 
@@ -123,6 +124,7 @@ enum MenuItem : uint8_t {
     MENU_SLICER,
     MENU_LOAD,
     MENU_BEAT,
+    MENU_DRUMS2,
     MENU_ITEM_COUNT
 };
 // Two entries say "303S": MENU_303S (index 13) is the original step-sequencer mode, never
@@ -150,7 +152,7 @@ static const char* menuLabels[] = {   // in MenuItem's order
     "BREAK",
     "RACK","FM1","MASTR",
     "ALEA","DRUMS","TRIG",
-    "FM2","SIREN","PARAM","INPUT","MICRO","METAL","LOOP","DUO","MACHN","MOD","NOISE","SLICER","LOAD","BEAT"
+    "FM2","SIREN","PARAM","INPUT","MICRO","METAL","LOOP","DUO","MACHN","MOD","NOISE","SLICER","LOAD","BEAT","DRUMS2"
 };
 static_assert(sizeof(menuLabels) / sizeof(menuLabels[0]) == MENU_ITEM_COUNT, "menuLabels[] follows MenuItem");
 #define MENU_ROWS ((MENU_ITEM_COUNT + MENU_COLS - 1) / MENU_COLS)

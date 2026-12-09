@@ -6,7 +6,7 @@ include/grv_color.h, lines 47-116, 16 functions.
 
 Calls into: [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (1)
 
-Called from: [src/menu_games.inc](./src_menu_games_inc.md) (156), [src/menu_game.inc](./src_menu_game_inc.md) (77), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (37), [src/skin_indus.inc](./src_skin_indus_inc.md) (28), [src/modes/dj.inc](./src_modes_dj_inc.md) (21), [src/modes/slicer.inc](./src_modes_slicer_inc.md) (21), [src/modes/micro.inc](./src_modes_micro_inc.md) (17), [src/modes/grain.inc](./src_modes_grain_inc.md) (16), [src/menu_styles.inc](./src_menu_styles_inc.md) (15), [src/project.inc](./src_project_inc.md) (14), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (12), [src/modes/beat.inc](./src_modes_beat_inc.md) (11)
+Called from: [src/menu_games.inc](./src_menu_games_inc.md) (156), [src/menu_game.inc](./src_menu_game_inc.md) (77), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (37), [src/skin_indus.inc](./src_skin_indus_inc.md) (28), [src/project.inc](./src_project_inc.md) (22), [src/modes/dj.inc](./src_modes_dj_inc.md) (21), [src/modes/slicer.inc](./src_modes_slicer_inc.md) (21), [src/modes/micro.inc](./src_modes_micro_inc.md) (17), [src/modes/grain.inc](./src_modes_grain_inc.md) (16), [src/menu_styles.inc](./src_menu_styles_inc.md) (15), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (12), [src/modes/beat.inc](./src_modes_beat_inc.md) (11)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

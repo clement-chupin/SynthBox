@@ -1,6 +1,6 @@
 # src/main.cpp § THEMES
 
-src/main.cpp, lines 3610-3990, 33 functions.
+src/main.cpp, lines 3620-4000, 33 functions.
 
 Calls into: [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (7), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (6), [ritual/core/synth_config.h](./ritual_core_synth_config_h.md) (6), [ritual/core/synth_params.c](./ritual_core_synth_params_c.md) (6), [ritual/core/dx7.c](./ritual_core_dx7_c.md) (5), [src/audio_engine.cpp § RACK (MODE_RACK)](./src_audio_engine_cpp_RACK_MODE_RACK.md) (4), [src/main.cpp § INSTRUMENT BROWSER](./src_main_cpp_INSTRUMENT_BROWSER.md) (3), [src/audio_engine.cpp § THE RATE AT RUN TIME (ECO = 32 kHz, 2026-12-07)](./src_audio_engine_cpp_THE_RATE_AT_RUN_TIME_ECO_32_kHz_2026_12_07.md) (3), [ritual/core/synth_config.c](./ritual_core_synth_config_c.md) (3), [src/theme_sprites.inc](./src_theme_sprites_inc.md) (2), [src/hwv2/codec_es8388.cpp](./src_hwv2_codec_es8388_cpp.md) (2), [ritual/core/rack.c](./ritual_core_rack_c.md) (2)
 
@@ -8,36 +8,36 @@ Called from: [src/modes/param.inc](./src_modes_param_inc.md) (56), [src/main.cpp
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 3610 | `grvThemeScan()` | the built-in ones, then /THEMES's folders holding a theme.txt |  |
-| 3632 | `grvNavByName(const char* v)` | The navigations by name (a theme.txt's NAV= or BASE=; |  |
-| 3644 | `grvThemeBase(const char* name)` | A card theme's base (its theme.txt's BASE=MINIMALISTE / STANDARD / INDUSTRIEL): the menus and the chrome it is drawn on (g_set.ui) | grvNavByName |
-| 3665 | `grvThemeApply(const char* name)` |  | menuLayDefault, menuLayParse, menuTabCount, smpBigAlloc, thSpritesLoad, uiIndus |
-| 3723 | `grvBrightPct()` |  |  |
-| 3724 | `grvBrightKeysPct()` |  |  |
-| 3725 | `grvBrightPotsPct()` |  |  |
-| 3728 | `grvSettingsApplyBright()` | The brightness: the screen (HWV2: its colours scaled, the backlight has no control; | grvBrightKeysPct, grvBrightPct, grvBrightPotsPct |
-| 3742 | `grvOutMode()` | The outputs (2026-12-02, the owner: "booster la sortie jack, et avec la possibilité de désactiver l'un ou l'autre dans le menu paramètre"): g_set.pad[0] = 0 ... |  |
-| 3743 | `grvJackBoost()` |  |  |
-| 3745 | `grvSettingsApplyOutputs()` |  | audioSetJackBoostDb, codec_es8388_outputs, digitalWrite, grvJackBoost, grvOutMode, grvThemeApply |
-| 3754 | `grvSettingsLoad(bool applyBoot)` |  | begin, grvSettingsApplyBright, grvSettingsApplyOutputs, grvSettingsApplyQuality, grvThemeApply, scaleApplySettings |
-| 3788 | `grvSettingsSave()` |  | begin |
-| 3793 | `grvSettingsChanged()` |  | millis |
-| 3794 | `grvSettingsTick()` |  | audioSampleRate, audioSetSampleRate, grvSettingsSave, millis, msgShow, qSampleRate |
-| 3825 | `rackModular(const rack_t *r)` |  | synth_type_is_rack |
-| 3827 | `rackSynthSel(const rack_t *r)` | The synth cell is selected: a non-modular type, the cursor on rows 1-2. | rackModular |
-| 3828 | `rackSynthPages(const rack_t *r)` |  | synth_type_is_fm |
-| 3832 | `rackSynthItem(const rack_t *r, int page, int p)` |  | rackSynthPages, synth_type_is_fm |
-| 3836 | `rackSynthLabel(RackSynItem it)` |  | dx7_value_label, param_label, synth_config_label |
-| 3844 | `rackSynthFormat(const rack_t *r, RackSynItem it, char *out, size_t n)` |  | audioRackParams, dx7_value_format, param_format, synth_config_format |
-| 3864 | `rackVpPos(int k, int key, float cur, float d)` | A pot at `v` (0..1), last seen at `*last`: a continuous value follows it, a list steps once per 6% of travel (as a module's). |  |
-| 3870 | `rackVpSteps(int k, int key, float d, float per)` |  |  |
-| 3878 | `rackSynthNorm(rack_t *r, RackSynItem it)` |  | audioRackParams, dx7_value_get, param_norm |
-| 3887 | `rackSynthPot(rack_t *r, RackSynItem it, int p, float d)` | Pot P4+p (its rawDelta `d`) on the FM / STRINGS cell's item `it`: true if the value changed. | audioRackParams, dx7_load_factory, dx7_value_set, param_adjust, param_is_continuous, param_set_norm, qRackFmMax, qRackStrMax +6 |
-| 3923 | `rackSynthName(const rack_t *r)` |  | synth_type_is_fm |
-| 3926 | `rackRowSlots(const rack_t *r, int row, int *out)` | The slot indexes of `row`, in slot order (a row is the global order filtered by row). |  |
-| 3931 | `rackSelSlot(const rack_t *r)` |  | rackRowSlots, rackSynthSel |
-| 3936 | `rackClampCursor(const rack_t *r)` |  | rackModular, rackRowSlots |
-| 3944 | `rackMenuFams(const rack_t *)` | + PRESET |  |
-| 3945 | `rackMenuItems(const rack_t *, int fam)` |  |  |
-| 3948 | `rackPageCount(const rack_t *r)` |  | rackSelSlot, rackSynthPages, rackSynthSel, rack_mparam_count |
-| 3955 | `rackTargets(const rack_t *r, int self, uint8_t *ids, uint8_t *params,...)` | What P2 sweeps for a modulator: every modulation target of every other module. | rack_param_count |
+| 3620 | `grvThemeScan()` | the built-in ones, then /THEMES's folders holding a theme.txt |  |
+| 3642 | `grvNavByName(const char* v)` | The navigations by name (a theme.txt's NAV= or BASE=; |  |
+| 3654 | `grvThemeBase(const char* name)` | A card theme's base (its theme.txt's BASE=MINIMALISTE / STANDARD / INDUSTRIEL): the menus and the chrome it is drawn on (g_set.ui) | grvNavByName |
+| 3675 | `grvThemeApply(const char* name)` |  | menuLayDefault, menuLayParse, menuTabCount, smpBigAlloc, thSpritesLoad, uiIndus |
+| 3733 | `grvBrightPct()` |  |  |
+| 3734 | `grvBrightKeysPct()` |  |  |
+| 3735 | `grvBrightPotsPct()` |  |  |
+| 3738 | `grvSettingsApplyBright()` | The brightness: the screen (HWV2: its colours scaled, the backlight has no control; | grvBrightKeysPct, grvBrightPct, grvBrightPotsPct |
+| 3752 | `grvOutMode()` | The outputs (2026-12-02, the owner: "booster la sortie jack, et avec la possibilité de désactiver l'un ou l'autre dans le menu paramètre"): g_set.pad[0] = 0 ... |  |
+| 3753 | `grvJackBoost()` |  |  |
+| 3755 | `grvSettingsApplyOutputs()` |  | audioSetJackBoostDb, codec_es8388_outputs, digitalWrite, grvJackBoost, grvOutMode, grvThemeApply |
+| 3764 | `grvSettingsLoad(bool applyBoot)` |  | begin, grvSettingsApplyBright, grvSettingsApplyOutputs, grvSettingsApplyQuality, grvThemeApply, scaleApplySettings |
+| 3798 | `grvSettingsSave()` |  | begin |
+| 3803 | `grvSettingsChanged()` |  | millis |
+| 3804 | `grvSettingsTick()` |  | audioSampleRate, audioSetSampleRate, grvSettingsSave, millis, msgShow, qSampleRate |
+| 3835 | `rackModular(const rack_t *r)` |  | synth_type_is_rack |
+| 3837 | `rackSynthSel(const rack_t *r)` | The synth cell is selected: a non-modular type, the cursor on rows 1-2. | rackModular |
+| 3838 | `rackSynthPages(const rack_t *r)` |  | synth_type_is_fm |
+| 3842 | `rackSynthItem(const rack_t *r, int page, int p)` |  | rackSynthPages, synth_type_is_fm |
+| 3846 | `rackSynthLabel(RackSynItem it)` |  | dx7_value_label, param_label, synth_config_label |
+| 3854 | `rackSynthFormat(const rack_t *r, RackSynItem it, char *out, size_t n)` |  | audioRackParams, dx7_value_format, param_format, synth_config_format |
+| 3874 | `rackVpPos(int k, int key, float cur, float d)` | A pot at `v` (0..1), last seen at `*last`: a continuous value follows it, a list steps once per 6% of travel (as a module's). |  |
+| 3880 | `rackVpSteps(int k, int key, float d, float per)` |  |  |
+| 3888 | `rackSynthNorm(rack_t *r, RackSynItem it)` |  | audioRackParams, dx7_value_get, param_norm |
+| 3897 | `rackSynthPot(rack_t *r, RackSynItem it, int p, float d)` | Pot P4+p (its rawDelta `d`) on the FM / STRINGS cell's item `it`: true if the value changed. | audioRackParams, dx7_load_factory, dx7_value_set, param_adjust, param_is_continuous, param_set_norm, qRackFmMax, qRackStrMax +6 |
+| 3933 | `rackSynthName(const rack_t *r)` |  | synth_type_is_fm |
+| 3936 | `rackRowSlots(const rack_t *r, int row, int *out)` | The slot indexes of `row`, in slot order (a row is the global order filtered by row). |  |
+| 3941 | `rackSelSlot(const rack_t *r)` |  | rackRowSlots, rackSynthSel |
+| 3946 | `rackClampCursor(const rack_t *r)` |  | rackModular, rackRowSlots |
+| 3954 | `rackMenuFams(const rack_t *)` | + PRESET |  |
+| 3955 | `rackMenuItems(const rack_t *, int fam)` |  |  |
+| 3958 | `rackPageCount(const rack_t *r)` |  | rackSelSlot, rackSynthPages, rackSynthSel, rack_mparam_count |
+| 3965 | `rackTargets(const rack_t *r, int self, uint8_t *ids, uint8_t *params,...)` | What P2 sweeps for a modulator: every modulation target of every other module. | rack_param_count |

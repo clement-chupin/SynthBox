@@ -2968,6 +2968,15 @@ static void mtPageNext();
 static const char* mtPageLabel();
 static void lpStepTick();
 static void mcPatClear();      // MACHINE's (fm1ClearSi 9, src/modes/machine.inc)
+static void dxPatClear();      // DRUMS2's (fm1ClearSi 10, src/modes/drums2.inc)
+static uint8_t dxCurPat();
+static void dxStepTick();
+static void dxLoopTick();
+static void dxPatStep(int d);
+static uint8_t dxLen();
+static void dxLenChange(bool twice);
+static bool dxModeBtn(int i, char* lbl, size_t n, bool act);
+static bool dxPotLive(int i, char* out, size_t n, float* norm);
 static uint8_t mcCurPat();
 static void mcStepTick();
 static void mcPatStep(int d);
@@ -2987,6 +2996,7 @@ static void fm1ClearAskClose(bool validate) {
     if (fm1ClearSi == 7) { srPatClear(); return; }
     if (fm1ClearSi == 8) { mtPatClear(); return; }
     if (fm1ClearSi == 9) { mcPatClear(); return; }
+    if (fm1ClearSi == 10) { dxPatClear(); return; }
     if (fm1ClearSi == 2) { fm1SeqClear(); fm1RecCursor = 0; msgShow("PATTERN", "EFFACE"); }   // (the shown FM track's)
     else seqPatClear(fm1ClearSi);   // (its own "PATTERN EFFACE")
 }
@@ -4065,7 +4075,7 @@ static const MenuItem kMenuCatGener[] = {
     MENU_NOOB, MENU_LIFE, MENU_SWARM, MENU_GEN, MENU_EXP, MENU_EXP2, MENU_EXP3, MENU_MOD
 };
 static const MenuItem kMenuCatSeq[] = {
-    MENU_TRIBE, MENU_DR2, MENU_303S2, MENU_FELUCA, MENU_FM2, MENU_SS2, MENU_ALEA, MENU_TRIG, MENU_SIREN, MENU_METAL, MENU_MACHINE, MENU_GEST, MENU_EUCLI, MENU_MASTER
+    MENU_TRIBE, MENU_DR2, MENU_303S2, MENU_FELUCA, MENU_FM2, MENU_SS2, MENU_ALEA, MENU_TRIG, MENU_SIREN, MENU_METAL, MENU_MACHINE, MENU_DRUMS2, MENU_GEST, MENU_EUCLI, MENU_MASTER
 };
 static const MenuItem kMenuCatAut[] = {
     MENU_PARAM, MENU_LOAD, MENU_INPUT, MENU_NOISE, MENU_LIGHT, MENU_LIGHTPLAY, MENU_ABOUT, MENU_SD, MENU_ANIM, MENU_VID, MENU_LANIM, MENU_PCMCLEAN, MENU_USB, MENU_IMPORT, MENU_MIDI
@@ -4352,7 +4362,7 @@ static const uint8_t* btnMap(AppMode m) {
         case MODE_RACK: return kRack;
         case MODE_SAMPLE: case MODE_DRUM2: case MODE_DR2: case MODE_GROOVE: case MODE_EUCLI:
         case MODE_303S2: case MODE_BREAK: case MODE_GEST: case MODE_303S: case MODE_SS2: case MODE_SYSEQ: case MODE_ALEA:
-        case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE:
+        case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2:
         case MODE_LIFE: case MODE_SWARM: case MODE_GEN:
             return kB2Fx;
         default: return kId;
@@ -5382,7 +5392,7 @@ static int8_t fxTriggerBtn(AppMode m) {
         case MODE_SAMPLE: case MODE_DRUM2:
         case MODE_DR2: case MODE_GROOVE:
         case MODE_EUCLI: case MODE_303S2: case MODE_BREAK: case MODE_GEST:
-        case MODE_303S: case MODE_SS2: case MODE_SYSEQ: case MODE_ALEA: case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE:
+        case MODE_303S: case MODE_SS2: case MODE_SYSEQ: case MODE_ALEA: case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2:
         case MODE_LIFE: case MODE_SWARM: case MODE_GEN:
         case MODE_DJ:   // F2: FX (the owner, 2026-12-02: "F1 play / pause, F2 FX, F3 file select, F4 rec")
         case MODE_DUO:  // (DJ's layout since 2026-12-02)
@@ -6312,6 +6322,7 @@ static void dr2LenChange(bool twice) {   // DRUM2: x2 / /2 (8 <-> 16), as the ot
 static int seqCurLen() {
     switch (currentMode) {
         case MODE_METAL: return mtLen();
+        case MODE_DRUMS2: return dxLen();
         case MODE_MACHINE: return mcLen();
         case MODE_SIREN: return srLen();
         case MODE_TRIG: return tgLen();
@@ -6324,6 +6335,7 @@ static int seqCurLen() {
 static void seqLenChange(bool twice) {
     switch (currentMode) {
         case MODE_METAL: mtLenChange(twice); break;
+        case MODE_DRUMS2: dxLenChange(twice); break;
         case MODE_MACHINE: mcLenChange(twice); break;
         case MODE_SIREN: srLenChange(twice); break;
         case MODE_TRIG: tgLenChange(twice); break;
@@ -7930,7 +7942,7 @@ static bool     s_volCaught = true;
 static void mixGainApply(int b, float d);
 static int modeBus(AppMode m) {
     switch (m) {
-        case MODE_DRUM2: case MODE_EUCLI: case MODE_GROOVE: case MODE_TRIBE: case MODE_TRIG: case MODE_METAL: case MODE_MACHINE: return MIX_DRUMS;
+        case MODE_DRUM2: case MODE_EUCLI: case MODE_GROOVE: case MODE_TRIBE: case MODE_TRIG: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2: return MIX_DRUMS;
         case MODE_303S: case MODE_303S2: case MODE_I303:                           return MIX_303;
         case MODE_FELUCA:                                                          return fmEd ? MIX_FM2 : MIX_FM1;
         case MODE_SS2: case MODE_SAMPLE: case MODE_STONE: case MODE_GRANULAR2:
@@ -9004,6 +9016,7 @@ static void dispatchMenuItem(MenuItem item) {
         case MENU_MICRO:     switchMode(MODE_MICRO);     break;
         case MENU_DUO:       switchMode(MODE_DUO);       break;
         case MENU_METAL:     switchMode(MODE_METAL);     break;
+        case MENU_DRUMS2:    switchMode(MODE_DRUMS2);    break;
         case MENU_MACHINE:   switchMode(MODE_MACHINE);   break;
         case MENU_MOD:       switchMode(MODE_MOD);       break;
         case MENU_NOISE:     switchMode(MODE_NOISE);     break;
@@ -9390,7 +9403,7 @@ static void overlayFxToggle(uint8_t opt) {
     fxSelected = opt;
     const float cost = opt < sizeof(kFxCostUs) / sizeof(kFxCostUs[0]) ? kFxCostUs[opt] / 1451.0f : 0.1f;
     // METAL: the owner accepts its crackles rather than refused FX (2026-12-01: "accepter les craquements"): only past a full block
-    const float loadMax = currentMode == MODE_METAL ? 1.0f : qFxLoadMax();
+    const float loadMax = currentMode == MODE_METAL || currentMode == MODE_DRUMS2 ? 1.0f : qFxLoadMax();
     if (!fxList[opt].active && audioLoad() > 0.0f && audioLoad() + cost > loadMax) {   // (FX_LOAD_MAX: NORMAL's; the quality profile, MODE_PARAM)
         char b[16]; snprintf(b, sizeof b, "CPU %d%%", (int)lroundf(audioLoad() * 100.0f));
         msgShow("FX REFUSE", b);
@@ -9804,7 +9817,7 @@ static void synthTemplateInitPresetBrowser(AppMode m) {
 static int seqIsPlaying() {
     switch (currentMode) {
         case MODE_DRUM2: case MODE_303S: case MODE_303S2: case MODE_GEST: case MODE_SS2: case MODE_SYSEQ: case MODE_MASTER:
-        case MODE_ALEA: case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_MOD:
+        case MODE_ALEA: case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2: case MODE_MOD:
             return drum2Playing ? 1 : 0;
         case MODE_DR2:    return dr2Playing ? 1 : 0;
         case MODE_FELUCA: return fm1Playing ? 1 : 0;
@@ -9907,7 +9920,7 @@ static void seqTransportToggle(bool local) {
                    for(uint8_t i=0;i<syseqActiveCnt;i++) synsNoteOff(syseqActive[i]); syseqActiveCnt=0; syseqActiveIsFull=false;
                    if(s303CurNote){audioT303NoteOff(s303CurNote);s303CurNote=0;} t303SlideActive=false; audioT303PitchBend(1.0f); ss2CurSlot=0xFF; }
             break;
-        case MODE_SS2: case MODE_ALEA: case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_MOD:
+        case MODE_SS2: case MODE_ALEA: case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2: case MODE_MOD:
             drum2Playing = !drum2Playing;
             if (drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); ss2CurSlot=0xFF; }
             else {
@@ -10266,7 +10279,7 @@ static void handleButtonLogical(uint8_t btn, bool pressed) {
                     }
                     case MODE_DRUM2: case MODE_DR2: case MODE_GROOVE:
                     case MODE_EUCLI: case MODE_303S: case MODE_303S2: case MODE_BREAK: case MODE_GEST:
-                    case MODE_SS2: case MODE_SYSEQ: case MODE_MASTER: case MODE_ALEA: case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE:
+                    case MODE_SS2: case MODE_SYSEQ: case MODE_MASTER: case MODE_ALEA: case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2:
                         seqTransportToggle(true);
                         break;
                     case MODE_GEN:
@@ -11034,6 +11047,7 @@ static int hwv2PatSi() {   // the mode's fm1ClearSi, -1: no patterns
     case MODE_ALEA:   return 4;
     case MODE_SIREN:  return 7;
     case MODE_METAL:  return 8;
+    case MODE_DRUMS2: return 10;
     case MODE_MACHINE: return 9;
     case MODE_FELUCA: return 2;
     case MODE_DRUM2:  return 0;
@@ -11048,6 +11062,7 @@ static void hwv2PatStep(int d) {
     case MODE_TRIBE: mixPatStep(MIX_DRUMS, d); break;
     case MODE_SIREN: mixPatStep(MIX_SIREN, d); break;
     case MODE_METAL: mtPatStep(d); break;
+    case MODE_DRUMS2: dxPatStep(d); break;
     case MODE_MACHINE: mcPatStep(d); break;
     case MODE_TRIG:  if (tgEnsure()) tgQueue((uint8_t)(((tgQueued >= 0 ? tgQueued : tgCur) + d + TG_PATS) % TG_PATS)); break;
     case MODE_ALEA:
@@ -11250,7 +11265,7 @@ static void hwv2KnobLeds(float* kv, uint8_t* caught) {
 // first board's left half, the low notes).
 int hwv2LayoutFor(AppMode m) {
     switch (m) {
-    case MODE_DRUM2: case MODE_SS2: case MODE_ALEA: case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: return HWV2_LAYOUT_FOLD;
+    case MODE_DRUM2: case MODE_SS2: case MODE_ALEA: case MODE_TRIBE: case MODE_TRIG: case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2: return HWV2_LAYOUT_FOLD;
     case MODE_FELUCA: return fm1IsKit(fm1Inst) ? HWV2_LAYOUT_COLS : HWV2_LAYOUT_NOTES;   // (a kit: its 32 sample keys, two pages)
     case MODE_LIGHTPLAY: case MODE_I303: case MODE_RACK: case MODE_SYSEQ: return HWV2_LAYOUT_NOTES;   // (MICRO: COLS, its 16 samples)
     default: return HWV2_LAYOUT_COLS;
@@ -11278,7 +11293,7 @@ static const char* hwv2FoldAltName(AppMode m, bool alt) {
     case MODE_TRIG:  return alt ? "MUTES" : "PARTS";
     case MODE_ALEA:  return alt ? "DES" : "PADS";
     case MODE_SS2:   return alt ? "ALTER" : "PADS";
-    case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: return alt ? "PAD9-16" : "PAD1-8";
+    case MODE_SIREN: case MODE_METAL: case MODE_MACHINE: case MODE_DRUMS2: return alt ? "PAD9-16" : "PAD1-8";
     case MODE_LOOP:  return alt ? "TR9-16" : "TR1-8";
     default:         return alt ? "ALTER" : "DRUMS";
     }
@@ -11299,6 +11314,7 @@ static bool hwv2ModeBtn(int i, char* lbl, size_t n, bool act) {
     if (currentMode == MODE_BEAT && s_overlay == OVERLAY_NONE) return btModeBtn(i, lbl, n, act);
     if (currentMode == MODE_GRAIN && s_overlay == OVERLAY_NONE) return grModeBtn(i, lbl, n, act);
     if (currentMode == MODE_LOAD && s_overlay == OVERLAY_NONE) return ldModeBtn(i, lbl, n, act);
+    if (currentMode == MODE_DRUMS2 && s_overlay == OVERLAY_NONE) return dxModeBtn(i, lbl, n, act);
     if (hwv2Fm1Inst()) {   // FM1 / FM2: the patterns
         const bool ask = fm1ClearAsk && fm1ClearByEnc;
         if (i == 0) { if (act) { if (ask) fm1ClearAskClose(false); else hwv2PatStep(-1); } snprintf(lbl, n, "<PAT"); return true; }
@@ -11421,6 +11437,7 @@ uint8_t modeAccent(AppMode m) {
         case MODE_ALEA: case MODE_SS2:                                                     return GC_LIME;
         case MODE_SIREN:                                                                   return GC_RED;
         case MODE_METAL:                                                                   return GC_SAND;
+        case MODE_DRUMS2:                                                                  return GC_ORANGE;
         case MODE_MACHINE:                                                                 return GC_TEAL;
         case MODE_MOD:                                                                     return GC_VIOLET;
         case MODE_NOISE:                                                                   return GC_CYAN;
@@ -11672,7 +11689,7 @@ static void drawClearAsk() {   // the sequencers' "Effacer PAT ? OK <-> ANNULER"
     oled.setDrawColor(0); oled.drawBox(8, 44, 112, 40); oled.setDrawColor(1);
     colBgRect(8, 44, 112, 40, GC_UNSET);   // (opaque over a screen's canvas)
     oled.drawFrame(8, 44, 112, 40);
-    const int pn = (fm1ClearSi == 4 ? alCurPat() : fm1ClearSi == 5 ? trCurPat() : fm1ClearSi == 6 ? tgCurPat() : fm1ClearSi == 7 ? srCurPat() : fm1ClearSi == 8 ? mtCurPat() : fm1ClearSi == 9 ? mcCurPat()
+    const int pn = (fm1ClearSi == 4 ? alCurPat() : fm1ClearSi == 5 ? trCurPat() : fm1ClearSi == 6 ? tgCurPat() : fm1ClearSi == 7 ? srCurPat() : fm1ClearSi == 8 ? mtCurPat() : fm1ClearSi == 9 ? mcCurPat() : fm1ClearSi == 10 ? dxCurPat()
                   : fm1ClearSi == 2 ? fm1Cur : gestActPat[fm1ClearSi]) + 1;
     if (fm1ClearByEnc) {   // (HWV2's encoder B: its push again validates, anything else cancels)
         snprintf(b, sizeof(b), "SUPPRIMER PAT %d", pn);
@@ -11834,6 +11851,7 @@ static bool potLive(int i, char* out, size_t n, float* norm) {
     switch (currentMode) {
         case MODE_SIREN: return srPotLive(i, out, n, norm);
         case MODE_METAL: return mtPotLive(i, out, n, norm);
+        case MODE_DRUMS2: return dxPotLive(i, out, n, norm);
         case MODE_MACHINE: return mcPotLive(i, out, n, norm);
         case MODE_LOOP:  return lpPotLive(i, out, n, norm);
         case MODE_MICRO: return micPotLive(i, out, n, norm);
@@ -21040,6 +21058,7 @@ void loop() {
             trStepTick(waitMs);   // TRIBE's parts
             srStepTick();         // SIREN's pads (src/modes/siren.inc)
             mtStepTick();         // METAL's (src/modes/metal.inc)
+            dxStepTick();         // DRUMS2's (src/modes/drums2.inc)
             mcStepTick();         // MACHINE's (src/modes/machine.inc)
             lpStepTick();         // LOOP's slices, in its mode (src/modes/loop.inc)
             tgStepTick(waitMs);   // TRIG's (its groove schedules the next step)
@@ -21492,6 +21511,7 @@ void loop() {
     alLoopTick();
     trLoopTick();
     srLoopTick();
+    dxLoopTick();
     tgLoopTick();   // TRIG's steps scheduled by its groove
 
     // ---- SS2: poll audioKeyLoaded for each slot ----
@@ -23350,6 +23370,7 @@ static int16_t g_ioScratch[1024];
 #include "modes/browser.inc"   // (the file browser: MICRO, DJ, SLICER)
 #include "modes/micro.inc"
 #include "modes/metal.inc"
+#include "modes/drums2.inc"   // (after METAL's: its patches' helpers)
 #include "modes/loop.inc"
 #include "modes/dj.inc"
 #include "modes/slicer.inc"   // (after dj.inc: its file browser)
