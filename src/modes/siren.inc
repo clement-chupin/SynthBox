@@ -82,7 +82,7 @@ static void srFactory() {
 }
 static void srEnsure() {
     if (srMem) return;
-    srMem = (SrMem*)smpBigAlloc(sizeof(SrMem));
+    srMem = (SrMem*)audioModeMem(sizeof(SrMem));
     if (!srMem) return;
     memset(srMem, 0, sizeof(SrMem));
     memset(srMem->plen, g_seqInitLen, sizeof srMem->plen);

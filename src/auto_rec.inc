@@ -100,7 +100,7 @@ static void autoRemoveNewest() {
     msgShow("AUTOMATION", b);
 }
 static void autoRecStart() {
-    if (!s_auto) { s_auto = (AutoLane*)smpBigAlloc(sizeof(AutoLane) * AUTO_LANES); if (s_auto) memset(s_auto, 0, sizeof(AutoLane) * AUTO_LANES); }
+    if (!s_auto) { s_auto = (AutoLane*)audioModeMem(sizeof(AutoLane) * AUTO_LANES); if (s_auto) memset(s_auto, 0, sizeof(AutoLane) * AUTO_LANES); }
     if (!s_auto) { msgShow("AUTOMATION", "PAS DE MEMOIRE"); return; }
     s_autoRecOn = true; s_autoRecPos = 0.0f;
     msgShow("AUTOMATION REC", "TOURNE UN POTARD");

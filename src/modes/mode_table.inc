@@ -101,6 +101,15 @@ static void dxPots();
 static void dxTick();
 static void dxDraw(char* buf, size_t bufN);
 static void dxLeds();
+static CtrlLabels pyLabels();                                                      // polyr.inc
+static void pyEnter(uint8_t prev);
+static void pyExit(uint8_t next);
+static void pyButton(uint8_t btn, bool pressed);
+static void pyKey(uint8_t row, uint8_t col, bool pressed);
+static void pyPots();
+static void pyTick();
+static void pyDraw(char* buf, size_t bufN);
+static void pyLeds();
 static CtrlLabels ldLabels();                                                      // project.inc
 static void ldEnter(uint8_t prev);
 static void ldButton(uint8_t btn, bool pressed);
@@ -262,6 +271,7 @@ static constexpr ModeDesc kModes[] = {
     {MODE_GRAIN, "GRANU", 0, grEnter, grExit, grPlay, grButton, grKey, grPots, grTick, grDraw, grLeds, grLabels},
     {MODE_BEAT, "BEAT", 0, btEnter, btExit, btPlayBtn, btButton, btKey, btPots, btTick, btDraw, btLeds, btLabels},
     {MODE_DRUMS2, "DRUMS2", MF_SEQ, dxEnter, dxExit, nullptr, dxButton, dxKey, dxPots, dxTick, dxDraw, dxLeds, dxLabels},
+    {MODE_POLYR, "POLY", MF_SEQ, pyEnter, pyExit, nullptr, pyButton, pyKey, pyPots, pyTick, pyDraw, pyLeds, pyLabels},
 };
 #undef MODE_ONLY
 static constexpr bool kModesInOrder() {

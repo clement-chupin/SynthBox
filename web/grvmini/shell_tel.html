@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0e0f14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>GRV-mini - simulateur (téléphone)</title>
+<!-- The phone's page (web/grvmini/build.sh tel): the APK's portrait skin (simulator/skin_tel/, 1080 x 2496), the whole screen, no PC keys.
+     SharedArrayBuffer needs a cross-origin isolated page: docs/coi-serviceworker.js (its scope docs/ covers this folder). -->
+<script src="../../coi-serviceworker.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #0e0f14; overflow: hidden; touch-action: none; overscroll-behavior: none;
+               font-family: sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #wrap { display: flex; align-items: center; justify-content: center; height: 100vh; height: 100dvh; }
+  #board { position: relative; width: min(100vw, calc(100dvh * 1080 / 2496)); aspect-ratio: 1080 / 2496; }
+  canvas { display: block; width: 100%; height: 100%; outline: none; }
+  /* a small menu in the corner left of the screen (the skin's margin there) */
+  #menu { position: fixed; top: calc(env(safe-area-inset-top) + 6px); left: 6px; z-index: 5; }
+  #menu > button, #menu a, #menu label { display: block; font: 13px sans-serif; color: #ddd; background: rgba(38, 42, 53, 0.92);
+              border: 1px solid #444; border-radius: 8px; padding: 7px 11px; margin-bottom: 6px; text-decoration: none; text-align: left; }
+  #items { display: none; }
+  #items.open { display: block; }
+  #file { display: none; }
+  #note { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 10px); left: 50%; transform: translateX(-50%); color: #ddd;
+          background: rgba(20, 22, 30, 0.92); border-radius: 8px; padding: 8px 14px; font-size: 14px; display: none; z-index: 5;
+          max-width: 90vw; text-align: center; }
+  #msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #ddd; z-index: 10;
+         font-size: 20px; background: rgba(14, 15, 20, 0.9); text-align: center; line-height: 1.5; padding: 24px; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="board">
+  <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+</div></div>
+<div id="menu">
+  <button id="mbtn">&#9776;</button>
+  <div id="items">
+    <label for="file">Ajouter des sons</label>
+    <button id="fs">Plein écran</button>
+    <a href="../?pc">Version PC</a>
+    <a href="../../">Le site</a>
+  </div>
+</div>
+<input id="file" type="file" accept="audio/*,.wav,.mp3" multiple>
+<div id="note"></div>
+<div id="msg">Chargement...</div>
+<script>
+  var msg = document.getElementById('msg'), note = document.getElementById('note');
+  function say(t, ms) { note.textContent = t; note.style.display = 'block'; clearTimeout(say.t); say.t = setTimeout(function () { note.style.display = 'none'; }, ms || 4000); }
+  function fullscreen() {
+    var e = document.documentElement, f = e.requestFullscreen || e.webkitRequestFullscreen;
+    if (f && !document.fullscreenElement) try { var p = f.call(e); if (p && p.catch) p.catch(function () {}); } catch (err) {}
+  }
+  var Module = {
+    canvas: document.getElementById('canvas'),
+    // the card is the PC page's (the same files): ../index.data
+    locateFile: function (path, prefix) { return /\.data$/.test(path) ? '../' + path : prefix + path; },
+    print: function (t) { console.log(t); },
+    printErr: function (t) { console.warn(t); },
+    setStatus: function (t) { if (t) msg.textContent = t; },
+    onRuntimeInitialized: function () {
+      // the sound starts at a gesture: the first touch starts it (and asks for the whole screen)
+      msg.innerHTML = 'GRV-mini<br><span style="font-size:15px">Touches, boutons : toucher. Potards : glisser haut / bas.<br>' +
+                      'Encodeurs : glisser ; toucher = poussoir. Joystick : glisser.<br>Plusieurs doigts à la fois.<br>' +
+                      'Carte SD : /SAMPLES, et vos sons avec &#9776; &gt; Ajouter des sons (dans /IMPORT).</span>' +
+                      '<br><br>Toucher pour démarrer (son)';
+      msg.addEventListener('pointerdown', function () { msg.style.display = 'none'; fullscreen(); Module.canvas.focus(); }, { once: true });
+      ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+        document.addEventListener(ev, function () { if (Module._grvAudioResume) Module._grvAudioResume(); }, true);
+      });
+    }
+  };
+  if (!window.crossOriginIsolated && !navigator.serviceWorker) msg.textContent = 'Navigateur sans SharedArrayBuffer : simulateur indisponible.';
+
+  var items = document.getElementById('items');
+  document.getElementById('mbtn').onclick = function () { items.classList.toggle('open'); };
+  document.getElementById('fs').onclick = function () { fullscreen(); items.classList.remove('open'); };
+  // the phone's own sounds -> the card's /IMPORT (the browsers then convert them as the board does)
+  document.getElementById('file').addEventListener('change', function (e) {
+    items.classList.remove('open');
+    var files = Array.prototype.filter.call(e.target.files, function (f) { return /\.(wav|mp3)$/i.test(f.name); });
+    if (!files.length) { say('Seuls les .wav et .mp3 vont sur la carte.'); return; }
+    var dir = '/home/web_user/Music/IMPORT', done = 0;
+    try { Module.FS.mkdir(dir); } catch (err) {}
+    files.forEach(function (f) {
+      f.arrayBuffer().then(function (b) {
+        Module.FS.writeFile(dir + '/' + f.name.replace(/[\/\\]/g, '_'), new Uint8Array(b));
+        if (++done === files.length) say(done + ' son(s) sur la carte, dans /IMPORT');
+      });
+    });
+    e.target.value = '';
+  });
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>

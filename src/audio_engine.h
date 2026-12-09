@@ -4,6 +4,10 @@
 
 // Core
 void audioInit();
+// The sequencers' patterns (TRIBE, TRIG, ALEA, SIREN, METAL, MACHINE, BEAT, DRUMS2, POLY, the automation): cut from a PSRAM reserve taken
+// at boot (audio_engine.cpp's kModePool), never freed; past it the PSRAM left, never the internal RAM; nullptr: none.
+void *audioModeMem(size_t n);
+size_t audioModeMemUsed();
 // Renders `frames` interleaved stereo samples: every engine, the strum voices, the master
 // FX chain and limiter — the final output. Called by the audio output for every block
 // (audio_engine.cpp's audioOutRender(), handed to audio_out_start()) and by the headless
@@ -73,7 +77,7 @@ int  audioSirenSounding();                                             // voices
 // SOPHIE, a metallic FM percussion synth (Matt Estela's Sophie for Schwung, MIT, src/metal_sophie.inc): 16 pads, each its patch,
 // 6 voices; on the DRUMS bus. Fields and ranges as the original's.
 #define METAL_PADS 16
-#define METAL_ENGINE_PADS 24   // + DRUMS2's 8 METAL pads (16..23, played as pads 0..7: their own patches, METAL's kept)
+#define METAL_ENGINE_PADS 32   // + DRUMS2's 8 METAL pads (16..23) and POLY's (24..31), played as pads 0..7: their own patches, METAL's kept
 enum MetalModel : uint8_t { METAL_FUSE, METAL_STACK, METAL_SPLIT, METAL_SHARD, METAL_PIPE, METAL_BOOM, METAL_KICK, METAL_MODELS };
 struct MetalPatch {
     int   model;                     // MetalModel
@@ -636,4 +640,3 @@ void audioTestMute(bool on);
 bool audioTestMuted();
 void audioTestMeasure();
 void audioTestStatsGet(AudioTestStats* out);
-

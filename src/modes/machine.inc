@@ -52,7 +52,7 @@ static void mcFactory() {
 static void mcSendPad(uint8_t p) { if (mcMem && p < MACHINE_PADS) audioMachineSetPad(p, mcMem->pad[p]); }
 static void mcEnsure() {
     if (mcMem) return;
-    mcMem = (McMem*)smpBigAlloc(sizeof(McMem));
+    mcMem = (McMem*)audioModeMem(sizeof(McMem));
     if (!mcMem) return;
     memset(mcMem, 0, sizeof(McMem));
     memset(mcMem->len, g_seqInitLen, sizeof mcMem->len);

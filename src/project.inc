@@ -79,6 +79,8 @@ static const PjVar kPj[] = {
     PJV(mtCur),
     PJM("dxMem", if (ld) dxEnsure(); return dxMem;, sizeof(DxMem)),
     PJV(dxCur),
+    PJM("pyMem", if (ld) pyEnsure(); return pyMem;, sizeof(PyMem)),   // POLY (2026-12-09)
+    PJV(pyCur),
     PJM("mcMem", if (ld) mcEnsure(); return mcMem;, sizeof(McMem)),
     PJM("btMem", if (ld) btEnsure(); return btMem;, sizeof(BtMem)),   // BEAT (2026-12-08)
     PJV(grFile), PJV(grPos), PJV(grSize), PJV(grDens), PJV(grPitch), PJV(grSpray), PJV(grSpread), PJV(grDetune), PJV(grShape), PJV(grRev), PJV(grSpeed),   // GRANU (2026-12-08)
@@ -86,7 +88,7 @@ static const PjVar kPj[] = {
     // the FX (their settings and the chain's order), the LFOs on them (FX > LFO, MOD), the mixer, the automation lanes, RACK
     PJV(pjFxAct), PJV(pjFxPar), PJV(fxOrderList), PJV(fxOrderCount), PJV(gModSlots),
     PJV(mixDb), PJM("mixMute", (void)ld; return (void*)const_cast<bool*>(mixMute);, sizeof(mixMute)),
-    PJM("auto", if (ld && !s_auto && (s_auto = (AutoLane*)smpBigAlloc(sizeof(AutoLane) * AUTO_LANES))) memset(s_auto, 0, sizeof(AutoLane) * AUTO_LANES);
+    PJM("auto", if (ld && !s_auto && (s_auto = (AutoLane*)audioModeMem(sizeof(AutoLane) * AUTO_LANES))) memset(s_auto, 0, sizeof(AutoLane) * AUTO_LANES);
                 return s_auto;, sizeof(AutoLane) * AUTO_LANES),
     PJV(s_autoOrder),
     PJM("rack", if (ld) audioRackEnter(); return audioRack();, sizeof(rack_t)),
@@ -208,6 +210,7 @@ static void pjApply() {
     // the pads' sounds
     if (mtMem) for (uint8_t p = 0; p < METAL_PADS; p++) mtSendPad(p);
     if (dxMem) { for (uint8_t p = 0; p < DX_MT; p++) dxSendPad(p); dxQueued = -1; }
+    if (pyMem) { for (uint8_t p = 0; p < PY_MT; p++) pySendPad(p); pyQueued = -1; pyResetIdx(); }
     if (mcMem) for (uint8_t p = 0; p < MACHINE_PADS; p++) mcSendPad(p);
     srSendFx();
     trQueued = tgQueued = srQueued = mtQueued = mcQueued = -1;

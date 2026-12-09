@@ -7,6 +7,11 @@
 <!-- SharedArrayBuffer (threads, Web Audio worklet) needs a cross-origin isolated page: this service worker adds the headers
      on a static host (GitHub Pages) -->
 <script src="../coi-serviceworker.js"></script>
+<script>
+  // a phone (a touch screen held upright, narrow): the page with the app's portrait layout (tel/); ?pc stays here
+  if (!/[?&]pc\b/.test(location.search) && matchMedia('(pointer: coarse)').matches && innerWidth < innerHeight && Math.min(screen.width, screen.height) < 820)
+    location.replace('tel/');
+</script>
 <style>
   html, body { margin: 0; height: 100%; background: #0e0f14; overflow: hidden; touch-action: none; font-family: sans-serif; }
   #wrap { display: flex; align-items: center; justify-content: center; height: 100%; }
@@ -35,7 +40,7 @@
   <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
   <div id="keys"></div>
 </div></div>
-<div id="bar"><button id="tgl">Masquer les touches PC</button></div>
+<div id="bar"><a href="tel/"><button>Version téléphone</button></a><button id="tgl">Masquer les touches PC</button></div>
 <div id="note"></div>
 <div id="drop">Déposer des fichiers audio : ils vont sur la carte, dans /IMPORT</div>
 <div id="msg">Chargement...</div>

@@ -58,7 +58,7 @@ static void dxSendPad(uint8_t i) { if (dxMem && i < DX_MT) audioMetalSetPad((uin
 
 static void dxEnsure() {
     if (dxMem) return;
-    dxMem = (DxMem*)smpBigAlloc(sizeof(DxMem));
+    dxMem = (DxMem*)audioModeMem(sizeof(DxMem));
     if (!dxMem) return;
     memset(dxMem, 0, sizeof(DxMem));
     memset(dxMem->lk, (uint8_t)DX_NOLOCK, sizeof dxMem->lk);
@@ -371,7 +371,7 @@ static void dxDraw(char* buf, size_t bufN) {
     if (dxQueued >= 0) snprintf(buf, bufN, "DRUMS2 %s %d  P%d>P%d", drum2Playing ? "[>]" : "[ ]", bpm, dxCur + 1, dxQueued + 1);
     else               snprintf(buf, bufN, "DRUMS2 %s %d  P%d", drum2Playing ? "[>]" : "[ ]", bpm, dxCur + 1);
     oled.drawStr(0, 7, buf);
-    if (!dxMem) return;
+    if (!dxMem) { oled.setFont(u8g2_font_6x10_tf); oled.drawStr(22, 60, "MEMOIRE PLEINE"); return; }   // (the sequencers' reserve: audioModeMem())
     const uint8_t L = dxLen(), sp = dxSel;
     snprintf(buf, bufN, "%d PAS", L);
     oled.drawStr(127 - oled.getStrWidth(buf), 7, buf);

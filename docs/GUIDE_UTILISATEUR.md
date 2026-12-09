@@ -1050,6 +1050,25 @@ L'écran montre le motif entier de la percussion choisie, en rangées de 8 (1, 2
 les touches marquée d'un triangle ; une altération est écrite dans son pas (5, R, 2). Le motif 1 est vide, les motifs 2 à 4 mélangent
 les deux banques.
 
+## POLY — chaque percussion à son propre rythme (depuis le 09/12/2026)
+
+Dans l'onglet SEQNC, après DRUMS2. C'est DRUMS2 (les mêmes 16 percussions, touches, altérations, banques, motifs), mais **chaque
+percussion a sa propre longueur et sa propre base de temps** : le kick sur 8 pas, le clap sur 7, le charleston sur 11... Chacune boucle
+sur sa longueur : elles ne se retrouvent alignées qu'après de longs cycles (8, 7 et 11 : 616 pas), ce qui donne des rythmiques
+impossibles à écrire sur une grille commune. **B3** ouvre d'abord la page **RYTHME** de la percussion choisie :
+
+| Potard | Rôle |
+|---|---|
+| **K1** LONGUEUR | Son nombre de pas, de 1 à 16 |
+| **K2** BASE | La durée d'un pas : 1/16 (double croche), 1/8, 1/4, 1/32, 1/8T, 1/16T (triolets) ; ou **1 MES, 2 MES, 4 MES** : ses pas remplissent exactement 1, 2 ou 4 mesures (4 pas sur 1 mesure contre 3 sur 1 mesure : un « 3 contre 4 ») |
+| **K3** DECALAGE | Fait tourner ses pas (et leurs réglages) dans sa longueur |
+| **K4** COUPS | Répartit ce nombre de coups le plus régulièrement possible sur ses pas (un rythme « euclidien ») ; ensuite les touches retouchent les pas un à un |
+
+B3 encore : les pages du son, comme dans DRUMS2. L'écran montre les 8 percussions de la banque, une ligne chacune, sur toute la largeur
+pour son propre cycle (le pas joué en inversé) ; la percussion choisie est en blanc, les pas montrés sur les touches soulignés. Le motif 2
+est l'exemple « kick sur 8, clap sur 7, charleston sur 11, rim sur 5 », le motif 3 une polyrythmie sur une mesure (4, 3, 5 et 7 sur 2
+mesures), le motif 4 des triolets contre des doubles croches. Un changement de motif repart du pas 1 pour toutes les percussions.
+
 ## LOOP — un looper pour une guitare (ou tout ce qu'on branche) (depuis le 02/12/2026)
 
 On branche un instrument sur l'**entrée 1 ou 2**, on l'entend à travers les effets du synthé, on joue, et **F2** boucle ce qu'on vient
