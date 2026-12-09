@@ -25,6 +25,7 @@ static int      s_pjRecNum = -1;
 static volatile bool s_pjShotWant = false, s_pjShotReady = false;
 static uint8_t* s_pjShot = nullptr;            // 128 x 160 palette indexes, 4 bits each (10 KB, taken for one screenshot, freed after)
 static char     s_pjMsg[24] = "";
+static char     s_pjName[16] = "";              // the panel's folder's name (drawn at its config's first save)
 
 // ---- MODE_LOAD's list (also the REC panel's 4th choice) ----
 #define LD_MAX 64
@@ -34,6 +35,8 @@ PSRAM_TABLE(s_ldMode, char[LD_MAX][12]);
 #define s_ldMode PSRAM_TAB(s_ldMode)
 PSRAM_TABLE(s_ldHas, uint8_t[LD_MAX]);          // bit 0 the screen, bit 1 the audio
 #define s_ldHas PSRAM_TAB(s_ldHas)
+PSRAM_TABLE(s_ldName, char[LD_MAX][16]);       // its name (nom.txt: "LOUP ROUGE"; empty: none)
+#define s_ldName PSRAM_TAB(s_ldName)
 static int      s_ldN = 0, s_ldCur = 0;
 static int      s_ldPrev = -2;                  // the screen read for (s_ldCur)
 static uint16_t* s_ldPrevImg = nullptr;         // its 128 x 160 RGB565 (PSRAM, shared with the capture's buffer)
@@ -100,13 +103,54 @@ static void pjGather() {   // the values kept elsewhere into the table's variabl
     snprintf(pjModeName, sizeof pjModeName, "%s", currentMode == MODE_FELUCA ? (fmEd ? "FM2" : "FM1") : kModes[currentMode].name);
 }
 
+// ---- the names (nom.txt beside projet.grv: two words of src/preset_words.inc) ----
+#include "preset_words.inc"
+static void psRandomName(char* out, size_t n) { snprintf(out, n, "%s %s", kPsNoun[random(PS_NOUNS)], kPsAdj[random(PS_ADJS)]); }
+static bool psWriteName(int num, const char* name) {
+    char p[48]; snprintf(p, sizeof p, PJ_DIR "/P%03d/nom.txt", num);
+    File f = SD.open(p, FILE_WRITE);
+    if (!f) return false;
+    const size_t l = strlen(name);
+    const bool ok = f.write((const uint8_t*)name, l) == l;
+    f.close();
+    return ok;
+}
+static void psReadName(int num, char* out, size_t n) {
+    out[0] = 0;
+    char p[48]; snprintf(p, sizeof p, PJ_DIR "/P%03d/nom.txt", num);
+    File f = SD.open(p, FILE_READ);
+    if (!f) return;
+    const int r = f.read((uint8_t*)out, n - 1);
+    f.close();
+    out[r > 0 ? r : 0] = 0;
+    for (char* c = out; *c; c++) if (*c == '\r' || *c == '\n') { *c = 0; break; }
+}
+static int psWordIdx(const char* const* list, int n, const char* w, size_t l) {   // a word's place in its list (-1: not there)
+    for (int i = 0; i < n; i++) if (strlen(list[i]) == l && !strncmp(list[i], w, l)) return i;
+    return -1;
+}
+
 static const char* s_pjErr = "";   // why the last save failed (the panel's line)
+// The next folder's number: past the highest one there (a preset deleted leaves its number unused, so the newest stays the highest)
+static int pjNextNum() {
+    int hi = 0;
+    File dir = SD.open(PJ_DIR); bool isDir = false;
+    for (String full = dir && dir.isDirectory() ? dir.getNextFileName(&isDir) : String(); full.length(); full = dir.getNextFileName(&isDir)) {
+        const char* nm = strrchr(full.c_str(), '/'); nm = nm ? nm + 1 : full.c_str();
+        if (isDir && (nm[0] == 'P' || nm[0] == 'p')) hi = std::max(hi, atoi(nm + 1));
+    }
+    if (dir) dir.close();
+    if (hi < 999) return hi + 1;
+    char p[32];   // (999 taken: the first free number)
+    for (int k = 1; k < 1000; k++) { snprintf(p, sizeof p, PJ_DIR "/P%03d", k); if (!SD.exists(p)) return k; }
+    return -1;
+}
 static bool pjFolder(char* out, size_t n) {   // the panel's folder, made at its first save
     if (!sdReady) { s_pjErr = "PAS DE CARTE SD"; return false; }
     if (!SD.exists(PJ_DIR) && !SD.mkdir(PJ_DIR)) { s_pjErr = "CARTE: ECRITURE REFUSEE"; Serial.printf("[PROJ] mkdir %s failed\n", PJ_DIR); return false; }
     if (s_pjNum < 0) {
         char p[32];
-        for (int k = 1; k < 1000; k++) { snprintf(p, sizeof p, PJ_DIR "/P%03d", k); if (!SD.exists(p)) { s_pjNum = k; break; } }
+        s_pjNum = pjNextNum();
         if (s_pjNum < 0) { s_pjErr = "999 PROJETS: PLEIN"; return false; }
         snprintf(p, sizeof p, PJ_DIR "/P%03d", s_pjNum);
         // (a card whose FAT is damaged reads its files but cannot give a new one room: the owner's, 2026-12-04)
@@ -133,6 +177,10 @@ static bool pjSaveConfig() {
     }
     f.close();
     Serial.printf("[PROJ] %s %s\n", p, ok ? "saved" : "WRITE FAILED");
+    // a name drawn at the first save (renamed in LOAD: the presets' manager)
+    char nm[16]; psReadName(s_pjNum, nm, sizeof nm);
+    if (ok && !nm[0]) { psRandomName(nm, sizeof nm); psWriteName(s_pjNum, nm); }
+    if (ok) snprintf(s_pjName, sizeof s_pjName, "%s", nm);
     return ok;
 }
 
@@ -370,7 +418,8 @@ static void pjDraw() {   // drawScreen(), over the mode
         char b[32];
         for (int k = 0; k < rows && top + k < s_ldN; k++) {
             const int i = top + k, ly = y + 23 + k * 9;
-            snprintf(b, sizeof b, "P%03d %s%s", s_ldNum[i], s_ldMode[i], s_ldHas[i] & 2 ? " +AUDIO" : "");
+            if (s_ldName[i][0]) snprintf(b, sizeof b, "P%03d %s", s_ldNum[i], s_ldName[i]);
+            else snprintf(b, sizeof b, "P%03d %s%s", s_ldNum[i], s_ldMode[i], s_ldHas[i] & 2 ? " +AUDIO" : "");
             if (i == s_ldCur) { oled.drawBox(x + 2, ly - 7, w - 4, 9); oled.setDrawColor(0); }
             oled.drawStr(x + 5, ly, b);
             oled.setDrawColor(1);
@@ -391,19 +440,24 @@ static void pjDraw() {   // drawScreen(), over the mode
     oled.drawStr(x + 4, y + 24, b);
     snprintf(b, sizeof b, "B2 CONFIG%s", s_pjCfgDone ? "  OK" : "");
     oled.drawStr(x + 4, y + 36, b);
-    oled.drawStr(x + 4, y + 48, "B3 ECRAN");
-    if (s_pjNum >= 0) { snprintf(b, sizeof b, "DOSSIER P%03d", s_pjNum); oled.drawStr(x + 4, y + 60, b); }
-    if (s_pjMsg[0]) oled.drawStr(x + 4, y + 70, s_pjMsg);
+    if (s_pjCfgDone && s_pjName[0]) oled.drawStr(x + 14, y + 44, s_pjName);
+    oled.drawStr(x + 4, y + 54, "B3 ECRAN");
+    if (s_pjNum >= 0) { snprintf(b, sizeof b, "DOSSIER P%03d", s_pjNum); oled.drawStr(x + 4, y + 66, b); }
+    if (s_pjMsg[0]) oled.drawStr(x + 4, y + 76, s_pjMsg);
     oled.drawStr(x + 4, y + 86, "B / F4: CHARGER");
     colRect(x, y, w, h, GC_WHITE);
     colRect(x, y, w, 16, GC_RED);
     colRect(x, y + 16, w, 8, s_pjRec ? GC_RED : GC_WHITE);
-    colRect(x, y + 32, w, 8, s_pjCfgDone ? GC_GREEN : GC_WHITE);
+    colRect(x, y + 32, w, 14, s_pjCfgDone ? GC_GREEN : GC_WHITE);
 }
 
-// ==================== MODE_LOAD ====================
-// The projects of /PROJETS (the folders holding a projet.grv, newest first): encoder B / the keys pick one, encoder B's push or F1 /
-// B1 loads it (its mode entered), the saved screen shown beside the list when there is one.
+// ==================== MODE_LOAD: the presets' manager ====================
+// The projects of /PROJETS (the folders holding a projet.grv, newest first), each its name (2026-12-08, the owner: "un mode de gestion
+// des preset enregistrés, permettant de les charger / supprimer / renommer [...] via une combinaison de 2 mots parmi une grande liste").
+// The list: encoder B / the joystick's Y / the keys pick one (the picked key again: loaded), B pushed or B1 / F1 load it (its mode
+// entered), B2 / F2 NOMMER, B3 / F4 SUPPRIMER (B3 again: the folder removed; anything else cancels). Naming: two wheels, encoder A the
+// noun, B the adjective (the joystick: X the wheel, Y its word), B1 / B pushed OK, B2 HASARD (both drawn), B3 ANNULER.
+// The card's work (load, nom.txt, the removal) is done by ldTick() (loop()): the keys' hook only asks (it runs on the keys' task).
 static void ldScan() {
     s_ldN = 0; s_ldCur = 0; s_ldPrev = -2;
     if (!sdReady) return;
@@ -430,14 +484,161 @@ static void ldScan() {
         snprintf(s_ldMode[s_ldN], sizeof s_ldMode[0], "%s", mode);
         snprintf(p, sizeof p, PJ_DIR "/%s/ecran.bmp", nm); s_ldHas[s_ldN] = SD.exists(p) ? 1 : 0;
         snprintf(p, sizeof p, PJ_DIR "/%s/audio.wav", nm); if (SD.exists(p)) s_ldHas[s_ldN] |= 2;
+        psReadName(k, s_ldName[s_ldN], sizeof s_ldName[0]);
         s_ldN++;
     }
     if (dir) dir.close();
     for (int i = 1; i < s_ldN; i++)   // newest (the highest number) first
         for (int j = i; j > 0 && s_ldNum[j] > s_ldNum[j - 1]; j--) {
             std::swap(s_ldNum[j], s_ldNum[j - 1]); std::swap(s_ldHas[j], s_ldHas[j - 1]);
-            char t[12]; memcpy(t, s_ldMode[j], 12); memcpy(s_ldMode[j], s_ldMode[j - 1], 12); memcpy(s_ldMode[j - 1], t, 12);
+            char t[16]; memcpy(t, s_ldMode[j], 12); memcpy(s_ldMode[j], s_ldMode[j - 1], 12); memcpy(s_ldMode[j - 1], t, 12);
+            memcpy(t, s_ldName[j], 16); memcpy(s_ldName[j], s_ldName[j - 1], 16); memcpy(s_ldName[j - 1], t, 16);
         }
+}
+static void ldReadPreview();
+static uint8_t  s_ldView = 0;                   // 0 the list, 1 naming the picked one
+static bool     s_ldDelAsk = false;             // SUPPRIMER asked (B3 again confirms)
+static int      s_rnW[2] = {0, 0};              // naming: the noun's, the adjective's place in their lists
+static uint8_t  s_rnCol = 0;                    // the wheel the joystick turns
+static volatile uint8_t s_ldReq = 0;            // asked from a hook: 1 load, 2 delete, 3 the name written
+static int      s_ldLastReq = 0;                // (the test runner: the last request done)
+
+static void ldLoad() {
+    if (s_ldCur >= s_ldN) { msgShow("LOAD", "AUCUN PROJET"); return; }
+    char p[48]; snprintf(p, sizeof p, PJ_DIR "/P%03d/projet.grv", s_ldNum[s_ldCur]);
+    const int r = pjLoadFile(p);
+    if (r < 0) { msgShow("LOAD", r == -1 ? "LECTURE IMPOSSIBLE" : "FICHIER ABIME"); return; }
+    pjApply();
+    char b[24];
+    if (s_ldName[s_ldCur][0]) snprintf(b, sizeof b, "%s", s_ldName[s_ldCur]);
+    else snprintf(b, sizeof b, "P%03d %s", s_ldNum[s_ldCur], s_ldMode[s_ldCur]);
+    msgShow("PROJET CHARGE", b);
+}
+static void ldRescanAt(int num) {   // the list read again, the cursor on that folder (or where it was)
+    const int was = s_ldCur;
+    ldScan();
+    s_ldCur = s_ldN ? std::min(was, s_ldN - 1) : 0;
+    for (int i = 0; i < s_ldN; i++) if (s_ldNum[i] == num) { s_ldCur = i; break; }
+}
+static bool ldDeleteNow() {   // the picked folder: its files, then itself (never anything outside it)
+    if (s_ldCur >= s_ldN) return false;
+    const int num = s_ldNum[s_ldCur];
+    char dirp[32]; snprintf(dirp, sizeof dirp, PJ_DIR "/P%03d", num);
+    File dir = SD.open(dirp);
+    bool ok = dir && dir.isDirectory(), isDir = false;
+    static char names[16][48];   // (a project holds 4 files: listed first, removed after the listing is closed)
+    int n = 0;
+    if (ok) for (String full = dir.getNextFileName(&isDir); full.length() && n < 16; full = dir.getNextFileName(&isDir)) {
+        const char* nm = strrchr(full.c_str(), '/'); nm = nm ? nm + 1 : full.c_str();
+        if (isDir) { ok = false; continue; }   // (a folder inside: not ours, the preset's folder kept)
+        snprintf(names[n++], sizeof names[0], "%s/%s", dirp, nm);
+    }
+    if (dir) dir.close();
+    for (int i = 0; i < n; i++) if (!SD.remove(names[i])) ok = false;
+    if (ok) ok = SD.rmdir(dirp);
+    Serial.printf("[PROJ] %s %s\n", dirp, ok ? "removed" : "REMOVAL FAILED");
+    ldRescanAt(-1);
+    return ok;
+}
+static void ldNameOpen() {
+    if (s_ldCur >= s_ldN) return;
+    const char* nm = s_ldName[s_ldCur];
+    const char* sp = strchr(nm, ' ');
+    const int a = sp ? psWordIdx(kPsNoun, PS_NOUNS, nm, (size_t)(sp - nm)) : -1;
+    const int b = sp ? psWordIdx(kPsAdj, PS_ADJS, sp + 1, strlen(sp + 1)) : -1;
+    s_rnW[0] = a >= 0 ? a : (int)random(PS_NOUNS);
+    s_rnW[1] = b >= 0 ? b : (int)random(PS_ADJS);
+    s_rnCol = 0;
+    s_ldView = 1;
+}
+static void ldNameStep(int col, int d) {   // a wheel turned (stops at its list's ends)
+    const int n = col ? PS_ADJS : PS_NOUNS;
+    s_rnW[col] = grvClamp(s_rnW[col] + d, 0, n - 1);
+    s_rnCol = (uint8_t)col;
+}
+static void ldNameRandom() { s_rnW[0] = (int)random(PS_NOUNS); s_rnW[1] = (int)random(PS_ADJS); }
+static void ldNameSaveNow() {
+    if (s_ldCur >= s_ldN) { s_ldView = 0; return; }
+    char nm[16]; snprintf(nm, sizeof nm, "%s %s", kPsNoun[s_rnW[0]], kPsAdj[s_rnW[1]]);
+    const int num = s_ldNum[s_ldCur];
+    if (psWriteName(num, nm)) { snprintf(s_ldName[s_ldCur], sizeof s_ldName[0], "%s", nm); msgShow("NOM", nm); }
+    else msgShow("NOM", "ECRITURE REFUSEE");
+    s_ldView = 0;
+}
+// The three actions, from any hook (done by ldTick())
+static void ldAskLoad() { if (s_ldN) s_ldReq = 1; }
+static void ldB1() {
+    if (s_ldView == 1) { s_ldReq = 3; return; }
+    s_ldDelAsk = false;
+    ldAskLoad();
+}
+static void ldB2() {
+    if (s_ldView == 1) { ldNameRandom(); return; }
+    s_ldDelAsk = false;
+    ldNameOpen();
+}
+static void ldB3() {
+    if (s_ldView == 1) { s_ldView = 0; return; }   // ANNULER
+    if (!s_ldN) return;
+    if (s_ldDelAsk) { s_ldDelAsk = false; s_ldReq = 2; } else s_ldDelAsk = true;
+}
+static void ldPushB() { if (s_ldView == 1) s_ldReq = 3; else if (s_ldDelAsk) s_ldDelAsk = false; else ldAskLoad(); }
+static void ldMove(int d) { s_ldDelAsk = false; if (s_ldN) s_ldCur = (s_ldCur + d % s_ldN + s_ldN) % s_ldN; }
+// Encoders (HWV2, main.cpp): naming, A the noun and B the adjective (a fast turn x4); the list, B the cursor. True: A was taken.
+static bool ldEnc(int ea, int eb) {
+    if (s_ldView == 1) {
+        static uint32_t lastA = 0, lastB = 0;
+        const uint32_t now = millis();
+        if (ea) { ldNameStep(0, ea * ((abs(ea) > 1 || now - lastA < 40) ? 4 : 1)); lastA = now; }
+        if (eb) { ldNameStep(1, eb * ((abs(eb) > 1 || now - lastB < 40) ? 4 : 1)); lastB = now; }
+        return true;
+    }
+    if (eb) ldMove(eb);
+    return false;
+}
+static void ldEnter(uint8_t prev) { (void)prev; s_ldView = 0; s_ldDelAsk = false; s_ldReq = 0; ldScan(); }
+// The old buttons (HWV1's B1 / B2 / B4; HWV2's F1 / F2 / F4)
+static void ldButton(uint8_t btn, bool pressed) {
+    if (!pressed) return;
+    if (btn == 0) ldB1(); else if (btn == 1) ldB2(); else if (btn == 3) ldB3();
+}
+static bool ldModeBtn(int i, char* lbl, size_t n, bool act) {   // HWV2's B1..B3
+    if (act) { if (i == 0) ldB1(); else if (i == 1) ldB2(); else ldB3(); }
+    if (s_ldView == 1) snprintf(lbl, n, "%s", i == 0 ? "OK" : i == 1 ? "HASARD" : "ANNULER");
+    else snprintf(lbl, n, "%s", i == 0 ? "CHARGER" : i == 1 ? "NOMMER" : s_ldDelAsk ? "OUI" : "SUPPR");
+    return true;
+}
+static void ldKey(uint8_t row, uint8_t col, bool pressed) {   // the 16 keys: the list's first 16 (the picked key again: loaded)
+    if (!pressed || row >= KBD_NOTE_ROWS || col >= KBD_COLS || col < KBD_COLS - 4) return;
+    if (s_ldView == 1) return;
+    if (s_ldDelAsk) { s_ldDelAsk = false; return; }   // (a key cancels the removal, does nothing else)
+    const int i = (KBD_NOTE_ROWS - 1 - row) * 4 + (KBD_COLS - 1 - col);
+    if (i >= s_ldN) return;
+    if (i == s_ldCur) ldAskLoad(); else s_ldCur = i;
+}
+static void ldPots() {}
+static void ldTick() {
+    static uint32_t next = 0, nextX = 0;
+    if (!pjIsOpen() && !menuOpen) {
+        if (s_ldView == 1) {   // naming: the joystick's X the wheel, Y its word
+            const float jx = cachedJoyX / 64.0f;
+            const int dx = jx > 0.5f ? 1 : (jx < -0.5f ? -1 : 0);
+            if (!dx) nextX = 0; else if (!nextX) { s_rnCol = dx > 0 ? 1 : 0; nextX = 1; }
+            if (const int d = joyStepY(next)) ldNameStep(s_rnCol, -d);   // (up: the previous word)
+        } else if (const int d = joyStepY(next)) ldMove(d);
+    }
+    const uint8_t r = s_ldReq;
+    if (r) {
+        s_ldReq = 0; s_ldLastReq = r;
+        if (r == 1) ldLoad();
+        else if (r == 2) { const bool ok = ldDeleteNow(); msgShow(ok ? "PRESET SUPPRIME" : "SUPPRESSION", ok ? "" : "REFUSEE"); }
+        else if (r == 3) ldNameSaveNow();
+    }
+    ldReadPreview();
+}
+static CtrlLabels ldLabels() {
+    if (s_ldView == 1) return {"-", "-", "-", "-", "-", "OK", "HASARD", "-", "ANNULER"};
+    return {"-", "-", "-", "-", "-", "CHARGER", "NOMMER", "-", s_ldDelAsk ? "OUI" : "SUPPR"};
 }
 static void ldReadPreview() {   // the picked project's screen, if any
     if (s_ldPrev == s_ldCur) return;
@@ -458,37 +659,6 @@ static void ldReadPreview() {   // the picked project's screen, if any
     f.close();
     s_ldPrevOk = ok;
 }
-static void ldLoad() {
-    if (s_ldCur >= s_ldN) { msgShow("LOAD", "AUCUN PROJET"); return; }
-    char p[48]; snprintf(p, sizeof p, PJ_DIR "/P%03d/projet.grv", s_ldNum[s_ldCur]);
-    const int r = pjLoadFile(p);
-    if (r < 0) { msgShow("LOAD", r == -1 ? "LECTURE IMPOSSIBLE" : "FICHIER ABIME"); return; }
-    pjApply();
-    char b[24]; snprintf(b, sizeof b, "P%03d %s", s_ldNum[s_ldCur], s_ldMode[s_ldCur]);
-    msgShow("PROJET CHARGE", b);
-}
-static void ldMove(int d) { if (s_ldN) s_ldCur = (s_ldCur + d % s_ldN + s_ldN) % s_ldN; }
-static void ldEnter(uint8_t prev) { (void)prev; ldScan(); }
-static void ldButton(uint8_t btn, bool pressed) { if (pressed && btn == 0) ldLoad(); }   // (B1 / F1: load)
-static bool ldModeBtn(int i, char* lbl, size_t n, bool act) {   // HWV2's B1..B3
-    if (i == 0) { if (act) ldLoad(); snprintf(lbl, n, "CHARGER"); return true; }
-    if (i == 1) { if (act) ldScan(); snprintf(lbl, n, "RELIRE"); return true; }
-    snprintf(lbl, n, "-");
-    return true;
-}
-static void ldKey(uint8_t row, uint8_t col, bool pressed) {   // the 16 keys: the list's first 16 (a key held twice: loaded)
-    if (!pressed || row >= KBD_NOTE_ROWS || col >= KBD_COLS || col < KBD_COLS - 4) return;
-    const int i = (KBD_NOTE_ROWS - 1 - row) * 4 + (KBD_COLS - 1 - col);
-    if (i >= s_ldN) return;
-    if (i == s_ldCur) ldLoad(); else s_ldCur = i;
-}
-static void ldPots() {}
-static void ldTick() {   // the joystick's Y moves the list too (as encoder B)
-    static uint32_t next = 0;
-    if (!pjIsOpen() && !menuOpen) if (const int d = joyStepY(next)) ldMove(d);
-    ldReadPreview();
-}
-static CtrlLabels ldLabels() { return {"CHARGER", "-", "-", "-", "-", "-", "-", "-", "-"}; }
 static void ldLeds() {
     for (int r = 0; r < KBD_NOTE_ROWS; r++) for (int c = 0; c < KBD_COLS; c++) {
         const int li = crdToIdx((KBD_ROWS - 1 - r) * KBD_COLS + (KBD_COLS - 1 - c), 0);
@@ -499,28 +669,74 @@ static void ldLeds() {
         if (i < s_ldN) leds[li] = i == s_ldCur ? CRGB(200, 200, 200) : CRGB(0, 0, 40);   // (the strip: code (r, g, b) seen as (g, b, r))
     }
 }
+static void ldDrawNaming() {   // two wheels: the noun, the adjective; the picked words in the middle, boxed
+    char b[32];
+    oled.setFont(u8g2_font_6x10_tf);
+    snprintf(b, sizeof b, "NOMMER P%03d", s_ldCur < s_ldN ? s_ldNum[s_ldCur] : 0);
+    oled.drawStr(2, 9, b);
+    oled.drawHLine(0, 11, 128);
+    colRect(0, 0, 128, 11, GC_CYAN);
+#ifdef GRVEP_HWV2
+    const int half = 3, cy = 62, dy = 10;
+#else
+    const int half = 1, cy = 32, dy = 10;
+#endif
+    for (int col = 0; col < 2; col++) {
+        const char* const* list = col ? kPsAdj : kPsNoun;
+        const int n = col ? PS_ADJS : PS_NOUNS, cx = col ? 96 : 32;
+        for (int k = -half; k <= half; k++) {
+            const int i = s_rnW[col] + k;
+            if (i < 0 || i >= n) continue;
+            const int y = cy + k * dy;
+            if (!k) {
+                oled.setFont(u8g2_font_6x10_tf);
+                const int w = oled.getStrWidth(list[i]);
+                oled.drawBox(cx - 31, y - 9, 62, 12);
+                oled.setDrawColor(0); oled.drawStr(cx - w / 2, y, list[i]); oled.setDrawColor(1);
+                colRect(cx - 32, y - 9, 64, 12, s_rnCol == col ? GC_YELLOW : GC_WHITE);
+            } else {
+                oled.setFont(u8g2_font_5x7_tf);
+                oled.drawStr(cx - oled.getStrWidth(list[i]) / 2, y - 1, list[i]);
+                colRect(cx - 32, y - 8, 64, 9, GC_GREY);
+            }
+        }
+    }
+#ifdef GRVEP_HWV2
+    oled.setFont(u8g2_font_5x7_tf);
+    oled.drawStr(4, 18 + 3, "A: NOM");
+    oled.drawStr(124 - oled.getStrWidth("B: ADJECTIF"), 18 + 3, "B: ADJECTIF");
+    colRect(0, 14, 128, 9, GC_GREY);
+    snprintf(b, sizeof b, "%s %s", kPsNoun[s_rnW[0]], kPsAdj[s_rnW[1]]);
+    oled.setFont(u8g2_font_6x10_tf);
+    oled.drawFrame(0, 98, 128, 16);
+    oled.drawStr(64 - oled.getStrWidth(b) / 2, 110, b);
+    colRect(0, 98, 128, 16, GC_GREEN);
+#endif
+}
 static void ldDraw(char* buf, size_t bufN) {
     (void)buf; (void)bufN;
+    if (s_ldView == 1) { ldDrawNaming(); return; }
     oled.setFont(u8g2_font_6x10_tf);
-    oled.drawStr(2, 9, "LOAD");
+    oled.drawStr(2, 9, "PRESETS");
     oled.setFont(u8g2_font_5x7_tf);
     char b[32];
-    if (s_ldN) { snprintf(b, sizeof b, "%d PROJET%s", s_ldN, s_ldN > 1 ? "S" : ""); oled.drawStr(126 - oled.getStrWidth(b), 8, b); }
+    if (s_ldN) { snprintf(b, sizeof b, "%d", s_ldN); oled.drawStr(126 - oled.getStrWidth(b), 8, b); }
     oled.drawHLine(0, 11, 128);
     colRect(0, 0, 128, 11, GC_CYAN);
     if (!sdReady) { oled.drawStr(4, 40, "PAS DE CARTE SD"); return; }
-    if (!s_ldN) { oled.drawStr(4, 40, "AUCUN PROJET"); oled.drawStr(4, 52, "B1 + B3: ENREGISTRER"); return; }
-    // the list on the left: 10 lines around the cursor
+    if (!s_ldN) { oled.drawStr(4, 40, "AUCUN PRESET"); oled.drawStr(4, 52, "B1 + B3: ENREGISTRER"); return; }
+    // the list on the left: 10 lines around the cursor, each its name (or its folder and mode when it has none)
     const int rows = 10, top = s_ldCur < rows / 2 ? 0 : s_ldCur - rows / 2 + 1 > s_ldN - rows ? (s_ldN - rows > 0 ? s_ldN - rows : 0) : s_ldCur - rows / 2 + 1;
     for (int k = 0; k < rows && top + k < s_ldN; k++) {
         const int i = top + k, y = 21 + k * 9;
-        snprintf(b, sizeof b, "P%03d %s", s_ldNum[i], s_ldMode[i]);
-        if (i == s_ldCur) { oled.drawBox(0, y - 7, 78, 9); oled.setDrawColor(0); }
+        if (s_ldName[i][0]) snprintf(b, sizeof b, "%s", s_ldName[i]);
+        else snprintf(b, sizeof b, "P%03d %s", s_ldNum[i], s_ldMode[i]);
+        if (i == s_ldCur) { oled.drawBox(0, y - 7, 79, 9); oled.setDrawColor(0); }
         oled.drawStr(2, y, b);
         oled.setDrawColor(1);
         colRect(0, y - 7, 80, 9, i == s_ldCur ? GC_YELLOW : GC_WHITE);
     }
-    // on the right, the picked one: its saved screen (a third of its size) and what it holds
+    // on the right, the picked one: its saved screen (a third of its size), its folder, its mode, what it holds
     const int px = 83, py = 14;
     oled.drawFrame(px - 1, py - 1, 45, 55);
 #ifdef GRVEP_HWV2
@@ -539,7 +755,25 @@ static void ldDraw(char* buf, size_t bufN) {
     } else
 #endif
         oled.drawStr(px + 8, py + 28, "-");
-    if (s_ldHas[s_ldCur] & 2) { oled.drawStr(px, 79, "+ AUDIO"); colRect(px - 3, 72, 48, 8, GC_RED); }   // (its own tile row: the frame keeps its colour)
+    snprintf(b, sizeof b, "P%03d", s_ldNum[s_ldCur]); oled.drawStr(px, 79, b);
+    oled.drawStr(px, 88, s_ldMode[s_ldCur]);
+    colRect(px - 3, 72, 48, 18, GC_WHITE);
+    if (s_ldHas[s_ldCur] & 2) { oled.drawStr(px, 97, "+ AUDIO"); colRect(px - 3, 90, 48, 8, GC_RED); }
+    if (s_ldDelAsk) {   // the removal asked: B3 again
+        const int x = 10, y = 40, w = 108, h = 44;
+        oled.setDrawColor(0); oled.drawBox(x, y, w, h); oled.setDrawColor(1);
+        oled.drawFrame(x, y, w, h);
+        oled.drawBox(x, y, w, 12);
+        oled.setFont(u8g2_font_6x10_tf);
+        oled.setDrawColor(0); oled.drawStr(x + 4, y + 10, "SUPPRIMER ?"); oled.setDrawColor(1);
+        oled.setFont(u8g2_font_5x7_tf);
+        if (s_ldName[s_ldCur][0]) snprintf(b, sizeof b, "P%03d %s", s_ldNum[s_ldCur], s_ldName[s_ldCur]);
+        else snprintf(b, sizeof b, "P%03d %s", s_ldNum[s_ldCur], s_ldMode[s_ldCur]);
+        oled.drawStr(x + 4, y + 24, b);
+        oled.drawStr(x + 4, y + 36, "B3: OUI  AUTRE: NON");
+        colRect(x, y, w, h, GC_WHITE);
+        colRect(x, y, w, 16, GC_RED);
+    }
 }
 
 // The test runner's metrics (pjopen, pjcount, pjnum, pjcfg, pjshot, pjrec, pjaudios, pjknob1)
@@ -553,6 +787,19 @@ long simtProj(int what) {
         case 5: return s_pjRec;
         case 6: return (long)(s_pjRecN / 441);   // the audio recorded, in 1/100 s
         case 7: return audioFeKnobValue(0, fmEd);
+        case 8: return s_ldView;                                                   // LOAD: 1 naming
+        case 9: return s_ldDelAsk;                                                 // ... the removal asked
+        case 10: return s_ldCur < s_ldN ? s_ldNum[s_ldCur] : -1;                   // ... the picked folder's number
+        case 11: return s_ldCur < s_ldN && s_ldName[s_ldCur][0];                   // ... it has a name
+        case 12: return s_rnW[0];                                                  // ... the naming wheels
+        case 13: return s_rnW[1];
+        case 14: {                                                                 // ... the picked one's name, as its two words' places
+            if (s_ldCur >= s_ldN) return -1;
+            const char* nm = s_ldName[s_ldCur]; const char* sp = strchr(nm, ' ');
+            if (!sp) return -1;
+            return psWordIdx(kPsNoun, PS_NOUNS, nm, (size_t)(sp - nm)) * 1000 + psWordIdx(kPsAdj, PS_ADJS, sp + 1, strlen(sp + 1));
+        }
+        case 15: return s_ldLastReq;
         default: return -1;
     }
 }

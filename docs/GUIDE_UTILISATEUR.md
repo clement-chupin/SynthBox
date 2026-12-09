@@ -415,11 +415,18 @@ Dans n'importe quel mode, **appuie sur B1 et B3 en même temps** : le panneau EN
 | B3 ECRAN | Une capture de l'écran (le panneau se ferme, l'écran est photographié juste après). |
 
 Une touche, un bouton F ou l'encodeur A poussé referme le panneau sans rien faire d'autre. Tout ce que tu enregistres depuis un même
-panneau va dans un même dossier de la carte : `/PROJETS/P001`, `P002`... (`projet.grv`, `ecran.bmp`, `audio.wav`).
+panneau va dans un même dossier de la carte : `/PROJETS/P001`, `P002`... (`projet.grv`, `ecran.bmp`, `audio.wav`, `nom.txt`).
+À la première CONFIG, le preset reçoit **un nom de deux mots tiré au sort** (par exemple « TIGRE SOLAIRE »), affiché dans le panneau.
 
-**LOAD** (onglet AUTRE, juste après PARAM) liste tes projets, le plus récent en haut, avec la capture d'écran du projet choisi à droite
-(« + AUDIO » s'il a un enregistrement). L'encodeur B ou les touches choisissent ; **B poussé** (ou B1, ou la même touche une 2e fois)
-charge le projet : tout revient comme au moment de l'enregistrement et tu te retrouves dans le mode où tu étais.
+**LOAD**, le gestionnaire de presets (onglet AUTRE, juste après PARAM), liste tes presets par leur nom, le plus récent en haut, avec
+la capture d'écran du preset choisi à droite, son dossier, son mode (« + AUDIO » s'il a un enregistrement). L'encodeur B, le joystick
+(haut / bas) ou les touches choisissent.
+
+| Bouton | Ce qu'il fait |
+|---|---|
+| B1 CHARGER (ou B poussé, ou la même touche une 2e fois) | Tout revient comme au moment de l'enregistrement et tu te retrouves dans le mode où tu étais. |
+| B2 NOMMER | Renomme le preset en choisissant **deux mots** : un nom (encodeur A) et un adjectif (encodeur B), parmi 134 de chaque, dans l'ordre alphabétique (tourne vite pour avancer 4 par 4). Le joystick marche aussi : gauche / droite choisit la roue, haut / bas le mot. **B1 OK** (ou B poussé) garde le nom, **B2 HASARD** en tire deux au sort, **B3 ANNULER** revient sans rien changer. |
+| B3 SUPPR | Demande « SUPPRIMER ? » : **B3 encore** efface le dossier du preset sur la carte (sa config, sa capture, son audio) ; n'importe quoi d'autre annule. |
 
 Pas encore enregistré : les fichiers et fenêtres de DJ, STONE, SLICER et LOOP, et les modes EUCLI, GROOVE, DR2 et I303.
 

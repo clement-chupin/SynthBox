@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <dirent.h>
+#include <unistd.h>   // rmdir()
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -261,6 +262,9 @@ public:
     }
     bool remove(const char* path) {
         return ::remove(sdAbsPath(path).c_str()) == 0;
+    }
+    bool rmdir(const char* path) {
+        return ::rmdir(sdAbsPath(path).c_str()) == 0;
     }
     bool rename(const char* pathFrom, const char* pathTo) {
         return ::rename(sdAbsPath(pathFrom).c_str(), sdAbsPath(pathTo).c_str()) == 0;

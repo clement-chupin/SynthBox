@@ -765,6 +765,15 @@ the saved mode. **Adding a mode's state to projects = a line in `kPj[]`.** Not s
 windows, EUCLI / GROOVE / DR2 / I303's own state. MODE_LOAD (AUTRE tab, after PARAM): the projects newest first, B turned / the keys pick,
 B pushed / B1 load, the saved screen shown at a third. Runner metrics `pjopen`, `pjcount`, `pjnum`, `pjcfg`, `pjshot`, `pjrec`, `pjaudio`,
 `pjknob1`; test `sim_hwv2/28_rec_load`. HWV1: LOAD only (no chord). On the owner's failing card (2026-12-04) the writes fail: the panel says "CARTE: ECRITURE REFUSEE" (`s_pjErr`; it said "PAS DE CARTE SD" for any failure). **The panel's 4th choice** (2026-12-05, the owner: "une 4ème option de load config"): encoder B turned / pushed or F4 shows the projects in the panel (`s_pjList`, LOAD's list), B turned picks, B pushed or B1 loads, B3 / F4 back (`pjEnc()`, `pjPushB()`, `pjFnKey()`).
+**LOAD = the presets' manager (2026-12-08**, the owner: "un mode de gestion des preset enregistré, permettant de les charger / supprimer /
+renommer, les renommer via une combinaison de 2 mots parmis une grande liste"): a preset = a project folder; its name is `nom.txt` there
+("NOUN ADJECTIVE" from `src/preset_words.inc`: 134 nouns x 134 adjectives, sorted, ASCII, 7 letters at most, the adjectives invariable in
+gender), drawn at the folder's first CONFIG (`psRandomName()`). The list shows the names (the folder / mode beside the screenshot); B1
+CHARGER, B2 NOMMER (two wheels: encoder A the noun, B the adjective, x4 fast, stopping at the lists' ends; JX the wheel, JY its word; B1 /
+B pushed OK, B2 HASARD, B3 ANNULER), B3 SUPPR (B3 again removes the folder's files and the folder, anything else cancels). The card's work
+is asked (`s_ldReq`) and done by `ldTick()`: `ldKey()` runs on the keys' task. A new folder takes the number after the highest
+(`pjNextNum()`: a deleted one is not reused, so the newest stays first). The simulator's SD got `rmdir()`. Runner metrics `ldview`,
+`lddelask`, `ldnum`, `ldnamed`, `ldw1`, `ldw2`, `ldname` (noun x 1000 + adjective), `ldreq`; test `sim_hwv2/48_presets`.
 
 **2026-12-05, the owner's round**: (1) a lit step pressed again in DRUMS / METAL goes off only after a short tap untouched: a knob K1-K4
 moved while held (even before its catch: `g_kMoves`, counted in `hwv2PotsToAccum()`) or a hold of 400 ms keeps it (`stepKeptOnRelease()`;
