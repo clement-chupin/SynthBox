@@ -10,7 +10,7 @@ Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (36), [src/ma
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 43 | `btEnsure()` |  | smpBigAlloc |
+| 43 | `btEnsure()` |  | audioModeMem |
 | 76 | `btAbs(uint32_t ms)` | the clock: absolute ticks from an anchor (always running: the repeats use it stopped too); |  |
 | 77 | `btLenT()` |  |  |
 | 82 | `btPush(uint8_t op, uint8_t pad, uint8_t var, uint32_t ms)` |  |  |

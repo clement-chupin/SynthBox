@@ -129,7 +129,7 @@ grainopt 2 1
 wait 2500
 # sortir : le buffer rendu à l'arène ; revenir : un buffer de nouveau, le dernier fichier rechargé
 hwfn 1 press
-mode TRIBE
+mode SIREN
 wait 500
 mode GRAIN
 wait 3000

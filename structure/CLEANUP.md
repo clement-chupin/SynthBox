@@ -20,6 +20,14 @@ How to find more: build `src/main.cpp` with `-Wunused-function -Wunused-variable
 build line is in `make -C simulator/build VERBOSE=1`. Most entries below are invisible to that, because a dead overlay
 still references its data.
 
+## 0. Deleted outright on 2026-12-09 (not listed: nothing left to clean)
+
+The owner: "renommer DRUMS2 en DRUMS, supprimer définitivement METAL et DRUMS, intégrer ALEA, TRIG et MACHINE dans DRUMS" — an
+explicit exception to the rule above. METAL (`src/modes/metal.inc`), the old DRUMS (MODE_TRIBE), ALEA, TRIG and MACHINE
+(`src/modes/machine.inc`) were removed with their state, runner metrics and tests; DRUMS (MODE_DRUMS2, `src/modes/drums2.inc`) has
+their features; METAL / MACHINE's tables and editors moved to `src/modes/drum_voices.inc`, their engines stay in audio_engine.cpp.
+Entry 3a below (MODE_DRUM2, GEST's drums) still applies. `alAudioSeconds()` stays (DRUMS's SAMPLE walk, `sdprobe`).
+
 ## 1. Modes removed on 2026-11-13
 
 The owner removed these modes because their sounds are in FM1 (SYNTH, PRSET, PKMN), can be built in RACK (SERUM,

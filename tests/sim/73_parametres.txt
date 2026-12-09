@@ -132,7 +132,7 @@ wait 600
 expect menuitem == 1
 expect menu == 1
 oled check golden/jeu_village.pbm
-# deux maisons à droite, une en bas : la 6e (SS2 ... dans SEQNC : TRIBE DR2 303S2 / FM1 FM2 SS2 ...)
+# deux maisons à droite, une en bas : la 6e (SS2 ... dans SEQNC : DRUMS DR2 303S2 / FM1 FM2 SS2 / SIREN POLY GEST ...)
 joy 1 0
 wait 100
 joy 0 0
@@ -157,7 +157,7 @@ joy 0 0
 wait 250
 expect menuitem == 0
 expect menutab == 4
-# entrer, la 9e maison (SIREN), l'ouvrir
+# entrer, la 7e maison (SIREN : 1re de la 3e rangée depuis la fusion des DRUMS, 2026-12-09), l'ouvrir
 click
 wait 300
 joy 0 -1
@@ -168,15 +168,7 @@ joy 0 -1
 wait 100
 joy 0 0
 wait 250
-joy 1 0
-wait 100
-joy 0 0
-wait 250
-joy 1 0
-wait 100
-joy 0 0
-wait 250
-expect menuitem == 9
+expect menuitem == 7
 click
 wait 300
 expect mode == SIREN

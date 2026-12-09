@@ -63,28 +63,16 @@ static const PjVar kPj[] = {
     PJV(t303Cutoff), PJV(t303Reso), PJV(t303EnvMod), PJV(t303Decay), PJV(t303Wave), PJV(t303Oct), PJV(t303Patch),
     PJV(t303SustainOn), PJV(t303SlideOn), PJV(t303Duration), PJV(t303ToneIdx),
     PJV(pjSmpPath),
-    // DRUMS (TRIBE), TRIG, ALEA, SIREN, METAL, MACHINE: their memory (made at the load if the mode was never entered)
-    PJM("trMem", if (ld) trEnsure(); return trMem;, sizeof(TrMem)),
-    PJV(trCur), PJV(trMute), PJV(trArmAlt), PJV(trPitch), PJV(trDecay), PJV(trLevel), PJV(trRoll), PJV(trDir), PJV(trSpeed), PJV(trOddEven),
-    PJM("tgMem", if (ld) tgEnsure(); return tgMem;, sizeof(TgMem)),
-    PJV(tgCur), PJV(tgGroove), PJV(tgMute), PJV(tgPitch), PJV(tgDecay), PJV(tgLevel), PJV(tgDrift),
-    PJM("al.path", if (ld) alEnsure(); return alMem ? (void*)alMem->path : nullptr;, sizeof(AleaMem::path)),
-    PJM("al.seq",  if (ld) alEnsure(); return alMem ? (void*)alMem->seq : nullptr;,  sizeof(AleaMem::seq)),
-    PJM("al.lk",   if (ld) alEnsure(); return alMem ? (void*)alMem->lk : nullptr;,   sizeof(AleaMem::lk)),
-    PJM("al.plen", if (ld) alEnsure(); return alMem ? (void*)alMem->plen : nullptr;, sizeof(AleaMem::plen)),
-    PJV(alPat), PJV(alPitch), PJV(alLen), PJV(alVolDb),
+    // SIREN, DRUMS (DRUMS2's code), POLY: their memory (made at the load if the mode was never entered); a project saved before the
+    // drum modes merged (2026-12-09) keeps TRIBE / TRIG / ALEA / METAL / MACHINE's entries, skipped (unknown names)
     PJM("srMem", if (ld) srEnsure(); return srMem;, sizeof(SrMem)),
     PJV(srCur), PJV(srDlyMs), PJV(srFb), PJV(srTone), PJV(srRvb),
-    PJM("mtMem", if (ld) mtEnsure(); return mtMem;, sizeof(MtMem)),
-    PJV(mtCur),
     PJM("dxMem", if (ld) dxEnsure(); return dxMem;, sizeof(DxMem)),
     PJV(dxCur),
     PJM("pyMem", if (ld) pyEnsure(); return pyMem;, sizeof(PyMem)),   // POLY (2026-12-09)
     PJV(pyCur),
-    PJM("mcMem", if (ld) mcEnsure(); return mcMem;, sizeof(McMem)),
     PJM("btMem", if (ld) btEnsure(); return btMem;, sizeof(BtMem)),   // BEAT (2026-12-08)
     PJV(grFile), PJV(grPos), PJV(grSize), PJV(grDens), PJV(grPitch), PJV(grSpray), PJV(grSpread), PJV(grDetune), PJV(grShape), PJV(grRev), PJV(grSpeed),   // GRANU (2026-12-08)
-    PJV(mcCur),
     // the FX (their settings and the chain's order), the LFOs on them (FX > LFO, MOD), the mixer, the automation lanes, RACK
     PJV(pjFxAct), PJV(pjFxPar), PJV(fxOrderList), PJV(fxOrderCount), PJV(gModSlots),
     PJV(mixDb), PJM("mixMute", (void)ld; return (void*)const_cast<bool*>(mixMute);, sizeof(mixMute)),
@@ -208,20 +196,14 @@ static void pjApply() {
     feKnobAcc[0] = -1.0f;
     if (fmEd > 1) fmEd = 0;
     // the pads' sounds
-    if (mtMem) for (uint8_t p = 0; p < METAL_PADS; p++) mtSendPad(p);
-    if (dxMem) { for (uint8_t p = 0; p < DX_MT; p++) dxSendPad(p); dxQueued = -1; }
+    dxAfterLoad();   // (DRUMS: its sounds, its sample drums' files)
     if (pyMem) { for (uint8_t p = 0; p < PY_MT; p++) pySendPad(p); pyQueued = -1; pyResetIdx(); }
-    if (mcMem) for (uint8_t p = 0; p < MACHINE_PADS; p++) mcSendPad(p);
     srSendFx();
-    trQueued = tgQueued = srQueued = mtQueued = mcQueued = -1;
+    srQueued = -1;
     if (s_auto) for (int i = 0; i < AUTO_LANES; i++) s_auto[i].rec = false;
     s_autoRecOn = false;
     if (audioRack()) { audioRackApply(); if (pjMode != MODE_RACK) audioRackExit(); }
-    // the files: ALEA's pads, SAMPL's keys (SAMPS reloads its own at its entry)
-    if (alMem) for (uint8_t p = 0; p < ALEA_PADS; p++) {
-        alLoaded[p] = false; alWantPlay[p] = false;
-        if (alMem->path[p][0]) audioLoadKey(alMem->path[p], (uint8_t)(ALEA_KEY_BASE + p));
-    }
+    // the files: SAMPL's keys (SAMPS reloads its own at its entry)
     if (pjMode == MODE_SAMPLE) {
         audioClearAllKeys();
         s_amKeys = 0;
@@ -230,7 +212,15 @@ static void pjApply() {
             if (pjSmpPath[r][c][0]) audioLoadKey(pjSmpPath[r][c], (uint8_t)(r * KBD_COLS + c));
         }
     }
-    const AppMode m = pjMode < MODE_COUNT && pjMode != MODE_LOAD ? (AppMode)pjMode : MODE_FELUCA;
+    // The mode by its name (the enum's numbers moved when the drum modes merged, 2026-12-09; DRUMS2 is DRUMS now, the old
+    // DRUMS / METAL / TRIG / ALEA / MACHN open it), else by its number from a project saved before names were kept.
+    AppMode m = MODE_COUNT;
+    if (!strcmp(pjModeName, "FM1") || !strcmp(pjModeName, "FM2")) m = MODE_FELUCA;
+    else if (!strcmp(pjModeName, "DRUMS2") || !strcmp(pjModeName, "METAL") || !strcmp(pjModeName, "TRIG")
+          || !strcmp(pjModeName, "ALEA") || !strcmp(pjModeName, "MACHN")) m = MODE_DRUMS2;
+    else if (pjModeName[0]) for (int i = 0; i < MODE_COUNT; i++) if (!strcmp(kModes[i].name, pjModeName)) { m = (AppMode)i; break; }
+    if (m == MODE_COUNT) m = pjMode < MODE_COUNT ? (AppMode)pjMode : MODE_FELUCA;
+    if (m == MODE_LOAD) m = MODE_FELUCA;
     if (m == MODE_FELUCA) fmOpen(fmEd); else switchMode(m);
     if (m == MODE_FELUCA) noteMap.setOctave(fmT[fmEd].oct);
     // FM1 / FM2's knobs last: entering FM1 loads its instrument again (its own values)
@@ -245,7 +235,7 @@ static int pjLoadFile(const char* path) {
     char mg[8];
     if (f.read((uint8_t*)mg, 8) != 8 || memcmp(mg, "GRVPROJ1", 8)) { f.close(); return -2; }
     memset(pjSmpPath, 0, sizeof pjSmpPath);
-    pjMode = MODE_FELUCA;
+    pjMode = MODE_FELUCA; pjModeName[0] = 0;
     int known = 0, skipped = 0;
     for (;;) {
         uint8_t l; char nm[40]; uint32_t sz;

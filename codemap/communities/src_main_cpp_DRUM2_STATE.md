@@ -4,7 +4,7 @@ src/main.cpp, lines 721-861, 5 functions.
 
 > Physical drum preset indices (within DRUM_PRESET_BASE)
 
-Calls into: [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](./src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) (1)
+Calls into: [src/main.cpp § SAMPLE BROWSER](./src_main_cpp_SAMPLE_BROWSER.md) (1)
 
 Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (7), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (4)
 

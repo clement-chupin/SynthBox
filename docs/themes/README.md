@@ -43,7 +43,7 @@ Un thème de la carte SD (`/THEMES/NOM/`) choisit l'une de ces navigations et pe
    - `ONGLET=NOM:MODE,MODE,...` : une ligne par onglet, 8 au plus, dans l'ordre. Le premier `ONGLET` remplace tous les onglets
      d'usine. L'onglet des modes récents reste toujours le premier.
      - Le nom de l'onglet fait 9 caractères au plus.
-     - Les modes s'écrivent comme à l'écran : `FM1 FM2 303S I303 RACK OMNI DRUMS METAL MACHN TRIG ALEA SIREN EUCLI GEST2 SAMPS MASTR
+     - Les modes s'écrivent comme à l'écran : `FM1 FM2 303S I303 RACK OMNI DRUMS POLY SIREN EUCLI GEST2 SAMPS MASTR
        SAMPL STONE GRANU SLICER DJ MICRO LOOP DUO BREAK NOOB LIFE SWRM GEN EXP EXP2 EXP3 MOD PARAM LOAD INPUT NOISE LIGHT LPLY BATT
        DIAG ANIM MEDIA LANIM PURGE USB IMPRT MIDI`.
      - Un même mode peut être dans plusieurs onglets.

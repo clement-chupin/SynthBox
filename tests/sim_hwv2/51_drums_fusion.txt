@@ -1,0 +1,105 @@
+# DRUMS = DRUMS2 + METAL + DRUMS (TRIBE) + ALEA + TRIG + MACHINE (le propriétaire, 2026-12-09 : « renommer DRUMS2 en DRUMS, supprimer
+# définitivement METAL et DRUMS, intégrer ALEA, TRIG et MACHINE dans DRUMS ») : chaque drum a un MODELE (K4 de la page SON) dans une
+# seule liste (0-7 DRUMS, 8-14 METAL, 15-30 MACHINE, 31 SAMPLE : un fichier de la carte, tiré au hasard à la façon d'ALEA, B3 = un
+# autre, F4 + B3 = le précédent) ; un pas tenu + K4 = sa condition (TRIG : 1:2, FILL...), F4 tenu + K1 / K2 = le GROOVE / DRIFT du motif.
+sdgen drumstest/ton.wav 1
+sdgen drumstest/ton2.wav 2
+realtime on
+bpm 120
+mode DRUMS
+wait 300
+expect dxsel == 1
+expect dxmod == 14
+# un drum MACHINE (le modèle 15 : son KICK), un drum DRUMS (le modèle 1 : SN1) : ils sonnent
+drumsmodel 15
+expect dxmod == 15
+measure
+hwpad 2 0 press
+wait 400
+show machine_kick
+expect rms > 300
+expect clip == 0
+drumsmodel 1
+expect dxmod == 1
+measure
+hwpad 2 0 press
+wait 400
+show drums_sn1
+expect rms > 300
+# SAMPLE : un fichier de la carte (ici fixé : le tirage dépend de la carte), chargé sur une touche du sampler, il sonne
+drumsfile /drumstest/ton.wav
+expect dxmod == 31
+expect dxsmps == 1
+wait 2000
+expect dxsmpready == 1
+measure
+hwpad 2 0 press
+wait 400
+show sample_ton
+expect rms > 300
+expect clip == 0
+# B3 sur un drum SAMPLE : un autre son tiré ; F4 + B3 : le précédent revient (l'historique)
+hwbtn B3 press
+wait 3000
+expect dxhist >= 1
+hwfn 4 down
+hwbtn B3 press
+hwfn 4 up
+wait 2000
+expect dxsmpready == 1
+expect dxbank == 0
+# retour au KICK METAL ; la condition TRIG : le pas 1 tenu + K4 = 1:2 (une boucle sur deux)
+drumsmodel 14
+hwpad 0 0 down
+wait 50
+knob K4 0.0
+wait 100
+knob K4 0.27
+wait 100
+hwpad 0 0 up
+wait 50
+expect dxsteps == 1
+expect dxcond1 == 5
+measure
+hwfn 1 press
+wait 4100
+hwfn 1 press
+wait 100
+expect dxcondskip >= 1
+show cond_12
+# le GROOVE : F4 tenu + K1 (son relâchement ne change pas de banque)
+hwfn 4 down
+wait 50
+knob K1 0.0
+wait 100
+knob K1 0.45
+wait 100
+hwfn 4 up
+wait 100
+expect dxbank == 0
+expect dxgroove >= 1
+# le joystick seul (le propriétaire, 2026-12-09 : « comme pour l'ancien mode DRUMS, un trigger qui répète le drums, en fréquence et en
+# pitch ») : la percussion choisie en rafale, JX sa hauteur (+-12), JY la cadence (1/16 au centre ; 120 BPM : 8 coups par seconde)
+expect dxjoyhits == 0
+measure
+joy 1 0
+wait 1000
+joy 0 0
+wait 100
+show rafale
+expect dxjoyhits >= 7
+expect dxjoyhits <= 9
+expect dxjoydiv == 4
+expect clip == 0
+expect dxsteps == 1
+joy 0 1
+wait 100
+show rafale_haut
+expect dxjoydiv == 8
+joy 0 -1
+wait 100
+expect dxjoydiv == 1
+joy 0 0
+wait 300
+# relâché : plus rien
+expect dxjoyhits < 25

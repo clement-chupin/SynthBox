@@ -1,6 +1,6 @@
 # src/main.cpp § DISPLAY TASK
 
-src/main.cpp, lines 15729-15765, 1 functions.
+src/main.cpp, lines 14227-14263, 1 functions.
 
 > sendBuffer() blocks ~47ms on I2C. Running it on Core 0 keeps Core 1 (physics/audio) free. Main loop fills the u8g2 buffer (< 1ms) then wakes this task; display latency ≤ 100ms, but the physics tick runs uninterrupted at 10ms throughout.
 
@@ -8,4 +8,4 @@ Calls into: [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 15729 | `displayTask(void*)` | sendBuffer() blocks ~47ms on I2C. | hwv2ColTheme, hwv2DisplaySend, hwv2DrawStrip, hwv2FullScreen, pjCaptureFrame, ulTaskNotifyTake, xSemaphoreGive |
+| 14227 | `displayTask(void*)` | sendBuffer() blocks ~47ms on I2C. | hwv2ColTheme, hwv2DisplaySend, hwv2DrawStrip, hwv2FullScreen, pjCaptureFrame, ulTaskNotifyTake, xSemaphoreGive |

@@ -63,13 +63,7 @@ bool        simtRackWave(int w);
 void        simtMixInfo(char* out, size_t n);
 void        simtStacks(char* out, size_t n);
 int         simtFiltType();
-uint32_t    simtTribeDelta();
-float       simtTribeSubRate();
-uint32_t    simtTribeHeld();
-double      simtTribeXy(int k);
-int32_t     simtTribePitch();
 double      simtDrumJoy(int k);
-uint32_t    simtTribeRec();
 bool        simtFm1Inst(int i);
 void        simtMenu(bool open);
 void        simtMenuTab(int tab);
@@ -80,17 +74,8 @@ int         simtPlaying();
 void        simtStopTransport();
 uint32_t    simtSeqSteps();
 uint32_t    simtDrumPat();
-uint32_t    simtAleaLoaded();
-uint32_t    simtAleaMaxMs();
-uint32_t    simtAleaHist();
-uint32_t    simtAleaStreams();
-uint32_t    simtAleaSteps();
-bool        simtAleaSet(int pad, const char* path);
-int32_t     simtAleaLock(int k);
 int32_t     simtDrumStep0(int f);
 double      simtDrumPad(int f);
-uint32_t    simtAleaDirs();
-uint32_t    simtAleaDup();
 uint32_t    simtDjvuRepeat();
 int         simtDj(int k);
 int         simtZoom(int k);
@@ -100,13 +85,6 @@ void        simtSlicerLoad(const char* path);
 void        simtStoneEnc(int e, int n);
 void        simtDjDir(const char* p);
 bool        simtDjAct(const char* act, int d, int arg);
-uint32_t    simtTrigHits();
-uint32_t    simtTrigCond();
-int32_t     simtTrigOff();
-uint32_t    simtTrigSteps();
-uint32_t    simtTrigPat();
-uint32_t    simtTribePat();
-uint32_t    simtTribeLast();
 uint32_t    simtSeqLong(int k);
 void        audioFeSplitTake(char* o, int n);
 int         audioSideVoices();
@@ -120,18 +98,16 @@ int         simtPadNote(int r, int c);
 uint32_t    simtClearAsk();
 uint32_t    simtNoise(int k);
 bool        simtFxLfo(const char* name);
-void        simtTribe16();
 uint32_t    simtAuto(int what);
 void        simtSeq16();
 int         simtSeqLen();
 uint32_t    simtFxLfoParam();
 uint32_t    simtSiren(int k);
-uint32_t    simtMetal(int k);
-uint32_t    simtMachine(int k);
+uint32_t    simtDrums2(int k);
+void        simtDrums2Model(int m);
+bool        simtDrums2Sample(const char* path);
 uint32_t    simtLoop(int k);
 int         simtDuo(int k);
-uint32_t    simtTribeSteps();
-uint32_t    simtTribeMot();
 float       simtAudioSeconds(const char* path);
 int         simtRackNodes();
 int         simtRackEdges();
@@ -223,18 +199,8 @@ bool metric(const char* w, double& v) {
         {"playing",    [] { return (double)simtPlaying(); }},
         {"steps",      [] { return (double)simtSeqSteps(); }},
         {"drumpat",    [] { return (double)simtDrumPat(); }},
-        {"alealoaded", [] { return (double)simtAleaLoaded(); }},
-        {"aleamaxms",  [] { return (double)simtAleaMaxMs(); }},
-        {"aleahist",   [] { return (double)simtAleaHist(); }},
-        {"aleadirs",   [] { return (double)simtAleaDirs(); }},
-        {"aleadup",    [] { return (double)simtAleaDup(); }},
         {"aleaheads",  [] { return (double)audioKeysWithHeads(32, 8); }},
         {"aleawhole",  [] { return (double)audioKeysWhole(32, 8); }},
-        {"aleastreams",[] { return (double)simtAleaStreams(); }},
-        {"aleasteps",  [] { return (double)simtAleaSteps(); }},
-        {"alealockpitch", [] { return (double)simtAleaLock(0); }},
-        {"alealocklen",   [] { return (double)simtAleaLock(1); }},
-        {"alealockvol",   [] { return (double)simtAleaLock(2); }},
         {"drumpadpitch", [] { return simtDrumPad(0); }},
         {"drumpaddecay", [] { return simtDrumPad(1); }},
         {"drumpadvol",   [] { return simtDrumPad(2); }},
@@ -301,52 +267,50 @@ bool metric(const char* w, double& v) {
         {"djbpmb", [] { return (double)simtDj(14); }},
         {"djposa", [] { return (double)simtDj(15); }},
         {"djposb", [] { return (double)simtDj(16); }},
-        {"trighits",   [] { return (double)simtTrigHits(); }},
-        {"trigcond",   [] { return (double)simtTrigCond(); }},
-        {"trigoff",    [] { return (double)simtTrigOff(); }},
-        {"trigsteps",  [] { return (double)simtTrigSteps(); }},
-        {"trigpat",    [] { return (double)simtTrigPat(); }},
         {"punchmode",  [] { return (double)audioPunchMode(); }},
         {"punchrate",  [] { return (double)audioPunchRate(); }},
         {"punchloopms",[] { return audioPunchLoopFrames() * 1000.0 / (double)audioSampleRate(); }},
         {"filttype",   [] { return (double)simtFiltType(); }},
-        {"tribedelta", [] { return (double)simtTribeDelta(); }},
-        {"tribesubrate",[] { return (double)simtTribeSubRate(); }},
-        {"tribeheld",  [] { return (double)simtTribeHeld(); }},
-        {"tribexya",   [] { return simtTribeXy(0); }},
-        {"tribepitch", [] { return (double)simtTribePitch(); }},
         {"drumjoyhits",  [] { return simtDrumJoy(0); }},
         {"drumjoysemi",  [] { return simtDrumJoy(1); }},
         {"drumjoydiv"  , [] { return simtDrumJoy(2); }},
-        {"tribexyb",   [] { return simtTribeXy(1); }},
-        {"tribexyhold",[] { return simtTribeXy(2); }},
-        {"triberec",   [] { return (double)simtTribeRec(); }},
-        {"tribepat",   [] { return (double)simtTribePat(); }},
-        {"tribelast",  [] { return (double)simtTribeLast(); }},
         {"fm1len", [] { return (double)simtSeqLong(0); }},
+        // DRUMS (drums2.inc): as the simulator's runner
+        {"dxpat", [] { return (double)simtDrums2(0); }},
+        {"dxsel", [] { return (double)simtDrums2(1); }},
+        {"dxsteps", [] { return (double)simtDrums2(2); }},
+        {"dxlen", [] { return (double)simtDrums2(3); }},
+        {"dxpage", [] { return (double)simtDrums2(4); }},
+        {"dxsnd", [] { return (double)simtDrums2(5); }},
+        {"dxarm", [] { return (double)simtDrums2(6); }},
+        {"dxalt1", [] { return (double)simtDrums2(7); }},
+        {"dxhits", [] { return (double)simtDrums2(8); }},
+        {"dxbank", [] { return (double)simtDrums2(9); }},
+        {"dxmute", [] { return (double)simtDrums2(10); }},
+        {"dxrec", [] { return (double)simtDrums2(11); }},
+        {"dxpitch1", [] { return (double)simtDrums2(12); }},
+        {"dxlocks", [] { return (double)simtDrums2(13); }},
+        {"dxmodel", [] { return (double)simtDrums2(14); }},
+        {"dxmod", [] { return (double)simtDrums2(15); }},
+        {"dxcond1", [] { return (double)simtDrums2(16); }},
+        {"dxgroove", [] { return (double)simtDrums2(17); }},
+        {"dxdrift", [] { return (double)simtDrums2(18); }},
+        {"dxsmpready", [] { return (double)simtDrums2(19); }},
+        {"dxcondskip", [] { return (double)simtDrums2(20); }},
+        {"dxoff", [] { return (double)simtDrums2(21) - 1000.0; }},
+        {"dxsmps", [] { return (double)simtDrums2(22); }},
+        {"dxdrawing", [] { return (double)simtDrums2(23); }},
+        {"dxhist", [] { return (double)simtDrums2(24); }},
+        {"dxdpitch", [] { return (double)simtDrums2(25) - 100.0; }},
+        {"dxheld", [] { return (double)simtDrums2(26); }},
+        {"dxjoyhits", [] { return (double)simtDrums2(27); }},
+        {"dxjoydiv", [] { return (double)simtDrums2(28); }},
         {"sirenvoices", [] { return (double)simtSiren(0); }},
         {"sirenpat", [] { return (double)simtSiren(1); }},
         {"sirensteps", [] { return (double)simtSiren(2); }},
         {"sirenpage", [] { return (double)simtSiren(3); }},
         {"sirenpad", [] { return (double)simtSiren(4); }},
         {"sirenrec", [] { return (double)simtSiren(5); }},
-        {"metalvoices", [] { return (double)simtMetal(0); }},
-        {"metalpat", [] { return (double)simtMetal(1); }},
-        {"metalsteps", [] { return (double)simtMetal(2); }},
-        {"metalpage", [] { return (double)simtMetal(3); }},
-        {"metalpad", [] { return (double)simtMetal(4); }},
-        {"metalrec", [] { return (double)simtMetal(5); }},
-        {"metalmodel", [] { return (double)simtMetal(6); }},
-        {"metallocks", [] { return (double)simtMetal(7); }},
-        {"metalstep1pitch", [] { return (double)simtMetal(8) - 100.0; }},
-        {"metalstep1lvl", [] { return (double)simtMetal(9); }},
-        {"macvoices", [] { return (double)simtMachine(0); }},
-        {"macpat", [] { return (double)simtMachine(1); }},
-        {"macsteps", [] { return (double)simtMachine(2); }},
-        {"macpage", [] { return (double)simtMachine(3); }},
-        {"macpad", [] { return (double)simtMachine(4); }},
-        {"macrec", [] { return (double)simtMachine(5); }},
-        {"macmodel", [] { return (double)simtMachine(6); }},
         {"loopstate", [] { return (double)simtLoop(0); }},
         {"looplayers", [] { return (double)simtLoop(1); }},
         {"loopsamples", [] { return (double)simtLoop(2); }},
@@ -361,14 +325,11 @@ bool metric(const char* w, double& v) {
         {"fm1pat", [] { return (double)simtSeqLong(3); }},
         {"fm1notes", [] { return (double)simtSeqLong(4); }},
         {"fm1view", [] { return (double)simtSeqLong(5); }},
-        {"tribepage", [] { return (double)simtSeqLong(6); }},
-        {"tribelen", [] { return (double)simtSeqLong(7); }},
         {"fm1rec", [] { return (double)simtSeqLong(10); }},
         {"fm1cursor", [] { return (double)simtSeqLong(11); }},
         {"fm1instno", [] { return (double)simtSeqLong(16); }},
         {"fm1cat", [] { return (double)simtSeqLong(17); }},
         {"clearask", [] { return (double)simtClearAsk(); }},
-        {"tribegrid", [] { return (double)simtSeqLong(18); }},
         {"seqlen", [] { return (double)simtSeqLen(); }},
         {"autolanes", [] { return (double)simtAuto(0); }}, {"autorec", [] { return (double)simtAuto(1); }},
         {"autobeats", [] { return (double)simtAuto(2); }}, {"autokind", [] { return (double)simtAuto(3); }},
@@ -382,13 +343,6 @@ bool metric(const char* w, double& v) {
         {"noisespeed", [] { return (double)simtNoise(3); }},
         {"noisefrozen", [] { return (double)simtNoise(4); }},
         {"noisehash", [] { return (double)simtNoise(6); }},
-        {"tribealts", [] { return (double)simtSeqLong(12); }},
-        {"tribearm",  [] { return (double)simtSeqLong(13); }},
-        {"tribemute", [] { return (double)simtSeqLong(14); }},
-        {"tribeview", [] { return (double)simtSeqLong(8); }},
-        {"tribepos", [] { return (double)simtSeqLong(9); }},
-        {"tribesteps", [] { return (double)simtTribeSteps(); }},
-        {"tribemot",   [] { return (double)simtTribeMot(); }},
         {"racknodes",  [] { return (double)simtRackNodes(); }},
         {"rackedges",  [] { return (double)simtRackEdges(); }},
         {"underruns",  [] { return (double)(audioSmpUnderruns() - g_urBase); }},
@@ -471,7 +425,6 @@ void run(char* line) {
     }
     if (!strcmp(c, "joy"))   { if (!need(3)) return; g_testJoyOn = true; g_testJoyX = (float)atof(a[1]); g_testJoyY = (float)atof(a[2]); reply("ok"); return; }
     if (!strcmp(c, "joysw")) { if (!need(2)) return; g_testJoyOn = true; g_testJoySW = atoi(a[1]) != 0; reply("ok"); return; }
-    if (!strcmp(c, "tribe16")) { simtTribe16(); reply("ok"); return; }
     if (!strcmp(c, "seq16"))   { simtSeq16(); reply("ok"); return; }
     if (!strcmp(c, "fxlfo")) { if (!need(2)) return; reply(simtFxLfo(a[1]) ? "ok" : "err unknown FX %s", a[1]); return; }
     if (!strcmp(c, "fx"))    { if (!need(3)) return; reply(simtFx(a[1], !strcmp(a[2], "on")) ? "ok" : "err unknown FX %s", a[1]); return; }
@@ -536,6 +489,9 @@ void run(char* line) {
     if (!strcmp(c, "midi"))       { if (!need(4)) return; simtMidi((uint8_t)strtol(a[1], nullptr, 0), (uint8_t)strtol(a[2], nullptr, 0), (uint8_t)strtol(a[3], nullptr, 0)); reply("ok"); return; }
     if (!strcmp(c, "keynote"))    { if (!need(3)) return; reply("ok %d", simtKeyNote((uint8_t)atoi(a[1]), (uint8_t)atoi(a[2]))); return; }
     if (!strcmp(c, "keyled"))     { if (!need(3)) return; reply("ok %lu", (unsigned long)(simtKeyLed((uint8_t)atoi(a[1]), (uint8_t)atoi(a[2])) & 0xFFFFFF)); return; }
+    if (!strcmp(c, "drumsmodel")) { if (!need(2)) return; simtDrums2Model(atoi(a[1])); reply("ok"); return; }   // DRUMS: the picked drum's model
+    if (!strcmp(c, "drumsfile"))  { if (!need(2)) return; char p[128]; snprintf(p, sizeof p, "%s", a[1]); for (char* q = p; *q; q++) if (*q == '|') *q = ' ';
+                                    reply(simtDrums2Sample(p) ? "ok" : "err drumsfile refused"); return; }   // a fixed file on it (SAMPLE), read only
     if (!strcmp(c, "sdprobe"))    { if (!need(2)) return; char p[160]; snprintf(p, sizeof p, "/%s", a[1]); reply("ok %.4f", simtAudioSeconds(p)); return; }
     if (!strcmp(c, "fsize")) {   // fsize PATH (spaces as '|'): a file's size in bytes, -1: none (read only)
         if (!need(2)) return;
@@ -576,11 +532,6 @@ void run(char* line) {
         const long z = (long)f.size();
         f.close();
         reply(w == n ? "ok %ld" : "err wrote %d of %d", w == n ? z : (long)w, n); return;
-    }
-    if (!strcmp(c, "aleaset")) {   // aleaset PAD PATH (1-8, spaces as '|'): that file on the pad, instead of a draw
-        if (!need(3)) return;
-        for (char* q = a[2]; *q; q++) if (*q == '|') *q = ' ';
-        reply(simtAleaSet(atoi(a[1]) - 1, a[2]) ? "ok" : "err aleaset refused"); return;
     }
     if (!strcmp(c, "pulses")) {   // pulses PIN: the first 40 intervals between its edges (us), the level after each: a signal's timing
         if (!need(2)) return;

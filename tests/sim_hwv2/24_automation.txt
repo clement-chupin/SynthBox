@@ -2,7 +2,7 @@
 # bouton, et en modifiant n'importe quel paramètre, ça enregistre la modification du paramètre et ça le fasse tourner en boucle [...] Un
 # double-clic sur ce bouton annulera le LFO en question ») : PLAY tenu + un potard = enregistré ; la boucle sur le tempo (1, 2 ou 4 mesures) ;
 # elle reste sur son paramètre (son mode, son pad) ; un double-clic efface la dernière.
-mode METAL
+mode DRUMS
 wait 300
 knob K1 0.5
 wait 300
@@ -42,9 +42,9 @@ expect autonorm1 < 450
 wait 500
 expect autonorm1 < 200
 # ... en fond, dans un autre mode, et sur son pad seulement : le pad 2 choisi ne bouge pas, le pad 1 (repris) continue
-mode DRUMS
+mode SIREN
 wait 1000
-mode METAL
+mode DRUMS
 hwpad 2 1 press
 wait 300
 expect autonorm1 == 500
@@ -108,9 +108,9 @@ hwbtn PLAY press
 hwbtn PLAY press
 wait 100
 expect autolanes == 0
-# METAL : le joystick aussi (le propriétaire, 2026-12-03 : « je veux que le rec automation marche aussi avec la modulation du joystick en
+# DRUMS (METAL avant le 2026-12-09) : le joystick aussi (le propriétaire, 2026-12-03 : « je veux que le rec automation marche aussi avec la modulation du joystick en
 # mode metal ») : JX (la hauteur des frappes) enregistré, rejoué tant que le joystick est au centre, en fond dans un autre mode aussi
-mode METAL
+mode DRUMS
 wait 300
 expect autojoytune == 1000
 hwbtn PLAY down
@@ -132,7 +132,7 @@ wait 600
 expect autojoytune < 900
 wait 600
 expect autojoytune == 1000
-mode DRUMS
+mode SIREN
 wait 1200
 expect autojoytune > 1100
 wait 600

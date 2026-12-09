@@ -1,50 +1,11 @@
 # Les réglages d'un pas (l'owner, 2026-11-22 : « en maintenant appuyée une case du séquenceur, modifier aux potards les
 # paramètres du sample ... le même mécanisme pour DRUMS, permettant également d'altérer le sample maintenu si j'appuie sur
-# la ligne d'altération »). Un pas tenu + P4-P6 : sa hauteur / durée / volume (ALEA) ou hauteur / decay / niveau (DRUMS) ;
-# un pas allumé pressé puis relâché sans réglage s'éteint ; DRUMS : un pas tenu + une touche de la 2e rangée change son
-# altération.
+# la ligne d'altération »). Un pas tenu + P4-P6 : sa hauteur / decay / niveau (DRUM2 ; ALEA est parti dans DRUMS le
+# 2026-12-09, tests/sim_hwv2/49_drums2 et 51_drums_fusion) ; un pas allumé pressé puis relâché sans réglage s'éteint ; un pas
+# tenu + une touche de la 2e rangée change son altération.
 seq16   # (les séquenceurs à 16 pas : leur défaut avant le 2026-12-03, ce test a été écrit pour eux)
 realtime on
 bpm 120
-mode ALEA
-wait 8000
-expect alealoaded == 8
-# le pad 1 (touche du bas à gauche), son pas 1 : allumé à la pression, gardé au relâchement
-tap 0 7 60
-key 3 7 down
-key 3 7 up
-expect aleasteps == 1
-expect alealockvol == -128
-btn 1 press
-wait 2300
-measure
-wait 2100
-show pas_normal
-expect rms > 30
-btn 1 press
-wait 6000
-# tenu + P6 tout en bas : ce pas seul muet (le pad garde son volume)
-key 3 7 down
-turn 6 -1
-turn 4 0.25
-wait 40
-key 3 7 up
-expect aleasteps == 1
-expect alealockvol == -40
-expect alealockpitch == 12
-btn 1 press
-wait 300
-measure
-wait 2100
-show pas_muet
-expect rms < 5
-# pressé / relâché sans réglage : il s'éteint
-key 3 7 down
-key 3 7 up
-expect aleasteps == 0
-btn 1 press
-wait 300
-
 mode DRUM2
 tap 0 7 60
 key 3 7 down

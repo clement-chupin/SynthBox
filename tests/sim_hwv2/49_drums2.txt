@@ -1,9 +1,9 @@
-# DRUMS2 = DRUMS et METAL fusionnés (le propriétaire, 2026-12-08 : « on garde les 8 premières drums de METAL + 8 drums de DRUMS [...]
+# DRUMS (DRUMS2 jusqu'au 2026-12-09) = DRUMS et METAL fusionnés (le propriétaire, 2026-12-08 : « on garde les 8 premières drums de METAL + 8 drums de DRUMS [...]
 # B3 [...] comme dans METAL, F4 pour naviguer entre les 16 DRUMS [...] les altérations de DRUMS, via B2 [...] B1 pour changer de page [...]
 # Encodeur B pour naviguer entre les patternes [...] 64 steps, avec l'affichage grille proposé par DRUMS »).
-mode DRUMS2
+mode DRUMS
 wait 200
-expect mode == DRUMS2
+expect mode == DRUMS
 expect dxpat == 1
 expect dxsel == 1
 expect dxbank == 0
@@ -137,10 +137,3 @@ enc B -1
 wait 100
 expect dxpat == 1
 expect dxlen == 64
-# METAL garde son propre kit (les pads 0-15 du moteur ; DRUMS2 a les siens, 16-23) : son pad 1 sonne toujours
-mode METAL
-wait 200
-measure
-hwpad 2 0 press
-wait 400
-expect rms > 0.005

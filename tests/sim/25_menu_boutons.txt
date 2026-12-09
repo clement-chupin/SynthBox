@@ -109,4 +109,4 @@ btn 2 press
 wait 200
 expect menu == 0
 expect mode == DRUMS
-expect tribepat == 1
+expect dxpat == 1

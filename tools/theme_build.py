@@ -8,7 +8,7 @@
 
 theme.txt: NAV= (or BASE=) the navigation: MINIMALISTE (the grid), STANDARD (the world map), INDUSTRIEL, LISTE, CARROUSEL, DONJON,
 PLATEFORME, ESPACE, PLATEAU (MINIMALISTE if absent); ONGLET=NAME:LABEL,LABEL,... (as many lines as tabs, 8 at most: the first one
-replaces the factory tabs; the labels are the modes' names on screen: FM1, DRUMS, METAL...; the recents stay the first tab);
+replaces the factory tabs; the labels are the modes' names on screen: FM1, DRUMS, SIREN...; the recents stay the first tab);
 COLONNES=2..4 (the grid's columns); one "KEY=RRGGBB" a
 line for the 16 colours (BLACK WHITE GREY DARK RED ORANGE YELLOW LIME GREEN TEAL CYAN BLUE VIOLET PINK SAND;
 a missing one keeps the standard colour), NAME=... (12 characters at most). fond.png: each pixel takes the nearest of the theme's 16

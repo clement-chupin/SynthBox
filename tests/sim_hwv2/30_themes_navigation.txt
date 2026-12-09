@@ -3,7 +3,7 @@
 # manière de naviguer différente aussi » ; « différents modes inspirés [du mode jeu] » ; « faire moi-même mes sprites »).
 # LISTE : haut / bas les onglets, droite entre, gauche revient
 ui list
-mode METAL
+mode DRUMS
 wait 200
 menu tab 1
 wait 200

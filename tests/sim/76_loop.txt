@@ -3,12 +3,12 @@
 # La carte est celle du simulateur : le chargeur travaille en temps réel.
 realtime on
 bpm 120
-# DRUMS : son motif 2 en lecture, en fond
-mode DRUMS
+# une batterie en fond : DRUM2 (les motifs de GEST), son motif 2 (DRUMS n'a plus de B4 motif sur la première carte, 2026-12-09)
+mode DRUM2
 wait 200
 btn 4 press
 wait 100
-expect tribepat == 2
+expect drumpat == 2
 btn 1 press
 wait 300
 mode LOOP
