@@ -1026,6 +1026,30 @@ synthèse FM, sans sample. Joué comme SIREN : 16 pads, un séquenceur, 8 motifs
 
 6 sons à la fois au plus ; un pad rejoué reprend son propre son (il coupe sa queue, comme une boîte à rythmes ; depuis le 02/12/2026 : quatre kicks longs de suite sous un gros DELAY grésillaient, le processeur débordé). Le motif 1 est vide, les motifs 2 à 4 donnent des exemples.
 
+## DRUMS2 — DRUMS et METAL dans une seule boîte à rythmes (depuis le 08/12/2026)
+
+Dans l'onglet SEQNC, après MACHN. **16 percussions** : les 8 premières de METAL (KICK, RIM, SNARE, CLAP, SNARE2, LOWTOM, CL.HH,
+FL.TOM, en FM) et les 8 de DRUMS (KK1, SN1, CHH, OHH, ZAP, SWP, BLP, RIS). Elles forment deux **banques de 8** sur les touches du bas :
+**F4** passe de l'une à l'autre. Les sons de DRUMS2 sont les siens : les régler ne change ni METAL ni DRUMS. Sur la piste **DRUMS** de MASTER.
+
+| Touches / contrôles | Rôle |
+|---|---|
+| **Les deux rangées du bas** | Les 8 percussions de la banque : une touche joue la sienne (avec son altération) et la choisit |
+| **Les deux rangées du haut** | 8 pas du motif de la percussion choisie (allumer / éteindre). **Un pas tenu + K1 / K2 / K3** : sa hauteur, sa durée, son niveau à lui (plusieurs pas tenus : tous) |
+| **B1** | Les 8 pas suivants (caché quand le motif n'a que 8 pas) |
+| **B2** | Les touches du bas passent aux **altérations** (comme DRUMS) : une touche fait tourner celle qu'arme sa percussion (NRM, 50% = une fois sur deux, RND = hauteur au hasard, DBL = un 2e coup un demi-pas plus tard), posée sur ses nouveaux pas ; **un pas tenu + une de ces touches** : l'altération de ce pas ; **F4 tenu + une de ces touches** : la percussion muette. B2 encore : retour aux percussions |
+| **B3** | La page du son : pour une percussion METAL ses 5 pages (SON, FM, GRAIN, FILTRE, RING, comme dans METAL), pour une percussion DRUMS une page SON (PITCH, DECAY, NIVEAU). K1-K4 en règlent les valeurs |
+| **F1** | Lecture / arrêt |
+| **F2** | REC (une percussion jouée en lecture s'écrit sur le pas le plus proche) ; **F2 tenu + joystick haut / bas** : le motif x2 / /2 (8, 16, 32 ou 64 pas ; la nouvelle moitié est une copie) |
+| **F3** | Effets (tenu : punch) |
+| **F4** | L'autre banque (METAL ↔ DRUMS) ; **F4 tenu + une touche du bas** : ce motif ; F4 tenu + joystick gauche / droite : motif précédent / suivant, bas : l'effacer |
+| **Encodeur B** | Le motif (8 ; en lecture, à la fin de la mesure) ; poussé : l'effacer (après confirmation) |
+| **Joystick seul** | Gauche / droite : la hauteur des coups (±12) ; haut / bas : leur durée |
+
+L'écran montre le motif entier de la percussion choisie, en rangées de 8 (1, 2, 4 ou 8 rangées selon sa longueur), la rangée que montrent
+les touches marquée d'un triangle ; une altération est écrite dans son pas (5, R, 2). Le motif 1 est vide, les motifs 2 à 4 mélangent
+les deux banques.
+
 ## LOOP — un looper pour une guitare (ou tout ce qu'on branche) (depuis le 02/12/2026)
 
 On branche un instrument sur l'**entrée 1 ou 2**, on l'entend à travers les effets du synthé, on joue, et **F2** boucle ce qu'on vient

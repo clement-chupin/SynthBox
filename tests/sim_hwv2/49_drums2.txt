@@ -1,0 +1,146 @@
+# DRUMS2 = DRUMS et METAL fusionnés (le propriétaire, 2026-12-08 : « on garde les 8 premières drums de METAL + 8 drums de DRUMS [...]
+# B3 [...] comme dans METAL, F4 pour naviguer entre les 16 DRUMS [...] les altérations de DRUMS, via B2 [...] B1 pour changer de page [...]
+# Encodeur B pour naviguer entre les patternes [...] 64 steps, avec l'affichage grille proposé par DRUMS »).
+mode DRUMS2
+wait 200
+expect mode == DRUMS2
+expect dxpat == 1
+expect dxsel == 1
+expect dxbank == 0
+expect dxlen == 8
+expect dxsteps == 0
+# un pad de la banque METAL (le KICK) sonne
+measure
+hwpad 2 0 press
+wait 400
+expect rms > 0.005
+expect dxhits == 1
+# F4 : la banque DRUMS, le même rang (KK1, drum 9)
+hwfn 4 press
+wait 100
+expect dxbank == 1
+expect dxsel == 9
+measure
+hwpad 2 0 press
+wait 400
+expect rms > 0.005
+expect dxhits == 2
+# le pad 2 de la banque (SN1, drum 10) choisi, deux pas posés
+hwpad 2 1 press
+wait 50
+expect dxsel == 10
+hwpad 0 0 press
+wait 50
+hwpad 1 0 press
+wait 50
+expect dxsteps == 2
+# B3 : la page du son (une seule pour un son DRUMS), K3 = son niveau
+hwbtn B3 press
+wait 50
+expect dxsnd == 0
+# B2 : la 2e fonction des pads = les altérations ; SN1 arme 50%
+hwbtn B2 press
+wait 50
+hwpad 2 1 press
+wait 50
+expect dxarm == 1
+hwpad 0 1 press
+wait 50
+expect dxsteps == 3
+# un pas tenu + une touche d'altération : la sienne (le pas 1 : 50%)
+hwpad 0 0 down
+wait 50
+hwpad 2 1 press
+wait 50
+hwpad 0 0 up
+wait 50
+expect dxalt1 == 1
+expect dxsteps == 3
+hwbtn B2 press
+wait 50
+# un pas tenu + K1 : sa hauteur
+hwpad 0 0 down
+wait 50
+knob K1 0.5
+wait 50
+knob K1 0.7
+wait 50
+knob K1 0.8
+wait 50
+hwpad 0 0 up
+wait 50
+expect dxsteps == 3
+expect dxpitch1 > 100
+expect dxlocks == 1
+# F2 tenu + JY : 16, 32, 64 pas (la 2e moitié une copie)
+hwfn 2 down
+wait 50
+joy 0 1
+wait 100
+joy 0 0
+hwfn 2 up
+wait 100
+expect dxlen == 16
+expect dxsteps == 6
+# B1 : les pas 9-16 sur les touches
+expect dxpage == 1
+hwbtn B1 press
+wait 50
+expect dxpage == 2
+hwpad 1 3 press
+wait 50
+expect dxsteps == 7
+hwfn 2 down
+wait 50
+joy 0 1
+wait 100
+joy 0 0
+wait 100
+joy 0 1
+wait 100
+joy 0 0
+hwfn 2 up
+wait 100
+expect dxlen == 64
+wait 1500
+screen check golden/drums2_64pas.pbm
+# F4 : retour à la banque METAL ; B3 parcourt ses 5 pages ; K4 de la page SON = le modèle
+hwfn 4 press
+wait 100
+expect dxbank == 0
+expect dxsel == 2
+hwbtn B3 press
+wait 50
+expect dxsnd == 1
+hwbtn B3 press
+hwbtn B3 press
+hwbtn B3 press
+hwbtn B3 press
+wait 50
+expect dxsnd == 0
+# l'encodeur B : le motif 2 (usine), qui joue
+enc B 1
+wait 100
+expect dxpat == 2
+expect dxlen == 8
+measure
+hwfn 1 press
+wait 2500
+expect rms > 0.01
+expect clip == 0
+expect dxhits > 8
+hwfn 1 press
+wait 300
+expect dxpat == 2
+# le motif 1 a gardé ses 64 pas
+enc B -1
+wait 100
+expect dxpat == 1
+expect dxlen == 64
+# METAL garde son propre kit (les pads 0-15 du moteur ; DRUMS2 a les siens, 16-23) : son pad 1 sonne toujours
+mode METAL
+wait 200
+measure
+hwpad 2 0 press
+wait 400
+expect rms > 0.005

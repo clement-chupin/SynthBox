@@ -73,6 +73,7 @@ int  audioSirenSounding();                                             // voices
 // SOPHIE, a metallic FM percussion synth (Matt Estela's Sophie for Schwung, MIT, src/metal_sophie.inc): 16 pads, each its patch,
 // 6 voices; on the DRUMS bus. Fields and ranges as the original's.
 #define METAL_PADS 16
+#define METAL_ENGINE_PADS 24   // + DRUMS2's 8 METAL pads (16..23, played as pads 0..7: their own patches, METAL's kept)
 enum MetalModel : uint8_t { METAL_FUSE, METAL_STACK, METAL_SPLIT, METAL_SHARD, METAL_PIPE, METAL_BOOM, METAL_KICK, METAL_MODELS };
 struct MetalPatch {
     int   model;                     // MetalModel

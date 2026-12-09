@@ -634,6 +634,19 @@ rows: mutes / length /2 x2 speed x1 whole / jumps 0-75 % / held cut, input cut, 
 Tests `76_loop` (HWV1: the output resampled), `sim_hwv2/16_loop` (`loopstate`, `looplayers`, `looplen`, `loopspeed`, `loopsounding`...).
 The simulator's `micin` feeds silence once used (the monitor replayed its last block: a 128-frame buzz).
 
+## MODE_DRUMS2 — DRUMS and METAL merged (2026-12-08, `src/modes/drums2.inc`)
+
+The owner: "un mode DRUMS2, qui viendra fusionner les 2 modes DRUMS et METAL [...] Fusionne le plus naturellement possible" (not MODE_DRUM2,
+the old DRUMS). SEQNC tab, after MACHN (at the end: inserted after DRUMS it moved the places tests 25 / 73 expect). 16 drums: 0-7 METAL's first eight (their own `MetalPatch` in `DxMem::mp`, on the METAL engine's pads
+16-23: `METAL_ENGINE_PADS` 24, played at pads 0-7's notes, a "GrvEP:" change in metal_sophie.inc; METAL's own kit untouched), 8-15 DRUMS's
+(`playDrum()`, their pitch / decay / level in `DxMem`). Two banks of 8 on the pad keys, **F4 = the other bank** (my reading of "F4 pour
+naviguer entre les 16 DRUMS"); B1 the steps' page (hidden at 8), B2 the pads' 2nd function = DRUMS's alterations (NRM 50% RND DBL, armed per
+drum, a step held + one: that step's; F4 held + one: mute), B3 the sound page (METAL's 5, `mtFmtP()` / `mtEditP()` / `mtFactoryPatch()`
+split out of metal.inc for it; a DRUMS drum: SON), a step held + K1-K3 its own pitch / length / level, encoder B the 8 patterns (clear:
+`fm1ClearSi` 10), F2 held + JY 8..64 steps (`dxLenChange()`), DRUMS's grid of rows of 8. `DxMem` ~33 KB PSRAM (`dxEnsure()`), in `kPj[]`.
+`dxStepTick()` in the shared step block, `dxLoopTick()` (DBL's 2nd hits) every pass. Runner metrics `dx*` (`simtDrums2()`); test
+`sim_hwv2/49_drums2`.
+
 ## MODE_MACHINE and MODE_MOD (2026-12-01, the owner: "ajouter de OVERTONE un mode MACHINE, et un mode MOD")
 
 **MACHINE** (`src/modes/machine.inc`, SEQNC tab, menu "MACHN"): drums synthesized from scratch after the idea of Overtone's MACHINEDRUM

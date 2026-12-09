@@ -47,7 +47,8 @@ static const char* const kMtPadName[METAL_PADS] = {"KICK", "RIM", "SNARE", "CLAP
                                                     "PED.HH", "MIDTOM", "OP.HH", "LMTOM", "HMTOM", "CRASH", "HITOM", "RIDE"};
 
 // The original's factory kit (set_factory_kit(), GM order, its patch() defaults); pad 1 = its kick topology (KICK here).
-static void mtFactory() {
+// mtFactoryPatch(): pad i's patch (DRUMS2 takes the first 8).
+static void mtFactoryPatch(int i, MetalPatch& p) {
     static const struct { uint8_t m; float tune, color, metal, fb, sweep, decay, crush, drive; } F[METAL_PADS] = {
         {METAL_KICK, -5, 24,  8,  6,  55, 0.28f,  0, 58},   // Kick
         {3,  0, 76, 72, 34,  16, 0.09f, 48, 58},             // Rim
@@ -66,14 +67,15 @@ static void mtFactory() {
         {0,  0, 58, 64, 30,  36, 0.23f, 18, 58},             // High Tom
         {2,  0, 69, 86, 66,  -6, 1.15f, 22, 52},             // Ride
     };
-    for (int i = 0; i < METAL_PADS; i++) {
-        MetalPatch& p = mtMem->pad[i];
-        memset(&p, 0, sizeof p);
-        p.model = F[i].m; p.tune = F[i].tune; p.color = F[i].color; p.metal = F[i].metal; p.feedback = F[i].fb;
-        p.sweep = F[i].sweep; p.decay = F[i].decay; p.crush = F[i].crush; p.drive = F[i].drive;
-        p.level = 100; p.cutoff = 100; p.resonance = 0; p.filter_type = 0;
-        p.ring_time = 6; p.ring_feedback = 0; p.ring_mix = 0; p.ring_tone = 70;
-    }
+    memset(&p, 0, sizeof p);
+    if (i < 0 || i >= METAL_PADS) return;
+    p.model = F[i].m; p.tune = F[i].tune; p.color = F[i].color; p.metal = F[i].metal; p.feedback = F[i].fb;
+    p.sweep = F[i].sweep; p.decay = F[i].decay; p.crush = F[i].crush; p.drive = F[i].drive;
+    p.level = 100; p.cutoff = 100; p.resonance = 0; p.filter_type = 0;
+    p.ring_time = 6; p.ring_feedback = 0; p.ring_mix = 0; p.ring_tone = 70;
+}
+static void mtFactory() {
+    for (int i = 0; i < METAL_PADS; i++) mtFactoryPatch(i, mtMem->pad[i]);
     // pattern 1 empty (as every mode's); 2: a metallic beat; 3: a broken one with rings; 4: toms and the ride
     auto on = [](int pat, int pad, std::initializer_list<int> st) { for (int s : st) mtMem->on[pat][pad][s] = 1; };
     on(1, 0, {0, 4, 8, 12}); on(1, 2, {4, 12}); on(1, 6, {0, 2, 4, 6, 8, 10, 12, 14}); on(1, 10, {14});
@@ -215,10 +217,10 @@ static void mtKey(uint8_t row, uint8_t col, bool pressed) {
         return;
     }
 }
-// The page's value k of the picked pad, as shown, and its place in its range (the pot popup's gauge).
-static void mtFmt(int k, char* o, size_t n, float* norm) {
-    const MetalPatch& p = mtMem->pad[mtSel];
-    switch (kMtSlot[(mtPage * 4 + k) % (MT_PAGES * 4)]) {
+// A patch's parameter (kMtSlot[]'s ids), as shown, and its place in its range (the pot popup's gauge). Shared with DRUMS2's METAL
+// pads (src/modes/drums2.inc).
+static void mtFmtP(const MetalPatch& p, int slot, char* o, size_t n, float* norm) {
+    switch (slot) {
         case 0:  snprintf(o, n, "%+d DEMI", (int)lroundf(p.tune)); *norm = (p.tune + 24) / 48.0f; break;
         case 1:  snprintf(o, n, p.decay < 1.0f ? "%.0fMS" : "%.2fS", p.decay < 1.0f ? p.decay * 1000 : p.decay); *norm = logf(p.decay / 0.03f) / logf(4.0f / 0.03f); break;
         case 2:  snprintf(o, n, "%s", kMtModelName[p.model % METAL_MODELS]); *norm = p.model / (float)(METAL_MODELS - 1); potEnum(METAL_MODELS); break;
@@ -241,6 +243,34 @@ static void mtFmt(int k, char* o, size_t n, float* norm) {
         default: snprintf(o, n, "%d%%", (int)lroundf(p.ring_tone)); *norm = p.ring_tone / 100; break;
     }
 }
+// A patch's parameter moved by a knob's turn d (acc: the enumerations' leftover steps).
+static void mtEditP(MetalPatch& p, int slot, float d, float& acc) {
+    auto stepped = [&](float per) { acc += d * per; const int m = (int)acc; acc -= (float)m; return m; };
+    switch (slot) {
+        case 0:  p.tune = grvClamp(p.tune + (float)stepped(48.0f), -24.0f, 24.0f); break;
+        case 1:  p.decay = constrain(p.decay * exp2f(d * 7.0f), 0.03f, 4.0f); break;
+        case 2:  p.model = grvClamp(p.model + stepped(12.0f), 0, METAL_MODELS - 1); break;
+        case 3:  p.color = constrain(p.color + d * 100, 0.0f, 100.0f); break;
+        case 4:  p.metal = constrain(p.metal + d * 100, 0.0f, 100.0f); break;
+        case 5:  p.feedback = constrain(p.feedback + d * 100, 0.0f, 100.0f); break;
+        case 6:  p.sweep = constrain(p.sweep + d * 200, -100.0f, 100.0f); break;
+        case 7:  p.metal_decay = constrain(p.metal_decay + d * 2000, 0.0f, 2000.0f); break;
+        case 8:  p.crush = constrain(p.crush + d * 100, 0.0f, 100.0f); break;
+        case 9:  p.drive = constrain(p.drive + d * 100, 0.0f, 100.0f); break;
+        case 10: p.level = constrain(p.level + d * 100, 0.0f, 100.0f); break;
+        case 11: p.feedback_mode = grvClamp(p.feedback_mode + stepped(4.0f), 0, 1); break;
+        case 12: p.cutoff = constrain(p.cutoff + d * 100, 0.0f, 100.0f); break;
+        case 13: p.resonance = constrain(p.resonance + d * 100, 0.0f, 100.0f); break;
+        case 14: p.filter_type = grvClamp(p.filter_type + stepped(10.0f), 0, 4); break;
+        case 15: p.tail_mode = grvClamp(p.tail_mode + stepped(4.0f), 0, 1); break;
+        case 16: p.ring_time = constrain(p.ring_time + d * 29.5f, 0.5f, 30.0f); break;
+        case 17: p.ring_feedback = constrain(p.ring_feedback + d * 95, 0.0f, 95.0f); break;
+        case 18: p.ring_mix = constrain(p.ring_mix + d * 100, 0.0f, 100.0f); break;
+        default: p.ring_tone = constrain(p.ring_tone + d * 100, 0.0f, 100.0f); break;
+    }
+}
+// The page's value k of the picked pad
+static void mtFmt(int k, char* o, size_t n, float* norm) { mtFmtP(mtMem->pad[mtSel], kMtSlot[(mtPage * 4 + k) % (MT_PAGES * 4)], o, n, norm); }
 static bool mtPotLive(int i, char* out, size_t n, float* norm) {
     if (!mtMem || i < 0 || i > 3) return false;
     if (mtHeld) {                                  // a step held: its own (the first one's)
@@ -284,29 +314,7 @@ static void mtPots() {
         const float d = pots[3 + k].rawDelta;
         if (fabsf(d) < 0.0005f) continue;
         float& acc = potAcc(3 + k, MODE_METAL * 4096 + mtPage * 64 + mtSel);   // the steps of the enumerations
-        auto stepped = [&](float per) { acc += d * per; const int m = (int)acc; acc -= (float)m; return m; };
-        switch (kMtSlot[(mtPage * 4 + k) % (MT_PAGES * 4)]) {
-            case 0:  p.tune = grvClamp(p.tune + (float)stepped(48.0f), -24.0f, 24.0f); break;
-            case 1:  p.decay = constrain(p.decay * exp2f(d * 7.0f), 0.03f, 4.0f); break;
-            case 2:  p.model = grvClamp(p.model + stepped(12.0f), 0, METAL_MODELS - 1); break;
-            case 3:  p.color = constrain(p.color + d * 100, 0.0f, 100.0f); break;
-            case 4:  p.metal = constrain(p.metal + d * 100, 0.0f, 100.0f); break;
-            case 5:  p.feedback = constrain(p.feedback + d * 100, 0.0f, 100.0f); break;
-            case 6:  p.sweep = constrain(p.sweep + d * 200, -100.0f, 100.0f); break;
-            case 7:  p.metal_decay = constrain(p.metal_decay + d * 2000, 0.0f, 2000.0f); break;
-            case 8:  p.crush = constrain(p.crush + d * 100, 0.0f, 100.0f); break;
-            case 9:  p.drive = constrain(p.drive + d * 100, 0.0f, 100.0f); break;
-            case 10: p.level = constrain(p.level + d * 100, 0.0f, 100.0f); break;
-            case 11: p.feedback_mode = grvClamp(p.feedback_mode + stepped(4.0f), 0, 1); break;
-            case 12: p.cutoff = constrain(p.cutoff + d * 100, 0.0f, 100.0f); break;
-            case 13: p.resonance = constrain(p.resonance + d * 100, 0.0f, 100.0f); break;
-            case 14: p.filter_type = grvClamp(p.filter_type + stepped(10.0f), 0, 4); break;
-            case 15: p.tail_mode = grvClamp(p.tail_mode + stepped(4.0f), 0, 1); break;
-            case 16: p.ring_time = constrain(p.ring_time + d * 29.5f, 0.5f, 30.0f); break;
-            case 17: p.ring_feedback = constrain(p.ring_feedback + d * 95, 0.0f, 95.0f); break;
-            case 18: p.ring_mix = constrain(p.ring_mix + d * 100, 0.0f, 100.0f); break;
-            default: p.ring_tone = constrain(p.ring_tone + d * 100, 0.0f, 100.0f); break;
-        }
+        mtEditP(p, kMtSlot[(mtPage * 4 + k) % (MT_PAGES * 4)], d, acc);
         mtSendPad(mtSel);
         char vb[16]; float nm; mtFmt(k, vb, sizeof vb, &nm);
         potPopupShow(kMtParamName[mtPage][k], vb);

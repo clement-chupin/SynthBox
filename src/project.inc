@@ -77,6 +77,8 @@ static const PjVar kPj[] = {
     PJV(srCur), PJV(srDlyMs), PJV(srFb), PJV(srTone), PJV(srRvb),
     PJM("mtMem", if (ld) mtEnsure(); return mtMem;, sizeof(MtMem)),
     PJV(mtCur),
+    PJM("dxMem", if (ld) dxEnsure(); return dxMem;, sizeof(DxMem)),
+    PJV(dxCur),
     PJM("mcMem", if (ld) mcEnsure(); return mcMem;, sizeof(McMem)),
     PJM("btMem", if (ld) btEnsure(); return btMem;, sizeof(BtMem)),   // BEAT (2026-12-08)
     PJV(grFile), PJV(grPos), PJV(grSize), PJV(grDens), PJV(grPitch), PJV(grSpray), PJV(grSpread), PJV(grDetune), PJV(grShape), PJV(grRev), PJV(grSpeed),   // GRANU (2026-12-08)
@@ -205,6 +207,7 @@ static void pjApply() {
     if (fmEd > 1) fmEd = 0;
     // the pads' sounds
     if (mtMem) for (uint8_t p = 0; p < METAL_PADS; p++) mtSendPad(p);
+    if (dxMem) { for (uint8_t p = 0; p < DX_MT; p++) dxSendPad(p); dxQueued = -1; }
     if (mcMem) for (uint8_t p = 0; p < MACHINE_PADS; p++) mcSendPad(p);
     srSendFx();
     trQueued = tgQueued = srQueued = mtQueued = mcQueued = -1;

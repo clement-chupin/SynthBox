@@ -1,6 +1,6 @@
 # src/main.cpp § LED UPDATE TASK
 
-src/main.cpp, lines 15746-16841, 2 functions.
+src/main.cpp, lines 15766-16861, 2 functions.
 
 > Binary semaphore: given by handleNoteKeyAudio() on each key event so LEDs respond immediately, even when the main loop is starved by AMY fill-buffer (Core 1).
 
@@ -8,5 +8,5 @@ Calls into: [src/hwv2/leds_hwv2.cpp](./src_hwv2_leds_hwv2_cpp.md) (32), [src/Led
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 15746 | `updateLedsAndShow()` |  | alPatLen, alPlayed, audioGranular2HasReverse, audioKeyLoaded, breakHeldTop, crdToIdx, dr2Played, getMidiNote +18 |
-| 16817 | `ledUpdateTask(void*)` |  | updateLedsAndShow, xSemaphoreTake |
+| 15766 | `updateLedsAndShow()` |  | alPatLen, alPlayed, audioGranular2HasReverse, audioKeyLoaded, breakHeldTop, crdToIdx, dr2Played, getMidiNote +18 |
+| 16837 | `ledUpdateTask(void*)` |  | updateLedsAndShow, xSemaphoreTake |

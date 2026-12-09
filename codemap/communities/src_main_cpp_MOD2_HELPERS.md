@@ -1,6 +1,6 @@
 # src/main.cpp § MOD2 HELPERS
 
-src/main.cpp, lines 9176-9388, 9 functions.
+src/main.cpp, lines 9189-9401, 9 functions.
 
 Calls into: [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (54), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (18), [src/main.cpp § TB-303 STATE](./src_main_cpp_TB_303_STATE.md) (6), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (1)
 
@@ -8,12 +8,12 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (10), [src/main.cpp 
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 9176 | `mod2ParamVal(uint8_t pi)` |  |  |
-| 9181 | `mod2ApplyP4P7()` |  | audioSetChorus, audioSetEnvelope, audioSetFilter, audioSetFmDepth, audioSetReverb, audioSetWavefold, mod2ParamVal |
-| 9229 | `mod2AlgoApply()` |  | audioAllNotesOff, audioSetEnvelope, audioSetShape, mod2ApplyP4P7 |
-| 9240 | `feluParamVal(uint8_t pi)` |  |  |
-| 9245 | `feluApplyP4P7()` |  | audioSetChorus, audioSetEnvelope, audioSetFilter, audioSetFmDepth, audioSetReverb, audioSetWavefold, feluParamVal |
-| 9302 | `feluAlgoApply()` |  | audioAllNotesOff, audioSetEnvelope, audioSetShape, feluApplyP4P7 |
-| 9318 | `presetApply(uint16_t idx)` | Loads a MODE_PRESETS bank entry — same shape/envelope/macro-apply steps as feluAlgoApply() above, but the 4 macro values come from the curated preset (kPrese... | audioAllNotesOff, audioSetEnvelope, audioSetShape, feluApplyP4P7 |
-| 9337 | `t303ApplyP2(float p2)` | P2 on the 303 (every 303 mode: 303S, I303, GEST2's 303), by wave: SWF / SQF / SNF = the sub-octaves' blend, SQR = the pulse width (50 % -> 2 %), NAP = its na... | audioSW2SetBlend, audioT303Duty, audioT303Pwm, audioT303Wavefold, audioT303WavefoldAsym, t303IsSubOctWave |
-| 9352 | `t303ApplyWave(uint8_t prevWave, float p2)` | Apply t303Wave audio parameters after t303Wave has been updated (prevWave: the old one), P2 at p2 (< 0: the pot's). | audioSW2Deactivate, audioSW2Init, audioT303Wave, audioT303Wavefold, msgShow, t303AmyWave, t303ApplyP2, t303IsSubOctWave |
+| 9189 | `mod2ParamVal(uint8_t pi)` |  |  |
+| 9194 | `mod2ApplyP4P7()` |  | audioSetChorus, audioSetEnvelope, audioSetFilter, audioSetFmDepth, audioSetReverb, audioSetWavefold, mod2ParamVal |
+| 9242 | `mod2AlgoApply()` |  | audioAllNotesOff, audioSetEnvelope, audioSetShape, mod2ApplyP4P7 |
+| 9253 | `feluParamVal(uint8_t pi)` |  |  |
+| 9258 | `feluApplyP4P7()` |  | audioSetChorus, audioSetEnvelope, audioSetFilter, audioSetFmDepth, audioSetReverb, audioSetWavefold, feluParamVal |
+| 9315 | `feluAlgoApply()` |  | audioAllNotesOff, audioSetEnvelope, audioSetShape, feluApplyP4P7 |
+| 9331 | `presetApply(uint16_t idx)` | Loads a MODE_PRESETS bank entry — same shape/envelope/macro-apply steps as feluAlgoApply() above, but the 4 macro values come from the curated preset (kPrese... | audioAllNotesOff, audioSetEnvelope, audioSetShape, feluApplyP4P7 |
+| 9350 | `t303ApplyP2(float p2)` | P2 on the 303 (every 303 mode: 303S, I303, GEST2's 303), by wave: SWF / SQF / SNF = the sub-octaves' blend, SQR = the pulse width (50 % -> 2 %), NAP = its na... | audioSW2SetBlend, audioT303Duty, audioT303Pwm, audioT303Wavefold, audioT303WavefoldAsym, t303IsSubOctWave |
+| 9365 | `t303ApplyWave(uint8_t prevWave, float p2)` | Apply t303Wave audio parameters after t303Wave has been updated (prevWave: the old one), P2 at p2 (< 0: the pot's). | audioSW2Deactivate, audioSW2Init, audioT303Wave, audioT303Wavefold, msgShow, t303AmyWave, t303ApplyP2, t303IsSubOctWave |

@@ -6,7 +6,7 @@ src/hwv2/leds_hwv2.cpp, lines 19-69, 3 functions.
 
 Calls into: [src/hwv2/hwv2_map.cpp](./src_hwv2_hwv2_map_cpp.md) (2), [src/audio_out_esp32.cpp](./src_audio_out_esp32_cpp.md) (2), [simulator/sim_hwv2.cpp](./simulator_sim_hwv2_cpp.md) (2), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (1)
 
-Called from: [src/main.cpp § LED UPDATE TASK](./src_main_cpp_LED_UPDATE_TASK.md) (32), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (1), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (1), [src/project.inc](./src_project_inc.md) (1), [src/modes/beat.inc](./src_modes_beat_inc.md) (1), [src/modes/dj.inc](./src_modes_dj_inc.md) (1), [src/modes/duo.inc](./src_modes_duo_inc.md) (1), [src/modes/grain.inc](./src_modes_grain_inc.md) (1), [src/modes/life.inc](./src_modes_life_inc.md) (1), [src/modes/loop.inc](./src_modes_loop_inc.md) (1), [src/modes/loop_slices_old.inc](./src_modes_loop_slices_old_inc.md) (1), [src/modes/machine.inc](./src_modes_machine_inc.md) (1)
+Called from: [src/main.cpp § LED UPDATE TASK](./src_main_cpp_LED_UPDATE_TASK.md) (32), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (1), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (1), [src/project.inc](./src_project_inc.md) (1), [src/modes/beat.inc](./src_modes_beat_inc.md) (1), [src/modes/dj.inc](./src_modes_dj_inc.md) (1), [src/modes/drums2.inc](./src_modes_drums2_inc.md) (1), [src/modes/duo.inc](./src_modes_duo_inc.md) (1), [src/modes/grain.inc](./src_modes_grain_inc.md) (1), [src/modes/life.inc](./src_modes_life_inc.md) (1), [src/modes/loop.inc](./src_modes_loop_inc.md) (1), [src/modes/loop_slices_old.inc](./src_modes_loop_slices_old_inc.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

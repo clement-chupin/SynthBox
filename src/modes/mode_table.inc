@@ -92,6 +92,15 @@ static void btPots();
 static void btTick();
 static void btDraw(char* buf, size_t bufN);
 static void btLeds();
+static CtrlLabels dxLabels();                                                      // drums2.inc
+static void dxEnter(uint8_t prev);
+static void dxExit(uint8_t next);
+static void dxButton(uint8_t btn, bool pressed);
+static void dxKey(uint8_t row, uint8_t col, bool pressed);
+static void dxPots();
+static void dxTick();
+static void dxDraw(char* buf, size_t bufN);
+static void dxLeds();
 static CtrlLabels ldLabels();                                                      // project.inc
 static void ldEnter(uint8_t prev);
 static void ldButton(uint8_t btn, bool pressed);
@@ -252,6 +261,7 @@ static constexpr ModeDesc kModes[] = {
     {MODE_LOAD, "LOAD", 0, ldEnter, nullptr, nullptr, ldButton, ldKey, ldPots, ldTick, ldDraw, ldLeds, ldLabels},
     {MODE_GRAIN, "GRANU", 0, grEnter, grExit, grPlay, grButton, grKey, grPots, grTick, grDraw, grLeds, grLabels},
     {MODE_BEAT, "BEAT", 0, btEnter, btExit, btPlayBtn, btButton, btKey, btPots, btTick, btDraw, btLeds, btLabels},
+    {MODE_DRUMS2, "DRUMS2", MF_SEQ, dxEnter, dxExit, nullptr, dxButton, dxKey, dxPots, dxTick, dxDraw, dxLeds, dxLabels},
 };
 #undef MODE_ONLY
 static constexpr bool kModesInOrder() {

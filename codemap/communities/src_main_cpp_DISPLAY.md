@@ -1,6 +1,6 @@
 # src/main.cpp § DISPLAY
 
-src/main.cpp, lines 11526-15708, 16 functions.
+src/main.cpp, lines 11545-15728, 16 functions.
 
 > Compact float for 4x6 font: ≤5 chars ("8.0k", "300", "15.5", "0.50")
 
@@ -10,19 +10,19 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (32), [src/modes/dj.
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 11526 | `drawXBMScaled2x(int16_t x0, int16_t y0, const uint8_t* xbm, uint8_t srcW,...)` | Draw XBM sprite at 2× scale (each source pixel → 2×2 box) |  |
-| 11542 | `drawPkmnTypeIcon(int16_t cx, int16_t cy, PokemonType type)` | Draw a small type icon at (cx,cy) center for Pokémon display (16×16 box) |  |
-| 11619 | `potGridPos(uint8_t potIdx, int &col, int &row)` | Screen slot (col,row in a 2x2 grid) that matches where a pot PHYSICALLY sits on the board, so a slider on the OLED is under the same corner as the knob that ... |  |
-| 11666 | `drawClearAsk()` | Generic P4-P7 value popup — drawn over whatever was already drawn this frame, for POT_POPUP_HOLD_MS after the last pot touch (see potPopupShow(), called from... | alCurPat, colBgRect, colRect, mcCurPat, mtCurPat, srCurPat, tgCurPat, trCurPat |
-| 11698 | `drawBigPopup()` |  | colBgRect, colRect, indusPlate, millis, uiIndus |
-| 11712 | `drawMsg()` |  | colBgRect, colRect, drawBigPopup, drawClearAsk, millis, uiIndus |
-| 11732 | `wavePaint(bool hw, int x0, int y, int n, int h, const uint8_t* v, i...)` | ---- a waveform in colour (2026-12-02, the owner on DJ's: "augmenter le contraste [...] ajouter des couleurs [...] ça ressemble à un gros paté"): on HWV2 pai... | colBgPx |
-| 11750 | `waveMark(bool hw, int x, int y, int h, uint8_t col, bool dotted = ...)` | A vertical mark over a painted waveform (a beat, a cue, the playhead): on the canvas in its colour, else in u8g2 (xorPh: the playhead) | colBgPx |
-| 11755 | `keyCell(int c, int y, uint8_t icon, const char* txt, bool on, uin...)` | One cell of the keys' grid (32 x 8, a tile row): its icon (0 none, 1 play, 2 pause, 3 to the start) and text, lit (inverted) when on | colRect |
-| 11769 | `fKeysDraw(int y, const char* const txt[4], const bool on[4])` | F1-F4 as rounded buttons (DJ, DUO: the owner, 2026-12-02, "sépare les F1-4 des 16 touches"): each its "Fn" tag inverted and its action, the whole button lit ... | colRect |
-| 11789 | `potAcc(int pot, int key)` | The pot popup's values, live (2026-11-24, the owner: "quand on change de drums, je veux reset la valeur du potard à la valeur du nouveau drums"): in the mode... |  |
-| 11795 | `potLiveMs(char* out, size_t n, float ms)` |  | djPotLive, duoPotLive, lpPotLive, mcPotLive, micPotLive, moPotLive, mtPotLive, noPotLive +2 |
-| 11808 | `potLive(int i, char* out, size_t n, float* norm)` |  | alLenMs, alStepLen, alStepPitch, alStepVol, anyFxActive, btPotLive, djPotLive, dr2DecFromCode +17 |
-| 11925 | `drawPotPopup()` |  | colBgRect, colRect, ctrlLabelsFor, drawMsg, millis, modeAccent, potGridPos, potLive |
-| 12046 | `menuItemAppMode(MenuItem it)` | The mode a menu item opens, for its colour: the mode whose name is the item's label (kModes[]), cached; |  |
-| 12061 | `drawScreen(bool blockWait)` |  | abs, alFileName, alLenMs, alPatLen, alPlayed, alStepLen, alStepPitch, alStepVol +128 |
+| 11545 | `drawXBMScaled2x(int16_t x0, int16_t y0, const uint8_t* xbm, uint8_t srcW,...)` | Draw XBM sprite at 2× scale (each source pixel → 2×2 box) |  |
+| 11561 | `drawPkmnTypeIcon(int16_t cx, int16_t cy, PokemonType type)` | Draw a small type icon at (cx,cy) center for Pokémon display (16×16 box) |  |
+| 11638 | `potGridPos(uint8_t potIdx, int &col, int &row)` | Screen slot (col,row in a 2x2 grid) that matches where a pot PHYSICALLY sits on the board, so a slider on the OLED is under the same corner as the knob that ... |  |
+| 11685 | `drawClearAsk()` | Generic P4-P7 value popup — drawn over whatever was already drawn this frame, for POT_POPUP_HOLD_MS after the last pot touch (see potPopupShow(), called from... | alCurPat, colBgRect, colRect, dxCurPat, mcCurPat, mtCurPat, srCurPat, tgCurPat +1 |
+| 11717 | `drawBigPopup()` |  | colBgRect, colRect, indusPlate, millis, uiIndus |
+| 11731 | `drawMsg()` |  | colBgRect, colRect, drawBigPopup, drawClearAsk, millis, uiIndus |
+| 11751 | `wavePaint(bool hw, int x0, int y, int n, int h, const uint8_t* v, i...)` | ---- a waveform in colour (2026-12-02, the owner on DJ's: "augmenter le contraste [...] ajouter des couleurs [...] ça ressemble à un gros paté"): on HWV2 pai... | colBgPx |
+| 11769 | `waveMark(bool hw, int x, int y, int h, uint8_t col, bool dotted = ...)` | A vertical mark over a painted waveform (a beat, a cue, the playhead): on the canvas in its colour, else in u8g2 (xorPh: the playhead) | colBgPx |
+| 11774 | `keyCell(int c, int y, uint8_t icon, const char* txt, bool on, uin...)` | One cell of the keys' grid (32 x 8, a tile row): its icon (0 none, 1 play, 2 pause, 3 to the start) and text, lit (inverted) when on | colRect |
+| 11788 | `fKeysDraw(int y, const char* const txt[4], const bool on[4])` | F1-F4 as rounded buttons (DJ, DUO: the owner, 2026-12-02, "sépare les F1-4 des 16 touches"): each its "Fn" tag inverted and its action, the whole button lit ... | colRect |
+| 11808 | `potAcc(int pot, int key)` | The pot popup's values, live (2026-11-24, the owner: "quand on change de drums, je veux reset la valeur du potard à la valeur du nouveau drums"): in the mode... |  |
+| 11814 | `potLiveMs(char* out, size_t n, float ms)` |  | djPotLive, duoPotLive, lpPotLive, mcPotLive, micPotLive, moPotLive, mtPotLive, noPotLive +2 |
+| 11827 | `potLive(int i, char* out, size_t n, float* norm)` |  | alLenMs, alStepLen, alStepPitch, alStepVol, anyFxActive, btPotLive, djPotLive, dr2DecFromCode +18 |
+| 11945 | `drawPotPopup()` |  | colBgRect, colRect, ctrlLabelsFor, drawMsg, millis, modeAccent, potGridPos, potLive |
+| 12066 | `menuItemAppMode(MenuItem it)` | The mode a menu item opens, for its colour: the mode whose name is the item's label (kModes[]), cached; |  |
+| 12081 | `drawScreen(bool blockWait)` |  | abs, alFileName, alLenMs, alPatLen, alPlayed, alStepLen, alStepPitch, alStepVol +128 |

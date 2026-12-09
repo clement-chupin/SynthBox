@@ -1,6 +1,6 @@
 # simulator/sim_main.cpp
 
-simulator/sim_main.cpp, lines 55-167, 3 functions.
+simulator/sim_main.cpp, lines 55-174, 3 functions.
 
 > sim_main.cpp — entry point for the GrvEP PC simulator Calls the real setup() in a pthread, then runs the SDL event loop.
 

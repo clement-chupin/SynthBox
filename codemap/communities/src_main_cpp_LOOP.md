@@ -1,6 +1,6 @@
 # src/main.cpp § LOOP
 
-src/main.cpp, lines 18681-23401, 2 functions.
+src/main.cpp, lines 18701-23424, 2 functions.
 
 > The current mode's pots (P2, P4-P7: rawDelta), each mode its own handling: loop() calls it once a pass, and the automation (PLAY held + a knob, autoTick()) through it again with a recorded parameter's context restored (2026-12-03).
 
@@ -10,5 +10,5 @@ Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (2), [src/aut
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 18681 | `modePotsDispatch()` |  | alDecayMs, alLenMs, alStepLen, alStepPitch, alStepVol, anyFxActive, applyFxPots, audioComputeStoneWaveform +102 |
-| 20071 | `loop()` |  | alAudioSeconds, alBack, alEnsure, alForward, alLoopTick, alNavPopup, alPlay, alPlayed +289 |
+| 18701 | `modePotsDispatch()` |  | alDecayMs, alLenMs, alStepLen, alStepPitch, alStepVol, anyFxActive, applyFxPots, audioComputeStoneWaveform +102 |
+| 20091 | `loop()` |  | alAudioSeconds, alBack, alEnsure, alForward, alLoopTick, alNavPopup, alPlay, alPlayed +291 |

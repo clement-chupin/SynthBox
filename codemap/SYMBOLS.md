@@ -20,53 +20,53 @@
 | `adjust_in(float *v, const depth_unit_t *u, int dir)` | ritual/core/rack.c:596 | [ritual/core/rack.c](communities/ritual_core_rack_c.md) |
 | `Sequencer::advance(const Transport &tr, int frames, SeqEvent *out, int max)` | engine/core/sequencer.cpp:218 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `PadSequencer::advance(const Transport &tr, int frames, PadSeqEvent *out, int max)` | engine/core/sequencer.cpp:316 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
-| `alAudioSeconds(File& f, bool mp3)` | src/main.cpp:5702 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alBack(uint8_t pad)` | src/main.cpp:5823 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alBe32(const uint8_t* b)` | src/main.cpp:5701 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alCurPat()` | src/main.cpp:6042 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alDbGain(float db)` | src/main.cpp:5757 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alDead(const char* path)` | src/main.cpp:5900 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alDeadLearn(const char* path)` | src/main.cpp:5904 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alDecayMs(uint8_t p)` | src/main.cpp:5750 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alDirLearn(const char* dir)` | src/main.cpp:5874 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alDirPick()` | src/main.cpp:5882 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alDirUses(const char* dir)` | src/main.cpp:5864 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alEligible(const char* n, bool isDir)` | src/main.cpp:5912 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alEnsure()` | src/main.cpp:5669 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alFileName(uint8_t p)` | src/main.cpp:5752 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alFillEmpty()` | src/main.cpp:5839 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alForward(uint8_t pad)` | src/main.cpp:5830 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alGain(uint8_t p)` | src/main.cpp:5751 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alInDir(const char* path, const char* dir)` | src/main.cpp:5858 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alAudioSeconds(File& f, bool mp3)` | src/main.cpp:5712 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alBack(uint8_t pad)` | src/main.cpp:5833 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alBe32(const uint8_t* b)` | src/main.cpp:5711 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alCurPat()` | src/main.cpp:6052 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alDbGain(float db)` | src/main.cpp:5767 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alDead(const char* path)` | src/main.cpp:5910 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alDeadLearn(const char* path)` | src/main.cpp:5914 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alDecayMs(uint8_t p)` | src/main.cpp:5760 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alDirLearn(const char* dir)` | src/main.cpp:5884 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alDirPick()` | src/main.cpp:5892 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alDirUses(const char* dir)` | src/main.cpp:5874 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alEligible(const char* n, bool isDir)` | src/main.cpp:5922 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alEnsure()` | src/main.cpp:5679 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alFileName(uint8_t p)` | src/main.cpp:5762 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alFillEmpty()` | src/main.cpp:5849 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alForward(uint8_t pad)` | src/main.cpp:5840 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alGain(uint8_t p)` | src/main.cpp:5761 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alInDir(const char* path, const char* dir)` | src/main.cpp:5868 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
 | `Engine::all_notes_off()` | engine/core/engine.cpp:178 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
-| `alLe32(const uint8_t* b)` | src/main.cpp:5700 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alLenChange(bool twice)` | src/main.cpp:5679 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alLenMs(float len)` | src/main.cpp:5756 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alLe32(const uint8_t* b)` | src/main.cpp:5710 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alLenChange(bool twice)` | src/main.cpp:5689 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alLenMs(float len)` | src/main.cpp:5766 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
 | `Heap::alloc(size_t bytes)` | engine/core/heap.cpp:29 | [engine/core/heap.cpp](communities/engine_core_heap_cpp.md) |
 | `SampleBank::alloc_job()` | engine/sampler/sample_bank.cpp:79 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
 | `Engine::alloc_voice(int note)` | engine/core/engine.cpp:207 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
-| `alLoopTick()` | src/main.cpp:6012 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alNavPopup(uint8_t pad)` | src/main.cpp:5817 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alPatClear()` | src/main.cpp:6038 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alPathUsed(const char* path, uint8_t pad)` | src/main.cpp:5869 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alPatLen()` | src/main.cpp:5677 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alPickDone(uint8_t pad, const String& full)` | src/main.cpp:5935 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alPickRequest(uint8_t pad)` | src/main.cpp:5837 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alPickTick()` | src/main.cpp:5947 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alPlay(uint8_t pad, float vel, int step = -1)` | src/main.cpp:5797 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alPlayed()` | src/main.cpp:5678 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alPush(char (*st)[128], uint8_t& n, const char* path)` | src/main.cpp:5813 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alSetPath(uint8_t pad, const char* path)` | src/main.cpp:5806 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alSkipDir(const char* n)` | src/main.cpp:5909 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alStepLen(uint8_t pad, int step)` | src/main.cpp:5763 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alStepPitch(uint8_t pad, int step)` | src/main.cpp:5759 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alStepUnlock(uint8_t pat, uint8_t pad, uint8_t step)` | src/main.cpp:5696 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alStepVol(uint8_t pad, int step)` | src/main.cpp:5767 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alStreamOn(uint8_t q)` | src/main.cpp:5778 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `alStreamRoom(uint8_t pad)` | src/main.cpp:5782 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `ambApplyPreset(uint8_t idx)` | src/main.cpp:7874 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `alLoopTick()` | src/main.cpp:6022 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alNavPopup(uint8_t pad)` | src/main.cpp:5827 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alPatClear()` | src/main.cpp:6048 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alPathUsed(const char* path, uint8_t pad)` | src/main.cpp:5879 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alPatLen()` | src/main.cpp:5687 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alPickDone(uint8_t pad, const String& full)` | src/main.cpp:5945 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alPickRequest(uint8_t pad)` | src/main.cpp:5847 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alPickTick()` | src/main.cpp:5957 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alPlay(uint8_t pad, float vel, int step = -1)` | src/main.cpp:5807 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alPlayed()` | src/main.cpp:5688 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alPush(char (*st)[128], uint8_t& n, const char* path)` | src/main.cpp:5823 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alSetPath(uint8_t pad, const char* path)` | src/main.cpp:5816 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alSkipDir(const char* n)` | src/main.cpp:5919 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alStepLen(uint8_t pad, int step)` | src/main.cpp:5773 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alStepPitch(uint8_t pad, int step)` | src/main.cpp:5769 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alStepUnlock(uint8_t pat, uint8_t pad, uint8_t step)` | src/main.cpp:5706 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alStepVol(uint8_t pad, int step)` | src/main.cpp:5777 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alStreamOn(uint8_t q)` | src/main.cpp:5788 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `alStreamRoom(uint8_t pad)` | src/main.cpp:5792 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `ambApplyPreset(uint8_t idx)` | src/main.cpp:7886 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
 | `amp_at(const vmod_t *m, uint32_t i)` | felucca/src/dsp.c:179 | [felucca/src/dsp.c](communities/felucca_src_dsp_c.md) |
-| `amPath(int fi)` | src/main.cpp:9957 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
+| `amPath(int fi)` | src/main.cpp:9970 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
 | `analog_desc(const track_t *t, uint32_t k)` | felucca/src/eng_analog.c:35 | [felucca/src/eng_analog.c](communities/felucca_src_eng_analog_c.md) |
 | `analog_note_on(track_t *t, voice_t *v)` | felucca/src/eng_analog.c:44 | [felucca/src/eng_analog.c](communities/felucca_src_eng_analog_c.md) |
 | `analog_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v...)` | felucca/src/eng_analog.c:192 | [felucca/src/eng_analog.c](communities/felucca_src_eng_analog_c.md) |
@@ -75,13 +75,13 @@
 | `analogReadResolution(uint8_t)` | simulator/hal/Arduino.h:163 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
 | `analogSetAttenuation(int)` | simulator/hal/Arduino.h:164 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
 | `androidPickFolder()` | src/main.cpp:1635 | [src/main.cpp § IMPORT STATE (MODE_IMPORT, Android only)](communities/src_main_cpp_IMPORT_STATE_MODE_IMPORT_Android_only.md) |
-| `anyFxActive()` | src/main.cpp:7411 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
-| `apFail()` | src/main.cpp:5920 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
-| `apOpen()` | src/main.cpp:5913 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `anyFxActive()` | src/main.cpp:7423 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `apFail()` | src/main.cpp:5930 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `apOpen()` | src/main.cpp:5923 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
 | `Engine::apply(const Command &c)` | engine/core/engine.cpp:364 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
-| `applyAllFx()` | src/main.cpp:5504 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `applyFxEffect(uint8_t fx, bool silent = false)` | src/main.cpp:5028 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `applyFxPots(uint8_t fx)` | src/main.cpp:5556 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `applyAllFx()` | src/main.cpp:5514 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `applyFxEffect(uint8_t fx, bool silent = false)` | src/main.cpp:5038 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `applyFxPots(uint8_t fx)` | src/main.cpp:5566 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
 | `applyInjected()` | src/hwv2/board_hwv2.cpp:163 | [src/hwv2/board_hwv2.cpp](communities/src_hwv2_board_hwv2_cpp.md) |
 | `applyInjected(uint32_t now)` | src/keyboard.cpp:220 | [src/keyboard.cpp](communities/src_keyboard_cpp.md) |
 | `applyMasterFx(int16_t *stereo, int frames)` | src/audio_engine.cpp:1836 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
@@ -91,7 +91,7 @@
 | `applyPunchCrush(int16_t *stereo, int frames)` | src/audio_engine.cpp:2211 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `applyPunchLoop(int16_t *stereo, int frames)` | src/audio_engine.cpp:2233 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `applyTcaConfig()` | src/keyboard.cpp:74 | [src/keyboard.cpp](communities/src_keyboard_cpp.md) |
-| `apRestart()` | src/main.cpp:5919 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
+| `apRestart()` | src/main.cpp:5929 | [src/main.cpp § ALEA — DRUMS with random SD samples (the owner, 2026-11-21)](communities/src_main_cpp_ALEA_DRUMS_with_random_SD_samples_the_owner_2026_11_21.md) |
 | `arduinoThread(void*)` | simulator/sim_capi.cpp:32 | [simulator/sim_capi.cpp](communities/simulator_sim_capi_cpp.md) |
 | `arduinoThread(void*)` | simulator/sim_main.cpp:55 | [simulator/sim_main.cpp](communities/simulator_sim_main_cpp.md) |
 | `arenaEngine()` | src/audio_engine.cpp:186 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
@@ -101,16 +101,16 @@
 | `audio_osc_preview(int model, float timbre, float morph, float harm, int per...)` | src/audio_engine.cpp:3492 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
 | `audio_out_peak()` | simulator/sim_hwv2.cpp:29 | [simulator/sim_hwv2.cpp](communities/simulator_sim_hwv2_cpp.md) |
 | `audio_out_peak()` | src/audio_out_esp32.cpp:92 | [src/audio_out_esp32.cpp](communities/src_audio_out_esp32_cpp.md) |
-| `audio_out_set_rate(int sample_rate)` | simulator/audio_out_miniaudio.c:78 | [simulator/audio_out_miniaudio.c](communities/simulator_audio_out_miniaudio_c.md) |
+| `audio_out_set_rate(int sample_rate)` | simulator/audio_out_miniaudio.c:117 | [simulator/audio_out_miniaudio.c](communities/simulator_audio_out_miniaudio_c.md) |
 | `audio_out_set_rate(int sample_rate)` | simulator/audio_out_web.c:108 | [simulator/audio_out_web.c](communities/simulator_audio_out_web_c.md) |
 | `audio_out_set_rate(int sample_rate)` | src/audio_out_esp32.cpp:141 | [src/audio_out_esp32.cpp](communities/src_audio_out_esp32_cpp.md) |
-| `audio_out_set_report(audio_report_fn report)` | simulator/audio_out_miniaudio.c:86 | [simulator/audio_out_miniaudio.c](communities/simulator_audio_out_miniaudio_c.md) |
+| `audio_out_set_report(audio_report_fn report)` | simulator/audio_out_miniaudio.c:125 | [simulator/audio_out_miniaudio.c](communities/simulator_audio_out_miniaudio_c.md) |
 | `audio_out_set_report(audio_report_fn report)` | simulator/audio_out_web.c:110 | [simulator/audio_out_web.c](communities/simulator_audio_out_web_c.md) |
 | `audio_out_set_report(audio_report_fn report)` | src/audio_out_esp32.cpp:94 | [src/audio_out_esp32.cpp](communities/src_audio_out_esp32_cpp.md) |
-| `audio_out_start(audio_render_fn render, int sample_rate)` | simulator/audio_out_miniaudio.c:49 | [simulator/audio_out_miniaudio.c](communities/simulator_audio_out_miniaudio_c.md) |
+| `audio_out_start(audio_render_fn render, int sample_rate)` | simulator/audio_out_miniaudio.c:73 | [simulator/audio_out_miniaudio.c](communities/simulator_audio_out_miniaudio_c.md) |
 | `audio_out_start(audio_render_fn render, int sample_rate)` | simulator/audio_out_web.c:96 | [simulator/audio_out_web.c](communities/simulator_audio_out_web_c.md) |
 | `audio_out_start(audio_render_fn render, int sample_rate)` | src/audio_out_esp32.cpp:96 | [src/audio_out_esp32.cpp](communities/src_audio_out_esp32_cpp.md) |
-| `audio_out_stop(void)` | simulator/audio_out_miniaudio.c:71 | [simulator/audio_out_miniaudio.c](communities/simulator_audio_out_miniaudio_c.md) |
+| `audio_out_stop(void)` | simulator/audio_out_miniaudio.c:110 | [simulator/audio_out_miniaudio.c](communities/simulator_audio_out_miniaudio_c.md) |
 | `audio_out_stop(void)` | simulator/audio_out_web.c:105 | [simulator/audio_out_web.c](communities/simulator_audio_out_web_c.md) |
 | `audio_out_stop(void)` | src/audio_out_esp32.cpp:147 | [src/audio_out_esp32.cpp](communities/src_audio_out_esp32_cpp.md) |
 | `audio_task_main(void *)` | src/audio_out_esp32.cpp:39 | [src/audio_out_esp32.cpp](communities/src_audio_out_esp32_cpp.md) |
@@ -226,7 +226,7 @@
 | `audioGranular2SetBoost(uint8_t sampleIdx, float boost)` | src/audio_engine.cpp:7107 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioGranular2SetBus(uint8_t bus)` | src/audio_engine.cpp:7098 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioGranular2ViewWave(uint8_t sampleIdx, float f0, float f1, uint8_t* out128)` | src/audio_engine.cpp:6858 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioHandlerTask(void*)` | src/main.cpp:18341 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
+| `audioHandlerTask(void*)` | src/main.cpp:18361 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
 | `audioHeapReport()` | src/audio_engine.cpp:3420 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
 | `audioI303Init(float cutoff, float reso, float envMod, float decay, uint...)` | src/audio_engine.cpp:5026 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioI303SetAmpEnv(float atkMs, float sus, float decMs, float relMs)` | src/audio_engine.cpp:4958 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
@@ -301,7 +301,7 @@
 | `audioPlayKeyRev(uint8_t keyIdx, float vel)` | src/audio_engine.cpp:7182 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioPlayKeyWin(uint8_t k, float vel, float f0, float f1, bool loop, bool...)` | src/audio_engine.cpp:7198 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioPlaySamplePreset(uint16_t preset, float vel)` | src/audio_engine.cpp:7409 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioPostNote(uint8_t note, float vel)` | src/main.cpp:16842 | [src/main.cpp § AUDIO EVENT BRIDGE](communities/src_main_cpp_AUDIO_EVENT_BRIDGE.md) |
+| `audioPostNote(uint8_t note, float vel)` | src/main.cpp:16862 | [src/main.cpp § AUDIO EVENT BRIDGE](communities/src_main_cpp_AUDIO_EVENT_BRIDGE.md) |
 | `audioProfTake(char *o, int n)` | src/audio_engine.cpp:2391 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `audioPunchCrush(int bits, int hold)` | src/audio_engine.cpp:4401 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioPunchFilt(bool on)` | src/audio_engine.cpp:4386 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
@@ -463,7 +463,7 @@
 | `SmpImporter::begin(const char* src, const char* cache, bool normalize)` | src/smp_import.cpp:130 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `SmpLiveWriter::begin(const char* src)` | src/smp_import.cpp:510 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `bgSum(int tx, int ty)` | src/hwv2/display_hwv2.cpp:25 | [src/hwv2/display_hwv2.cpp](communities/src_hwv2_display_hwv2_cpp.md) |
-| `bigPopupShow(const char* top, const char* val, const char* sub)` | src/main.cpp:4294 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
+| `bigPopupShow(const char* top, const char* val, const char* sub)` | src/main.cpp:4304 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
 | `blamp_q15(uint32_t t, uint32_t dt)` | engine/dsp/osc.h:43 | [engine/dsp/osc.h](communities/engine_dsp_osc_h.md) |
 | `blep(uint32_t ph, uint32_t inc)` | felucca/src/dsp.c:85 | [felucca/src/dsp.c](communities/felucca_src_dsp_c.md) |
 | `blep_q15(uint32_t t, uint32_t dt)` | engine/dsp/osc.h:14 | [engine/dsp/osc.h](communities/engine_dsp_osc_h.md) |
@@ -479,7 +479,7 @@
 | `bootError()` | src/main.cpp:94 | [src/main.cpp § BOOT CHECKS (proposition 06)](communities/src_main_cpp_BOOT_CHECKS_proposition_06.md) |
 | `bootTaskCheck(BaseType_t r, const char* name)` | src/main.cpp:89 | [src/main.cpp § BOOT CHECKS (proposition 06)](communities/src_main_cpp_BOOT_CHECKS_proposition_06.md) |
 | `bpmF()` | src/main.cpp:312 | [src/main.cpp § MIDI CLOCK (proposition 07)](communities/src_main_cpp_MIDI_CLOCK_proposition_07.md) |
-| `bpmToPot(int b)` | src/main.cpp:3579 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
+| `bpmToPot(int b)` | src/main.cpp:3589 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
 | `braids_set_rate(int sr)` | engine/mi/braids/resources_sr.cpp:2922 | [engine/mi/braids/resources_sr.cpp](communities/engine_mi_braids_resources_sr_cpp.md) |
 | `breakAnchorWeight(uint8_t slice)` | src/main.cpp:1215 | [src/main.cpp § BREAK STATE (probabilistic breakbeat generator)](communities/src_main_cpp_BREAK_STATE_probabilistic_breakbeat_generator.md) |
 | `breakHeldPush(int8_t slice, uint8_t variant)` | src/main.cpp:1240 | [src/main.cpp § BREAK STATE (probabilistic breakbeat generator)](communities/src_main_cpp_BREAK_STATE_probabilistic_breakbeat_generator.md) |
@@ -514,7 +514,7 @@
 | `btLevelOf(int key)` | src/modes/beat.inc:96 | [src/modes/beat.inc](communities/src_modes_beat_inc.md) |
 | `btMetroClick(uint32_t t)` | src/modes/beat.inc:172 | [src/modes/beat.inc](communities/src_modes_beat_inc.md) |
 | `btModeBtn(int i, char* lbl, size_t n, bool act)` | src/modes/beat.inc:469 | [src/modes/beat.inc](communities/src_modes_beat_inc.md) |
-| `btnMap(AppMode m)` | src/main.cpp:4343 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
+| `btnMap(AppMode m)` | src/main.cpp:4353 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
 | `btOptChange(int d)` | src/modes/beat.inc:369 | [src/modes/beat.inc](communities/src_modes_beat_inc.md) |
 | `btOptValue(int i, char* o, size_t n)` | src/modes/beat.inc:357 | [src/modes/beat.inc](communities/src_modes_beat_inc.md) |
 | `btPlayBtn()` | src/modes/beat.inc:351 | [src/modes/beat.inc](communities/src_modes_beat_inc.md) |
@@ -543,13 +543,13 @@
 | `buildModularGraph(GraphDesc &g, const Registry &reg)` | src/audio_engine.cpp:489 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `buildPadsGraph(GraphDesc &g, const Registry &reg)` | src/audio_engine.cpp:1158 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `buildRiseGraph(GraphDesc &g, const Registry &reg)` | src/audio_engine.cpp:827 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `buildSdFilePath()` | src/main.cpp:7314 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `buildSdFilePath()` | src/main.cpp:7326 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
 | `buildSnareGraph(GraphDesc &g, const Registry &reg)` | src/audio_engine.cpp:626 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `buildSweepGraph(GraphDesc &g, const Registry &reg)` | src/audio_engine.cpp:764 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `buildT303Graph(GraphDesc &g, const Registry &reg)` | src/audio_engine.cpp:373 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `buildTomGraph(GraphDesc &g, const Registry &reg)` | src/audio_engine.cpp:590 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `buildZapGraph(GraphDesc &g, const Registry &reg)` | src/audio_engine.cpp:732 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `bvidEncodeFromGray(const uint8_t* gray, int srcW, int srcH, uint8_t* outFram...)` | src/main.cpp:6926 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `bvidEncodeFromGray(const uint8_t* gray, int srcW, int srcH, uint8_t* outFram...)` | src/main.cpp:6938 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
 | `SampleBank::can_unload(int id)` | engine/sampler/sample_bank.cpp:110 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
 | `capture_tap()` | engine/sampler/capture.cpp:5 | [engine/sampler/capture.cpp](communities/engine_sampler_capture_cpp.md) |
 | `cents_inc(int32_t pitch16, int32_t ct, int32_t fine)` | felucca/src/dsp.c:204 | [felucca/src/dsp.c](communities/felucca_src_dsp_c.md) |
@@ -610,7 +610,7 @@
 | `DigitalOscillator::ComputePhaseIncrement(int16_t midi_pitch)` | engine/mi/braids/digital_oscillator.cpp:51 | [engine/mi/braids/digital_oscillator.cpp](communities/engine_mi_braids_digital_oscillator_cpp.md) |
 | `conv_blobs(const int16_t *taps, int n, ConvBlob *out)` | engine/modules/fx2_modules.cpp:705 | [engine/modules/fx2_modules.cpp](communities/engine_modules_fx2_modules_cpp.md) |
 | `conv_builtin_ir(int which, int len, int16_t *out)` | engine/modules/fx2_modules.cpp:703 | [engine/modules/fx2_modules.cpp](communities/engine_modules_fx2_modules_cpp.md) |
-| `convertGifAnimToBvid(const String& path)` | src/main.cpp:7086 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `convertGifAnimToBvid(const String& path)` | src/main.cpp:7098 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
 | `convertStep()` | src/audio_engine.cpp:5561 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `cookAndLoadDrumSamples()` | src/audio_engine.cpp:1298 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `cookDrumSample(const char *path, bool (*build)(GraphDesc &, const Regist...)` | src/audio_engine.cpp:1187 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
@@ -622,10 +622,10 @@
 | `crdToIdx(int x, int y)` | src/Leds.cpp:51 | [src/Leds.cpp](communities/src_Leds_cpp.md) |
 | `crdToIdx(int x, int y)` | src/hwv2/leds_hwv2.cpp:19 | [src/hwv2/leds_hwv2.cpp](communities/src_hwv2_leds_hwv2_cpp.md) |
 | `create_module(Memory &mem)` | engine/core/module.h:130 | [engine/core/module.h](communities/engine_core_module_h.md) |
-| `ctrlLabelsFor(AppMode m)` | src/main.cpp:7596 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
-| `ctrlLabelsForLogical(AppMode m)` | src/main.cpp:7603 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `ctrlLabelsFor(AppMode m)` | src/main.cpp:7608 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `ctrlLabelsForLogical(AppMode m)` | src/main.cpp:7615 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
 | `curve_shape(float pct, float p)` | ritual/core/ui_graphs.c:118 | [ritual/core/ui_graphs.c](communities/ritual_core_ui_graphs_c.md) |
-| `data_callback(ma_device *dev, void *out, const void *in, ma_uint32 frames)` | simulator/audio_out_miniaudio.c:39 | [simulator/audio_out_miniaudio.c](communities/simulator_audio_out_miniaudio_c.md) |
+| `data_callback(ma_device *dev, void *out, const void *in, ma_uint32 frames)` | simulator/audio_out_miniaudio.c:56 | [simulator/audio_out_miniaudio.c](communities/simulator_audio_out_miniaudio_c.md) |
 | `dbAtFreq(float hz)` | simulator/sim_eq.cpp:142 | [simulator/sim_eq.cpp](communities/simulator_sim_eq_cpp.md) |
 | `SmpImporter::decodeMp3Frame()` | src/smp_import.cpp:303 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `degrees(float r)` | simulator/hal/Arduino.h:332 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
@@ -640,9 +640,9 @@
 | `digitalWrite(uint8_t, uint8_t)` | simulator/hal/Arduino.h:143 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
 | `dinWrite(const uint8_t* b, int n)` | src/midi_usb.cpp:21 | [src/midi_usb.cpp](communities/src_midi_usb_cpp.md) |
 | `dinWrite(const uint8_t*, int)` | src/midi_usb.cpp:61 | [src/midi_usb.cpp](communities/src_midi_usb_cpp.md) |
-| `dispatchMenuItem(MenuItem item)` | src/main.cpp:8981 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
+| `dispatchMenuItem(MenuItem item)` | src/main.cpp:8993 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
 | `displayCb(u8x8_t* u8x8, uint8_t msg, uint8_t, void*)` | src/hwv2/display_hwv2.cpp:75 | [src/hwv2/display_hwv2.cpp](communities/src_hwv2_display_hwv2_cpp.md) |
-| `displayTask(void*)` | src/main.cpp:15709 | [src/main.cpp § DISPLAY TASK](communities/src_main_cpp_DISPLAY_TASK.md) |
+| `displayTask(void*)` | src/main.cpp:15729 | [src/main.cpp § DISPLAY TASK](communities/src_main_cpp_DISPLAY_TASK.md) |
 | `djApply(int d)` | src/modes/dj.inc:53 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `djApplyAll()` | src/modes/dj.inc:61 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `djBpmNow(int d)` | src/modes/dj.inc:192 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
@@ -661,7 +661,7 @@
 | `djEntryPath(char* out, size_t n)` | src/modes/browser.inc:53 | [src/modes/browser.inc](communities/src_modes_browser_inc.md) |
 | `djExit(uint8_t next)` | src/modes/dj.inc:237 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `djGateMode()` | src/main.cpp:1703 | [src/main.cpp § DJ MODE](communities/src_main_cpp_DJ_MODE.md) |
-| `djGateService()` | src/main.cpp:18655 | [src/main.cpp § SETUP](communities/src_main_cpp_SETUP.md) |
+| `djGateService()` | src/main.cpp:18675 | [src/main.cpp § SETUP](communities/src_main_cpp_SETUP.md) |
 | `djKey(uint8_t row, uint8_t col, bool pressed)` | src/modes/dj.inc:254 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `djLabels()` | src/modes/dj.inc:226 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `djLeds()` | src/modes/dj.inc:482 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
@@ -695,14 +695,14 @@
 | `dr2DecFromCode(uint8_t c)` | src/main.cpp:765 | [src/main.cpp § DRUM2 STATE](communities/src_main_cpp_DRUM2_STATE.md) |
 | `dr2DecFromPot(float v)` | src/main.cpp:764 | [src/main.cpp § DRUM2 STATE](communities/src_main_cpp_DRUM2_STATE.md) |
 | `dr2DecToPot(float ms)` | src/main.cpp:768 | [src/main.cpp § DRUM2 STATE](communities/src_main_cpp_DRUM2_STATE.md) |
-| `dr2LenChange(bool twice)` | src/main.cpp:6297 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `dr2Played()` | src/main.cpp:6286 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `dr2LenChange(bool twice)` | src/main.cpp:6307 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `dr2Played()` | src/main.cpp:6296 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
 | `dr2RecomputeActivePatFilled()` | src/main.cpp:915 | [src/main.cpp § DR2 STATE (hierarchical 4.4.4 drum sequencer)](communities/src_main_cpp_DR2_STATE_hierarchical_4_4_4_drum_sequencer.md) |
 | `dr2RecordNearestSlot(uint8_t* outBeat, uint8_t* outStep, uint8_t* outMicro)` | src/main.cpp:925 | [src/main.cpp § DR2 STATE (hierarchical 4.4.4 drum sequencer)](communities/src_main_cpp_DR2_STATE_hierarchical_4_4_4_drum_sequencer.md) |
 | `dr2T303ClearOtherNotes(uint8_t beat, uint8_t step, uint8_t micro, uint8_t except...)` | src/main.cpp:862 | [src/main.cpp § DR2 STATE (hierarchical 4.4.4 drum sequencer)](communities/src_main_cpp_DR2_STATE_hierarchical_4_4_4_drum_sequencer.md) |
 | `dr2TriggerSynth(uint8_t noteIdx, float vel)` | src/main.cpp:894 | [src/main.cpp § DR2 STATE (hierarchical 4.4.4 drum sequencer)](communities/src_main_cpp_DR2_STATE_hierarchical_4_4_4_drum_sequencer.md) |
 | `dr2TriggerT303(uint8_t noteIdx, float vel)` | src/main.cpp:900 | [src/main.cpp § DR2 STATE (hierarchical 4.4.4 drum sequencer)](communities/src_main_cpp_DR2_STATE_hierarchical_4_4_4_drum_sequencer.md) |
-| `draniLoadFolder(const String& folderPath)` | src/main.cpp:7161 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `draniLoadFolder(const String& folderPath)` | src/main.cpp:7173 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
 | `draw_algo(u8g2_t *g, gui_rect_t box, const dx7_patch_t *p, int sel_op)` | ritual/core/ui_graphs.c:481 | [ritual/core/ui_graphs.c](communities/ritual_core_ui_graphs_c.md) |
 | `draw_chorus_graph(u8g2_t *g, gui_rect_t box, int mode, int mix)` | ritual/core/ui_graphs.c:370 | [ritual/core/ui_graphs.c](communities/ritual_core_ui_graphs_c.md) |
 | `draw_comb(u8g2_t *g, gui_rect_t box, float fb_pct, float mix)` | ritual/core/ui_graphs.c:285 | [ritual/core/ui_graphs.c](communities/ritual_core_ui_graphs_c.md) |
@@ -722,30 +722,30 @@
 | `draw_sample_graph(u8g2_t *g, gui_rect_t box, const audio_sample_info_t *in,...)` | ritual/core/ui_graphs.c:335 | [ritual/core/ui_graphs.c](communities/ritual_core_ui_graphs_c.md) |
 | `draw_sat(u8g2_t *g, gui_rect_t box, int mode, float drive, float mix)` | ritual/core/ui_graphs.c:220 | [ritual/core/ui_graphs.c](communities/ritual_core_ui_graphs_c.md) |
 | `draw_wave(u8g2_t *g, gui_rect_t box, int wave, float pulse_width, f...)` | ritual/core/ui_graphs.c:9 | [ritual/core/ui_graphs.c](communities/ritual_core_ui_graphs_c.md) |
-| `drawBigPopup()` | src/main.cpp:11698 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
-| `drawBtnRow(AppMode m, int y)` | src/main.cpp:7813 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
-| `drawClearAsk()` | src/main.cpp:11666 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
-| `drawKey(const Key& k, bool held)` | simulator/sim_window_hwv2.cpp:297 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `drawBigPopup()` | src/main.cpp:11717 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `drawBtnRow(AppMode m, int y)` | src/main.cpp:7825 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `drawClearAsk()` | src/main.cpp:11685 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `drawKey(const Key& k, bool held)` | simulator/sim_window_hwv2.cpp:294 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `drawLabel(int x, int y, const char* text, SDL_Color col)` | simulator/sim_window.cpp:336 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
-| `drawLed(const Led& d)` | simulator/sim_window_hwv2.cpp:305 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
-| `drawMixer(char *buf, size_t bufSz)` | src/main.cpp:8287 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `drawMsg()` | src/main.cpp:11712 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `drawLed(const Led& d)` | simulator/sim_window_hwv2.cpp:302 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `drawMixer(char *buf, size_t bufSz)` | src/main.cpp:8299 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `drawMsg()` | src/main.cpp:11731 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
 | `drawOled()` | simulator/sim_window.cpp:257 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
-| `drawPkmnTypeIcon(int16_t cx, int16_t cy, PokemonType type)` | src/main.cpp:11542 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
-| `drawPotPopup()` | src/main.cpp:11925 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
-| `drawSampleWin(const uint8_t* wave, float v0, float v1, float st, float ...)` | src/main.cpp:4572 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
-| `drawScreen(bool blockWait)` | src/main.cpp:12061 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
-| `drawSs2Slots(int y)` | src/main.cpp:8269 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `drawVolPopup()` | src/main.cpp:8004 | [src/main.cpp § GLOBAL / LOCAL VOLUME](communities/src_main_cpp_GLOBAL_LOCAL_VOLUME.md) |
-| `drawXBMScaled2x(int16_t x0, int16_t y0, const uint8_t* xbm, uint8_t srcW,...)` | src/main.cpp:11526 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `drawPkmnTypeIcon(int16_t cx, int16_t cy, PokemonType type)` | src/main.cpp:11561 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `drawPotPopup()` | src/main.cpp:11945 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `drawSampleWin(const uint8_t* wave, float v0, float v1, float st, float ...)` | src/main.cpp:4582 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
+| `drawScreen(bool blockWait)` | src/main.cpp:12081 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `drawSs2Slots(int y)` | src/main.cpp:8281 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `drawVolPopup()` | src/main.cpp:8016 | [src/main.cpp § GLOBAL / LOCAL VOLUME](communities/src_main_cpp_GLOBAL_LOCAL_VOLUME.md) |
+| `drawXBMScaled2x(int16_t x0, int16_t y0, const uint8_t* xbm, uint8_t srcW,...)` | src/main.cpp:11545 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
 | `Multiplexer::dRead(uint8_t addr)` | simulator/sim_mux.cpp:71 | [simulator/sim_mux.cpp](communities/simulator_sim_mux_cpp.md) |
 | `Multiplexer::dRead(uint8_t addr)` | src/mux.cpp:28 | [src/mux.cpp](communities/src_mux_cpp.md) |
 | `driveCurve(uint8_t type, float x)` | src/audio_engine.cpp:1700 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `dropBlockPeaks(SmpSource &s)` | src/audio_engine.cpp:5404 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `drum2AltPopup(uint8_t pad, uint8_t mod)` | src/main.cpp:16920 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
-| `drum2PlayMod(uint8_t pi, uint8_t mod, float vel, uint8_t pitch, float ...)` | src/main.cpp:16897 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
-| `drumJoyTick()` | src/main.cpp:6549 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `drumScreenColors(uint8_t sp, int curStep, bool rec)` | src/main.cpp:7805 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `drum2AltPopup(uint8_t pad, uint8_t mod)` | src/main.cpp:16940 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
+| `drum2PlayMod(uint8_t pi, uint8_t mod, float vel, uint8_t pitch, float ...)` | src/main.cpp:16917 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
+| `drumJoyTick()` | src/main.cpp:6561 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `drumScreenColors(uint8_t sp, int curStep, bool rec)` | src/main.cpp:7817 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
 | `drumVolFromPot(float p)` | src/main.cpp:721 | [src/main.cpp § DRUM2 STATE](communities/src_main_cpp_DRUM2_STATE.md) |
 | `drumVolStr(char* buf, size_t n, float v)` | src/main.cpp:724 | [src/main.cpp § DRUM2 STATE](communities/src_main_cpp_DRUM2_STATE.md) |
 | `drw_level(const int16_t *p, uint32_t k)` | felucca/src/eng_wheel.c:123 | [felucca/src/eng_wheel.c](communities/felucca_src_eng_wheel_c.md) |
@@ -802,9 +802,51 @@
 | `dx7_value_set(dx7_patch_t *p, int op, int v, float x)` | ritual/core/dx7.c:190 | [ritual/core/dx7.c](communities/ritual_core_dx7_c.md) |
 | `dx7_value_steps(int op, int v)` | ritual/core/dx7.c:211 | [ritual/core/dx7.c](communities/ritual_core_dx7_c.md) |
 | `dx7_value_valid(int op, int v)` | ritual/core/dx7.c:131 | [ritual/core/dx7.c](communities/ritual_core_dx7_c.md) |
+| `dxAlt(uint8_t pat, uint8_t pad, uint8_t s)` | src/modes/drums2.inc:53 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxAltPopup(uint8_t a, const char* what)` | src/modes/drums2.inc:184 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxBankFlip()` | src/modes/drums2.inc:179 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxButton(uint8_t btn, bool pressed)` | src/modes/drums2.inc:198 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxCurPat()` | src/modes/drums2.inc:140 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxDraw(char* buf, size_t bufN)` | src/modes/drums2.inc:368 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxEnsure()` | src/modes/drums2.inc:59 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxEnter(uint8_t prev)` | src/modes/drums2.inc:196 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxExit(uint8_t next)` | src/modes/drums2.inc:197 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxFirstHeld()` | src/modes/drums2.inc:185 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxFmt(int k, char* o, size_t n, float* norm)` | src/modes/drums2.inc:279 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxGridRows()` | src/modes/drums2.inc:366 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxHasLock(uint8_t pat, uint8_t pad, uint8_t step)` | src/modes/drums2.inc:80 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxHit(uint8_t pad, float vel, float semi = 0.0f, float decMul =...)` | src/modes/drums2.inc:86 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxHitAlt(uint8_t pad, uint8_t alt, float vel, float semi, float de...)` | src/modes/drums2.inc:96 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxHitStep(uint8_t pad, uint8_t step)` | src/modes/drums2.inc:109 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxIsMetal(uint8_t pad)` | src/modes/drums2.inc:51 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxKey(uint8_t row, uint8_t col, bool pressed)` | src/modes/drums2.inc:221 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxLabels()` | src/modes/drums2.inc:188 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxLeds()` | src/modes/drums2.inc:466 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxLen()` | src/modes/drums2.inc:55 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxLenChange(bool twice)` | src/modes/drums2.inc:151 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxLkFmt(int k, const int8_t* l, char* o, size_t n, float* norm)` | src/modes/drums2.inc:289 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxLkVal(int k, const int8_t* l)` | src/modes/drums2.inc:84 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxLoopTick()` | src/modes/drums2.inc:126 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxModeBtn(int i, char* lbl, size_t n, bool act)` | src/modes/drums2.inc:208 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxOn(uint8_t pat, uint8_t pad, uint8_t s)` | src/modes/drums2.inc:52 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxPadUsed(uint8_t pad)` | src/modes/drums2.inc:461 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxPageNext()` | src/modes/drums2.inc:170 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxPages()` | src/modes/drums2.inc:56 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxPatClear()` | src/modes/drums2.inc:141 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxPatStep(int d)` | src/modes/drums2.inc:139 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxPotLive(int i, char* out, size_t n, float* norm)` | src/modes/drums2.inc:295 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxPots()` | src/modes/drums2.inc:305 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxQueue(uint8_t pat)` | src/modes/drums2.inc:133 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxSendPad(uint8_t i)` | src/modes/drums2.inc:57 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxSetAlt(uint8_t pat, uint8_t pad, uint8_t s, uint8_t a)` | src/modes/drums2.inc:54 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxSndLabel()` | src/modes/drums2.inc:177 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxSndNext()` | src/modes/drums2.inc:178 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxSndPages()` | src/modes/drums2.inc:176 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxStepTick()` | src/modes/drums2.inc:115 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxTick()` | src/modes/drums2.inc:347 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
 | `Sequencer::emit(bool on, int note, int vel)` | engine/core/sequencer.cpp:138 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `PadSequencer::emit(int pad, int level, bool release)` | engine/core/sequencer.cpp:246 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
-| `encDetents(int e, int d)` | simulator/sim_window_hwv2.cpp:183 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `encDetents(int e, int d)` | simulator/sim_window_hwv2.cpp:187 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `endSession()` | src/hw_test.cpp:174 | [src/hw_test.cpp](communities/src_hw_test_cpp.md) |
 | `endsWithNoCase(const char* s, const char* ext)` | src/smp_import.cpp:44 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `enqueue(uint8_t r, uint8_t c, bool down)` | src/hwv2/hwv2_map.cpp:23 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
@@ -870,9 +912,9 @@
 | `CaptureTap::feed(const q15 *l, const q15 *r, int n, const Transport *t)` | engine/sampler/capture.cpp:30 | [engine/sampler/capture.cpp](communities/engine_sampler_capture_cpp.md) |
 | `feFinish(bool side)` | src/audio_engine.cpp:4121 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `feHostInit()` | src/audio_engine.cpp:3152 | [src/audio_engine.cpp § FELUCCA / BAUD (MODE_FELUCA, "FM1")](communities/src_audio_engine_cpp_FELUCCA_BAUD_MODE_FELUCA_FM1.md) |
-| `feluAlgoApply()` | src/main.cpp:9302 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
-| `feluApplyP4P7()` | src/main.cpp:9245 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
-| `feluParamVal(uint8_t pi)` | src/main.cpp:9240 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
+| `feluAlgoApply()` | src/main.cpp:9315 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
+| `feluApplyP4P7()` | src/main.cpp:9258 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
+| `feluParamVal(uint8_t pi)` | src/main.cpp:9253 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
 | `fePart(int part)` | src/audio_engine.cpp:3196 | [src/audio_engine.cpp § FELUCCA / BAUD (MODE_FELUCA, "FM1")](communities/src_audio_engine_cpp_FELUCCA_BAUD_MODE_FELUCA_FM1.md) |
 | `fePlayMode(AppMode m)` | src/main.cpp:2856 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fePush(FeCmd c)` | src/audio_engine.cpp:3137 | [src/audio_engine.cpp § FELUCCA / BAUD (MODE_FELUCA, "FM1")](communities/src_audio_engine_cpp_FELUCCA_BAUD_MODE_FELUCA_FM1.md) |
@@ -891,10 +933,10 @@
 | `fftInitWindow()` | simulator/sim_spectrogram.cpp:62 | [simulator/sim_spectrogram.cpp](communities/simulator_sim_spectrogram_cpp.md) |
 | `SmpImporter::fillMp3()` | src/smp_import.cpp:354 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `SmpImporter::fillWav()` | src/smp_import.cpp:250 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
-| `filmFrame()` | simulator/sim_test.cpp:264 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
+| `filmFrame()` | simulator/sim_test.cpp:266 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
 | `filtChunk(q15 *l, q15 *r, int n)` | src/audio_engine.cpp:1805 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `filter_gain(int type, float f, float fc, float q)` | ritual/core/ui_graphs.c:158 | [ritual/core/ui_graphs.c](communities/ritual_core_ui_graphs_c.md) |
-| `filtResonances(float res, float paramMin, float paramMax, float &nativeR...)` | src/main.cpp:5022 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `filtResonances(float res, float paramMin, float paramMax, float &nativeR...)` | src/main.cpp:5032 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
 | `Engine::find_rec(int id, int type, int nv)` | engine/core/engine.cpp:62 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
 | `fine_int_step(int step)` | ritual/core/fine_step.h:22 | [ritual/core/fine_step.h](communities/ritual_core_fine_step_h.md) |
 | `fine_lin_step(float step, int decimals)` | ritual/core/fine_step.h:16 | [ritual/core/fine_step.h](communities/ritual_core_fine_step_h.md) |
@@ -910,56 +952,56 @@
 | `SampleBank::finish_slot_heads(SampleSlot &s)` | engine/sampler/sample_bank.cpp:275 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
 | `Sequencer::fire()` | engine/core/sequencer.cpp:202 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `PadSequencer::fire()` | engine/core/sequencer.cpp:301 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
-| `fKeysDraw(int y, const char* const txt[4], const bool on[4])` | src/main.cpp:11769 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `fKeysDraw(int y, const char* const txt[4], const bool on[4])` | src/main.cpp:11788 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
 | `SmpLiveWriter::flush()` | src/smp_import.cpp:531 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `SmpImporter::flushBlock()` | src/smp_import.cpp:362 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `fm1BrowseEnter()` | src/main.cpp:2800 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fm1BrowseOpen()` | src/main.cpp:2784 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fm1BrowsePick()` | src/main.cpp:2814 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fm1CatName(int i)` | src/main.cpp:2712 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fm1ClearAskClose(bool validate)` | src/main.cpp:2981 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fm1ClearAskClose(bool validate)` | src/main.cpp:2990 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fm1ClearAskOpen(uint8_t si = 2)` | src/main.cpp:2934 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fm1Count()` | src/main.cpp:2704 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fm1CurLen()` | src/main.cpp:1408 | [src/main.cpp § SS2 STATE](communities/src_main_cpp_SS2_STATE.md) |
-| `fm1CursorMove(int d)` | src/main.cpp:3038 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fm1InitPatterns()` | src/main.cpp:3083 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fm1InstStep(int d)` | src/main.cpp:11075 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `fm1CursorMove(int d)` | src/main.cpp:3048 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fm1InitPatterns()` | src/main.cpp:3093 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fm1InstStep(int d)` | src/main.cpp:11092 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `fm1IsKit(int i)` | src/main.cpp:2705 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fm1JoyNav(float jx, float jy)` | src/main.cpp:4378 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
+| `fm1JoyNav(float jx, float jy)` | src/main.cpp:4388 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
 | `fm1KeySlot(uint8_t row, uint8_t col)` | src/main.cpp:2713 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fm1Kit(int i)` | src/main.cpp:2706 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fm1KitsRelease()` | src/main.cpp:2834 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fm1LenChange(bool twice)` | src/main.cpp:3048 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fm1LenChange(bool twice)` | src/main.cpp:3058 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fm1Name(int i)` | src/main.cpp:2707 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fm1NextCategory()` | src/main.cpp:3071 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fm1NextCategory()` | src/main.cpp:3081 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fm1NoFiles(const char *)` | src/main.cpp:2783 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fm1Pages()` | src/main.cpp:3018 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fm1PageStep(int d)` | src/main.cpp:3024 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fm1PatSelect(int p)` | src/main.cpp:2996 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fm1Pages()` | src/main.cpp:3028 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fm1PageStep(int d)` | src/main.cpp:3034 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fm1PatSelect(int p)` | src/main.cpp:3006 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fm1PosNow()` | src/main.cpp:1411 | [src/main.cpp § SS2 STATE](communities/src_main_cpp_SS2_STATE.md) |
-| `fm1RecordPress(uint8_t row, uint8_t col, uint8_t note, uint8_t vel)` | src/main.cpp:3163 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fm1RecordRelease(uint8_t row, uint8_t col)` | src/main.cpp:3179 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fm1RecordPress(uint8_t row, uint8_t col, uint8_t note, uint8_t vel)` | src/main.cpp:3173 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fm1RecordRelease(uint8_t row, uint8_t col)` | src/main.cpp:3189 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fm1ScanDir(const String &path, int depth)` | src/main.cpp:2717 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fm1ScanKits()` | src/main.cpp:2744 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fm1SdKitLoad(int k)` | src/main.cpp:2755 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fm1SeqClear()` | src/main.cpp:2915 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fm1ShownPage()` | src/main.cpp:3019 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fm1StepHasNote(const Fm1Step& x)` | src/main.cpp:3045 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fm1StepRecord(uint8_t note, uint8_t vel)` | src/main.cpp:3137 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fm1ShownPage()` | src/main.cpp:3029 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fm1StepHasNote(const Fm1Step& x)` | src/main.cpp:3055 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fm1StepRecord(uint8_t note, uint8_t vel)` | src/main.cpp:3147 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fmFindInst(const char* name, int dflt)` | src/main.cpp:2653 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fmLen(uint8_t t)` | src/main.cpp:1406 | [src/main.cpp § SS2 STATE](communities/src_main_cpp_SS2_STATE.md) |
 | `fmNoteOff(uint8_t t, uint8_t note)` | src/main.cpp:2850 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fmNoteOn(uint8_t t, uint8_t note, uint8_t vel)` | src/main.cpp:2838 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fmOct(uint8_t t)` | src/main.cpp:2665 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fmOpen(uint8_t t)` | src/main.cpp:8346 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `fmOpen(uint8_t t)` | src/main.cpp:8358 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
 | `fmPatOf(uint8_t t)` | src/main.cpp:1388 | [src/main.cpp § SS2 STATE](communities/src_main_cpp_SS2_STATE.md) |
 | `fmPatternRelease(uint8_t t)` | src/main.cpp:2911 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fmPos(uint8_t t)` | src/main.cpp:1407 | [src/main.cpp § SS2 STATE](communities/src_main_cpp_SS2_STATE.md) |
-| `fmQueueAny(uint8_t t, uint8_t p)` | src/main.cpp:3003 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fmQueueApply(uint8_t t)` | src/main.cpp:3010 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fmQueueAny(uint8_t t, uint8_t p)` | src/main.cpp:3013 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fmQueueApply(uint8_t t)` | src/main.cpp:3020 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fmSi(uint8_t t)` | src/main.cpp:1387 | [src/main.cpp § SS2 STATE](communities/src_main_cpp_SS2_STATE.md) |
-| `fmStepPlay(uint8_t t)` | src/main.cpp:3113 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `fmtFloat(char* dst, size_t sz, float v)` | src/main.cpp:5511 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `fmStepPlay(uint8_t t)` | src/main.cpp:3123 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `fmtFloat(char* dst, size_t sz, float v)` | src/main.cpp:5521 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
 | `fmTracksInit()` | src/main.cpp:2654 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `fnv1a(const char* s)` | src/smp_import.cpp:38 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `format_in(float v, const depth_unit_t *u, char *out, int n)` | ritual/core/rack.c:606 | [ritual/core/rack.c](communities/ritual_core_rack_c.md) |
@@ -969,37 +1011,37 @@
 | `Engine::free_retired()` | engine/core/engine.cpp:133 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
 | `freqForCol(int x)` | simulator/sim_eq.cpp:126 | [simulator/sim_eq.cpp](communities/simulator_sim_eq_cpp.md) |
 | `freqToT(float hz)` | simulator/sim_eq.cpp:121 | [simulator/sim_eq.cpp](communities/simulator_sim_eq_cpp.md) |
-| `fxBenchOne(const char *label)` | src/main.cpp:9425 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
-| `fxBenchRun()` | src/main.cpp:9437 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
-| `fxBenchSet(int i, bool on)` | src/main.cpp:9431 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
-| `fxCellName(uint8_t fx)` | src/main.cpp:4755 | [src/main.cpp § FX STATE](communities/src_main_cpp_FX_STATE.md) |
-| `fxDriveTypName()` | src/main.cpp:4711 | [src/main.cpp § FX STATE](communities/src_main_cpp_FX_STATE.md) |
-| `fxEnumName(uint8_t fx, uint8_t p)` | src/main.cpp:4737 | [src/main.cpp § FX STATE](communities/src_main_cpp_FX_STATE.md) |
-| `fxFiltTypName()` | src/main.cpp:4705 | [src/main.cpp § FX STATE](communities/src_main_cpp_FX_STATE.md) |
+| `fxBenchOne(const char *label)` | src/main.cpp:9438 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
+| `fxBenchRun()` | src/main.cpp:9450 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
+| `fxBenchSet(int i, bool on)` | src/main.cpp:9444 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
+| `fxCellName(uint8_t fx)` | src/main.cpp:4765 | [src/main.cpp § FX STATE](communities/src_main_cpp_FX_STATE.md) |
+| `fxDriveTypName()` | src/main.cpp:4721 | [src/main.cpp § FX STATE](communities/src_main_cpp_FX_STATE.md) |
+| `fxEnumName(uint8_t fx, uint8_t p)` | src/main.cpp:4747 | [src/main.cpp § FX STATE](communities/src_main_cpp_FX_STATE.md) |
+| `fxFiltTypName()` | src/main.cpp:4715 | [src/main.cpp § FX STATE](communities/src_main_cpp_FX_STATE.md) |
 | `fxFloor(float x)` | src/audio_engine.cpp:1638 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `fxIdx(const FxEffect &e, int p, int n)` | src/main.cpp:4735 | [src/main.cpp § FX STATE](communities/src_main_cpp_FX_STATE.md) |
-| `fxMenuHasOctave()` | src/main.cpp:4700 | [src/main.cpp § FX STATE](communities/src_main_cpp_FX_STATE.md) |
-| `fxModEnsureSlot()` | src/main.cpp:4973 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `fxIdx(const FxEffect &e, int p, int n)` | src/main.cpp:4745 | [src/main.cpp § FX STATE](communities/src_main_cpp_FX_STATE.md) |
+| `fxMenuHasOctave()` | src/main.cpp:4710 | [src/main.cpp § FX STATE](communities/src_main_cpp_FX_STATE.md) |
+| `fxModEnsureSlot()` | src/main.cpp:4983 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
 | `fxModulesInit()` | src/audio_engine.cpp:1553 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `fxOrderAdd(uint8_t fx)` | src/main.cpp:4848 | [src/main.cpp § FX PUNCH (Sloop-style momentary punch-in effects)](communities/src_main_cpp_FX_PUNCH_Sloop_style_momentary_punch_in_effects.md) |
+| `fxOrderAdd(uint8_t fx)` | src/main.cpp:4858 | [src/main.cpp § FX PUNCH (Sloop-style momentary punch-in effects)](communities/src_main_cpp_FX_PUNCH_Sloop_style_momentary_punch_in_effects.md) |
 | `fxOrderPublish(const uint8_t *fxIdx, uint8_t count)` | src/audio_engine.cpp:1791 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `fxOrderRemove(uint8_t fx)` | src/main.cpp:4853 | [src/main.cpp § FX PUNCH (Sloop-style momentary punch-in effects)](communities/src_main_cpp_FX_PUNCH_Sloop_style_momentary_punch_in_effects.md) |
-| `fxParamName(uint8_t p)` | src/main.cpp:7407 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
-| `fxPotDeltaApply(uint8_t fx, uint8_t p)` | src/main.cpp:5525 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `fxPunchApply(uint8_t opt)` | src/main.cpp:5283 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `fxPunchCrushUpdate()` | src/main.cpp:5198 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `fxPunchEnter()` | src/main.cpp:5190 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `fxPunchExit()` | src/main.cpp:5364 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `fxPunchLooperUpdate()` | src/main.cpp:5212 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `fxPunchNewestOnSlot(uint8_t idx)` | src/main.cpp:5175 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `fxPunchRevert(uint8_t opt)` | src/main.cpp:5320 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `fxPunchSetKind(PunchKind kind)` | src/main.cpp:5237 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `fxOrderRemove(uint8_t fx)` | src/main.cpp:4863 | [src/main.cpp § FX PUNCH (Sloop-style momentary punch-in effects)](communities/src_main_cpp_FX_PUNCH_Sloop_style_momentary_punch_in_effects.md) |
+| `fxParamName(uint8_t p)` | src/main.cpp:7419 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `fxPotDeltaApply(uint8_t fx, uint8_t p)` | src/main.cpp:5535 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `fxPunchApply(uint8_t opt)` | src/main.cpp:5293 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `fxPunchCrushUpdate()` | src/main.cpp:5208 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `fxPunchEnter()` | src/main.cpp:5200 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `fxPunchExit()` | src/main.cpp:5374 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `fxPunchLooperUpdate()` | src/main.cpp:5222 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `fxPunchNewestOnSlot(uint8_t idx)` | src/main.cpp:5185 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `fxPunchRevert(uint8_t opt)` | src/main.cpp:5330 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `fxPunchSetKind(PunchKind kind)` | src/main.cpp:5247 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
 | `fxSin01(float x)` | src/audio_engine.cpp:1639 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `fxSinApprox(float ph)` | src/audio_engine.cpp:1627 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `fxStageOn(uint8_t st)` | src/audio_engine.cpp:1766 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `fxTanhR(float x)` | src/audio_engine.cpp:1633 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `fxTanhT(float x)` | src/audio_engine.cpp:1681 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `fxTriggerBtn(AppMode m)` | src/main.cpp:5375 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `fxTriggerBtn(AppMode m)` | src/main.cpp:5385 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
 | `Engine::gc()` | engine/core/engine.cpp:142 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
 | `gdBanner(const char* txt, uint8_t bg)` | src/menu_games.inc:9 | [src/menu_games.inc](communities/src_menu_games_inc.md) |
 | `gdBoardLine(unsigned long t)` | src/menu_games.inc:358 | [src/menu_games.inc](communities/src_menu_games_inc.md) |
@@ -1033,11 +1075,11 @@
 | `genComputeNote(uint8_t col, uint8_t octave)` | src/main.cpp:2574 | [src/main.cpp § GEN HELPERS](communities/src_main_cpp_GEN_HELPERS.md) |
 | `genRebuildEuclid()` | src/main.cpp:2590 | [src/main.cpp § GEN HELPERS](communities/src_main_cpp_GEN_HELPERS.md) |
 | `genStep()` | src/main.cpp:2604 | [src/main.cpp § GEN HELPERS](communities/src_main_cpp_GEN_HELPERS.md) |
-| `gestDrillSeq()` | src/main.cpp:7912 | [src/main.cpp § GLOBAL / LOCAL VOLUME](communities/src_main_cpp_GLOBAL_LOCAL_VOLUME.md) |
+| `gestDrillSeq()` | src/main.cpp:7924 | [src/main.cpp § GLOBAL / LOCAL VOLUME](communities/src_main_cpp_GLOBAL_LOCAL_VOLUME.md) |
 | `get(uint8_t reg)` | src/hwv2/codec_es8388.cpp:50 | [src/hwv2/codec_es8388.cpp](communities/src_hwv2_codec_es8388_cpp.md) |
 | `get16(const uint8_t *p)` | engine/sampler/smp_format.h:57 | [engine/sampler/smp_format.h](communities/engine_sampler_smp_format_h.md) |
 | `get32(const uint8_t *p)` | engine/sampler/smp_format.h:58 | [engine/sampler/smp_format.h](communities/engine_sampler_smp_format_h.md) |
-| `getArduinoLoopTaskStackSize(void)` | src/main.cpp:18506 | [src/main.cpp § PRESET PATTERNS](communities/src_main_cpp_PRESET_PATTERNS.md) |
+| `getArduinoLoopTaskStackSize(void)` | src/main.cpp:18526 | [src/main.cpp § PRESET PATTERNS](communities/src_main_cpp_PRESET_PATTERNS.md) |
 | `getJoyX()` | include/joystick.h:45 | [include/joystick.h](communities/include_joystick_h.md) |
 | `getJoyX()` | include/joystick.h:97 | [include/joystick.h](communities/include_joystick_h.md) |
 | `getJoyY()` | include/joystick.h:46 | [include/joystick.h](communities/include_joystick_h.md) |
@@ -1051,26 +1093,26 @@
 | `getNextKeyEvent(uint8_t &row, uint8_t &col, bool &pressed)` | src/keyboard.cpp:193 | [src/keyboard.cpp](communities/src_keyboard_cpp.md) |
 | `Multiplexer::getValue(uint8_t addr)` | simulator/sim_mux.cpp:36 | [simulator/sim_mux.cpp](communities/simulator_sim_mux_cpp.md) |
 | `Multiplexer::getValue(uint8_t addr)` | src/mux.cpp:19 | [src/mux.cpp](communities/src_mux_cpp.md) |
-| `glow(SDL_Texture* g, int m, const Box& b, SDL_Color c, int alpha)` | simulator/sim_window_hwv2.cpp:150 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
-| `glowMargin(const std::string& n)` | simulator/sim_window_hwv2.cpp:83 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
-| `gmBgRoof(int ax, int ay, int x0, int x1, int by, uint8_t c)` | src/menu_game.inc:419 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
-| `gmDraw()` | src/menu_game.inc:586 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
-| `gmDrawLand(unsigned long t)` | src/menu_game.inc:349 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
-| `gmDrawLandHw(unsigned long t)` | src/menu_game.inc:500 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
-| `gmDrawMap(unsigned long t)` | src/menu_game.inc:297 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
-| `gmDrawMapHw(unsigned long t)` | src/menu_game.inc:427 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
+| `glow(SDL_Texture* g, int m, const Box& b, SDL_Color c, int alpha)` | simulator/sim_window_hwv2.cpp:154 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `glowMargin(const std::string& n)` | simulator/sim_window_hwv2.cpp:87 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `gmBgRoof(int ax, int ay, int x0, int x1, int by, uint8_t c)` | src/menu_game.inc:422 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
+| `gmDraw()` | src/menu_game.inc:589 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
+| `gmDrawLand(unsigned long t)` | src/menu_game.inc:352 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
+| `gmDrawLandHw(unsigned long t)` | src/menu_game.inc:503 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
+| `gmDrawMap(unsigned long t)` | src/menu_game.inc:300 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
+| `gmDrawMapHw(unsigned long t)` | src/menu_game.inc:430 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
 | `gmGlyph(MenuItem it, int cx, int cy, unsigned long t)` | src/menu_game.inc:140 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
-| `gmHero(int x, int y, bool walking, unsigned long t)` | src/menu_game.inc:264 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
-| `gmHeroHw(int x, int y, bool walking, unsigned long t)` | src/menu_game.inc:408 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
-| `gmIris(unsigned long t)` | src/menu_game.inc:564 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
-| `gmLandCol(int c)` | src/menu_game.inc:291 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
+| `gmHero(int x, int y, bool walking, unsigned long t)` | src/menu_game.inc:267 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
+| `gmHeroHw(int x, int y, bool walking, unsigned long t)` | src/menu_game.inc:411 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
+| `gmIris(unsigned long t)` | src/menu_game.inc:567 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
+| `gmLandCol(int c)` | src/menu_game.inc:294 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
 | `gmLandName(int c)` | src/menu_game.inc:58 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
 | `gmLandPos(int c, int& x, int& y)` | src/menu_game.inc:28 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
 | `gmLandShort(int c)` | src/menu_game.inc:59 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
 | `gmLogo(int cat, int cx, int cy, unsigned long t)` | src/menu_game.inc:88 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
 | `gmMapMove(int dx, int dy)` | src/menu_game.inc:62 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
-| `gmMenuPoll()` | src/menu_game.inc:581 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
-| `gmWalk(float tx, float ty, unsigned long now, bool snap)` | src/menu_game.inc:275 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
+| `gmMenuPoll()` | src/menu_game.inc:584 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
+| `gmWalk(float tx, float ty, unsigned long now, bool snap)` | src/menu_game.inc:278 | [src/menu_game.inc](communities/src_menu_game_inc.md) |
 | `gran2KeyInfo(uint8_t row, uint8_t col, uint8_t& sampleIdx, uint8_t& sl...)` | src/main.cpp:2631 | [src/main.cpp § GEN HELPERS](communities/src_main_cpp_GEN_HELPERS.md) |
 | `gran2NumSamples()` | src/main.cpp:2404 | [src/main.cpp § GRANULAR2 STATE](communities/src_main_cpp_GRANULAR2_STATE.md) |
 | `gran2NumSlices()` | src/main.cpp:2405 | [src/main.cpp § GRANULAR2 STATE](communities/src_main_cpp_GRANULAR2_STATE.md) |
@@ -1136,18 +1178,18 @@
 | `grv_stop()` | simulator/sim_capi.cpp:52 | [simulator/sim_capi.cpp](communities/simulator_sim_capi_cpp.md) |
 | `grvAudioBlocks(void)` | simulator/audio_out_web.c:34 | [simulator/audio_out_web.c](communities/simulator_audio_out_web_c.md) |
 | `grvAudioResume(void)` | simulator/audio_out_web.c:92 | [simulator/audio_out_web.c](communities/simulator_audio_out_web_c.md) |
-| `grvBrightKeysPct()` | src/main.cpp:3724 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `grvBrightPct()` | src/main.cpp:3723 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `grvBrightPotsPct()` | src/main.cpp:3725 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `grvBrightKeysPct()` | src/main.cpp:3734 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `grvBrightPct()` | src/main.cpp:3733 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `grvBrightPotsPct()` | src/main.cpp:3735 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
 | `grvClamp(T x, L lo, H hi)` | src/main.cpp:9 | [src/main.cpp](communities/src_main_cpp.md) |
 | `GrvDisplayHwv2::GrvDisplayHwv2() : U8G2()` | src/hwv2/display_hwv2.cpp:90 | [src/hwv2/display_hwv2.cpp](communities/src_hwv2_display_hwv2_cpp.md) |
-| `grvJackBoost()` | src/main.cpp:3743 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `grvNavByName(const char* v)` | src/main.cpp:3632 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `grvJackBoost()` | src/main.cpp:3753 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `grvNavByName(const char* v)` | src/main.cpp:3642 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
 | `grVoiceOf(int key)` | src/modes/grain.inc:41 | [src/modes/grain.inc](communities/src_modes_grain_inc.md) |
-| `grvOutMode()` | src/main.cpp:3742 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `grvOutMode()` | src/main.cpp:3752 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
 | `grvRecomputeActivePatFilled()` | src/main.cpp:1012 | [src/main.cpp § GROOVE STATE (MODE_GROOVE)](communities/src_main_cpp_GROOVE_STATE_MODE_GROOVE.md) |
 | `grvRgb565(uint32_t rgb)` | include/grv_color.h:56 | [include/grv_color.h](communities/include_grv_color_h.md) |
-| `grvSdBegin()` | src/main.cpp:5584 | [src/main.cpp § SAMPLE BROWSER](communities/src_main_cpp_SAMPLE_BROWSER.md) |
+| `grvSdBegin()` | src/main.cpp:5594 | [src/main.cpp § SAMPLE BROWSER](communities/src_main_cpp_SAMPLE_BROWSER.md) |
 | `grvSdCardSectors()` | src/hwv2/sd_diag.cpp:122 | [src/hwv2/sd_diag.cpp](communities/src_hwv2_sd_diag_cpp.md) |
 | `grvSdFatDiag(char* out, size_t n)` | src/hwv2/sd_diag.cpp:50 | [src/hwv2/sd_diag.cpp](communities/src_hwv2_sd_diag_cpp.md) |
 | `grvSdFatScan(char* out, size_t n)` | src/hwv2/sd_diag.cpp:72 | [src/hwv2/sd_diag.cpp](communities/src_hwv2_sd_diag_cpp.md) |
@@ -1155,17 +1197,17 @@
 | `grvSdRewrite(uint32_t sector)` | src/hwv2/sd_diag.cpp:33 | [src/hwv2/sd_diag.cpp](communities/src_hwv2_sd_diag_cpp.md) |
 | `grvSdStable(uint32_t fatOff, int reps, char* out, size_t n)` | src/hwv2/sd_diag.cpp:103 | [src/hwv2/sd_diag.cpp](communities/src_hwv2_sd_diag_cpp.md) |
 | `grvSdStatus()` | src/hwv2/sd_diag.cpp:21 | [src/hwv2/sd_diag.cpp](communities/src_hwv2_sd_diag_cpp.md) |
-| `grvSettingsApplyBright()` | src/main.cpp:3728 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `grvSettingsApplyOutputs()` | src/main.cpp:3745 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `grvSettingsApplyQuality()` | src/main.cpp:3584 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
-| `grvSettingsChanged()` | src/main.cpp:3793 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `grvSettingsLoad(bool applyBoot)` | src/main.cpp:3754 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `grvSettingsSave()` | src/main.cpp:3788 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `grvSettingsTick()` | src/main.cpp:3794 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `grvThemeApply(const char* name)` | src/main.cpp:3665 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `grvThemeBase(const char* name)` | src/main.cpp:3644 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `grvThemeScan()` | src/main.cpp:3610 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `grvTr(const char* s)` | src/main.cpp:3501 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
+| `grvSettingsApplyBright()` | src/main.cpp:3738 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `grvSettingsApplyOutputs()` | src/main.cpp:3755 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `grvSettingsApplyQuality()` | src/main.cpp:3594 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
+| `grvSettingsChanged()` | src/main.cpp:3803 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `grvSettingsLoad(bool applyBoot)` | src/main.cpp:3764 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `grvSettingsSave()` | src/main.cpp:3798 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `grvSettingsTick()` | src/main.cpp:3804 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `grvThemeApply(const char* name)` | src/main.cpp:3675 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `grvThemeBase(const char* name)` | src/main.cpp:3654 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `grvThemeScan()` | src/main.cpp:3620 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `grvTr(const char* s)` | src/main.cpp:3511 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
 | `grvTrackAudible(uint8_t t)` | src/main.cpp:1005 | [src/main.cpp § GROOVE STATE (MODE_GROOVE)](communities/src_main_cpp_GROOVE_STATE_MODE_GROOVE.md) |
 | `grvTriggerDrum(uint8_t pad, uint8_t step, unsigned long stepMs)` | src/main.cpp:1025 | [src/main.cpp § GROOVE STATE (MODE_GROOVE)](communities/src_main_cpp_GROOVE_STATE_MODE_GROOVE.md) |
 | `grvTriggerSynth(uint8_t step)` | src/main.cpp:1040 | [src/main.cpp § GROOVE STATE (MODE_GROOVE)](communities/src_main_cpp_GROOVE_STATE_MODE_GROOVE.md) |
@@ -1174,9 +1216,9 @@
 | `gui_draw_text_centered(u8g2_t *g, gui_rect_t r, const char *s)` | ritual/core/ui_graphs_glue.c:5 | [ritual/core/ui_graphs_glue.c](communities/ritual_core_ui_graphs_glue_c.md) |
 | `gui_rect(int x, int y, int w, int h)` | ritual/core/ui_internal.h:21 | [ritual/core/ui_internal.h](communities/ritual_core_ui_internal_h.md) |
 | `SmpImporter::halve(int stage, int32_t x, int32_t& y)` | src/smp_import.cpp:294 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
-| `handleButton(uint8_t rawBtn, bool pressed)` | src/main.cpp:10031 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
-| `handleButtonLogical(uint8_t btn, bool pressed)` | src/main.cpp:10060 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
-| `handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)` | src/main.cpp:16955 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
+| `handleButton(uint8_t rawBtn, bool pressed)` | src/main.cpp:10046 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
+| `handleButtonLogical(uint8_t btn, bool pressed)` | src/main.cpp:10075 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
+| `handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)` | src/main.cpp:16975 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
 | `hardclip15(int32_t x)` | engine/dsp/util.h:51 | [engine/dsp/util.h](communities/engine_dsp_util_h.md) |
 | `heap_caps_free(void* p)` | simulator/hal/Arduino.h:325 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
 | `heap_caps_get_free_size(uint32_t)` | simulator/hal/Arduino.h:321 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
@@ -1190,27 +1232,27 @@
 | `Sequencer::hit(const SeqStep &s, uint64_t off_at)` | engine/core/sequencer.cpp:152 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `PadSequencer::hold(int pad, uint64_t off_at)` | engine/core/sequencer.cpp:260 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `hwTestPoll()` | src/hw_test.cpp:810 | [src/hw_test.cpp](communities/src_hw_test_cpp.md) |
-| `hwv2Banner(const char* lab, const char* val, float bar)` | src/main.cpp:10980 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
-| `hwv2BattIcon(int x, int y)` | src/main.cpp:11449 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2Banner(const char* lab, const char* val, float bar)` | src/main.cpp:10995 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2BattIcon(int x, int y)` | src/main.cpp:11468 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `hwv2BattMv()` | src/hwv2/hwv2_map.cpp:210 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hwv2BattRaw()` | src/hwv2/hwv2_map.cpp:209 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hwv2ButtonHeld(int b)` | src/hwv2/hwv2_map.cpp:187 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hwv2ClickHeld()` | src/hwv2/hwv2_map.cpp:198 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hwv2ClickHeld()` | src/hwv2/hwv2_map.cpp:206 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
-| `hwv2ColsUsesHalf(AppMode m)` | src/main.cpp:11266 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
-| `hwv2ColTheme()` | src/main.cpp:11439 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2ColsUsesHalf(AppMode m)` | src/main.cpp:11283 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2ColTheme()` | src/main.cpp:11458 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `hwv2DisplayInit()` | src/hwv2/display_hwv2.cpp:117 | [src/hwv2/display_hwv2.cpp](communities/src_hwv2_display_hwv2_cpp.md) |
 | `hwv2DisplaySend(const uint8_t* frame)` | src/hwv2/display_hwv2.cpp:148 | [src/hwv2/display_hwv2.cpp](communities/src_hwv2_display_hwv2_cpp.md) |
 | `hwv2DisplaySetupAgain()` | src/hwv2/display_hwv2.cpp:115 | [src/hwv2/display_hwv2.cpp](communities/src_hwv2_display_hwv2_cpp.md) |
-| `hwv2DrawBanner()` | src/main.cpp:11227 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
-| `hwv2DrawStrip()` | src/main.cpp:11462 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2DrawBanner()` | src/main.cpp:11244 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2DrawStrip()` | src/main.cpp:11481 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `hwv2EncPushHeld(int e)` | src/hwv2/hwv2_map.cpp:189 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hwv2EncTake(int e)` | src/hwv2/hwv2_map.cpp:194 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hwv2EncTotal(int e)` | src/hwv2/hwv2_map.cpp:191 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
-| `hwv2Fm1Inst()` | src/main.cpp:11074 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2Fm1Inst()` | src/main.cpp:11091 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `hwv2FnHeld(int f)` | src/hwv2/hwv2_map.cpp:186 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
-| `hwv2FoldAltName(AppMode m, bool alt)` | src/main.cpp:11274 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
-| `hwv2FullScreen()` | src/main.cpp:11445 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2FoldAltName(AppMode m, bool alt)` | src/main.cpp:11291 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2FullScreen()` | src/main.cpp:11464 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `hwv2GridToPad(int vr, int vc, int* r, int* c)` | src/hwv2/hwv2_map.cpp:98 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hwv2InBattery(uint16_t raw, uint16_t mv)` | src/hwv2/hwv2_map.cpp:165 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hwv2InButton(int b, bool down)` | src/hwv2/hwv2_map.cpp:148 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
@@ -1227,15 +1269,15 @@
 | `hwv2JoyRaw(int axis)` | src/hwv2/hwv2_map.cpp:201 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hwv2JoyRaw(int axis)` | src/hwv2/hwv2_map.cpp:207 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hwv2JoyScaled(int raw, int cal)` | include/joystick.h:41 | [include/joystick.h](communities/include_joystick_h.md) |
-| `hwv2KnobLeds(float* kv, uint8_t* caught)` | src/main.cpp:11239 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2KnobLeds(float* kv, uint8_t* caught)` | src/main.cpp:11256 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `hwv2KnobPos(int k)` | src/hwv2/hwv2_map.cpp:193 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
-| `hwv2KTarget(int i)` | src/main.cpp:10957 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2KTarget(int i)` | src/main.cpp:10972 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `hwv2Layout()` | src/hwv2/hwv2_map.cpp:125 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
-| `hwv2LayoutFor(AppMode m)` | src/main.cpp:11249 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2LayoutFor(AppMode m)` | src/main.cpp:11266 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `hwv2LedsBoard(const float* kv, uint8_t caught)` | src/hwv2/leds_hwv2.cpp:34 | [src/hwv2/leds_hwv2.cpp](communities/src_hwv2_leds_hwv2_cpp.md) |
-| `hwv2MacroApply(int m, float pos)` | src/main.cpp:10988 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
-| `hwv2MacroTarget(int m)` | src/main.cpp:10966 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
-| `hwv2ModeBtn(int i, char* lbl, size_t n, bool act)` | src/main.cpp:11287 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2MacroApply(int m, float pos)` | src/main.cpp:11003 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2MacroTarget(int m)` | src/main.cpp:10981 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2ModeBtn(int i, char* lbl, size_t n, bool act)` | src/main.cpp:11304 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `hwv2MuxRaw(int ch)` | src/hwv2/board_hwv2.cpp:267 | [src/hwv2/board_hwv2.cpp](communities/src_hwv2_board_hwv2_cpp.md) |
 | `hwv2MuxRaw(int)` | src/hwv2/hwv2_map.cpp:199 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hwv2NotesStride()` | src/hwv2/hwv2_map.cpp:85 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
@@ -1243,24 +1285,24 @@
 | `hwv2PadToGrid(int pg, int lay, int r, int c, int* vr, int* vc)` | src/hwv2/hwv2_map.cpp:87 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hwv2Page()` | src/hwv2/hwv2_map.cpp:184 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hwv2PageOf(int vr, int vc)` | src/hwv2/hwv2_map.cpp:120 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
-| `hwv2PatSi()` | src/main.cpp:11026 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
-| `hwv2PatStep(int d)` | src/main.cpp:11043 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
-| `hwv2PotsToAccum()` | src/main.cpp:11132 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2PatSi()` | src/main.cpp:11041 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2PatStep(int d)` | src/main.cpp:11059 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2PotsToAccum()` | src/main.cpp:11149 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `hwv2QuickTake()` | src/hwv2/hwv2_map.cpp:188 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
-| `hwv2QuickTick()` | src/main.cpp:11328 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2QuickTick()` | src/main.cpp:11346 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `hwv2ScanCost(uint32_t* keys, uint32_t* analog, uint32_t* sens)` | src/hwv2/board_hwv2.cpp:262 | [src/hwv2/board_hwv2.cpp](communities/src_hwv2_board_hwv2_cpp.md) |
 | `hwv2ScannerRaw()` | src/hwv2/board_hwv2.cpp:268 | [src/hwv2/board_hwv2.cpp](communities/src_hwv2_board_hwv2_cpp.md) |
-| `hwv2SdBrowserLines()` | src/main.cpp:11114 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
-| `hwv2SdCursorMove(int d, int lines)` | src/main.cpp:11127 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2SdBrowserLines()` | src/main.cpp:11131 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2SdCursorMove(int d, int lines)` | src/main.cpp:11144 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `hwv2SetKey(uint8_t r, uint8_t c, bool down)` | src/hwv2/hwv2_map.cpp:51 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hwv2SetLayout(int lay)` | src/hwv2/hwv2_map.cpp:126 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hwv2SetPage(int p)` | src/hwv2/hwv2_map.cpp:185 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
-| `hwv2Short8()` | src/main.cpp:11081 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `hwv2Short8()` | src/main.cpp:11098 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `hwv2TestKnob(int k, float pos)` | src/hwv2/hwv2_map.cpp:158 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `hz_to_inc(float hz)` | engine/dsp/phase.h:18 | [engine/dsp/phase.h](communities/engine_dsp_phase_h.md) |
 | `hzToPitchUnits(float hz)` | src/audio_engine.cpp:329 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `i2cRecover()` | src/hwv2/board_hwv2.cpp:188 | [src/hwv2/board_hwv2.cpp](communities/src_hwv2_board_hwv2_cpp.md) |
-| `i303ApplyLength()` | src/main.cpp:8326 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `i303ApplyLength()` | src/main.cpp:8338 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
 | `ifft_q15(int16_t *re, int16_t *im)` | engine/dsp/fft.cpp:152 | [engine/dsp/fft.cpp](communities/engine_dsp_fft_cpp.md) |
 | `ifft_q15(int16_t *re, int16_t *im)` | engine/dsp/fft.cpp:155 | [engine/dsp/fft.cpp](communities/engine_dsp_fft_cpp.md) |
 | `ifft_q15_ref(int16_t *re, int16_t *im)` | engine/dsp/fft_ref.h:50 | [engine/dsp/fft_ref.h](communities/engine_dsp_fft_ref_h.md) |
@@ -1268,7 +1310,7 @@
 | `inButton(uint8_t btn, bool pressed)` | src/modes/input.inc:17 | [src/modes/input.inc](communities/src_modes_input_inc.md) |
 | `inc_a4()` | engine/dsp/phase.h:25 | [engine/dsp/phase.h](communities/engine_dsp_phase_h.md) |
 | `inc_to_hz(uint32_t inc)` | engine/dsp/phase.h:22 | [engine/dsp/phase.h](communities/engine_dsp_phase_h.md) |
-| `inCircle(const Box& b, int x, int y)` | simulator/sim_window_hwv2.cpp:202 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `inCircle(const Box& b, int x, int y)` | simulator/sim_window_hwv2.cpp:199 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `inDraw(char* buf, size_t bufN)` | src/modes/input.inc:65 | [src/modes/input.inc](communities/src_modes_input_inc.md) |
 | `inDraw(char* buf, size_t bufN)` | src/modes/input.inc:128 | [src/modes/input.inc](communities/src_modes_input_inc.md) |
 | `indusColTheme()` | src/skin_indus.inc:146 | [src/skin_indus.inc](communities/src_skin_indus_inc.md) |
@@ -1294,7 +1336,7 @@
 | `VirtualAnalogVCFEngine::Init(BufferAllocator* allocator)` | engine/mi/plaits/dsp/engine2/virtual_analog_vcf_engine.cpp:42 | [engine/mi/plaits/dsp/engine2/virtual_analog_vcf_engine.cpp](communities/engine_mi_plaits_dsp_engine2_virtual_analog_vcf_engine_cpp.md) |
 | `WaveTerrainEngine::Init(BufferAllocator* allocator)` | engine/mi/plaits/dsp/engine2/wave_terrain_engine.cpp:41 | [engine/mi/plaits/dsp/engine2/wave_terrain_engine.cpp](communities/engine_mi_plaits_dsp_engine2_wave_terrain_engine_cpp.md) |
 | `SampleBank::init(StorageDevice &dev, Memory &mem)` | engine/sampler/sample_bank.cpp:49 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
-| `initGestPresets()` | src/main.cpp:18369 | [src/main.cpp § PRESET PATTERNS](communities/src_main_cpp_PRESET_PATTERNS.md) |
+| `initGestPresets()` | src/main.cpp:18389 | [src/main.cpp § PRESET PATTERNS](communities/src_main_cpp_PRESET_PATTERNS.md) |
 | `initPadsEngine()` | src/audio_engine.cpp:1314 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `inKey(uint8_t row, uint8_t col, bool pressed)` | src/modes/input.inc:18 | [src/modes/input.inc](communities/src_modes_input_inc.md) |
 | `inLabels()` | src/modes/input.inc:15 | [src/modes/input.inc](communities/src_modes_input_inc.md) |
@@ -1305,7 +1347,7 @@
 | `inTick()` | src/modes/input.inc:121 | [src/modes/input.inc](communities/src_modes_input_inc.md) |
 | `irActive()` | src/modes/inrec.inc:21 | [src/modes/inrec.inc](communities/src_modes_inrec_inc.md) |
 | `irBrowserLineSel()` | src/modes/inrec.inc:24 | [src/modes/inrec.inc](communities/src_modes_inrec_inc.md) |
-| `irBrowserMode(int m)` | src/main.cpp:7199 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `irBrowserMode(int m)` | src/main.cpp:7211 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
 | `irClickPulse()` | src/modes/inrec.inc:23 | [src/modes/inrec.inc](communities/src_modes_inrec_inc.md) |
 | `irDeliver(const char* path)` | src/modes/inrec.inc:64 | [src/modes/inrec.inc](communities/src_modes_inrec_inc.md) |
 | `irDrain()` | src/modes/inrec.inc:31 | [src/modes/inrec.inc](communities/src_modes_inrec_inc.md) |
@@ -1316,28 +1358,28 @@
 | `irStopReq()` | src/modes/inrec.inc:22 | [src/modes/inrec.inc](communities/src_modes_inrec_inc.md) |
 | `irTick()` | src/modes/inrec.inc:94 | [src/modes/inrec.inc](communities/src_modes_inrec_inc.md) |
 | `is_source(module_type_t t)` | ritual/core/rack.c:392 | [ritual/core/rack.c](communities/ritual_core_rack_c.md) |
-| `isAudioFile(const char* name)` | src/main.cpp:5601 | [src/main.cpp § SAMPLE BROWSER](communities/src_main_cpp_SAMPLE_BROWSER.md) |
-| `isGifFile(const char* name)` | src/main.cpp:6911 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `isImgFile(const char* name)` | src/main.cpp:6901 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `isMediaFile(const char* name)` | src/main.cpp:6919 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `isAudioFile(const char* name)` | src/main.cpp:5611 | [src/main.cpp § SAMPLE BROWSER](communities/src_main_cpp_SAMPLE_BROWSER.md) |
+| `isGifFile(const char* name)` | src/main.cpp:6923 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `isImgFile(const char* name)` | src/main.cpp:6913 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `isMediaFile(const char* name)` | src/main.cpp:6931 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
 | `NoteMap::isMenuKey(uint8_t row, uint8_t col)` | src/NoteMap.cpp:101 | [src/NoteMap.cpp](communities/src_NoteMap_cpp.md) |
 | `NoteMap::isNoteKey(uint8_t row, uint8_t col)` | src/NoteMap.cpp:97 | [src/NoteMap.cpp](communities/src_NoteMap_cpp.md) |
 | `isqrt32(uint32_t x)` | felucca/src/eng_noise.c:69 | [felucca/src/eng_noise.c](communities/felucca_src_eng_noise_c.md) |
 | `SampleBank::issue_admin(uint64_t now_us)` | engine/sampler/sample_bank.cpp:386 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
 | `SampleBank::issue_scan(uint64_t now_us)` | engine/sampler/sample_bank.cpp:618 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
 | `SampleBank::issue_streams(uint64_t now_us)` | engine/sampler/sample_bank.cpp:466 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
-| `isVidFile(const char* name)` | src/main.cpp:5610 | [src/main.cpp § SAMPLE BROWSER](communities/src_main_cpp_SAMPLE_BROWSER.md) |
-| `isVidOrImgFile(const char* name)` | src/main.cpp:6915 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `isWavFile(const char* name)` | src/main.cpp:5606 | [src/main.cpp § SAMPLE BROWSER](communities/src_main_cpp_SAMPLE_BROWSER.md) |
+| `isVidFile(const char* name)` | src/main.cpp:5620 | [src/main.cpp § SAMPLE BROWSER](communities/src_main_cpp_SAMPLE_BROWSER.md) |
+| `isVidOrImgFile(const char* name)` | src/main.cpp:6927 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `isWavFile(const char* name)` | src/main.cpp:5616 | [src/main.cpp § SAMPLE BROWSER](communities/src_main_cpp_SAMPLE_BROWSER.md) |
 | `jbtnHitTest(int lx, int ly)` | simulator/sim_window.cpp:194 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
-| `joyFromKeys()` | simulator/sim_window_hwv2.cpp:185 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
-| `joyFromPoint(int x, int y)` | simulator/sim_window_hwv2.cpp:196 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `joyFromKeys()` | simulator/sim_window_hwv2.cpp:189 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `joyFromPoint(int x, int y)` | simulator/sim_window_hwv2.cpp:193 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `joyHitTest(int mx, int my)` | simulator/sim_window.cpp:620 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
 | `joyStepY(uint32_t& next)` | src/main.cpp:103 | [src/main.cpp § GLOBALS](communities/src_main_cpp_GLOBALS.md) |
 | `joystickCalibration()` | include/joystick.h:29 | [include/joystick.h](communities/include_joystick_h.md) |
 | `joystickCalibration()` | include/joystick.h:57 | [include/joystick.h](communities/include_joystick_h.md) |
-| `joyUnderHold(int b)` | src/main.cpp:4369 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
-| `kbdEventBridge(uint8_t row, uint8_t col, bool pressed)` | src/main.cpp:16848 | [src/main.cpp § AUDIO EVENT BRIDGE](communities/src_main_cpp_AUDIO_EVENT_BRIDGE.md) |
+| `joyUnderHold(int b)` | src/main.cpp:4379 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
+| `kbdEventBridge(uint8_t row, uint8_t col, bool pressed)` | src/main.cpp:16868 | [src/main.cpp § AUDIO EVENT BRIDGE](communities/src_main_cpp_AUDIO_EVENT_BRIDGE.md) |
 | `kbdGetStats(uint32_t& n, uint32_t& maxMs)` | simulator/sim_hwv2.cpp:21 | [simulator/sim_hwv2.cpp](communities/simulator_sim_hwv2_cpp.md) |
 | `kbdGetStats(uint32_t& pollCount, uint32_t& maxIntervalMs)` | simulator/sim_keyboard.cpp:21 | [simulator/sim_keyboard.cpp](communities/simulator_sim_keyboard_cpp.md) |
 | `kbdGetStats(uint32_t& n, uint32_t& maxMs)` | src/hwv2/board_hwv2.cpp:251 | [src/hwv2/board_hwv2.cpp](communities/src_hwv2_board_hwv2_cpp.md) |
@@ -1345,14 +1387,14 @@
 | `kbdInject(uint8_t row, uint8_t col, bool down)` | src/hwv2/board_hwv2.cpp:253 | [src/hwv2/board_hwv2.cpp](communities/src_hwv2_board_hwv2_cpp.md) |
 | `kbdInject(uint8_t row, uint8_t col, bool down)` | src/keyboard.cpp:212 | [src/keyboard.cpp](communities/src_keyboard_cpp.md) |
 | `kbdPollTask(void* arg)` | src/keyboard.cpp:134 | [src/keyboard.cpp](communities/src_keyboard_cpp.md) |
-| `keyCell(int c, int y, uint8_t icon, const char* txt, bool on, uin...)` | src/main.cpp:11755 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `keyCell(int c, int y, uint8_t icon, const char* txt, bool on, uin...)` | src/main.cpp:11774 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
 | `keyHitTest(int mx, int my, int* row, int* col)` | simulator/sim_window.cpp:604 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
-| `keyInput(SDL_Scancode sc, bool down)` | simulator/sim_window_hwv2.cpp:204 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `keyInput(SDL_Scancode sc, bool down)` | simulator/sim_window_hwv2.cpp:201 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `keyLedColor(uint8_t row, uint8_t col)` | simulator/sim_window.cpp:32 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
-| `kModesInOrder()` | src/modes/mode_table.inc:257 | [src/modes/mode_table.inc](communities/src_modes_mode_table_inc.md) |
+| `kModesInOrder()` | src/modes/mode_table.inc:267 | [src/modes/mode_table.inc](communities/src_modes_mode_table_inc.md) |
 | `knob_label_of(int e, int idx)` | src/felucca_host.c:102 | [src/felucca_host.c](communities/src_felucca_host_c.md) |
 | `knobNorm(float raw)` | src/hwv2/board_hwv2.cpp:109 | [src/hwv2/board_hwv2.cpp](communities/src_hwv2_board_hwv2_cpp.md) |
-| `knobSet(int k, float v)` | simulator/sim_window_hwv2.cpp:182 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `knobSet(int k, float v)` | simulator/sim_window_hwv2.cpp:186 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `labelWidth(const char* text)` | simulator/sim_window.cpp:328 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
 | `lanimButton(uint8_t btn, bool pressed)` | src/modes/lanim.inc:16 | [src/modes/lanim.inc](communities/src_modes_lanim_inc.md) |
 | `lanimDraw(char* buf, size_t bufN)` | src/modes/lanim.inc:22 | [src/modes/lanim.inc](communities/src_modes_lanim_inc.md) |
@@ -1361,21 +1403,34 @@
 | `lanimLeds()` | src/modes/lanim.inc:53 | [src/modes/lanim.inc](communities/src_modes_lanim_inc.md) |
 | `Heap::largest_free()` | engine/core/heap.cpp:69 | [engine/core/heap.cpp](communities/engine_core_heap_cpp.md) |
 | `Processor::layout(ProcOp op, Processor *p, uint8_t *base, bool with_fast, u...)` | engine/offline/process.cpp:65 | [engine/offline/process.cpp](communities/engine_offline_process_cpp.md) |
-| `ldButton(uint8_t btn, bool pressed)` | src/project.inc:472 | [src/project.inc](communities/src_project_inc.md) |
-| `ldDraw(char* buf, size_t bufN)` | src/project.inc:502 | [src/project.inc](communities/src_project_inc.md) |
-| `ldEnter(uint8_t prev)` | src/project.inc:471 | [src/project.inc](communities/src_project_inc.md) |
-| `ldKey(uint8_t row, uint8_t col, bool pressed)` | src/project.inc:479 | [src/project.inc](communities/src_project_inc.md) |
-| `ldLabels()` | src/project.inc:491 | [src/project.inc](communities/src_project_inc.md) |
-| `ldLeds()` | src/project.inc:492 | [src/project.inc](communities/src_project_inc.md) |
-| `ldLoad()` | src/project.inc:461 | [src/project.inc](communities/src_project_inc.md) |
-| `ldModeBtn(int i, char* lbl, size_t n, bool act)` | src/project.inc:473 | [src/project.inc](communities/src_project_inc.md) |
-| `ldMove(int d)` | src/project.inc:470 | [src/project.inc](communities/src_project_inc.md) |
-| `ldPots()` | src/project.inc:485 | [src/project.inc](communities/src_project_inc.md) |
-| `ldReadPreview()` | src/project.inc:442 | [src/project.inc](communities/src_project_inc.md) |
-| `ldScan()` | src/project.inc:407 | [src/project.inc](communities/src_project_inc.md) |
-| `ldTick()` | src/project.inc:486 | [src/project.inc](communities/src_project_inc.md) |
-| `ledShown(int i)` | simulator/sim_window_hwv2.cpp:129 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
-| `ledUpdateTask(void*)` | src/main.cpp:16817 | [src/main.cpp § LED UPDATE TASK](communities/src_main_cpp_LED_UPDATE_TASK.md) |
+| `ldAskLoad()` | src/project.inc:572 | [src/project.inc](communities/src_project_inc.md) |
+| `ldB1()` | src/project.inc:573 | [src/project.inc](communities/src_project_inc.md) |
+| `ldB2()` | src/project.inc:578 | [src/project.inc](communities/src_project_inc.md) |
+| `ldB3()` | src/project.inc:583 | [src/project.inc](communities/src_project_inc.md) |
+| `ldButton(uint8_t btn, bool pressed)` | src/project.inc:604 | [src/project.inc](communities/src_project_inc.md) |
+| `ldDeleteNow()` | src/project.inc:526 | [src/project.inc](communities/src_project_inc.md) |
+| `ldDraw(char* buf, size_t bufN)` | src/project.inc:719 | [src/project.inc](communities/src_project_inc.md) |
+| `ldDrawNaming()` | src/project.inc:675 | [src/project.inc](communities/src_project_inc.md) |
+| `ldEnc(int ea, int eb)` | src/project.inc:591 | [src/project.inc](communities/src_project_inc.md) |
+| `ldEnter(uint8_t prev)` | src/project.inc:602 | [src/project.inc](communities/src_project_inc.md) |
+| `ldKey(uint8_t row, uint8_t col, bool pressed)` | src/project.inc:614 | [src/project.inc](communities/src_project_inc.md) |
+| `ldLabels()` | src/project.inc:642 | [src/project.inc](communities/src_project_inc.md) |
+| `ldLeds()` | src/project.inc:665 | [src/project.inc](communities/src_project_inc.md) |
+| `ldLoad()` | src/project.inc:509 | [src/project.inc](communities/src_project_inc.md) |
+| `ldModeBtn(int i, char* lbl, size_t n, bool act)` | src/project.inc:608 | [src/project.inc](communities/src_project_inc.md) |
+| `ldMove(int d)` | src/project.inc:589 | [src/project.inc](communities/src_project_inc.md) |
+| `ldNameOpen()` | src/project.inc:546 | [src/project.inc](communities/src_project_inc.md) |
+| `ldNameRandom()` | src/project.inc:562 | [src/project.inc](communities/src_project_inc.md) |
+| `ldNameSaveNow()` | src/project.inc:563 | [src/project.inc](communities/src_project_inc.md) |
+| `ldNameStep(int col, int d)` | src/project.inc:557 | [src/project.inc](communities/src_project_inc.md) |
+| `ldPots()` | src/project.inc:622 | [src/project.inc](communities/src_project_inc.md) |
+| `ldPushB()` | src/project.inc:588 | [src/project.inc](communities/src_project_inc.md) |
+| `ldReadPreview()` | src/project.inc:646 | [src/project.inc](communities/src_project_inc.md) |
+| `ldRescanAt(int num)` | src/project.inc:520 | [src/project.inc](communities/src_project_inc.md) |
+| `ldScan()` | src/project.inc:464 | [src/project.inc](communities/src_project_inc.md) |
+| `ldTick()` | src/project.inc:623 | [src/project.inc](communities/src_project_inc.md) |
+| `ledShown(int i)` | simulator/sim_window_hwv2.cpp:133 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `ledUpdateTask(void*)` | src/main.cpp:16837 | [src/main.cpp § LED UPDATE TASK](communities/src_main_cpp_LED_UPDATE_TASK.md) |
 | `lerp15(q15 a, q15 b, uint32_t frac)` | engine/dsp/interp.h:10 | [engine/dsp/interp.h](communities/engine_dsp_interp_h.md) |
 | `lifeComputeNote(uint8_t row, uint8_t col)` | src/modes/life.inc:25 | [src/modes/life.inc](communities/src_modes_life_inc.md) |
 | `lifeDraw(char* buf, size_t bufN)` | src/modes/life.inc:116 | [src/modes/life.inc](communities/src_modes_life_inc.md) |
@@ -1392,14 +1447,14 @@
 | `Engine::load(const GraphDesc &g, int nvoices)` | engine/core/engine.cpp:67 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
 | `SampleBank::load(const char *name, int head_ms, uint32_t spare, uint32_t w...)` | engine/sampler/sample_bank.cpp:84 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
 | `Processor::load_frame(FrameReader &r, int64_t centre)` | engine/offline/process.cpp:199 | [engine/offline/process.cpp](communities/engine_offline_process_cpp.md) |
-| `loadLayout()` | simulator/sim_window_hwv2.cpp:85 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
-| `loadOrConvertBvid(const String& path, uint8_t* outFrame2048)` | src/main.cpp:6980 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `loadLayout()` | simulator/sim_window_hwv2.cpp:89 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `loadOrConvertBvid(const String& path, uint8_t* outFrame2048)` | src/main.cpp:6992 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
 | `lofi_amp(track_t *t, voice_t *v, int32_t adsr)` | felucca/src/eng_lofi.c:83 | [felucca/src/eng_lofi.c](communities/felucca_src_eng_lofi_c.md) |
 | `lofi_desc(const track_t *t, uint32_t k)` | felucca/src/eng_lofi.c:50 | [felucca/src/eng_lofi.c](communities/felucca_src_eng_lofi_c.md) |
 | `lofi_note_on(track_t *t, voice_t *v)` | felucca/src/eng_lofi.c:67 | [felucca/src/eng_lofi.c](communities/felucca_src_eng_lofi_c.md) |
 | `lofi_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v...)` | felucca/src/eng_lofi.c:119 | [felucca/src/eng_lofi.c](communities/felucca_src_eng_lofi_c.md) |
 | `log(const char* file, int line, T msg)` | include/logger.h:4 | [include/logger.h](communities/include_logger_h.md) |
-| `loop()` | src/main.cpp:20071 | [src/main.cpp § LOOP](communities/src_main_cpp_LOOP.md) |
+| `loop()` | src/main.cpp:20091 | [src/main.cpp § LOOP](communities/src_main_cpp_LOOP.md) |
 | `lpApplyInput()` | src/modes/loop.inc:56 | [src/modes/loop.inc](communities/src_modes_loop_inc.md) |
 | `lpButton(uint8_t btn, bool pressed)` | src/modes/loop.inc:208 | [src/modes/loop.inc](communities/src_modes_loop_inc.md) |
 | `lpButton(uint8_t btn, bool pressed)` | src/modes/loop_slices_old.inc:125 | [src/modes/loop_slices_old.inc](communities/src_modes_loop_slices_old_inc.md) |
@@ -1494,27 +1549,27 @@
 | `mcSendPad(uint8_t p)` | src/modes/machine.inc:52 | [src/modes/machine.inc](communities/src_modes_machine_inc.md) |
 | `mcStepTick()` | src/modes/machine.inc:82 | [src/modes/machine.inc](communities/src_modes_machine_inc.md) |
 | `mcTick()` | src/modes/machine.inc:197 | [src/modes/machine.inc](communities/src_modes_machine_inc.md) |
-| `menuBack()` | src/main.cpp:9127 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
-| `menuCatItem(uint8_t cat, uint8_t idx)` | src/main.cpp:4150 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
-| `menuCatSize(uint8_t cat)` | src/main.cpp:4147 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
-| `menuCols()` | src/main.cpp:4109 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
-| `menuColW()` | src/main.cpp:4111 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
-| `menuColW()` | src/main.cpp:4113 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
-| `menuItemAppMode(MenuItem it)` | src/main.cpp:12046 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
-| `menuItemByLabel(const char* lb)` | src/main.cpp:4100 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
-| `menuItemListed(uint8_t item)` | src/main.cpp:4155 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
-| `menuItemStep(int d)` | src/main.cpp:9119 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
-| `menuKeyAt(uint8_t row, uint8_t col)` | src/main.cpp:9133 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
-| `menuKeyEvent(uint8_t row, uint8_t col, bool down)` | src/main.cpp:9143 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
-| `menuLayDefault()` | src/main.cpp:4085 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
-| `menuLayParse(const char* key, const char* val)` | src/main.cpp:4115 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
-| `menuMove(int dx, int dy)` | src/main.cpp:9077 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
-| `menuPotTick()` | src/main.cpp:9157 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
-| `menuRecentLoad()` | src/main.cpp:4161 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
-| `menuRecentPush(MenuItem item)` | src/main.cpp:4173 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
-| `menuTabCount()` | src/main.cpp:4097 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
-| `menuTabName(int t)` | src/main.cpp:4098 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
-| `menuTabStep(int d)` | src/main.cpp:9111 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
+| `menuBack()` | src/main.cpp:9140 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
+| `menuCatItem(uint8_t cat, uint8_t idx)` | src/main.cpp:4160 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
+| `menuCatSize(uint8_t cat)` | src/main.cpp:4157 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
+| `menuCols()` | src/main.cpp:4119 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
+| `menuColW()` | src/main.cpp:4121 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
+| `menuColW()` | src/main.cpp:4123 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
+| `menuItemAppMode(MenuItem it)` | src/main.cpp:12066 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `menuItemByLabel(const char* lb)` | src/main.cpp:4110 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
+| `menuItemListed(uint8_t item)` | src/main.cpp:4165 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
+| `menuItemStep(int d)` | src/main.cpp:9132 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
+| `menuKeyAt(uint8_t row, uint8_t col)` | src/main.cpp:9146 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
+| `menuKeyEvent(uint8_t row, uint8_t col, bool down)` | src/main.cpp:9156 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
+| `menuLayDefault()` | src/main.cpp:4095 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
+| `menuLayParse(const char* key, const char* val)` | src/main.cpp:4125 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
+| `menuMove(int dx, int dy)` | src/main.cpp:9090 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
+| `menuPotTick()` | src/main.cpp:9170 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
+| `menuRecentLoad()` | src/main.cpp:4171 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
+| `menuRecentPush(MenuItem item)` | src/main.cpp:4183 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
+| `menuTabCount()` | src/main.cpp:4107 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
+| `menuTabName(int t)` | src/main.cpp:4108 | [src/main.cpp § INSTRUMENT BROWSER](communities/src_main_cpp_INSTRUMENT_BROWSER.md) |
+| `menuTabStep(int d)` | src/main.cpp:9124 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
 | `metalAlloc()` | src/metal_sophie.inc:412 | [src/metal_sophie.inc](communities/src_metal_sophie_inc.md) |
 | `metAllocate(int pad)` | src/metal_sophie.inc:120 | [src/metal_sophie.inc](communities/src_metal_sophie_inc.md) |
 | `metalRate()` | src/metal_sophie.inc:399 | [src/metal_sophie.inc](communities/src_metal_sophie_inc.md) |
@@ -1595,9 +1650,9 @@
 | `midiAllNotesOff(uint8_t ch)` | src/midi_usb.cpp:95 | [src/midi_usb.cpp](communities/src_midi_usb_cpp.md) |
 | `midiCC(uint8_t cc, uint8_t v, uint8_t ch)` | simulator/sim_midi.cpp:18 | [simulator/sim_midi.cpp](communities/simulator_sim_midi_cpp.md) |
 | `midiCC(uint8_t cc, uint8_t val, uint8_t ch)` | src/midi_usb.cpp:102 | [src/midi_usb.cpp](communities/src_midi_usb_cpp.md) |
-| `midiClockOutRestart()` | src/main.cpp:18301 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
-| `midiClockOutService()` | src/main.cpp:18302 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
-| `midiClockTask(void *)` | src/main.cpp:18336 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
+| `midiClockOutRestart()` | src/main.cpp:18321 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
+| `midiClockOutService()` | src/main.cpp:18322 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
+| `midiClockTask(void *)` | src/main.cpp:18356 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
 | `midiClockTick()` | src/main.cpp:313 | [src/main.cpp § MIDI CLOCK (proposition 07)](communities/src_main_cpp_MIDI_CLOCK_proposition_07.md) |
 | `midiDinBegin()` | simulator/sim_midi.cpp:20 | [simulator/sim_midi.cpp](communities/simulator_sim_midi_cpp.md) |
 | `midiDinBegin()` | src/midi_usb.cpp:16 | [src/midi_usb.cpp](communities/src_midi_usb_cpp.md) |
@@ -1610,15 +1665,15 @@
 | `midiDinStats(uint32_t* msgs, uint32_t* dropped)` | src/midi_usb.cpp:60 | [src/midi_usb.cpp](communities/src_midi_usb_cpp.md) |
 | `midiDrum(uint8_t, uint8_t)` | simulator/sim_midi.cpp:23 | [simulator/sim_midi.cpp](communities/simulator_sim_midi_cpp.md) |
 | `midiDrum(uint8_t pad, uint8_t vel)` | src/midi_usb.cpp:120 | [src/midi_usb.cpp](communities/src_midi_usb_cpp.md) |
-| `midiFeJoyOut(float jx, float jy)` | src/main.cpp:4014 | [src/main.cpp § KEYBOARD LAYOUT](communities/src_main_cpp_KEYBOARD_LAYOUT.md) |
-| `midiFeKnobOut(int k, float norm)` | src/main.cpp:4006 | [src/main.cpp § KEYBOARD LAYOUT](communities/src_main_cpp_KEYBOARD_LAYOUT.md) |
-| `midiInMessage(uint8_t status, uint8_t d1, uint8_t d2)` | src/main.cpp:18261 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
-| `midiInPlay(MidiInRoute rt, uint8_t note, float vel, bool on)` | src/main.cpp:18236 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
-| `midiInReleaseAll()` | src/main.cpp:18254 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
-| `midiInRouteFor(AppMode m)` | src/main.cpp:18221 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
+| `midiFeJoyOut(float jx, float jy)` | src/main.cpp:4024 | [src/main.cpp § KEYBOARD LAYOUT](communities/src_main_cpp_KEYBOARD_LAYOUT.md) |
+| `midiFeKnobOut(int k, float norm)` | src/main.cpp:4016 | [src/main.cpp § KEYBOARD LAYOUT](communities/src_main_cpp_KEYBOARD_LAYOUT.md) |
+| `midiInMessage(uint8_t status, uint8_t d1, uint8_t d2)` | src/main.cpp:18281 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
+| `midiInPlay(MidiInRoute rt, uint8_t note, float vel, bool on)` | src/main.cpp:18256 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
+| `midiInReleaseAll()` | src/main.cpp:18274 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
+| `midiInRouteFor(AppMode m)` | src/main.cpp:18241 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
 | `midiMMC(uint8_t cmd)` | simulator/sim_midi.cpp:25 | [simulator/sim_midi.cpp](communities/simulator_sim_midi_cpp.md) |
 | `midiMMC(uint8_t cmd)` | src/midi_usb.cpp:132 | [src/midi_usb.cpp](communities/src_midi_usb_cpp.md) |
-| `midiModeKeyNote(int row, int col)` | src/main.cpp:3998 | [src/main.cpp § KEYBOARD LAYOUT](communities/src_main_cpp_KEYBOARD_LAYOUT.md) |
+| `midiModeKeyNote(int row, int col)` | src/main.cpp:4008 | [src/main.cpp § KEYBOARD LAYOUT](communities/src_main_cpp_KEYBOARD_LAYOUT.md) |
 | `midiNoteOff(uint8_t n, uint8_t ch)` | simulator/sim_midi.cpp:16 | [simulator/sim_midi.cpp](communities/simulator_sim_midi_cpp.md) |
 | `midiNoteOff(uint8_t note, uint8_t ch)` | src/midi_usb.cpp:87 | [src/midi_usb.cpp](communities/src_midi_usb_cpp.md) |
 | `midiNoteOn(uint8_t n, uint8_t v, uint8_t ch)` | simulator/sim_midi.cpp:15 | [simulator/sim_midi.cpp](communities/simulator_sim_midi_cpp.md) |
@@ -1631,50 +1686,50 @@
 | `midiReadPacket(midiEventPacket_t* pkt)` | src/midi_usb.cpp:143 | [src/midi_usb.cpp](communities/src_midi_usb_cpp.md) |
 | `midiRealtime(uint8_t b)` | simulator/sim_midi.cpp:27 | [simulator/sim_midi.cpp](communities/simulator_sim_midi_cpp.md) |
 | `midiRealtime(uint8_t status)` | src/midi_usb.cpp:125 | [src/midi_usb.cpp](communities/src_midi_usb_cpp.md) |
-| `midiService()` | src/main.cpp:18315 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
+| `midiService()` | src/main.cpp:18335 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
 | `millis()` | simulator/hal/Arduino.h:101 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
 | `min(T a, T b)` | simulator/hal/Arduino.h:123 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
 | `mip_band(uint32_t inc)` | engine/dsp/wavetables.h:27 | [engine/dsp/wavetables.h](communities/engine_dsp_wavetables_h.md) |
 | `mip_read(const int16_t *t, uint32_t ph)` | engine/dsp/wavetables.h:34 | [engine/dsp/wavetables.h](communities/engine_dsp_wavetables_h.md) |
-| `mixActive(int b)` | src/main.cpp:8091 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `mixBusBanner(int b, char* lab, size_t labSz, char* val, size_t valSz)` | src/main.cpp:8215 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixActive(int b)` | src/main.cpp:8103 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixBusBanner(int b, char* lab, size_t labSz, char* val, size_t valSz)` | src/main.cpp:8227 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
 | `mixBusScale(q15 *L, q15 *R, int bus, bool scale = true)` | src/audio_engine.cpp:3538 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
-| `mixerKey(uint8_t row, uint8_t col, bool pressed)` | src/main.cpp:8253 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `mixerPots()` | src/main.cpp:8231 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `mixerResetSel()` | src/main.cpp:8261 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `mixerTick()` | src/main.cpp:8133 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `mixGain(int b)` | src/main.cpp:8090 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `mixGainApply(int b, float d)` | src/main.cpp:8211 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `mixGainStep(int b, float d)` | src/main.cpp:8222 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `mixIsOff(int b)` | src/main.cpp:8089 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `mixLoad()` | src/main.cpp:8094 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `mixPatStep(int b, int d)` | src/main.cpp:8170 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixerKey(uint8_t row, uint8_t col, bool pressed)` | src/main.cpp:8265 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixerPots()` | src/main.cpp:8243 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixerResetSel()` | src/main.cpp:8273 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixerTick()` | src/main.cpp:8145 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixGain(int b)` | src/main.cpp:8102 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixGainApply(int b, float d)` | src/main.cpp:8223 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixGainStep(int b, float d)` | src/main.cpp:8234 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixIsOff(int b)` | src/main.cpp:8101 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixLoad()` | src/main.cpp:8106 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixPatStep(int b, int d)` | src/main.cpp:8182 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
 | `mixPeakKeep(int bus, int32_t pk)` | src/audio_engine.cpp:3533 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
-| `mixPotName(int k)` | src/main.cpp:8210 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `mixPotTrack()` | src/main.cpp:8197 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `mixSave()` | src/main.cpp:8120 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `mixSelect(int b)` | src/main.cpp:8192 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `mixTouch(int b)` | src/main.cpp:8092 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixPotName(int k)` | src/main.cpp:8222 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixPotTrack()` | src/main.cpp:8209 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixSave()` | src/main.cpp:8132 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixSelect(int b)` | src/main.cpp:8204 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `mixTouch(int b)` | src/main.cpp:8104 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
 | `moActiveCount()` | src/modes/mod.inc:48 | [src/modes/mod.inc](communities/src_modes_mod_inc.md) |
 | `moAllOff()` | src/modes/mod.inc:90 | [src/modes/mod.inc](communities/src_modes_mod_inc.md) |
 | `moButton(uint8_t btn, bool pressed)` | src/modes/mod.inc:100 | [src/modes/mod.inc](communities/src_modes_mod_inc.md) |
-| `mod2AlgoApply()` | src/main.cpp:9229 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
-| `mod2ApplyP4P7()` | src/main.cpp:9181 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
-| `mod2ParamVal(uint8_t pi)` | src/main.cpp:9176 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
-| `modDjvuNext(ModSlot &s)` | src/main.cpp:4930 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `modeAccent(AppMode m)` | src/main.cpp:11415 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
-| `modeBus(AppMode m)` | src/main.cpp:7931 | [src/main.cpp § GLOBAL / LOCAL VOLUME](communities/src_main_cpp_GLOBAL_LOCAL_VOLUME.md) |
-| `modePotsDispatch()` | src/main.cpp:18681 | [src/main.cpp § LOOP](communities/src_main_cpp_LOOP.md) |
-| `modExcursion(float sample, float base, float mn, float mx)` | src/main.cpp:5414 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `mod2AlgoApply()` | src/main.cpp:9242 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
+| `mod2ApplyP4P7()` | src/main.cpp:9194 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
+| `mod2ParamVal(uint8_t pi)` | src/main.cpp:9189 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
+| `modDjvuNext(ModSlot &s)` | src/main.cpp:4940 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `modeAccent(AppMode m)` | src/main.cpp:11433 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `modeBus(AppMode m)` | src/main.cpp:7943 | [src/main.cpp § GLOBAL / LOCAL VOLUME](communities/src_main_cpp_GLOBAL_LOCAL_VOLUME.md) |
+| `modePotsDispatch()` | src/main.cpp:18701 | [src/main.cpp § LOOP](communities/src_main_cpp_LOOP.md) |
+| `modExcursion(float sample, float base, float mn, float mx)` | src/main.cpp:5424 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
 | `moDraw(char* buf, size_t bufN)` | src/modes/mod.inc:170 | [src/modes/mod.inc](communities/src_modes_mod_inc.md) |
 | `modRetunePitch()` | src/audio_engine.cpp:5233 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `modSlotAllocFxParam()` | src/main.cpp:4949 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `modSlotApplyDirect(ModSlot &s, float sample)` | src/main.cpp:5431 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `modSlotFindFxParam(uint8_t fx, uint8_t param)` | src/main.cpp:4954 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `modSlotRestore(ModSlot &s)` | src/main.cpp:5439 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `modSlotsTick10ms()` | src/main.cpp:5448 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `modUsesAmbientBase()` | src/main.cpp:5428 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `modWaveformSample(ModWaveShape shape, float phase, float shHold)` | src/main.cpp:4937 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `modSlotAllocFxParam()` | src/main.cpp:4959 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `modSlotApplyDirect(ModSlot &s, float sample)` | src/main.cpp:5441 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `modSlotFindFxParam(uint8_t fx, uint8_t param)` | src/main.cpp:4964 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `modSlotRestore(ModSlot &s)` | src/main.cpp:5449 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `modSlotsTick10ms()` | src/main.cpp:5458 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `modUsesAmbientBase()` | src/main.cpp:5438 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `modWaveformSample(ModWaveShape shape, float phase, float shHold)` | src/main.cpp:4947 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
 | `moEnter(uint8_t prev)` | src/modes/mod.inc:99 | [src/modes/mod.inc](communities/src_modes_mod_inc.md) |
 | `moFmt(int k, char* o, size_t n, float* norm)` | src/modes/mod.inc:114 | [src/modes/mod.inc](communities/src_modes_mod_inc.md) |
 | `moInit()` | src/modes/mod.inc:43 | [src/modes/mod.inc](communities/src_modes_mod_inc.md) |
@@ -1710,38 +1765,41 @@
 | `msDraw()` | src/menu_styles.inc:134 | [src/menu_styles.inc](communities/src_menu_styles_inc.md) |
 | `msDrawCarousel(unsigned long t)` | src/menu_styles.inc:91 | [src/menu_styles.inc](communities/src_menu_styles_inc.md) |
 | `msDrawList(unsigned long t)` | src/menu_styles.inc:20 | [src/menu_styles.inc](communities/src_menu_styles_inc.md) |
-| `msgShow(const char* label, const char* text)` | src/main.cpp:4283 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
+| `msgShow(const char* label, const char* text)` | src/main.cpp:4293 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
 | `msItemCol(MenuItem it)` | src/menu_styles.inc:11 | [src/menu_styles.inc](communities/src_menu_styles_inc.md) |
-| `mtButton(uint8_t btn, bool pressed)` | src/modes/metal.inc:171 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtCurPat()` | src/modes/metal.inc:150 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtDraw(char* buf, size_t bufN)` | src/modes/metal.inc:338 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtEnsure()` | src/modes/metal.inc:84 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtEnter(uint8_t prev)` | src/modes/metal.inc:169 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtExit(uint8_t next)` | src/modes/metal.inc:170 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtFactory()` | src/modes/metal.inc:50 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtFirstHeld()` | src/modes/metal.inc:127 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtFmt(int k, char* o, size_t n, float* norm)` | src/modes/metal.inc:219 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtHasLock(uint8_t pat, uint8_t pad, uint8_t step)` | src/modes/metal.inc:99 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtHit(uint8_t pad, float vel, float tune = 0.0f, float decayMul...)` | src/modes/metal.inc:94 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtJoySet(float jx, float jy)` | src/modes/metal.inc:315 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtKey(uint8_t row, uint8_t col, bool pressed)` | src/modes/metal.inc:180 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtLabels()` | src/modes/metal.inc:162 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtLeds()` | src/modes/metal.inc:411 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtLen()` | src/modes/metal.inc:110 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtLenChange(bool twice)` | src/modes/metal.inc:111 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtLkFmt(int k, const int8_t* l, char* o, size_t n, float* norm)` | src/modes/metal.inc:104 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtLkVal(int k, const int8_t* l)` | src/modes/metal.inc:103 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtPadUsed(uint8_t pad)` | src/modes/metal.inc:407 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtPageLabel()` | src/modes/metal.inc:158 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtPageNext()` | src/modes/metal.inc:159 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtPatClear()` | src/modes/metal.inc:151 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtPatStep(int d)` | src/modes/metal.inc:149 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtPotLive(int i, char* out, size_t n, float* norm)` | src/modes/metal.inc:244 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtPots()` | src/modes/metal.inc:254 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtQueue(uint8_t pat)` | src/modes/metal.inc:140 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtSendPad(uint8_t p)` | src/modes/metal.inc:83 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtStepTick()` | src/modes/metal.inc:130 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
-| `mtTick()` | src/modes/metal.inc:320 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtButton(uint8_t btn, bool pressed)` | src/modes/metal.inc:173 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtCurPat()` | src/modes/metal.inc:152 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtDraw(char* buf, size_t bufN)` | src/modes/metal.inc:346 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtEditP(MetalPatch& p, int slot, float d, float& acc)` | src/modes/metal.inc:247 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtEnsure()` | src/modes/metal.inc:86 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtEnter(uint8_t prev)` | src/modes/metal.inc:171 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtExit(uint8_t next)` | src/modes/metal.inc:172 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtFactory()` | src/modes/metal.inc:77 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtFactoryPatch(int i, MetalPatch& p)` | src/modes/metal.inc:51 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtFirstHeld()` | src/modes/metal.inc:129 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtFmt(int k, char* o, size_t n, float* norm)` | src/modes/metal.inc:273 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtFmtP(const MetalPatch& p, int slot, char* o, size_t n, float* ...)` | src/modes/metal.inc:222 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtHasLock(uint8_t pat, uint8_t pad, uint8_t step)` | src/modes/metal.inc:101 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtHit(uint8_t pad, float vel, float tune = 0.0f, float decayMul...)` | src/modes/metal.inc:96 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtJoySet(float jx, float jy)` | src/modes/metal.inc:323 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtKey(uint8_t row, uint8_t col, bool pressed)` | src/modes/metal.inc:182 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtLabels()` | src/modes/metal.inc:164 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtLeds()` | src/modes/metal.inc:419 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtLen()` | src/modes/metal.inc:112 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtLenChange(bool twice)` | src/modes/metal.inc:113 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtLkFmt(int k, const int8_t* l, char* o, size_t n, float* norm)` | src/modes/metal.inc:106 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtLkVal(int k, const int8_t* l)` | src/modes/metal.inc:105 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtPadUsed(uint8_t pad)` | src/modes/metal.inc:415 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtPageLabel()` | src/modes/metal.inc:160 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtPageNext()` | src/modes/metal.inc:161 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtPatClear()` | src/modes/metal.inc:153 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtPatStep(int d)` | src/modes/metal.inc:151 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtPotLive(int i, char* out, size_t n, float* norm)` | src/modes/metal.inc:274 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtPots()` | src/modes/metal.inc:284 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtQueue(uint8_t pat)` | src/modes/metal.inc:142 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtSendPad(uint8_t p)` | src/modes/metal.inc:85 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtStepTick()` | src/modes/metal.inc:132 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `mtTick()` | src/modes/metal.inc:328 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
 | `mul15(q15 a, q15 b)` | engine/dsp/q.h:32 | [engine/dsp/q.h](communities/engine_dsp_q_h.md) |
 | `mul15n(q15 a, q15 b)` | engine/dsp/q.h:31 | [engine/dsp/q.h](communities/engine_dsp_q_h.md) |
 | `mul31(q31 a, q31 b)` | engine/dsp/q.h:55 | [engine/dsp/q.h](communities/engine_dsp_q_h.md) |
@@ -1789,8 +1847,8 @@
 | `noo2TriggerVoice(uint8_t note, uint32_t offAtMs, uint8_t chordSize = 1)` | src/main.cpp:2318 | [src/main.cpp § NOOB2 STATE (MODE_NOOB2)](communities/src_main_cpp_NOOB2_STATE_MODE_NOOB2.md) |
 | `nooAllNotesOff()` | src/main.cpp:2199 | [src/main.cpp § NOOB STATE (MODE_NOOB)](communities/src_main_cpp_NOOB_STATE_MODE_NOOB.md) |
 | `nooApplyVoice()` | src/main.cpp:2177 | [src/main.cpp § NOOB STATE (MODE_NOOB)](communities/src_main_cpp_NOOB_STATE_MODE_NOOB.md) |
-| `noobCurVoice()` | src/main.cpp:8924 | [src/main.cpp § MERGED TWIN MODES (NOOB, OMNI, X0X)](communities/src_main_cpp_MERGED_TWIN_MODES_NOOB_OMNI_X0X.md) |
-| `noobSetVoice(uint8_t voice)` | src/main.cpp:8928 | [src/main.cpp § MERGED TWIN MODES (NOOB, OMNI, X0X)](communities/src_main_cpp_MERGED_TWIN_MODES_NOOB_OMNI_X0X.md) |
+| `noobCurVoice()` | src/main.cpp:8936 | [src/main.cpp § MERGED TWIN MODES (NOOB, OMNI, X0X)](communities/src_main_cpp_MERGED_TWIN_MODES_NOOB_OMNI_X0X.md) |
+| `noobSetVoice(uint8_t voice)` | src/main.cpp:8940 | [src/main.cpp § MERGED TWIN MODES (NOOB, OMNI, X0X)](communities/src_main_cpp_MERGED_TWIN_MODES_NOOB_OMNI_X0X.md) |
 | `nooGenerateEvent(NooEvent& e)` | src/main.cpp:2246 | [src/main.cpp § NOOB STATE (MODE_NOOB)](communities/src_main_cpp_NOOB_STATE_MODE_NOOB.md) |
 | `nooMidiNoteForDegree(int idx)` | src/main.cpp:2188 | [src/main.cpp § NOOB STATE (MODE_NOOB)](communities/src_main_cpp_NOOB_STATE_MODE_NOOB.md) |
 | `nooReseed()` | src/main.cpp:2267 | [src/main.cpp § NOOB STATE (MODE_NOOB)](communities/src_main_cpp_NOOB_STATE_MODE_NOOB.md) |
@@ -1805,15 +1863,15 @@
 | `Engine::note_off(int note)` | engine/core/engine.cpp:173 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
 | `Engine::note_on(int note, int velocity127)` | engine/core/engine.cpp:168 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
 | `noteNameOf(int semi)` | src/NoteMap.cpp:14 | [src/NoteMap.cpp](communities/src_NoteMap_cpp.md) |
-| `notePreviewSafeDuringFxOverlay()` | src/main.cpp:16939 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
+| `notePreviewSafeDuringFxOverlay()` | src/main.cpp:16959 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
 | `notesIdx(int r, int c)` | src/hwv2/hwv2_map.cpp:86 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `NoteToFrequency(float midi_note)` | engine/mi/plaits/dsp/engine/engine.h:39 | [engine/mi/plaits/dsp/engine/engine.h](communities/engine_mi_plaits_dsp_engine_engine_h.md) |
 | `noTick()` | src/modes/noise.inc:92 | [src/modes/noise.inc](communities/src_modes_noise_inc.md) |
 | `nowUs()` | src/audio_engine.cpp:5477 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `oled_prepare()` | include/joystick.h:13 | [include/joystick.h](communities/include_joystick_h.md) |
-| `omniCurVoice()` | src/main.cpp:8925 | [src/main.cpp § MERGED TWIN MODES (NOOB, OMNI, X0X)](communities/src_main_cpp_MERGED_TWIN_MODES_NOOB_OMNI_X0X.md) |
+| `omniCurVoice()` | src/main.cpp:8937 | [src/main.cpp § MERGED TWIN MODES (NOOB, OMNI, X0X)](communities/src_main_cpp_MERGED_TWIN_MODES_NOOB_OMNI_X0X.md) |
 | `omniFeLoad()` | src/main.cpp:2894 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `omniSetVoice(uint8_t voice)` | src/main.cpp:8960 | [src/main.cpp § MERGED TWIN MODES (NOOB, OMNI, X0X)](communities/src_main_cpp_MERGED_TWIN_MODES_NOOB_OMNI_X0X.md) |
+| `omniSetVoice(uint8_t voice)` | src/main.cpp:8972 | [src/main.cpp § MERGED TWIN MODES (NOOB, OMNI, X0X)](communities/src_main_cpp_MERGED_TWIN_MODES_NOOB_OMNI_X0X.md) |
 | `omniStrumHit(uint8_t note, float vel)` | src/main.cpp:2866 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `omniStrumTick(bool all)` | src/main.cpp:2884 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
 | `SampleBank::onsets(int id, Onset *out, int max)` | engine/sampler/sample_bank.cpp:564 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
@@ -1830,12 +1888,12 @@
 | `out_reg(int db)` | src/hwv2/codec_es8388.cpp:37 | [src/hwv2/codec_es8388.cpp](communities/src_hwv2_codec_es8388_cpp.md) |
 | `outMsg(uint8_t a, uint8_t b, uint8_t c)` | simulator/sim_midi.cpp:12 | [simulator/sim_midi.cpp](communities/simulator_sim_midi_cpp.md) |
 | `outNote(uint8_t a, uint8_t b, uint8_t c)` | src/midi_usb.cpp:75 | [src/midi_usb.cpp](communities/src_midi_usb_cpp.md) |
-| `overlayFxEnterAutomation(uint8_t opt)` | src/main.cpp:9470 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
-| `overlayFxKeyRelease(uint8_t row, uint8_t col)` | src/main.cpp:9485 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
-| `overlayFxPunchKeyRelease(uint8_t row, uint8_t col)` | src/main.cpp:9507 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
-| `overlayFxToggle(uint8_t opt)` | src/main.cpp:9389 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
-| `overlayKeyEvent(uint8_t row, uint8_t col, bool pressed)` | src/main.cpp:9516 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
-| `overlayKeyPress(uint8_t row, uint8_t col)` | src/main.cpp:9528 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
+| `overlayFxEnterAutomation(uint8_t opt)` | src/main.cpp:9483 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
+| `overlayFxKeyRelease(uint8_t row, uint8_t col)` | src/main.cpp:9498 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
+| `overlayFxPunchKeyRelease(uint8_t row, uint8_t col)` | src/main.cpp:9520 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
+| `overlayFxToggle(uint8_t opt)` | src/main.cpp:9402 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
+| `overlayKeyEvent(uint8_t row, uint8_t col, bool pressed)` | src/main.cpp:9529 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
+| `overlayKeyPress(uint8_t row, uint8_t col)` | src/main.cpp:9541 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
 | `pads_busy()` | engine/modules/sampler_modules.cpp:897 | [engine/modules/sampler_modules.cpp](communities/engine_modules_sampler_modules_cpp.md) |
 | `pads_graph_build(const rack_t &fx, const synth_config_t &cfg, const Regist...)` | ritual/platform/engine/rack_graph.cpp:213 | [ritual/platform/engine/rack_graph.cpp](communities/ritual_platform_engine_rack_graph_cpp.md) |
 | `pads_playing()` | engine/modules/sampler_modules.cpp:896 | [engine/modules/sampler_modules.cpp](communities/engine_modules_sampler_modules_cpp.md) |
@@ -1866,8 +1924,8 @@
 | `parThemeSet(int i)` | src/modes/param.inc:54 | [src/modes/param.inc](communities/src_modes_param_inc.md) |
 | `parTick()` | src/modes/param.inc:118 | [src/modes/param.inc](communities/src_modes_param_inc.md) |
 | `Processor::paul_frame(FrameReader &r)` | engine/offline/process.cpp:292 | [engine/offline/process.cpp](communities/engine_offline_process_cpp.md) |
-| `pcmCleanStart()` | src/main.cpp:7344 | [src/main.cpp § PCM CACHE CLEANER](communities/src_main_cpp_PCM_CACHE_CLEANER.md) |
-| `pcmCleanStep(uint8_t entriesPerCall = 6)` | src/main.cpp:7356 | [src/main.cpp § PCM CACHE CLEANER](communities/src_main_cpp_PCM_CACHE_CLEANER.md) |
+| `pcmCleanStart()` | src/main.cpp:7356 | [src/main.cpp § PCM CACHE CLEANER](communities/src_main_cpp_PCM_CACHE_CLEANER.md) |
+| `pcmCleanStep(uint8_t entriesPerCall = 6)` | src/main.cpp:7368 | [src/main.cpp § PCM CACHE CLEANER](communities/src_main_cpp_PCM_CACHE_CLEANER.md) |
 | `pd_fold_gain(uint32_t fold, uint32_t inc)` | felucca/src/eng_phase.c:141 | [felucca/src/eng_phase.c](communities/felucca_src_eng_phase_c.md) |
 | `pd_setup(pd_t *b, uint32_t w, uint32_t dcw)` | felucca/src/eng_phase.c:33 | [felucca/src/eng_phase.c](communities/felucca_src_eng_phase_c.md) |
 | `pd_slope(uint32_t span, uint32_t len)` | felucca/src/eng_phase.c:31 | [felucca/src/eng_phase.c](communities/felucca_src_eng_phase_c.md) |
@@ -1876,61 +1934,62 @@
 | `PadSequencer::pending(uint64_t *at)` | engine/core/sequencer.cpp:294 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `phase_note_on(track_t *t, voice_t *v)` | felucca/src/eng_phase.c:125 | [felucca/src/eng_phase.c](communities/felucca_src_eng_phase_c.md) |
 | `phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v...)` | felucca/src/eng_phase.c:252 | [felucca/src/eng_phase.c](communities/felucca_src_eng_phase_c.md) |
-| `pianoNote(uint8_t row, uint8_t col, uint8_t baseNote)` | src/main.cpp:3991 | [src/main.cpp § KEYBOARD LAYOUT](communities/src_main_cpp_KEYBOARD_LAYOUT.md) |
+| `pianoNote(uint8_t row, uint8_t col, uint8_t baseNote)` | src/main.cpp:4001 | [src/main.cpp § KEYBOARD LAYOUT](communities/src_main_cpp_KEYBOARD_LAYOUT.md) |
 | `SampleBank::pick(int inst, int note, int vel)` | engine/sampler/sample_bank.cpp:254 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
 | `pinMode(uint8_t, uint8_t)` | simulator/hal/Arduino.h:142 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
 | `pitch_inc(uint32_t p)` | felucca/src/fe_tables.h:122 | [felucca/src/fe_tables.h](communities/felucca_src_fe_tables_h.md) |
 | `pitch_inc(uint32_t p)` | felucca/src/fe_tables_32k.h:122 | [felucca/src/fe_tables_32k.h](communities/felucca_src_fe_tables_32k_h.md) |
 | `pitch_to_cv(int32_t pitch)` | engine/modules/builtin.h:21 | [engine/modules/builtin.h](communities/engine_modules_builtin_h.md) |
 | `pitch_to_inc(int32_t pitch, uint32_t a4_inc)` | engine/dsp/phase.h:44 | [engine/dsp/phase.h](communities/engine_dsp_phase_h.md) |
-| `pjApply()` | src/project.inc:140 | [src/project.inc](communities/src_project_inc.md) |
-| `pjBtnLabel(int i, char* lbl, size_t n)` | src/project.inc:308 | [src/project.inc](communities/src_project_inc.md) |
-| `pjButton(int i)` | src/project.inc:321 | [src/project.inc](communities/src_project_inc.md) |
-| `pjCaptureFrame()` | src/project.inc:213 | [src/project.inc](communities/src_project_inc.md) |
-| `pjClose()` | src/project.inc:319 | [src/project.inc](communities/src_project_inc.md) |
-| `pjDraw()` | src/project.inc:347 | [src/project.inc](communities/src_project_inc.md) |
-| `pjEnc(int d)` | src/project.inc:297 | [src/project.inc](communities/src_project_inc.md) |
-| `pjFnKey(uint8_t f)` | src/project.inc:304 | [src/project.inc](communities/src_project_inc.md) |
-| `pjFolder(char* out, size_t n)` | src/project.inc:104 | [src/project.inc](communities/src_project_inc.md) |
-| `pjGather()` | src/project.inc:93 | [src/project.inc](communities/src_project_inc.md) |
-| `pjIsOpen()` | src/project.inc:320 | [src/project.inc](communities/src_project_inc.md) |
-| `pjListOpen()` | src/project.inc:296 | [src/project.inc](communities/src_project_inc.md) |
-| `pjLoadFile(const char* path)` | src/project.inc:188 | [src/project.inc](communities/src_project_inc.md) |
-| `pjOpen()` | src/project.inc:312 | [src/project.inc](communities/src_project_inc.md) |
-| `pjPushB()` | src/project.inc:298 | [src/project.inc](communities/src_project_inc.md) |
-| `pjRecDrain()` | src/project.inc:257 | [src/project.inc](communities/src_project_inc.md) |
-| `pjRecToggle()` | src/project.inc:267 | [src/project.inc](communities/src_project_inc.md) |
-| `pjSaveConfig()` | src/project.inc:119 | [src/project.inc](communities/src_project_inc.md) |
-| `pjTick()` | src/project.inc:331 | [src/project.inc](communities/src_project_inc.md) |
-| `pjWriteShot()` | src/project.inc:228 | [src/project.inc](communities/src_project_inc.md) |
+| `pjApply()` | src/project.inc:190 | [src/project.inc](communities/src_project_inc.md) |
+| `pjBtnLabel(int i, char* lbl, size_t n)` | src/project.inc:359 | [src/project.inc](communities/src_project_inc.md) |
+| `pjButton(int i)` | src/project.inc:372 | [src/project.inc](communities/src_project_inc.md) |
+| `pjCaptureFrame()` | src/project.inc:264 | [src/project.inc](communities/src_project_inc.md) |
+| `pjClose()` | src/project.inc:370 | [src/project.inc](communities/src_project_inc.md) |
+| `pjDraw()` | src/project.inc:398 | [src/project.inc](communities/src_project_inc.md) |
+| `pjEnc(int d)` | src/project.inc:348 | [src/project.inc](communities/src_project_inc.md) |
+| `pjFnKey(uint8_t f)` | src/project.inc:355 | [src/project.inc](communities/src_project_inc.md) |
+| `pjFolder(char* out, size_t n)` | src/project.inc:150 | [src/project.inc](communities/src_project_inc.md) |
+| `pjGather()` | src/project.inc:98 | [src/project.inc](communities/src_project_inc.md) |
+| `pjIsOpen()` | src/project.inc:371 | [src/project.inc](communities/src_project_inc.md) |
+| `pjListOpen()` | src/project.inc:347 | [src/project.inc](communities/src_project_inc.md) |
+| `pjLoadFile(const char* path)` | src/project.inc:239 | [src/project.inc](communities/src_project_inc.md) |
+| `pjNextNum()` | src/project.inc:137 | [src/project.inc](communities/src_project_inc.md) |
+| `pjOpen()` | src/project.inc:363 | [src/project.inc](communities/src_project_inc.md) |
+| `pjPushB()` | src/project.inc:349 | [src/project.inc](communities/src_project_inc.md) |
+| `pjRecDrain()` | src/project.inc:308 | [src/project.inc](communities/src_project_inc.md) |
+| `pjRecToggle()` | src/project.inc:318 | [src/project.inc](communities/src_project_inc.md) |
+| `pjSaveConfig()` | src/project.inc:165 | [src/project.inc](communities/src_project_inc.md) |
+| `pjTick()` | src/project.inc:382 | [src/project.inc](communities/src_project_inc.md) |
+| `pjWriteShot()` | src/project.inc:279 | [src/project.inc](communities/src_project_inc.md) |
 | `pkmnApply()` | src/main.cpp:1807 | [src/main.cpp § DJ MODE](communities/src_main_cpp_DJ_MODE.md) |
 | `Sequencer::play(uint64_t t, uint32_t slot)` | engine/core/sequencer.cpp:174 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `PadSequencer::play(uint64_t t, uint32_t slot)` | engine/core/sequencer.cpp:273 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
-| `playBassOff(uint8_t n)` | src/main.cpp:16874 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
-| `playBassOn(uint8_t n, float v)` | src/main.cpp:16870 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
-| `playDrum(uint8_t pi, float v, uint8_t pitch, float dec)` | src/main.cpp:16886 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
-| `playI303Off(uint8_t n)` | src/main.cpp:16882 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
-| `playI303On(uint8_t n, float v)` | src/main.cpp:16878 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
-| `playNoteOff(uint8_t n)` | src/main.cpp:16866 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
-| `playNoteOn(uint8_t n, float v)` | src/main.cpp:16862 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
+| `playBassOff(uint8_t n)` | src/main.cpp:16894 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
+| `playBassOn(uint8_t n, float v)` | src/main.cpp:16890 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
+| `playDrum(uint8_t pi, float v, uint8_t pitch, float dec)` | src/main.cpp:16906 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
+| `playI303Off(uint8_t n)` | src/main.cpp:16902 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
+| `playI303On(uint8_t n, float v)` | src/main.cpp:16898 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
+| `playNoteOff(uint8_t n)` | src/main.cpp:16886 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
+| `playNoteOn(uint8_t n, float v)` | src/main.cpp:16882 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
 | `polar_to_rect(uint32_t mag, uint32_t phase, int16_t &re, int16_t &im)` | engine/dsp/cordic.h:54 | [engine/dsp/cordic.h](communities/engine_dsp_cordic_h.md) |
 | `pollKeyboard()` | simulator/sim_hwv2.cpp:18 | [simulator/sim_hwv2.cpp](communities/simulator_sim_hwv2_cpp.md) |
 | `pollKeyboard()` | simulator/sim_keyboard.cpp:16 | [simulator/sim_keyboard.cpp](communities/simulator_sim_keyboard_cpp.md) |
 | `pollKeyboard()` | src/hwv2/board_hwv2.cpp:239 | [src/hwv2/board_hwv2.cpp](communities/src_hwv2_board_hwv2_cpp.md) |
 | `pollKeyboard()` | src/keyboard.cpp:234 | [src/keyboard.cpp](communities/src_keyboard_cpp.md) |
 | `polyBlep(float t, float dt)` | src/audio_engine.cpp:2810 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `potAcc(int pot, int key)` | src/main.cpp:11789 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
-| `potEnum(int n)` | src/main.cpp:10934 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
-| `potGridPos(uint8_t potIdx, int &col, int &row)` | src/main.cpp:11619 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `potAcc(int pot, int key)` | src/main.cpp:11808 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `potEnum(int n)` | src/main.cpp:10949 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `potGridPos(uint8_t potIdx, int &col, int &row)` | src/main.cpp:11638 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
 | `potHitTest(int mx, int my, int* idx)` | simulator/sim_window.cpp:585 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
-| `potLive(int i, char* out, size_t n, float* norm)` | src/main.cpp:11808 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
-| `potLiveMs(char* out, size_t n, float ms)` | src/main.cpp:11795 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
-| `potPopupFrameTick()` | src/main.cpp:4327 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
-| `potPopupReset()` | src/main.cpp:4318 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
-| `potPopupShow(const char* label, const char* valueStr)` | src/main.cpp:4406 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
+| `potLive(int i, char* out, size_t n, float* norm)` | src/main.cpp:11827 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `potLiveMs(char* out, size_t n, float ms)` | src/main.cpp:11814 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `potPopupFrameTick()` | src/main.cpp:4337 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
+| `potPopupReset()` | src/main.cpp:4328 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
+| `potPopupShow(const char* label, const char* valueStr)` | src/main.cpp:4416 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
 | `potRect(int i, SDL_Rect* knob, SDL_Rect* track)` | simulator/sim_window.cpp:415 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
-| `presetApply(uint16_t idx)` | src/main.cpp:9318 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
-| `printCtrlLabels(AppMode m)` | src/main.cpp:7851 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `presetApply(uint16_t idx)` | src/main.cpp:9331 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
+| `printCtrlLabels(AppMode m)` | src/main.cpp:7863 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
 | `prNow()` | src/audio_engine.cpp:2384 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `prNow()` | src/audio_engine.cpp:2386 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `Engine::prof_add(const char *name, uint32_t cycles)` | engine/core/engine.cpp:20 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
@@ -1944,31 +2003,35 @@
 | `psramMark(const char *stage)` | src/audio_engine.cpp:2500 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `psramTableMake(void* p)` | src/main.cpp:61 | [src/main.cpp § PSRAM TABLES](communities/src_main_cpp_PSRAM_TABLES.md) |
 | `psramTablesInit()` | src/main.cpp:69 | [src/main.cpp § PSRAM TABLES](communities/src_main_cpp_PSRAM_TABLES.md) |
-| `ptrDown(long id, int x, int y)` | simulator/sim_window_hwv2.cpp:234 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
-| `ptrMove(long id, int x, int y)` | simulator/sim_window_hwv2.cpp:251 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
-| `ptrOf(long id, bool make)` | simulator/sim_window_hwv2.cpp:229 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
-| `ptrUp(long id)` | simulator/sim_window_hwv2.cpp:273 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `psRandomName(char* out, size_t n)` | src/project.inc:110 | [src/project.inc](communities/src_project_inc.md) |
+| `psReadName(int num, char* out, size_t n)` | src/project.inc:120 | [src/project.inc](communities/src_project_inc.md) |
+| `psWordIdx(const char* const* list, int n, const char* w, size_t l)` | src/project.inc:130 | [src/project.inc](communities/src_project_inc.md) |
+| `psWriteName(int num, const char* name)` | src/project.inc:111 | [src/project.inc](communities/src_project_inc.md) |
+| `ptrDown(long id, int x, int y)` | simulator/sim_window_hwv2.cpp:231 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `ptrMove(long id, int x, int y)` | simulator/sim_window_hwv2.cpp:248 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `ptrOf(long id, bool make)` | simulator/sim_window_hwv2.cpp:226 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `ptrUp(long id)` | simulator/sim_window_hwv2.cpp:270 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `SampleBank::pump(uint64_t now_us)` | engine/sampler/sample_bank.cpp:653 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
 | `punchAlloc()` | src/audio_engine.cpp:4357 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `punchApplyReq(const PunchReq& q)` | src/audio_engine.cpp:2181 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `punchFxSlot(PunchKind kind)` | src/main.cpp:5166 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
-| `punchKindIsLooper(PunchKind k)` | src/main.cpp:4805 | [src/main.cpp § FX PUNCH (Sloop-style momentary punch-in effects)](communities/src_main_cpp_FX_PUNCH_Sloop_style_momentary_punch_in_effects.md) |
+| `punchFxSlot(PunchKind kind)` | src/main.cpp:5176 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `punchKindIsLooper(PunchKind k)` | src/main.cpp:4815 | [src/main.cpp § FX PUNCH (Sloop-style momentary punch-in effects)](communities/src_main_cpp_FX_PUNCH_Sloop_style_momentary_punch_in_effects.md) |
 | `punchReadInterp(float pos, int ch)` | src/audio_engine.cpp:2172 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `put(SDL_Texture* t, const Box& b, double angle = 0.0)` | simulator/sim_window_hwv2.cpp:136 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `put(SDL_Texture* t, const Box& b, double angle = 0.0)` | simulator/sim_window_hwv2.cpp:140 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `put(uint8_t reg, uint8_t v)` | src/hwv2/codec_es8388.cpp:43 | [src/hwv2/codec_es8388.cpp](communities/src_hwv2_codec_es8388_cpp.md) |
 | `put16(uint8_t *p, uint32_t v)` | engine/sampler/smp_format.h:55 | [engine/sampler/smp_format.h](communities/engine_sampler_smp_format_h.md) |
 | `put32(uint8_t *p, uint32_t v)` | engine/sampler/smp_format.h:56 | [engine/sampler/smp_format.h](communities/engine_sampler_smp_format_h.md) |
-| `putTinted(SDL_Texture* t, const Box& b, SDL_Color c, float alpha)` | simulator/sim_window_hwv2.cpp:142 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `putTinted(SDL_Texture* t, const Box& b, SDL_Color c, float alpha)` | simulator/sim_window_hwv2.cpp:146 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `Processor::pv_frame(FrameReader &r)` | engine/offline/process.cpp:230 | [engine/offline/process.cpp](communities/engine_offline_process_cpp.md) |
 | `q15_from_float(float f)` | engine/dsp/q.h:73 | [engine/dsp/q.h](communities/engine_dsp_q_h.md) |
 | `q15_to_float(q15 x)` | engine/dsp/q.h:77 | [engine/dsp/q.h](communities/engine_dsp_q_h.md) |
-| `q2(const char* k)` | src/main.cpp:6576 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `q2(const char* k)` | src/main.cpp:6588 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
 | `q31_from_float(double f)` | engine/dsp/q.h:74 | [engine/dsp/q.h](communities/engine_dsp_q_h.md) |
 | `q31_to_double(q31 x)` | engine/dsp/q.h:78 | [engine/dsp/q.h](communities/engine_dsp_q_h.md) |
-| `qFxLoadMax()` | src/main.cpp:3574 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
-| `qRackFmMax()` | src/main.cpp:3575 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
-| `qRackStrMax()` | src/main.cpp:3576 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
-| `qSampleRate()` | src/main.cpp:3577 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
+| `qFxLoadMax()` | src/main.cpp:3584 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
+| `qRackFmMax()` | src/main.cpp:3585 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
+| `qRackStrMax()` | src/main.cpp:3586 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
+| `qSampleRate()` | src/main.cpp:3587 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
 | `rack_add_m(rack_t *r, module_type_t type)` | ritual/core/rack.c:486 | [ritual/core/rack.c](communities/ritual_core_rack_c.md) |
 | `rack_audio_next(const rack_t *r, int slot)` | ritual/core/rack.c:385 | [ritual/core/rack.c](communities/ritual_core_rack_c.md) |
 | `rack_audio_prev(const rack_t *r, int slot)` | ritual/core/rack.c:380 | [ritual/core/rack.c](communities/ritual_core_rack_c.md) |
@@ -2030,69 +2093,69 @@
 | `rack_type_name(module_type_t t)` | ritual/core/rack.c:241 | [ritual/core/rack.c](communities/ritual_core_rack_c.md) |
 | `rack_type_shared_only(module_type_t t)` | ritual/core/rack.c:394 | [ritual/core/rack.c](communities/ritual_core_rack_c.md) |
 | `rack_type_voice_only(module_type_t t)` | ritual/core/rack.c:395 | [ritual/core/rack.c](communities/ritual_core_rack_c.md) |
-| `rackClampCursor(const rack_t *r)` | src/main.cpp:3936 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `rackDrawMenu(const rack_t *r)` | src/main.cpp:7486 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
-| `rackDrawModule(const rack_t *r, int sel)` | src/main.cpp:7418 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
-| `rackDrawSynth(const rack_t *r)` | src/main.cpp:7474 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `rackClampCursor(const rack_t *r)` | src/main.cpp:3946 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackDrawMenu(const rack_t *r)` | src/main.cpp:7498 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `rackDrawModule(const rack_t *r, int sel)` | src/main.cpp:7430 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `rackDrawSynth(const rack_t *r)` | src/main.cpp:7486 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
 | `rackInit()` | src/audio_engine.cpp:3371 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
-| `rackInsertPicked()` | src/main.cpp:7565 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `rackInsertPicked()` | src/main.cpp:7577 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
 | `rackLoad()` | src/audio_engine.cpp:3312 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
-| `rackLoadPreset(int i)` | src/main.cpp:7531 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
-| `rackMenuFams(const rack_t *)` | src/main.cpp:3944 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `rackMenuItems(const rack_t *, int fam)` | src/main.cpp:3945 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `rackModular(const rack_t *r)` | src/main.cpp:3825 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `rackNormalizeParaEnv(rack_t *r)` | src/main.cpp:7522 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
-| `rackPageCount(const rack_t *r)` | src/main.cpp:3948 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `rackPotsPickup()` | src/main.cpp:7528 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
-| `rackPresetAcid(rack_t *r)` | src/main.cpp:3248 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetAdd(rack_t *r, int row, module_type_t t)` | src/main.cpp:3229 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetAddOrgan(rack_t *r)` | src/main.cpp:3359 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetAim(rack_t *r, int mod, int tgt, int param, float depth)` | src/main.cpp:3241 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetAmbient(rack_t *r)` | src/main.cpp:3385 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetBranches(rack_t *r)` | src/main.cpp:3283 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetCrush(rack_t *r)` | src/main.cpp:3331 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetDust(rack_t *r)` | src/main.cpp:3367 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetFilter(rack_t *r, int row, int type, float cut, float res, float...)` | src/main.cpp:3233 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetFlangePad(rack_t *r)` | src/main.cpp:3417 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetFm2Lead(rack_t *r)` | src/main.cpp:3343 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetFmBell(rack_t *r)` | src/main.cpp:3274 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetFoldBass(rack_t *r)` | src/main.cpp:3351 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetModal(rack_t *r)` | src/main.cpp:3305 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetOsc(rack_t *r, int row, int wave, int coarse = 0, int fine = 0)` | src/main.cpp:3223 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetPad(rack_t *r)` | src/main.cpp:3293 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetPluck(rack_t *r)` | src/main.cpp:3267 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetPunchBass(rack_t *r)` | src/main.cpp:3434 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetRing(rack_t *r)` | src/main.cpp:3313 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetSpectral(rack_t *r)` | src/main.cpp:3443 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetSquelch(rack_t *r)` | src/main.cpp:3407 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetStrings(rack_t *r)` | src/main.cpp:3378 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetSupersaw(rack_t *r)` | src/main.cpp:3257 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetTremKeys(rack_t *r)` | src/main.cpp:3426 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetVowel(rack_t *r)` | src/main.cpp:3322 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackPresetWavetable(rack_t *r)` | src/main.cpp:3397 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
-| `rackRowSlots(const rack_t *r, int row, int *out)` | src/main.cpp:3926 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackLoadPreset(int i)` | src/main.cpp:7543 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `rackMenuFams(const rack_t *)` | src/main.cpp:3954 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackMenuItems(const rack_t *, int fam)` | src/main.cpp:3955 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackModular(const rack_t *r)` | src/main.cpp:3835 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackNormalizeParaEnv(rack_t *r)` | src/main.cpp:7534 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `rackPageCount(const rack_t *r)` | src/main.cpp:3958 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackPotsPickup()` | src/main.cpp:7540 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `rackPresetAcid(rack_t *r)` | src/main.cpp:3258 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetAdd(rack_t *r, int row, module_type_t t)` | src/main.cpp:3239 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetAddOrgan(rack_t *r)` | src/main.cpp:3369 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetAim(rack_t *r, int mod, int tgt, int param, float depth)` | src/main.cpp:3251 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetAmbient(rack_t *r)` | src/main.cpp:3395 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetBranches(rack_t *r)` | src/main.cpp:3293 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetCrush(rack_t *r)` | src/main.cpp:3341 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetDust(rack_t *r)` | src/main.cpp:3377 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetFilter(rack_t *r, int row, int type, float cut, float res, float...)` | src/main.cpp:3243 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetFlangePad(rack_t *r)` | src/main.cpp:3427 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetFm2Lead(rack_t *r)` | src/main.cpp:3353 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetFmBell(rack_t *r)` | src/main.cpp:3284 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetFoldBass(rack_t *r)` | src/main.cpp:3361 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetModal(rack_t *r)` | src/main.cpp:3315 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetOsc(rack_t *r, int row, int wave, int coarse = 0, int fine = 0)` | src/main.cpp:3233 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetPad(rack_t *r)` | src/main.cpp:3303 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetPluck(rack_t *r)` | src/main.cpp:3277 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetPunchBass(rack_t *r)` | src/main.cpp:3444 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetRing(rack_t *r)` | src/main.cpp:3323 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetSpectral(rack_t *r)` | src/main.cpp:3453 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetSquelch(rack_t *r)` | src/main.cpp:3417 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetStrings(rack_t *r)` | src/main.cpp:3388 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetSupersaw(rack_t *r)` | src/main.cpp:3267 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetTremKeys(rack_t *r)` | src/main.cpp:3436 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetVowel(rack_t *r)` | src/main.cpp:3332 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackPresetWavetable(rack_t *r)` | src/main.cpp:3407 | [src/main.cpp § RACK STATE (MODE_RACK)](communities/src_main_cpp_RACK_STATE_MODE_RACK.md) |
+| `rackRowSlots(const rack_t *r, int row, int *out)` | src/main.cpp:3936 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
 | `rackSameStructure(const GraphDesc &a, const GraphDesc &b)` | src/audio_engine.cpp:3284 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
-| `rackSelSlot(const rack_t *r)` | src/main.cpp:3931 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackSelSlot(const rack_t *r)` | src/main.cpp:3941 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
 | `rackSendConv(const RackGraph &r, int k)` | src/audio_engine.cpp:3295 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
 | `rackSendVoiceMode()` | src/audio_engine.cpp:3304 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
-| `rackSetType(uint8_t type)` | src/main.cpp:7550 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
-| `rackSynthFormat(const rack_t *r, RackSynItem it, char *out, size_t n)` | src/main.cpp:3844 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `rackSynthItem(const rack_t *r, int page, int p)` | src/main.cpp:3832 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `rackSynthLabel(RackSynItem it)` | src/main.cpp:3836 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `rackSynthName(const rack_t *r)` | src/main.cpp:3923 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `rackSynthNorm(rack_t *r, RackSynItem it)` | src/main.cpp:3878 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `rackSynthPages(const rack_t *r)` | src/main.cpp:3828 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `rackSynthPot(rack_t *r, RackSynItem it, int p, float d)` | src/main.cpp:3887 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `rackSynthSel(const rack_t *r)` | src/main.cpp:3827 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `rackTargets(const rack_t *r, int self, uint8_t *ids, uint8_t *params,...)` | src/main.cpp:3955 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackSetType(uint8_t type)` | src/main.cpp:7562 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `rackSynthFormat(const rack_t *r, RackSynItem it, char *out, size_t n)` | src/main.cpp:3854 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackSynthItem(const rack_t *r, int page, int p)` | src/main.cpp:3842 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackSynthLabel(RackSynItem it)` | src/main.cpp:3846 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackSynthName(const rack_t *r)` | src/main.cpp:3933 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackSynthNorm(rack_t *r, RackSynItem it)` | src/main.cpp:3888 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackSynthPages(const rack_t *r)` | src/main.cpp:3838 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackSynthPot(rack_t *r, RackSynItem it, int p, float d)` | src/main.cpp:3897 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackSynthSel(const rack_t *r)` | src/main.cpp:3837 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackTargets(const rack_t *r, int self, uint8_t *ids, uint8_t *params,...)` | src/main.cpp:3965 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
 | `rackUpdateInPlace()` | src/audio_engine.cpp:3352 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
-| `rackVpPos(int k, int key, float cur, float d)` | src/main.cpp:3864 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
-| `rackVpSteps(int k, int key, float d, float per)` | src/main.cpp:3870 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackVpPos(int k, int key, float cur, float d)` | src/main.cpp:3874 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
+| `rackVpSteps(int k, int key, float d, float per)` | src/main.cpp:3880 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
 | `radians(float d)` | simulator/hal/Arduino.h:333 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
 | `random(long lo, long hi)` | simulator/hal/Arduino.h:335 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
 | `random(long hi)` | simulator/hal/Arduino.h:336 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
 | `rateOk(bool &ok, bool part, const char *name)` | src/audio_engine.cpp:7688 | [src/audio_engine.cpp § THE RATE AT RUN TIME (ECO = 32 kHz, 2026-12-07)](communities/src_audio_engine_cpp_THE_RATE_AT_RUN_TIME_ECO_32_kHz_2026_12_07.md) |
-| `readPots()` | src/main.cpp:11490 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
+| `readPots()` | src/main.cpp:11509 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `readTcaGpios()` | simulator/sim_hwv2.cpp:20 | [simulator/sim_hwv2.cpp](communities/simulator_sim_hwv2_cpp.md) |
 | `readTcaGpios()` | simulator/sim_keyboard.cpp:19 | [simulator/sim_keyboard.cpp](communities/simulator_sim_keyboard_cpp.md) |
 | `readTcaGpios()` | src/hwv2/board_hwv2.cpp:249 | [src/hwv2/board_hwv2.cpp](communities/src_hwv2_board_hwv2_cpp.md) |
@@ -2117,11 +2180,11 @@
 | `register_strings_modules(Registry &reg)` | engine/modules/strings_modules.cpp:249 | [engine/modules/strings_modules.cpp](communities/engine_modules_strings_modules_cpp.md) |
 | `register_synth_modules(Registry &r)` | engine/modules/synth_modules.cpp:630 | [engine/modules/synth_modules.cpp](communities/engine_modules_synth_modules_cpp.md) |
 | `registerGrvModules(Registry &r)` | src/grv_pitch_shift.h:82 | [src/grv_pitch_shift.h](communities/src_grv_pitch_shift_h.md) |
-| `releaseAll()` | simulator/sim_window_hwv2.cpp:290 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `releaseAll()` | simulator/sim_window_hwv2.cpp:287 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `releaseAllKeys()` | src/keyboard.cpp:84 | [src/keyboard.cpp](communities/src_keyboard_cpp.md) |
 | `SampleBank::remove_stream(Stream *s)` | engine/sampler/sample_bank.cpp:268 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
 | `Engine::render(q15 *l, q15 *r)` | engine/core/engine.cpp:470 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
-| `render(bool present = true)` | simulator/sim_window_hwv2.cpp:311 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `render(bool present = true)` | simulator/sim_window_hwv2.cpp:308 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `renderImportBtn()` | simulator/sim_window.cpp:556 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
 | `renderJoyBtn()` | simulator/sim_window.cpp:518 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
 | `renderJoystick()` | simulator/sim_window.cpp:486 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
@@ -2145,7 +2208,7 @@
 | `VirtualAnalogVCFEngine::Reset()` | engine/mi/plaits/dsp/engine2/virtual_analog_vcf_engine.cpp:56 | [engine/mi/plaits/dsp/engine2/virtual_analog_vcf_engine.cpp](communities/engine_mi_plaits_dsp_engine2_virtual_analog_vcf_engine_cpp.md) |
 | `WaveTerrainEngine::Reset()` | engine/mi/plaits/dsp/engine2/wave_terrain_engine.cpp:49 | [engine/mi/plaits/dsp/engine2/wave_terrain_engine.cpp](communities/engine_mi_plaits_dsp_engine2_wave_terrain_engine_cpp.md) |
 | `CaptureTap::reset()` | engine/sampler/capture.cpp:25 | [engine/sampler/capture.cpp](communities/engine_sampler_capture_cpp.md) |
-| `resetFxLfo(uint8_t opt)` | src/main.cpp:5001 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
+| `resetFxLfo(uint8_t opt)` | src/main.cpp:5011 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
 | `rfft_cs(const float *t, int j, float &c, float &s)` | engine/offline/rfft.h:21 | [engine/offline/rfft.h](communities/engine_offline_rfft_h.md) |
 | `rfft_forward(float *x, const float *t)` | engine/offline/rfft.cpp:46 | [engine/offline/rfft.cpp](communities/engine_offline_rfft_cpp.md) |
 | `rfft_inverse(float *x, const float *t)` | engine/offline/rfft.cpp:65 | [engine/offline/rfft.cpp](communities/engine_offline_rfft_cpp.md) |
@@ -2159,11 +2222,11 @@
 | `run(char* line)` | src/hw_test.cpp:425 | [src/hw_test.cpp](communities/src_hw_test_cpp.md) |
 | `sample(int c)` | src/cpu_probe.cpp:17 | [src/cpu_probe.cpp](communities/src_cpu_probe_cpp.md) |
 | `SampleBank::sample_idle(int id)` | engine/sampler/sample_bank.cpp:132 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
-| `sampleLoadText(SampleLoadState st, float sec, uint8_t err, const char* w...)` | src/main.cpp:4590 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
+| `sampleLoadText(SampleLoadState st, float sec, uint8_t err, const char* w...)` | src/main.cpp:4600 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
 | `sampleSqlStartHead()` | src/main.cpp:2445 | [src/main.cpp § GRANULAR2 STATE](communities/src_main_cpp_GRANULAR2_STATE.md) |
-| `sampleWinEdit(float& st, float& en, float lenSec, float jx)` | src/main.cpp:4487 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
-| `sampleWinPosPerTurn(float w, float lenSec, float d)` | src/main.cpp:4479 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
-| `sampleWinView(float st, float en, float lenSec, float& v0, float& v1)` | src/main.cpp:4536 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
+| `sampleWinEdit(float& st, float& en, float lenSec, float jx)` | src/main.cpp:4497 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
+| `sampleWinPosPerTurn(float w, float lenSec, float d)` | src/main.cpp:4489 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
+| `sampleWinView(float st, float en, float lenSec, float& v0, float& v1)` | src/main.cpp:4546 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
 | `sat16(int32_t x)` | engine/dsp/q.h:23 | [engine/dsp/q.h](communities/engine_dsp_q_h.md) |
 | `sat32(int64_t x)` | engine/dsp/q.h:24 | [engine/dsp/q.h](communities/engine_dsp_q_h.md) |
 | `sat_q28(int64_t v)` | engine/dsp/svf.h:69 | [engine/dsp/svf.h](communities/engine_dsp_svf_h.md) |
@@ -2183,9 +2246,9 @@
 | `scanSources()` | src/audio_engine.cpp:5511 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `scanTask(void*)` | src/hwv2/board_hwv2.cpp:172 | [src/hwv2/board_hwv2.cpp](communities/src_hwv2_board_hwv2_cpp.md) |
 | `scratchGraph()` | src/audio_engine.cpp:867 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `sdAbsPath(const char* sdPath)` | simulator/hal/SD.h:83 | [simulator/hal/SD.h](communities/simulator_hal_SD_h.md) |
-| `sdCardBack()` | src/project.inc:576 | [src/project.inc](communities/src_project_inc.md) |
-| `sdCardLost()` | src/project.inc:563 | [src/project.inc](communities/src_project_inc.md) |
+| `sdAbsPath(const char* sdPath)` | simulator/hal/SD.h:95 | [simulator/hal/SD.h](communities/simulator_hal_SD_h.md) |
+| `sdCardBack()` | src/project.inc:826 | [src/project.inc](communities/src_project_inc.md) |
+| `sdCardLost()` | src/project.inc:813 | [src/project.inc](communities/src_project_inc.md) |
 | `SDL_FRectEmpty(const SDL_FRect *r)` | simulator/sdl2_local/usr/include/SDL2/SDL_rect.h:242 | [simulator/sdl2_local/usr/include/SDL2/SDL_rect.h](communities/simulator_sdl2_local_usr_include_SDL2_SDL_rect_h.md) |
 | `SDL_FRectEquals(const SDL_FRect *a, const SDL_FRect *b)` | simulator/sdl2_local/usr/include/SDL2/SDL_rect.h:267 | [simulator/sdl2_local/usr/include/SDL2/SDL_rect.h](communities/simulator_sdl2_local_usr_include_SDL2_SDL_rect_h.md) |
 | `SDL_FRectEqualsEpsilon(const SDL_FRect *a, const SDL_FRect *b, const float epsilon)` | simulator/sdl2_local/usr/include/SDL2/SDL_rect.h:252 | [simulator/sdl2_local/usr/include/SDL2/SDL_rect.h](communities/simulator_sdl2_local_usr_include_SDL2_SDL_rect_h.md) |
@@ -2211,10 +2274,10 @@
 | `SDL_Swap64(Uint64 x)` | simulator/sdl2_local/usr/include/SDL2/SDL_endian.h:265 | [simulator/sdl2_local/usr/include/SDL2/SDL_endian.h](communities/simulator_sdl2_local_usr_include_SDL2_SDL_endian_h.md) |
 | `SDL_Swap64(Uint64 x)` | simulator/sdl2_local/usr/include/SDL2/SDL_endian.h:280 | [simulator/sdl2_local/usr/include/SDL2/SDL_endian.h](communities/simulator_sdl2_local_usr_include_SDL2_SDL_endian_h.md) |
 | `SDL_SwapFloat(float x)` | simulator/sdl2_local/usr/include/SDL2/SDL_endian.h:297 | [simulator/sdl2_local/usr/include/SDL2/SDL_endian.h](communities/simulator_sdl2_local_usr_include_SDL2_SDL_endian_h.md) |
-| `sdListDir(const String &path, bool(*filter)(const char*) = nullptr)` | src/main.cpp:7201 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `secStr(float sec, char* out, size_t n)` | src/main.cpp:4460 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
+| `sdListDir(const String &path, bool(*filter)(const char*) = nullptr)` | src/main.cpp:7213 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `secStr(float sec, char* out, size_t n)` | src/main.cpp:4470 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
 | `seen(uint8_t r, uint8_t g, uint8_t b)` | src/hwv2/leds_hwv2.cpp:31 | [src/hwv2/leds_hwv2.cpp](communities/src_hwv2_leds_hwv2_cpp.md) |
-| `selectMenuItem()` | src/main.cpp:9052 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
+| `selectMenuItem()` | src/main.cpp:9065 | [src/main.cpp § MENU](communities/src_main_cpp_MENU.md) |
 | `send(const void* data, size_t bytes)` | src/hwv2/display_hwv2.cpp:36 | [src/hwv2/display_hwv2.cpp](communities/src_hwv2_display_hwv2_cpp.md) |
 | `sendDrumBlob(int padBlobIdx, int32_t tuneOffsetSemis, float decayMs, f...)` | src/audio_engine.cpp:1462 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `sendTiles(const uint8_t* frame, int tx, int ty, int count)` | src/hwv2/display_hwv2.cpp:59 | [src/hwv2/display_hwv2.cpp](communities/src_hwv2_display_hwv2_cpp.md) |
@@ -2223,20 +2286,20 @@
 | `Engine::seq_steps(int first, int count, const SeqStep *steps, bool queue)` | engine/core/engine.cpp:309 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
 | `seq_steps_per_beat(int rate)` | engine/core/sequencer.cpp:5 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `seqAbsStep()` | src/main.cpp:1405 | [src/main.cpp § SS2 STATE](communities/src_main_cpp_SS2_STATE.md) |
-| `seqCurLen()` | src/main.cpp:6312 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `seqIsPlaying()` | src/main.cpp:9804 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
-| `seqLenChange(bool twice)` | src/main.cpp:6324 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `seqLenJoy()` | src/main.cpp:6336 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `seqLenLimit(const char* mode, bool twice)` | src/main.cpp:6282 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `seqLenPopup(const char* mode, int len, bool twice, bool back)` | src/main.cpp:6277 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `seqCurLen()` | src/main.cpp:6322 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `seqIsPlaying()` | src/main.cpp:9817 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
+| `seqLenChange(bool twice)` | src/main.cpp:6335 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `seqLenJoy()` | src/main.cpp:6348 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `seqLenLimit(const char* mode, bool twice)` | src/main.cpp:6292 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `seqLenPopup(const char* mode, int len, bool twice, bool back)` | src/main.cpp:6287 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
 | `seqPatClear(uint8_t si)` | src/main.cpp:1514 | [src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)](communities/src_main_cpp_THE_SEQUENCERS_PATTERNS_DRUMS_303S_SYNS_SAMPS_GEST.md) |
 | `seqPatLoad(uint8_t si)` | src/main.cpp:1470 | [src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)](communities/src_main_cpp_THE_SEQUENCERS_PATTERNS_DRUMS_303S_SYNS_SAMPS_GEST.md) |
 | `seqPatNext(uint8_t si)` | src/main.cpp:1509 | [src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)](communities/src_main_cpp_THE_SEQUENCERS_PATTERNS_DRUMS_303S_SYNS_SAMPS_GEST.md) |
 | `seqPatSelect(uint8_t si, uint8_t pat)` | src/main.cpp:1503 | [src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)](communities/src_main_cpp_THE_SEQUENCERS_PATTERNS_DRUMS_303S_SYNS_SAMPS_GEST.md) |
 | `seqPatStore(uint8_t si)` | src/main.cpp:1428 | [src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)](communities/src_main_cpp_THE_SEQUENCERS_PATTERNS_DRUMS_303S_SYNS_SAMPS_GEST.md) |
-| `seqSetPlaying(bool play)` | src/main.cpp:9937 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
+| `seqSetPlaying(bool play)` | src/main.cpp:9950 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
 | `seqStepDue(unsigned long &lastMs, unsigned long waitMs, uint32_t &se...)` | src/main.cpp:324 | [src/main.cpp § MIDI CLOCK (proposition 07)](communities/src_main_cpp_MIDI_CLOCK_proposition_07.md) |
-| `seqTransportToggle(bool local)` | src/main.cpp:9818 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
+| `seqTransportToggle(bool local)` | src/main.cpp:9831 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
 | `Engine::set_blob(int node_id, const void *data, size_t bytes)` | engine/core/engine.cpp:197 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
 | `Engine::set_edge_depth(int edge, q15 depth)` | engine/core/engine.cpp:188 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
 | `SampleBank::set_marks(int id, const uint32_t *frames, int n)` | engine/sampler/sample_bank.cpp:140 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
@@ -2254,7 +2317,7 @@
 | `NoteMap::setScale(Scale s)` | src/NoteMap.cpp:45 | [src/NoteMap.cpp](communities/src_NoteMap_cpp.md) |
 | `setSvfCutoffRes(SvfCoefF *coef, float cutoffHz, float resonance)` | src/audio_engine.cpp:2303 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `StepSeq::setup(const SeqSetup &s)` | engine/core/sequencer.cpp:30 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
-| `setup()` | src/main.cpp:18515 | [src/main.cpp § SETUP](communities/src_main_cpp_SETUP.md) |
+| `setup()` | src/main.cpp:18535 | [src/main.cpp § SETUP](communities/src_main_cpp_SETUP.md) |
 | `setup_leds()` | simulator/sim_leds.cpp:30 | [simulator/sim_leds.cpp](communities/simulator_sim_leds_cpp.md) |
 | `setup_leds()` | src/Leds.cpp:6 | [src/Leds.cpp](communities/src_Leds_cpp.md) |
 | `setupJoystick()` | include/joystick.h:28 | [include/joystick.h](communities/include_joystick_h.md) |
@@ -2289,7 +2352,8 @@
 | `simLedsShow(const CRGB* leds, int count)` | simulator/sim_leds.cpp:24 | [simulator/sim_leds.cpp](communities/simulator_sim_leds_cpp.md) |
 | `simMkdir(const char* p, int)` | simulator/sim_test.cpp:23 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
 | `simMkdir(const char* p, int m)` | simulator/sim_test.cpp:25 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
-| `simSdRoot()` | simulator/hal/SD.h:42 | [simulator/hal/SD.h](communities/simulator_hal_SD_h.md) |
+| `simPhoneRoot()` | simulator/hal/SD.h:92 | [simulator/hal/SD.h](communities/simulator_hal_SD_h.md) |
+| `simSdRoot()` | simulator/hal/SD.h:45 | [simulator/hal/SD.h](communities/simulator_hal_SD_h.md) |
 | `simSpectrogramDestroy()` | simulator/sim_spectrogram.cpp:228 | [simulator/sim_spectrogram.cpp](communities/simulator_sim_spectrogram_cpp.md) |
 | `simSpectrogramInit()` | simulator/sim_spectrogram.cpp:140 | [simulator/sim_spectrogram.cpp](communities/simulator_sim_spectrogram_cpp.md) |
 | `simSpectrogramRender()` | simulator/sim_spectrogram.cpp:160 | [simulator/sim_spectrogram.cpp](communities/simulator_sim_spectrogram_cpp.md) |
@@ -2302,8 +2366,9 @@
 | `simtDj(int k)` | src/modes/dj.inc:504 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `simtDjAct(const char* act, int d, int arg)` | src/modes/dj.inc:516 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `simtDjDir(const char* p)` | src/modes/dj.inc:513 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
+| `simtDrums2(int k)` | src/modes/drums2.inc:505 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
 | `simtDuo(int k)` | src/modes/duo.inc:525 | [src/modes/duo.inc](communities/src_modes_duo_inc.md) |
-| `simTestMain(const char* path)` | simulator/sim_test.cpp:1294 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
+| `simTestMain(const char* path)` | simulator/sim_test.cpp:1320 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
 | `simtGrain(int k)` | src/modes/grain.inc:409 | [src/modes/grain.inc](communities/src_modes_grain_inc.md) |
 | `simtGrainLoad(const char* path)` | src/modes/grain.inc:437 | [src/modes/grain.inc](communities/src_modes_grain_inc.md) |
 | `simtGrainOpt(int line, int d)` | src/modes/grain.inc:439 | [src/modes/grain.inc](communities/src_modes_grain_inc.md) |
@@ -2314,7 +2379,7 @@
 | `simtLoop(int k)` | src/modes/loop_slices_old.inc:258 | [src/modes/loop_slices_old.inc](communities/src_modes_loop_slices_old_inc.md) |
 | `simtLoopEnc(int e, int n)` | src/modes/loop.inc:440 | [src/modes/loop.inc](communities/src_modes_loop_inc.md) |
 | `simtMachine(int k)` | src/modes/machine.inc:305 | [src/modes/machine.inc](communities/src_modes_machine_inc.md) |
-| `simtMetal(int k)` | src/modes/metal.inc:441 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
+| `simtMetal(int k)` | src/modes/metal.inc:449 | [src/modes/metal.inc](communities/src_modes_metal_inc.md) |
 | `simtMicDir(const char* p)` | src/modes/micro.inc:1024 | [src/modes/micro.inc](communities/src_modes_micro_inc.md) |
 | `simtMicNr(int pct)` | src/modes/micro.inc:1025 | [src/modes/micro.inc](communities/src_modes_micro_inc.md) |
 | `simtMicPlay()` | src/modes/micro.inc:1027 | [src/modes/micro.inc](communities/src_modes_micro_inc.md) |
@@ -2324,8 +2389,8 @@
 | `simtNoise(int k)` | src/modes/noise.inc:272 | [src/modes/noise.inc](communities/src_modes_noise_inc.md) |
 | `simtPadNote(int r, int c)` | src/scale_menu.inc:89 | [src/scale_menu.inc](communities/src_scale_menu_inc.md) |
 | `simtParam(int k)` | src/modes/param.inc:284 | [src/modes/param.inc](communities/src_modes_param_inc.md) |
-| `simtProj(int what)` | src/project.inc:546 | [src/project.inc](communities/src_project_inc.md) |
-| `simtRecLine(bool on)` | src/main.cpp:7198 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `simtProj(int what)` | src/project.inc:783 | [src/project.inc](communities/src_project_inc.md) |
+| `simtRecLine(bool on)` | src/main.cpp:7210 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
 | `simtScale(int what)` | src/scale_menu.inc:87 | [src/scale_menu.inc](communities/src_scale_menu_inc.md) |
 | `simtSetTheme(const char* name)` | src/modes/param.inc:316 | [src/modes/param.inc](communities/src_modes_param_inc.md) |
 | `simtSettingsReload()` | src/modes/param.inc:307 | [src/modes/param.inc](communities/src_modes_param_inc.md) |
@@ -2337,15 +2402,16 @@
 | `simtSlicerPush()` | src/modes/slicer.inc:861 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
 | `simtThemeSprites()` | src/theme_sprites.inc:102 | [src/theme_sprites.inc](communities/src_theme_sprites_inc.md) |
 | `simtUiKeep(bool restore)` | src/modes/param.inc:311 | [src/modes/param.inc](communities/src_modes_param_inc.md) |
+| `simWantInput(void)` | simulator/audio_out_miniaudio.c:45 | [simulator/audio_out_miniaudio.c](communities/simulator_audio_out_miniaudio_c.md) |
 | `simWindowDestroy()` | simulator/sim_window.cpp:708 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
-| `simWindowDestroy()` | simulator/sim_window_hwv2.cpp:359 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `simWindowDestroy()` | simulator/sim_window_hwv2.cpp:367 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `simWindowInit()` | simulator/sim_window.cpp:626 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
-| `simWindowInit()` | simulator/sim_window_hwv2.cpp:336 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `simWindowInit()` | simulator/sim_window_hwv2.cpp:333 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `simWindowPollEvents()` | simulator/sim_window.cpp:734 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
-| `simWindowPollEvents()` | simulator/sim_window_hwv2.cpp:369 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `simWindowPollEvents()` | simulator/sim_window_hwv2.cpp:377 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `simWindowRender()` | simulator/sim_window.cpp:1087 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
-| `simWindowRender()` | simulator/sim_window_hwv2.cpp:397 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
-| `simWindowShot(const char* path)` | simulator/sim_window_hwv2.cpp:400 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `simWindowRender()` | simulator/sim_window_hwv2.cpp:405 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `simWindowShot(const char* path)` | simulator/sim_window_hwv2.cpp:408 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `sine(uint32_t phase)` | engine/dsp/phase.h:54 | [engine/dsp/phase.h](communities/engine_dsp_phase_h.md) |
 | `Sine(float phase)` | engine/mi/plaits/dsp/oscillator/sine_oscillator.h:48 | [engine/mi/plaits/dsp/oscillator/sine_oscillator.h](communities/engine_mi_plaits_dsp_oscillator_sine_oscillator_h.md) |
 | `sine_i(uint32_t ph)` | felucca/src/dsp.c:76 | [felucca/src/dsp.c](communities/felucca_src_dsp_c.md) |
@@ -2360,7 +2426,7 @@
 | `sirLfo(SirenVoice &v)` | src/audio_engine.cpp:2928 | [src/audio_engine.cpp § SIREN (MODE_SIREN)](communities/src_audio_engine_cpp_SIREN_MODE_SIREN.md) |
 | `sirOsc(uint8_t wave, float t, float dt)` | src/audio_engine.cpp:2908 | [src/audio_engine.cpp § SIREN (MODE_SIREN)](communities/src_audio_engine_cpp_SIREN_MODE_SIREN.md) |
 | `sirSync()` | src/audio_engine.cpp:2963 | [src/audio_engine.cpp § SIREN (MODE_SIREN)](communities/src_audio_engine_cpp_SIREN_MODE_SIREN.md) |
-| `skinFile(const std::string& n)` | simulator/sim_window_hwv2.cpp:61 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `skinFile(const std::string& n)` | simulator/sim_window_hwv2.cpp:65 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `slApply()` | src/modes/slicer.inc:95 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
 | `slBrkAnchorW(int slice)` | src/modes/slicer.inc:254 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
 | `slBrkFmt(int k, char* o, size_t n, float* norm)` | src/modes/slicer.inc:491 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
@@ -2435,13 +2501,13 @@
 | `smp_write_header(uint8_t *block, const SmpHeader &h)` | engine/sampler/smp_format.h:61 | [engine/sampler/smp_format.h](communities/engine_sampler_smp_format_h.md) |
 | `smpAcquire(const char *path, bool normalize, int headMs, uint32_t sp...)` | src/audio_engine.cpp:5406 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `smpAnyLoadPending()` | src/audio_engine.cpp:6522 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `smpAutomap()` | src/main.cpp:9960 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
-| `smpAutoRefill()` | src/main.cpp:9991 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
+| `smpAutomap()` | src/main.cpp:9973 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
+| `smpAutoRefill()` | src/main.cpp:10004 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
 | `smpBigAlloc(size_t n)` | src/smp_import.cpp:74 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `smpCachePath(const char* src, char* out, size_t n)` | src/smp_import.cpp:91 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `smpCloseFiles()` | src/audio_engine.cpp:6531 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
 | `smpGain(float mul)` | src/audio_engine.cpp:5640 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `smpKeyRC(int i, int& r, int& c)` | src/main.cpp:9951 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
+| `smpKeyRC(int i, int& r, int& c)` | src/main.cpp:9964 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
 | `smpKeysInUse()` | src/audio_engine.cpp:7166 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `smpLoaderBusy()` | src/audio_engine.cpp:6127 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `smpLoaderTask(void *)` | src/audio_engine.cpp:5603 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
@@ -2508,7 +2574,7 @@
 | `srVoiceOf(uint8_t pad)` | src/modes/siren.inc:115 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
 | `ss2DecayMs(uint8_t p)` | src/main.cpp:1321 | [src/main.cpp § SS2 STATE](communities/src_main_cpp_SS2_STATE.md) |
 | `ss2Gain(uint8_t p)` | src/main.cpp:1322 | [src/main.cpp § SS2 STATE](communities/src_main_cpp_SS2_STATE.md) |
-| `ss2LenChange(bool twice)` | src/main.cpp:6287 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `ss2LenChange(bool twice)` | src/main.cpp:6297 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
 | `ss2PadUsed(uint8_t p)` | src/main.cpp:1323 | [src/main.cpp § SS2 STATE](communities/src_main_cpp_SS2_STATE.md) |
 | `ss2Played()` | src/main.cpp:1312 | [src/main.cpp § SS2 STATE](communities/src_main_cpp_SS2_STATE.md) |
 | `ss2PlayPad(uint8_t pad, uint8_t alt, float vel)` | src/main.cpp:1336 | [src/main.cpp § SS2 STATE](communities/src_main_cpp_SS2_STATE.md) |
@@ -2519,13 +2585,13 @@
 | `startOnMain(void)` | simulator/audio_out_web.c:86 | [simulator/audio_out_web.c](communities/simulator_audio_out_web_c.md) |
 | `starts_shared(const rack_slot_t *s)` | ritual/core/rack.c:399 | [ritual/core/rack.c](communities/ritual_core_rack_c.md) |
 | `Processor::step(FrameReader &r, FrameWriter &w, int chunks)` | engine/offline/process.cpp:479 | [engine/offline/process.cpp](communities/engine_offline_process_cpp.md) |
-| `step()` | simulator/sim_test.cpp:292 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
+| `step()` | simulator/sim_test.cpp:294 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
 | `SmpImporter::step()` | src/smp_import.cpp:405 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `StepSeq::step_due(uint64_t t)` | engine/core/sequencer.cpp:41 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `step_period(int32_t b)` | felucca/src/eng_lofi.c:65 | [felucca/src/eng_lofi.c](communities/felucca_src_eng_lofi_c.md) |
-| `stepKeptOnRelease(uint32_t pressMs, uint32_t pressMoves)` | src/main.cpp:6099 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `stoneEnc(int ea, int eb)` | src/main.cpp:4542 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
-| `stoneRebuildAudioIdx()` | src/main.cpp:7324 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `stepKeptOnRelease(uint32_t pressMs, uint32_t pressMoves)` | src/main.cpp:6109 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `stoneEnc(int ea, int eb)` | src/main.cpp:4552 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
+| `stoneRebuildAudioIdx()` | src/main.cpp:7336 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
 | `stoneReleaseVoice(int v)` | src/audio_engine.cpp:6620 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
 | `stoneSendBlob(int v, const SmpSource &s, uint8_t note, bool live)` | src/audio_engine.cpp:6597 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
 | `stoneWindowFrames(const SmpSource &s, int32_t &st, int32_t &en)` | src/audio_engine.cpp:6574 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
@@ -2552,7 +2618,7 @@
 | `swarmApplyFx()` | src/main.cpp:2555 | [src/main.cpp § SWARM HELPERS](communities/src_main_cpp_SWARM_HELPERS.md) |
 | `swarmComputeNote(uint8_t boid)` | src/main.cpp:2567 | [src/main.cpp § SWARM HELPERS](communities/src_main_cpp_SWARM_HELPERS.md) |
 | `swarmResetBoid(uint8_t i)` | src/main.cpp:2560 | [src/main.cpp § SWARM HELPERS](communities/src_main_cpp_SWARM_HELPERS.md) |
-| `switchMode(AppMode newMode)` | src/main.cpp:8351 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `switchMode(AppMode newMode)` | src/main.cpp:8363 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
 | `syncMarks()` | src/audio_engine.cpp:5454 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `synsFeLoad()` | src/main.cpp:1459 | [src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)](communities/src_main_cpp_THE_SEQUENCERS_PATTERNS_DRUMS_303S_SYNS_SAMPS_GEST.md) |
 | `synsNoteOff(uint8_t n)` | src/main.cpp:1464 | [src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)](communities/src_main_cpp_THE_SEQUENCERS_PATTERNS_DRUMS_303S_SYNS_SAMPS_GEST.md) |
@@ -2570,13 +2636,13 @@
 | `synth_type_is_rack(uint8_t t)` | ritual/core/synth_config.h:65 | [ritual/core/synth_config.h](communities/ritual_core_synth_config_h.md) |
 | `synth_type_is_strings(uint8_t t)` | ritual/core/synth_config.h:64 | [ritual/core/synth_config.h](communities/ritual_core_synth_config_h.md) |
 | `synth_type_name(synth_type_t t)` | ritual/core/synth_config.c:31 | [ritual/core/synth_config.c](communities/ritual_core_synth_config_c.md) |
-| `synthTemplateInitPresetBrowser(AppMode m)` | src/main.cpp:9790 | [src/main.cpp § SYNTH TEMPLATE](communities/src_main_cpp_SYNTH_TEMPLATE.md) |
-| `synthTemplatePresetOverlay(AppMode m)` | src/main.cpp:9783 | [src/main.cpp § SYNTH TEMPLATE](communities/src_main_cpp_SYNTH_TEMPLATE.md) |
+| `synthTemplateInitPresetBrowser(AppMode m)` | src/main.cpp:9803 | [src/main.cpp § SYNTH TEMPLATE](communities/src_main_cpp_SYNTH_TEMPLATE.md) |
+| `synthTemplatePresetOverlay(AppMode m)` | src/main.cpp:9796 | [src/main.cpp § SYNTH TEMPLATE](communities/src_main_cpp_SYNTH_TEMPLATE.md) |
 | `syseqSilence()` | src/main.cpp:1465 | [src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)](communities/src_main_cpp_THE_SEQUENCERS_PATTERNS_DRUMS_303S_SYNS_SAMPS_GEST.md) |
 | `t303AmyWave(uint8_t w)` | src/main.cpp:615 | [src/main.cpp § TB-303 STATE](communities/src_main_cpp_TB_303_STATE.md) |
-| `t303ApplyP2(float p2)` | src/main.cpp:9337 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
+| `t303ApplyP2(float p2)` | src/main.cpp:9350 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
 | `t303ApplyParams(float cutoff, float reso, float envMod)` | src/audio_engine.cpp:4879 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `t303ApplyWave(uint8_t prevWave, float p2)` | src/main.cpp:9352 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
+| `t303ApplyWave(uint8_t prevWave, float p2)` | src/main.cpp:9365 | [src/main.cpp § MOD2 HELPERS](communities/src_main_cpp_MOD2_HELPERS.md) |
 | `t303CyclePatch()` | src/main.cpp:612 | [src/main.cpp § TB-303 STATE](communities/src_main_cpp_TB_303_STATE.md) |
 | `t303DcBlock(q15 *L, q15 *R)` | src/audio_engine.cpp:3516 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
 | `t303EffEnvMod()` | src/main.cpp:597 | [src/main.cpp § TB-303 STATE](communities/src_main_cpp_TB_303_STATE.md) |
@@ -2593,7 +2659,7 @@
 | `Sequencer::take()` | engine/core/sequencer.cpp:136 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `PadSequencer::take()` | engine/core/sequencer.cpp:241 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `CaptureTap::take(q15 *dst, uint32_t max)` | engine/sampler/capture.cpp:62 | [engine/sampler/capture.cpp](communities/engine_sampler_capture_cpp.md) |
-| `tapTick()` | simulator/sim_window_hwv2.cpp:266 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `tapTick()` | simulator/sim_window_hwv2.cpp:263 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `taskENTER_CRITICAL(portMUX_TYPE* mux)` | simulator/hal/freertos/task.h:66 | [simulator/hal/freertos/task.h](communities/simulator_hal_freertos_task_h.md) |
 | `taskEXIT_CRITICAL(portMUX_TYPE* mux)` | simulator/hal/freertos/task.h:67 | [simulator/hal/freertos/task.h](communities/simulator_hal_freertos_task_h.md) |
 | `taskYIELD()` | simulator/hal/freertos/task.h:54 | [simulator/hal/freertos/task.h](communities/simulator_hal_freertos_task_h.md) |
@@ -2605,25 +2671,25 @@
 | `TerrainLookupWT(float x, float y, int bank)` | engine/mi/plaits/dsp/engine2/wave_terrain_engine.cpp:93 | [engine/mi/plaits/dsp/engine2/wave_terrain_engine.cpp](communities/engine_mi_plaits_dsp_engine2_wave_terrain_engine_cpp.md) |
 | `test_leds()` | simulator/sim_leds.cpp:37 | [simulator/sim_leds.cpp](communities/simulator_sim_leds_cpp.md) |
 | `test_leds()` | src/Leds.cpp:20 | [src/Leds.cpp](communities/src_Leds_cpp.md) |
-| `texOf(const std::string& n)` | simulator/sim_window_hwv2.cpp:65 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
-| `tgCondOk(uint8_t p, uint8_t c)` | src/main.cpp:6789 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgCurPat()` | src/main.cpp:6753 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgEnsure()` | src/main.cpp:6737 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgFill()` | src/main.cpp:6788 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgFire(uint8_t cs)` | src/main.cpp:6845 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgGrooveCycle()` | src/main.cpp:6830 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgHit(uint8_t p, int8_t step, float velMul)` | src/main.cpp:6815 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgKnown(uint8_t s)` | src/main.cpp:6864 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgLen()` | src/main.cpp:6754 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgLenChange(bool twice)` | src/main.cpp:6756 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgLockOr(const TgPat& P, uint8_t l, uint8_t p, int8_t s, int8_t dflt)` | src/main.cpp:6812 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgLoopTick()` | src/main.cpp:6878 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgOffsetMs(uint8_t s, unsigned long stepMs)` | src/main.cpp:6835 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgPatClear()` | src/main.cpp:6774 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgPlayed()` | src/main.cpp:6755 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgQueue(uint8_t pat)` | src/main.cpp:6782 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgSchedule(uint8_t s, unsigned long at)` | src/main.cpp:6859 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `tgStepTick(unsigned long stepMs)` | src/main.cpp:6870 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `texOf(const std::string& n)` | simulator/sim_window_hwv2.cpp:69 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `tgCondOk(uint8_t p, uint8_t c)` | src/main.cpp:6801 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgCurPat()` | src/main.cpp:6765 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgEnsure()` | src/main.cpp:6749 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgFill()` | src/main.cpp:6800 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgFire(uint8_t cs)` | src/main.cpp:6857 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgGrooveCycle()` | src/main.cpp:6842 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgHit(uint8_t p, int8_t step, float velMul)` | src/main.cpp:6827 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgKnown(uint8_t s)` | src/main.cpp:6876 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgLen()` | src/main.cpp:6766 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgLenChange(bool twice)` | src/main.cpp:6768 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgLockOr(const TgPat& P, uint8_t l, uint8_t p, int8_t s, int8_t dflt)` | src/main.cpp:6824 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgLoopTick()` | src/main.cpp:6890 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgOffsetMs(uint8_t s, unsigned long stepMs)` | src/main.cpp:6847 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgPatClear()` | src/main.cpp:6786 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgPlayed()` | src/main.cpp:6767 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgQueue(uint8_t pat)` | src/main.cpp:6794 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgSchedule(uint8_t s, unsigned long at)` | src/main.cpp:6871 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `tgStepTick(unsigned long stepMs)` | src/main.cpp:6882 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
 | `thHero(const char* alt, int x, int y, bool left, bool step)` | src/theme_sprites.inc:90 | [src/theme_sprites.inc](communities/src_theme_sprites_inc.md) |
 | `thModeIcon(MenuItem it, int cx, int cy)` | src/theme_sprites.inc:76 | [src/theme_sprites.inc](communities/src_theme_sprites_inc.md) |
 | `threadStarted(EMSCRIPTEN_WEBAUDIO_T ctx, bool ok, void* user)` | simulator/audio_out_web.c:79 | [simulator/audio_out_web.c](communities/simulator_audio_out_web_c.md) |
@@ -2640,17 +2706,16 @@
 | `time_pos(uint32_t t)` | ritual/core/dx7.c:167 | [ritual/core/dx7.c](communities/ritual_core_dx7_c.md) |
 | `to15(q31 x)` | engine/dsp/q.h:60 | [engine/dsp/q.h](communities/engine_dsp_q_h.md) |
 | `to31(q15 x)` | engine/dsp/q.h:58 | [engine/dsp/q.h](communities/engine_dsp_q_h.md) |
-| `toLogical(float wx, float wy, int* lx, int* ly)` | simulator/sim_window_hwv2.cpp:189 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `Engine::transport_block(q15 *l, q15 *r)` | engine/core/engine.cpp:340 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
-| `trAudible(uint8_t p)` | src/main.cpp:6140 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trCmpN(const char* a, const char* key, int n)` | src/main.cpp:3484 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
-| `trCurPat()` | src/main.cpp:6264 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trDrawHelp(uint8_t sp)` | src/main.cpp:6577 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trEnsure()` | src/main.cpp:6116 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trGridRows()` | src/main.cpp:6161 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trHeldClear()` | src/main.cpp:6101 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trHit(uint8_t p, int step, float velMul, int semi = 0)` | src/main.cpp:6221 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trHitAlt(uint8_t p, int step, uint8_t alt, unsigned long stepMs)` | src/main.cpp:6239 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trAudible(uint8_t p)` | src/main.cpp:6150 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trCmpN(const char* a, const char* key, int n)` | src/main.cpp:3494 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
+| `trCurPat()` | src/main.cpp:6274 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trDrawHelp(uint8_t sp)` | src/main.cpp:6589 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trEnsure()` | src/main.cpp:6126 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trGridRows()` | src/main.cpp:6171 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trHeldClear()` | src/main.cpp:6111 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trHit(uint8_t p, int step, float velMul, int semi = 0)` | src/main.cpp:6231 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trHitAlt(uint8_t p, int step, uint8_t alt, unsigned long stepMs)` | src/main.cpp:6249 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
 | `triggerPad(int pad, float vel)` | src/audio_engine.cpp:1403 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `triggerPadTuned(int padBlobIdx, float vel, int32_t tuneOffsetSemis, float...)` | src/audio_engine.cpp:1490 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `trio_blep(int32_t j, int32_t x, int32_t g, int32_t *cr)` | felucca/src/eng_trio.c:68 | [felucca/src/eng_trio.c](communities/felucca_src_eng_trio_c.md) |
@@ -2661,63 +2726,63 @@
 | `trio_ps(uint32_t ph, const trio_pw_t *q)` | felucca/src/eng_trio.c:95 | [felucca/src/eng_trio.c](communities/felucca_src_eng_trio_c.md) |
 | `trio_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v...)` | felucca/src/eng_trio.c:267 | [felucca/src/eng_trio.c](communities/felucca_src_eng_trio_c.md) |
 | `trio_st(uint32_t ph)` | felucca/src/eng_trio.c:94 | [felucca/src/eng_trio.c](communities/felucca_src_eng_trio_c.md) |
-| `trLenChange(bool twice)` | src/main.cpp:6345 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trLoopRange(uint8_t& lo, uint8_t& hi)` | src/main.cpp:6376 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trLoopTick()` | src/main.cpp:6426 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trMapStep(uint8_t p, uint32_t sub)` | src/main.cpp:6173 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trMaxLast()` | src/main.cpp:6156 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trPageNext()` | src/main.cpp:6266 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trPagesNav()` | src/main.cpp:6165 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trPatClear()` | src/main.cpp:6253 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trPatFilled(uint8_t pat)` | src/main.cpp:8164 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `trPatPagesUsed()` | src/main.cpp:6150 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trPlaySub(uint32_t sub, unsigned long subMs)` | src/main.cpp:6386 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trPos(uint8_t p, int ahead)` | src/main.cpp:6187 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trQueue(uint8_t pat)` | src/main.cpp:6247 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trRecSnap()` | src/main.cpp:6197 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trSfxKey(uint8_t i)` | src/main.cpp:6205 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trSfxOn()` | src/main.cpp:6145 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trShownPage()` | src/main.cpp:6167 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trSnap()` | src/main.cpp:6193 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trStepTick(unsigned long stepMs)` | src/main.cpp:6407 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trUndo()` | src/main.cpp:6198 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trUp(char c)` | src/main.cpp:3482 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
-| `trWord(const char* w, int n)` | src/main.cpp:3492 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
-| `trWordCh(char c)` | src/main.cpp:3483 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
-| `trXyClick()` | src/main.cpp:6530 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trXyDenorm(uint8_t fx, uint8_t p, float n)` | src/main.cpp:6479 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trXyNorm(uint8_t fx, uint8_t p, float v)` | src/main.cpp:6472 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trXyRestore()` | src/main.cpp:6485 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trXyTarget()` | src/main.cpp:6467 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
-| `trXyTick()` | src/main.cpp:6495 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trLenChange(bool twice)` | src/main.cpp:6357 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trLoopRange(uint8_t& lo, uint8_t& hi)` | src/main.cpp:6388 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trLoopTick()` | src/main.cpp:6438 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trMapStep(uint8_t p, uint32_t sub)` | src/main.cpp:6183 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trMaxLast()` | src/main.cpp:6166 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trPageNext()` | src/main.cpp:6276 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trPagesNav()` | src/main.cpp:6175 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trPatClear()` | src/main.cpp:6263 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trPatFilled(uint8_t pat)` | src/main.cpp:8176 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
+| `trPatPagesUsed()` | src/main.cpp:6160 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trPlaySub(uint32_t sub, unsigned long subMs)` | src/main.cpp:6398 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trPos(uint8_t p, int ahead)` | src/main.cpp:6197 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trQueue(uint8_t pat)` | src/main.cpp:6257 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trRecSnap()` | src/main.cpp:6207 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trSfxKey(uint8_t i)` | src/main.cpp:6215 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trSfxOn()` | src/main.cpp:6155 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trShownPage()` | src/main.cpp:6177 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trSnap()` | src/main.cpp:6203 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trStepTick(unsigned long stepMs)` | src/main.cpp:6419 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trUndo()` | src/main.cpp:6208 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trUp(char c)` | src/main.cpp:3492 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
+| `trWord(const char* w, int n)` | src/main.cpp:3502 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
+| `trWordCh(char c)` | src/main.cpp:3493 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
+| `trXyClick()` | src/main.cpp:6542 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trXyDenorm(uint8_t fx, uint8_t p, float n)` | src/main.cpp:6491 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trXyNorm(uint8_t fx, uint8_t p, float v)` | src/main.cpp:6484 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trXyRestore()` | src/main.cpp:6497 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trXyTarget()` | src/main.cpp:6479 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
+| `trXyTick()` | src/main.cpp:6507 | [src/main.cpp § TRIBE — an Electribe-style rhythm machine (the owner, 2026-11-21)](communities/src_main_cpp_TRIBE_an_Electribe_style_rhythm_machine_the_owner_2026_11_21.md) |
 | `tsvf_lp(const tsvf_t *c, int32_t in, int32_t *ic1, int32_t *ic2)` | felucca/src/dsp.c:162 | [felucca/src/dsp.c](communities/felucca_src_dsp_c.md) |
 | `tToFreq(float t)` | simulator/sim_eq.cpp:118 | [simulator/sim_eq.cpp](communities/simulator_sim_eq_cpp.md) |
-| `twinVoiceFromPot(float v)` | src/main.cpp:8922 | [src/main.cpp § MERGED TWIN MODES (NOOB, OMNI, X0X)](communities/src_main_cpp_MERGED_TWIN_MODES_NOOB_OMNI_X0X.md) |
+| `twinVoiceFromPot(float v)` | src/main.cpp:8934 | [src/main.cpp § MERGED TWIN MODES (NOOB, OMNI, X0X)](communities/src_main_cpp_MERGED_TWIN_MODES_NOOB_OMNI_X0X.md) |
 | `type_of()` | engine/modules/mi_osc.cpp:222 | [engine/modules/mi_osc.cpp](communities/engine_modules_mi_osc_cpp.md) |
 | `u8x8_byte_null(u8x8_t*, uint8_t, uint8_t, void*)` | simulator/hal/U8g2lib.h:13 | [simulator/hal/U8g2lib.h](communities/simulator_hal_U8g2lib_h.md) |
 | `u8x8_byte_null_lbl(u8x8_t*, uint8_t, uint8_t, void*)` | simulator/sim_window.cpp:316 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
 | `u8x8_gpio_delay_null(u8x8_t*, uint8_t, uint8_t, void*)` | simulator/hal/U8g2lib.h:15 | [simulator/hal/U8g2lib.h](communities/simulator_hal_U8g2lib_h.md) |
 | `u8x8_gpio_delay_null_lbl(u8x8_t*, uint8_t, uint8_t, void*)` | simulator/sim_window.cpp:317 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
-| `uiGame()` | src/main.cpp:3567 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
-| `uiGameAny()` | src/main.cpp:3569 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
-| `uiIndus()` | src/main.cpp:3568 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
-| `uiRowNav()` | src/main.cpp:3570 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
+| `uiGame()` | src/main.cpp:3577 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
+| `uiGameAny()` | src/main.cpp:3579 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
+| `uiIndus()` | src/main.cpp:3578 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
+| `uiRowNav()` | src/main.cpp:3580 | [src/main.cpp § LANGUAGE](communities/src_main_cpp_LANGUAGE.md) |
 | `ulTaskNotifyTake(int clearOnExit, uint32_t ticksToWait)` | simulator/hal/freertos/task.h:106 | [simulator/hal/freertos/task.h](communities/simulator_hal_freertos_task_h.md) |
 | `unit_of(const rack_t *r, int slot)` | ritual/core/rack.c:589 | [ritual/core/rack.c](communities/ritual_core_rack_c.md) |
 | `SampleBank::unload(int id)` | engine/sampler/sample_bank.cpp:103 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
 | `updateJoyFromKeys()` | simulator/sim_window.cpp:170 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
-| `updateLedsAndShow()` | src/main.cpp:15746 | [src/main.cpp § LED UPDATE TASK](communities/src_main_cpp_LED_UPDATE_TASK.md) |
-| `updateScreen()` | simulator/sim_window_hwv2.cpp:159 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
-| `updateSimCtrlLabels(AppMode m)` | src/main.cpp:7841 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
+| `updateLedsAndShow()` | src/main.cpp:15766 | [src/main.cpp § LED UPDATE TASK](communities/src_main_cpp_LED_UPDATE_TASK.md) |
+| `updateScreen()` | simulator/sim_window_hwv2.cpp:163 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `updateSimCtrlLabels(AppMode m)` | src/main.cpp:7853 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
 | `usbAudioCardBegin()` | src/audio_engine.cpp:4449 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `usbAudioCardBegin()` | src/audio_engine.cpp:4462 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `usbAudioCardOnEvent(void *arg, esp_event_base_t base, int32_t id, void *data)` | src/audio_engine.cpp:4439 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `usbAudioCardTick(const int16_t *stereoBlock, int frames)` | src/audio_engine.cpp:4454 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `usbAudioCardTick(const int16_t *stereoBlock, int frames)` | src/audio_engine.cpp:4463 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `usbMscBeginEnter()` | src/main.cpp:7252 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
-| `usbMscExit()` | src/main.cpp:7299 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `usbMscBeginEnter()` | src/main.cpp:7264 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `usbMscExit()` | src/main.cpp:7311 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
 | `usbMscLogFail(const char* op, uint32_t lba, uint32_t off, uint32_t len,...)` | src/main.cpp:1567 | [src/main.cpp § USB MASS STORAGE STATE (MODE_USB)](communities/src_main_cpp_USB_MASS_STORAGE_STATE_MODE_USB.md) |
-| `usbMscPoll()` | src/main.cpp:7261 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
+| `usbMscPoll()` | src/main.cpp:7273 | [src/main.cpp § TRIG — Elektron-style trigs (the owner, 2026-11-21)](communities/src_main_cpp_TRIG_Elektron_style_trigs_the_owner_2026_11_21.md) |
 | `usbMscRawRead(uint8_t* b, uint32_t sec)` | src/main.cpp:1563 | [src/main.cpp § USB MASS STORAGE STATE (MODE_USB)](communities/src_main_cpp_USB_MASS_STORAGE_STATE_MODE_USB.md) |
 | `usbMscRead(uint32_t lba, uint32_t offset, void *buffer, uint32_t buf...)` | src/main.cpp:1573 | [src/main.cpp § USB MASS STORAGE STATE (MODE_USB)](communities/src_main_cpp_USB_MASS_STORAGE_STATE_MODE_USB.md) |
 | `usbMscStartStop(uint8_t power_condition, bool start, bool load_eject)` | src/main.cpp:1616 | [src/main.cpp § USB MASS STORAGE STATE (MODE_USB)](communities/src_main_cpp_USB_MASS_STORAGE_STATE_MODE_USB.md) |
@@ -2734,18 +2799,18 @@
 | `voice_release(voice_t *v)` | src/felucca_host.c:366 | [src/felucca_host.c](communities/src_felucca_host_c.md) |
 | `voice_start(voice_t *v, uint8_t note, uint8_t vel)` | src/felucca_host.c:275 | [src/felucca_host.c](communities/src_felucca_host_c.md) |
 | `voices_clear(void)` | src/felucca_host.c:160 | [src/felucca_host.c](communities/src_felucca_host_c.md) |
-| `volPotTick()` | src/main.cpp:7945 | [src/main.cpp § GLOBAL / LOCAL VOLUME](communities/src_main_cpp_GLOBAL_LOCAL_VOLUME.md) |
-| `volTarget()` | src/main.cpp:7917 | [src/main.cpp § GLOBAL / LOCAL VOLUME](communities/src_main_cpp_GLOBAL_LOCAL_VOLUME.md) |
+| `volPotTick()` | src/main.cpp:7957 | [src/main.cpp § GLOBAL / LOCAL VOLUME](communities/src_main_cpp_GLOBAL_LOCAL_VOLUME.md) |
+| `volTarget()` | src/main.cpp:7929 | [src/main.cpp § GLOBAL / LOCAL VOLUME](communities/src_main_cpp_GLOBAL_LOCAL_VOLUME.md) |
 | `vQueueDelete(QueueHandle_t q)` | simulator/hal/freertos/queue.h:111 | [simulator/hal/freertos/queue.h](communities/simulator_hal_freertos_queue_h.md) |
 | `vSemaphoreDelete(SemaphoreHandle_t s)` | simulator/hal/freertos/semphr.h:79 | [simulator/hal/freertos/semphr.h](communities/simulator_hal_freertos_semphr_h.md) |
 | `vTaskDelay(uint32_t ticks)` | simulator/hal/freertos/task.h:43 | [simulator/hal/freertos/task.h](communities/simulator_hal_freertos_task_h.md) |
 | `vTaskDelayUntil(uint32_t* prev, uint32_t inc)` | simulator/hal/freertos/task.h:44 | [simulator/hal/freertos/task.h](communities/simulator_hal_freertos_task_h.md) |
 | `vTaskDelete(TaskHandle_t)` | simulator/hal/freertos/task.h:48 | [simulator/hal/freertos/task.h](communities/simulator_hal_freertos_task_h.md) |
-| `waveMark(bool hw, int x, int y, int h, uint8_t col, bool dotted = ...)` | src/main.cpp:11750 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
-| `wavePaint(bool hw, int x0, int y, int n, int h, const uint8_t* v, i...)` | src/main.cpp:11732 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
-| `wavHeader(FILE* f, uint32_t frames)` | simulator/sim_test.cpp:227 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
-| `wavStop()` | simulator/sim_test.cpp:237 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
-| `wheel(int x, int y, int d)` | simulator/sim_window_hwv2.cpp:286 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
+| `waveMark(bool hw, int x, int y, int h, uint8_t col, bool dotted = ...)` | src/main.cpp:11769 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `wavePaint(bool hw, int x0, int y, int n, int h, const uint8_t* v, i...)` | src/main.cpp:11751 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
+| `wavHeader(FILE* f, uint32_t frames)` | simulator/sim_test.cpp:229 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
+| `wavStop()` | simulator/sim_test.cpp:239 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
+| `wheel(int x, int y, int d)` | simulator/sim_window_hwv2.cpp:283 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `wheel_block(track_t *t)` | felucca/src/eng_wheel.c:131 | [felucca/src/eng_wheel.c](communities/felucca_src_eng_wheel_c.md) |
 | `wheel_note_on(track_t *t, voice_t *v)` | felucca/src/eng_wheel.c:180 | [felucca/src/eng_wheel.c](communities/felucca_src_eng_wheel_c.md) |
 | `wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v...)` | felucca/src/eng_wheel.c:199 | [felucca/src/eng_wheel.c](communities/felucca_src_eng_wheel_c.md) |
