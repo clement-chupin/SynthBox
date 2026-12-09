@@ -1230,7 +1230,8 @@ bool cookDrumSample(const char *path, bool (*build)(GraphDesc &, const Registry 
 #endif
     if (!pcm) { Serial.printf("cook %s: pcm alloc failed\n", label); return false; }
     RoleEngine tmp;
-    if (!initRoleEngine(tmp, 48 * 1024, 1, build)) {
+    // (72 KB: the engine's plan compiler takes ~45 KB of working tables from the heap since the 2026-12-09 merge; 48 failed: NoMem)
+    if (!initRoleEngine(tmp, 72 * 1024, 1, build)) {
         Serial.printf("cook %s: engine init failed\n", label);
 #ifdef GRVEP_FUSION_USE_PSRAM
         heap_caps_free(pcm);
@@ -1366,12 +1367,14 @@ bool initPadsEngine() {
     // init failed (T303, modular, the loader task) — measured on the board. 448KB reproduces the
     // last working layout (768KB here, 441KB free after). The 768KB try stays the last resort.
 #ifdef GRVEP_FUSION_USE_PSRAM
-    static const size_t kPadsHeapTry[] = { 2048 * 1024, 1280 * 1024, 768 * 1024 };
+    static const size_t kPadsHeapTry[] = { 2048 * 1024, 1280 * 1024, 784 * 1024 };
 #else
     // The simulator gets what the board gets (768 KB, 2 MB of PSRAM): a sample set that doesn't fit there doesn't fit
     // in the tests either (it used to get 2 MB, and 32 keys loaded in the tests that failed on the board, 2026-11-13).
-    static const size_t kPadsHeapTry[] = { 768 * 1024, 768 * 1024, 768 * 1024 };
+    static const size_t kPadsHeapTry[] = { 784 * 1024, 784 * 1024, 784 * 1024 };
 #endif
+    // (784 = 768 + 16 KB since the 2026-12-09 merge: the engine's command ring (32 x 264 bytes) now comes from this heap, no
+    // longer from the Engine object, and the runtime marks lacked it: a STONE / GRANU start far in a file waited for the card)
     // 2026-11-13: Pads comes first now, and keeps back the arena's needs (~800 KB: master FX 314, main 37, T303 32,
     // mod 31, RACK up to ~370 while a big rack reloads), the punch history (176 KB) and kArenaKeep.
     constexpr size_t kPadsReserve = 1088 * 1024;
@@ -2534,9 +2537,10 @@ void audioFxBenchStartOutput() { audioOutStart(); }
 // the engine-management work starts from (the owner, 2026-11-13: RACK found no PSRAM left). No-op off the board.
 void psramMark(const char *stage) {
 #ifdef GRVEP_FUSION_USE_PSRAM
-    Serial.printf("[PSRAM] %-10s free %4uKB, largest block %4uKB\n", stage,
+    Serial.printf("[PSRAM] %-10s free %4uKB, largest block %4uKB; internal free %u\n", stage,
                   (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
-                  (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) / 1024));
+                  (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) / 1024),
+                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
 #else
     (void)stage;
 #endif
@@ -7725,6 +7729,9 @@ void audioRateCoeffs() {
 }
 int audioSampleRate() { return kSampleRate; }
 namespace { void feRateSwitch(bool to32); bool rackLoad(); }
+// An engine shut down for a rate change, started again on the arena: its shutdown() gives its command ring back to the heap (the
+// engine's change of 2026-12-09), only init() takes it again (the registry's types stay: init's builtin ones are refused as duplicates).
+static bool rateRestart(Engine &e, int nv) { e.shutdown(); return e.init(Memory{&g_arena, &g_arena}, nv); }
 static void rateOk(bool &ok, bool part, const char *name) { if (!part) { ok = false; Serial.printf("[ECO] %s: reload failed\n", name); } }
 bool audioSetSampleRate(int sr) {
     sr = sr == 32000 ? 32000 : 44100;
@@ -7747,9 +7754,9 @@ bool audioSetSampleRate(int sr) {
     if (g_feInit) feRateSwitch(sr == 32000);
     {
         std::unique_lock<ArenaLock> lk(g_arenaMtx);
-        if (g_mainReady) { g_mainEngine.shutdown(); GraphDesc &g = scratchGraph(); rateOk(ok, buildMainGraph(g) && g_mainEngine.load(g, kMainVoices) == Err::Ok, "main"); }
-        if (g_t303Role.ready) { g_t303Role.ptr->shutdown(); GraphDesc &g = scratchGraph(); rateOk(ok, buildT303Graph(g, g_t303Role.ptr->registry()) && g_t303Role.ptr->load(g, g_t303Role.nvoices) == Err::Ok, "T303"); }
-        if (g_modRole.ready) { g_modRole.ptr->shutdown(); GraphDesc &g = scratchGraph(); rateOk(ok, buildModularGraph(g, g_modRole.ptr->registry()) && g_modRole.ptr->load(g, g_modRole.nvoices) == Err::Ok, "mod"); }
+        if (g_mainReady) { GraphDesc &g = scratchGraph(); rateOk(ok, rateRestart(g_mainEngine, kMainVoices) && buildMainGraph(g) && g_mainEngine.load(g, kMainVoices) == Err::Ok, "main"); }
+        if (g_t303Role.ready) { GraphDesc &g = scratchGraph(); rateOk(ok, rateRestart(*g_t303Role.ptr, g_t303Role.nvoices) && buildT303Graph(g, g_t303Role.ptr->registry()) && g_t303Role.ptr->load(g, g_t303Role.nvoices) == Err::Ok, "T303"); }
+        if (g_modRole.ready) { GraphDesc &g = scratchGraph(); rateOk(ok, rateRestart(*g_modRole.ptr, g_modRole.nvoices) && buildModularGraph(g, g_modRole.ptr->registry()) && g_modRole.ptr->load(g, g_modRole.nvoices) == Err::Ok, "mod"); }
         // the master FX's modules, made again at the rate (their settings: main.cpp's audioRateResync() sends them again)
         Module **fx[] = {&g_fxReverb, &g_fxChorus, &g_fxDelayMod, &g_fxEq3, &g_fxPhaser, &g_fxCombL, &g_fxCombR, &g_fxFoldL, &g_fxFoldR,
                          &g_fxShifter, &g_fxComp, &g_fxFlanger};
@@ -7759,7 +7766,7 @@ bool audioSetSampleRate(int sr) {
         for (int i = 0; i < (int)(sizeof fx / sizeof fx[0]); i++) { *fx[i] = fxCreate(fxType[i], mem); rateOk(ok, *fx[i] != nullptr, "fx"); }
     }
     if (g_rackEng && g_rackReady.load()) {
-        { std::unique_lock<ArenaLock> lk(g_arenaMtx); g_rackEng->shutdown(); }
+        { std::unique_lock<ArenaLock> lk(g_arenaMtx); rateOk(ok, rateRestart(*g_rackEng, SYNTH_MAX_VOICES), "rack init"); }
         g_rk->haveLast = false;
         std::lock_guard<std::mutex> lk(g_rackCtl);
         rateOk(ok, rackLoad(), "rack");

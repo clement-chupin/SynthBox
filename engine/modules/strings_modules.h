@@ -22,6 +22,12 @@ enum {
     STR_N
 };
 enum { STRW_SAW, STRW_PULSE, STRW_TRI, STRW_N };
+
+// The copies of a key (Engine::set_voice_mode's copies; the user, 2026-11-29: "a single key can trigger up to 4 voices"), sent with
+// set_blob (the values do not fit the parameter list). Copy k (VoiceState::copy) plays at `pitch[k]` from the key, its two oscillators
+// `detune[k]` further apart than `detune` (clamped to 0 .. 2 st), its lowpass `lp[k]` higher; all in 1/256 semitone, [0] is the key's
+// own voice (0). With n copies each plays at 1 / sqrt(n) of the level (the key about as loud as one voice). n = 1: as before.
+struct StrCopies { uint8_t n = 1, pad[3] = {}; int16_t pitch[4] = {}, detune[4] = {}, lp[4] = {}; };
 enum { STRO_NAIVE, STRO_MIP, STRO_N };
 
 enum { ENS_RATE, ENS_DEPTH, ENS_SHIMMER, ENS_MIX, ENS_N };

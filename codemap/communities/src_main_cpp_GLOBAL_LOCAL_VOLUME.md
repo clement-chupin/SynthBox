@@ -1,6 +1,6 @@
 # src/main.cpp § GLOBAL / LOCAL VOLUME
 
-src/main.cpp, lines 6755-6931, 5 functions.
+src/main.cpp, lines 6760-6936, 5 functions.
 
 > P1's target for the current context (see gVolGlobal). P1 is an endless encoder: its turn (rawDelta) moves the current target from wherever that target is, so switching context never jumps and nothing has to be caught (the owner did not want the soft pickup, 2026-11-02). GRVEP_POT_PICKUP=1 brings the pickup back for absolute pots with end stops: the pot then only takes over a target once it reaches the stored value.
 
@@ -10,8 +10,8 @@ Called from: [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (2), [src/main
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 6755 | `gestDrillSeq()` |  |  |
-| 6760 | `volTarget()` |  | gestDrillSeq, mixGainApply |
-| 6774 | `modeBus(AppMode m)` | P1 in a mode that has its own track in the mixer (MODE_MASTER, audio_engine.h's MixBus) sets that track's gain, the same one as MASTER's line (mixGainStep(),... |  |
-| 6788 | `volPotTick()` |  | audioSetOutputOpen, audioSetSampleVolume, audioSetT303Volume, audioSetVolume, gestDrillSeq, hwv2DrawBanner, millis, mixBusBanner +3 |
-| 6847 | `drawVolPopup()` |  | gestDrillSeq, hwv2DrawBanner, millis, mixBusBanner, modeBus, volTarget |
+| 6760 | `gestDrillSeq()` |  |  |
+| 6765 | `volTarget()` |  | gestDrillSeq, mixGainApply |
+| 6779 | `modeBus(AppMode m)` | P1 in a mode that has its own track in the mixer (MODE_MASTER, audio_engine.h's MixBus) sets that track's gain, the same one as MASTER's line (mixGainStep(),... |  |
+| 6793 | `volPotTick()` |  | audioSetOutputOpen, audioSetSampleVolume, audioSetT303Volume, audioSetVolume, gestDrillSeq, hwv2DrawBanner, millis, mixBusBanner +3 |
+| 6852 | `drawVolPopup()` |  | gestDrillSeq, hwv2DrawBanner, millis, mixBusBanner, modeBus, volTarget |

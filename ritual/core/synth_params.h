@@ -39,6 +39,10 @@ typedef struct {
     float   lp_key;     // key tracking 0..1 (1 = the cutoff follows the note)
     float   fcut;       // shared filter cutoff, Hz
     float   fres;       // shared filter resonance (Q, as the rack's filter)
+    // MULTI (the user, 2026-11-29): a key plays `voices` voices (1..4, from the voice count: keys = voices / this); copy k (2..4) plays
+    // cp_pit[k - 2] semitones from the key, its two oscillators cp_det cents further apart than `detune`, its lowpass cp_lp octaves higher.
+    float   voices;
+    float   cp_pit[3], cp_det[3], cp_lp[3];
 } str_params_t;
 
 typedef struct {
@@ -64,10 +68,13 @@ typedef enum {
     P_STR_WAVE, P_STR_OSC, P_STR_DETUNE, P_STR_MIX, P_STR_PW, P_STR_LEVEL,
     P_STR_LP, P_STR_LPCUT, P_STR_LPENV, P_STR_LPKEY,
     P_STR_FTYPE, P_STR_FCUT, P_STR_FRES,
+    P_STR_VOX,                                                      // the MULTI page: voices a key plays, then each copy's offsets (in this order)
+    P_STR_C2_PIT, P_STR_C2_DET, P_STR_C2_LP, P_STR_C3_PIT, P_STR_C3_DET, P_STR_C3_LP, P_STR_C4_PIT, P_STR_C4_DET, P_STR_C4_LP,
     P_COUNT
 } param_id_t;
 
 void synth_params_default(synth_params_t *p);
+bool param_reset(synth_params_t *p, param_id_t id);     // back to its synth_params_default value; true if it changed
 
 // Changes a parameter by one step (dir = +1 / -1), clamped. Returns true if it changed.
 int  param_adjust(synth_params_t *p, param_id_t id, int dir);

@@ -177,9 +177,7 @@ private:
 };
 
 template <typename T>
-// GrvEP-fusion: a temporary probe, not a static one. info() returns its own static ModuleInfo, so the instance
-// only serves the call; one static probe per module type cost GrvEP ~20 KB of internal RAM (Pads alone 6.2 KB).
-ModuleType type_of() { T *probe = new T(); const ModuleInfo *i = &probe->info(); delete probe; return {i, &create_module<T>}; }
+ModuleType type_of() { return module_type_of<T>(); }
 
 }  // namespace
 

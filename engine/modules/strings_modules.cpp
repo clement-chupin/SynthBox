@@ -1,5 +1,6 @@
 #include "engine/modules/strings_modules.h"
 #include <cmath>
+#include <cstring>
 #include "engine/dsp/delay.h"
 #include "engine/dsp/phase.h"
 #include "engine/dsp/wavetables.h"
@@ -48,6 +49,13 @@ public:
         lp_y_ = 0;
         amp_ = 0;
     }
+    void set_blob(const void *data, size_t bytes) override {
+        if (bytes != sizeof(StrCopies)) return;
+        std::memcpy(&cp_, data, sizeof cp_);
+        cp_.n = cp_.n < 1 ? 1 : (cp_.n > 4 ? 4 : cp_.n);
+        static const int32_t norm[5] = {kUnity, kUnity, 23170, 18919, 16384};                      // 1 / sqrt(n), q15
+        norm_ = norm[cp_.n];
+    }
     void set_param(int idx, int32_t v) override {
         switch (idx) {
             case STR_WAVE:    wave_ = v < 0 ? 0 : (v >= STRW_N ? STRW_N - 1 : v); break;
@@ -81,17 +89,22 @@ public:
         }
         step_env();
 
-        const int32_t pitch = kPitchCvCenter + static_cast<int32_t>(static_cast<int64_t>(p.in[0][0]) * kPitchCvSpan / 32768);
-        const uint32_t inc1 = pitch_to_inc(pitch - detune_ / 2, a4_), inc2 = pitch_to_inc(pitch + (detune_ - detune_ / 2), a4_);
+        const int k = ctx.voice && ctx.voice->copy < cp_.n ? ctx.voice->copy : 0;         // this voice's copy of its key (0: the key's own)
+        const int32_t key = kPitchCvCenter + static_cast<int32_t>(static_cast<int64_t>(p.in[0][0]) * kPitchCvSpan / 32768);
+        const int32_t pitch = key + cp_.pitch[k];
+        int32_t det = detune_ + cp_.detune[k];
+        det = det < 0 ? 0 : (det > 512 ? 512 : det);
+        const uint32_t inc1 = pitch_to_inc(pitch - det / 2, a4_), inc2 = pitch_to_inc(pitch + (det - det / 2), a4_);
         const int32_t vel = ctx.voice ? ctx.voice->velocity : kUnity;
-        const int32_t gain = (level_ * vel) >> 15;                                        // q15
+        int32_t gain = (level_ * vel) >> 15;                                              // q15
+        if (cp_.n > 1) gain = (gain * norm_) >> 15;
         const int32_t amp_end = static_cast<int32_t>((static_cast<int64_t>(env_ >> 15) * gain) >> 15);   // q15
         if (lp_on_) {
             const int32_t env_q15 = env_ >> 15;
-            const int32_t cut = lp_cut_ + static_cast<int32_t>((static_cast<int64_t>(pitch - kPitchCvCenter) * lp_key_) >> 15)
+            const int32_t cut = lp_cut_ + cp_.lp[k] + static_cast<int32_t>((static_cast<int64_t>(pitch - kPitchCvCenter) * lp_key_) >> 15)
                                 + static_cast<int32_t>((static_cast<int64_t>(lp_env_) * env_q15) >> 15);
             const float w = static_cast<float>(pitch_to_inc(cut, a4_)) * (6.2831853f / 4294967296.0f);
-            lp_g_ = static_cast<int32_t>((1.0f - std::exp(-w)) * 32767.0f);              // one-pole coefficient, q15
+            lp_g_ = static_cast<int32_t>(-std::expm1f(-w) * 32767.0f);              // one-pole coefficient, q15
         }
         Ctx c{inc1, inc2, pw_off_, mix_, amp_, (amp_end - amp_) >> kLog2Block, lp_g_};
         c.t1 = table(inc1);
@@ -166,6 +179,8 @@ private:
     int32_t wave_ = STRW_SAW, detune_ = 40, mix_ = kUnity, lp_cut_ = 96 * 256, lp_env_ = 0, lp_key_ = 0, level_ = 16384;
     Stage stage_ = kIdle;
     bool mip_ = true, lp_on_ = false, gate_ = false;
+    StrCopies cp_{};
+    int32_t norm_ = kUnity;
 };
 
 #define SC_STR_ROW(W) {{&Strings::render<W, false, false>, &Strings::render<W, false, true>}, {&Strings::render<W, true, false>, &Strings::render<W, true, true>}}
@@ -214,9 +229,12 @@ public:
             d_end[k] = base_ + slow + fast;
             d_step[k] = (d_end[k] - d_[k]) >> kLog2Block;
         }
-        const int32_t wet = mix_, dry = kUnity - mix_;
+        int32_t mv, ms;                                                                    // the mix, a line over the block (a cable moves it)
+        ml_.begin(p.mod[ENS_MIX], mix_, n, &mv, &ms);
         int32_t d0 = d_[0], d1 = d_[1], d2 = d_[2];
         for (int i = 0; i < n; i++) {
+            const int32_t wet = mv >> 8, dry = kUnity - wet;
+            mv += ms;
             const int32_t inl = p.in[0][i], inr = p.in[1][i];
             const q15 t0 = line_.read_lerp(static_cast<uint32_t>(d0)), t1 = line_.read_lerp(static_cast<uint32_t>(d1)), t2 = line_.read_lerp(static_cast<uint32_t>(d2));
             line_.write(static_cast<q15>((inl + inr) >> 1));
@@ -232,17 +250,16 @@ public:
 private:
     static constexpr double kBaseMs = 7.0, kSlowMs = 3.5, kFastMs = 0.35;     // centre delay, slow and fast modulation depth at 100 %
     static constexpr float kFastRatio = 10.5f;                                  // the fast LFO (vibrato shimmer) relative to the slow one
-    static uint32_t block_inc(float hz) { return static_cast<uint32_t>(static_cast<double>(hz) / kControlRate * 4294967296.0); }
+    static uint32_t block_inc(float hz) { return static_cast<uint32_t>(hz * static_cast<float>(4294967296.0 / kControlRate)); }
     DelayLine line_;
     int32_t base_ = 0, slow_amp_ = 0, fast_amp_ = 0, depth_ = 0, shimmer_ = 0, mix_ = 0;
     int32_t d_[3] = {0, 0, 0};
+    ModLine ml_;
     uint32_t slow_ph_ = 0, fast_ph_ = 0, slow_inc_ = 0, fast_inc_ = 0;
 };
 
 template <typename T>
-// GrvEP-fusion: a temporary probe, not a static one. info() returns its own static ModuleInfo, so the instance
-// only serves the call; one static probe per module type cost GrvEP ~20 KB of internal RAM (Pads alone 6.2 KB).
-ModuleType type_of() { T *probe = new T(); const ModuleInfo *i = &probe->info(); delete probe; return {i, &create_module<T>}; }
+ModuleType type_of() { return module_type_of<T>(); }
 
 }  // namespace
 

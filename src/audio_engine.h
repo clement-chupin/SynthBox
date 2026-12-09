@@ -264,6 +264,13 @@ void audioPlayDrumPad(uint8_t col, float vel);
 // audioRackEnter(). main.cpp edits the rack_t that audioRack() returns with the rack.h functions, then
 // calls audioRackApply() (only the moved values are posted when the structure is the same).
 #include "core/rack.h"
+// The module's number among those of its type (1-based: "FL2"), as GrvEP's RACK screen names them (upstream dropped its rack_instance()
+// for "7 FL" names, 2026-12-09's merge).
+static inline int rack_instance(const rack_t *r, int slot) {
+    int n = 0;
+    for (int i = 0; i <= slot; i++) if (r->slot[i].type == r->slot[slot].type) n++;
+    return n;
+}
 bool     audioRackEnter();            // false: the engine could not be created (PSRAM) — the mode stays silent
 void     audioRackExit();
 rack_t  *audioRack();                 // null until audioRackEnter() succeeded

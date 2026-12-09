@@ -39,6 +39,7 @@ extern "C" {
 
 #define RACK_MAX 16                 // slots, shared by the rows (the rack strip of the UI scrolls sideways, see RACK_VIS in ui_internal.h)
 #define RACK_ROWS 3
+#define RACK_SHOWN 3                // the values a module's wide tile shows on the RACK map (R1..R3 drive them there)
 #define RACK_BRANCHES 2             // rows 0 and 1
 #define ROW_M 2                     // the chain on the sum of the branches
 #define RACK_FX_SLOTS 4             // modules per chain of the pads' FX rack
@@ -52,6 +53,10 @@ typedef enum {
     MOD_TREM, MOD_EQ, MOD_RING, MOD_PHASER, MOD_FLANGER, MOD_COMP,                            // FX: per voice, or shared after a Para point / in row M
     MOD_DELAY, MOD_REVERB, MOD_CHORUS, MOD_SPECTRAL, MOD_CAB, MOD_ENSEMBLE,                   // FX: always shared (rack_type_shared_only)
     MOD_VEL,                                                                                  // a modulator: the note's velocity (user, 2026-10-11)
+    MOD_HADAMARD,                                                                             // FX, always shared: the 8-line FDN reverb (2026-11-18)
+    MOD_FOLLOW,                                                                               // a modulator fed by audio cables: an envelope follower (2026-11-29)
+    MOD_GAIN,                                                                                 // FX, cheap: a level a modulator moves (a VCA) and a trim (2026-11-29)
+    MOD_GLITCH,                                                                               // FX, always shared: Repeat / Reverse / Stop while Act is on (2026-11-29)
     MOD_TYPE_COUNT
 } module_type_t;
 
@@ -59,11 +64,12 @@ typedef enum {
 
 // Parameter indexes (slot.v[i]) per module type. See the descriptor tables in rack.c.
 enum { MP_OC_WAVE, MP_OC_PW, MP_OC_LEVEL, MP_OC_COARSE, MP_OC_FINE, MP_OC_MUTE, MP_OC_DEPTH, MP_OC_MORPH, MP_OC_QUAL, MP_OC_HARM };
-#define OC_FIRST_MI 15         // Wav values 15.. are the Mutable Instruments models (engine MiOsc, ADR-039; their order is MiModel in mi_osc.h)
-#define OC_WAVE_COUNT 62       // 6 classic waves + 9 engines + 47 models; MP_OC_HARM: the models' third control (Plaits' harmonics)
-#define OC_FIRST_ENGINE 6      // Wav values 0..5 are the classic waves, 6.. the engines (Karp Modal FM2 Fold SSaw Vowel Add Dust Strng); PW becomes Timbre, Mrph = morph
+#define OC_FIRST_MI 27         // generator numbers 27.. are the Mutable Instruments models (engine MiOsc, ADR-039; their order is MiModel in mi_osc.h)
+#define OC_WAVE_COUNT 74       // 6 classic waves + 21 engines + 47 models; MP_OC_HARM: the models' third control (Plaits' harmonics)
+#define OC_FIRST_ENGINE 6      // generator numbers 0..5 are the classic waves, 6.. the engines (Karp Modal FM2 Fold SSaw Vowel Add Dust Strng Gendy Rossl CA Pulsar Tonew FOF Terra Scan Wind Foley Byte SubH); PW becomes Timbre, Mrph = morph
                                // MP_OC_QUAL: Blep / Mip / Naive for Saw, Pulse, Tri and the Strng engine (Blep = Mip there)
-enum { MP_FL_TYPE, MP_FL_CUT, MP_FL_RES, MP_FL_ENVAMT, MP_FL_A, MP_FL_D, MP_FL_S, MP_FL_R, MP_FL_ACV, MP_FL_DCV, MP_FL_RCV };
+enum { MP_FL_TYPE, MP_FL_CUT, MP_FL_RES, MP_FL_ENVAMT, MP_FL_A, MP_FL_D, MP_FL_S, MP_FL_R, MP_FL_ACV, MP_FL_DCV, MP_FL_RCV, MP_FL_FMQ };
+                               // MP_FL_FMQ (its cog): Hi / Mid / Lo, the coefficients under audio-rate cutoff FM every 1 / 2 / 4 samples (engine FLT_FM_Q)
 enum { MP_SA_MODE, MP_SA_DRIVE, MP_SA_MIX };
 enum { MP_LF_SHAPE, MP_LF_RATE, MP_LF_DEPTH };
 enum { MP_VL_DEPTH };
@@ -79,11 +85,20 @@ enum { MP_RG_MODE, MP_RG_FREQ, MP_RG_MIX };
 enum { MP_PH_RATE, MP_PH_DEPTH, MP_PH_FB, MP_PH_MIX };                     // also the flanger (MP_PH_* = MP_FG_*)
 enum { MP_CP_THR, MP_CP_RATIO, MP_CP_REL, MP_CP_GAIN };
 enum { MP_DL_TIME, MP_DL_FB, MP_DL_MIX, MP_DL_PONG };
-enum { MP_RV_MIX, MP_RV_DEC, MP_RV_SIZE, MP_RV_DAMP };
+enum { MP_RV_MIX, MP_RV_DEC, MP_RV_SIZE, MP_RV_DAMP, MP_RV_QUAL, MP_RV_OUT };   // its cog: Qual Hi / Lo (the tank at 24 / 12 kHz), Out Mono / Stereo
 enum { MP_CH_MODE, MP_CH_MIX };
 enum { MP_SP_MODE, MP_SP_SHIFT, MP_SP_AMT, MP_SP_MIX, MP_SP_HOLD, MP_SP_LO, MP_SP_HI };
 enum { MP_CB_IR, MP_CB_LEN, MP_CB_MIX, MP_CB_LEVEL };
 enum { MP_ES_RATE, MP_ES_DEPTH, MP_ES_SHIM, MP_ES_MIX };
+enum { MP_HD_MIX, MP_HD_DEC, MP_HD_SIZE, MP_HD_DAMP, MP_HD_DIFF, MP_HD_MOD };   // Dec: T60 in seconds; Diff, Mod behind the cog
+// EF (envelope follower): the level of the audio cabled into it (any audio module's, either scope), Atk / Rel in ms, Gain its sensitivity,
+// Dpth like an LFO's. It runs once (shared) when a source or a target of it is shared, else per voice (rack_slot_is_shared).
+enum { MP_EF_ATK, MP_EF_REL, MP_EF_GAIN, MP_EF_DEPTH };
+// GN (gain): Lvl 0 .. 1 (what a modulator moves: ducking, tremolo, a gate), Gain the trim after it in dB.
+enum { MP_GN_LVL, MP_GN_GAIN };
+// GL (glitch): Mode Repeat / Reverse / Stop, Act 0 / 1 (on from one half: a macro, a key, any modulator), Div a note length at the
+// tempo (1/2 .. 1/64, triplets), Mix; Dec behind the cog (each repeat quieter).
+enum { MP_GL_MODE, MP_GL_ACT, MP_GL_DIV, MP_GL_MIX, MP_GL_DEC };
 // SM (sampler): File = catalog index + 1 (0 = none), Slc 0 = whole sample / n = slice n, Out values are indexes of the enums in rack.c
 enum { MP_SM_FILE, MP_SM_LEVEL, MP_SM_COARSE, MP_SM_FINE, MP_SM_LOOP, MP_SM_REV, MP_SM_START, MP_SM_TRACK, MP_SM_SLICE, MP_SM_SMODE };    // MS: index into rack_t.ms (not editable)
 
@@ -113,18 +128,42 @@ typedef struct {
     uint8_t row;         // 0..RACK_ROWS-1: branch 1, branch 2, ROW_M (a modulator's row is only where the editor shows it)
     uint8_t para;        // a branch processor: 1 = from here on the branch runs once on the sum of its voices (rack_set_para)
     uint8_t penv;        // para_env_t: how the shared envelopes follow the keys, read on the branch's shared start (rack_shared_start)
+    uint8_t cut;         // an audio module: 1 = its chain cable (to the next audio module of its row, or the MIX / the output) removed
+    float   out_lvl;     // ... that cable's level, 0..1 (1 when made; a source's is its own Lvl instead: rack_chain_level)
+    uint8_t loose;       // an audio module outside its row's chain (added from the map's header, cabled by hand): no chain cable in or
+                         // out, its neighbours chain past it; where it sits in its row says only whether it runs per voice or once
     float   v[MOD_PARAM_MAX];   // the module's own parameter values (see rack_mparam_*)
+    uint8_t shown[RACK_SHOWN];  // the values its wide tile on the RACK map shows, which R1..R3 drive there: parameter index + 1, 0 = free
+                                // (chosen with Mod + Select on its page; the free places take the defaults: synth_ui_map_shown)
 } rack_slot_t;
+
+/* ---- Cables beyond the chain and a modulator's first target (the user, 2026-11-18: "Audio to"; apps/ritual_machine/docs/UI.md step 12).
+ *      Audio: a module's output into a filter, a saturator, a resonator or an effect further down the signal (it sums what comes in), at a
+ *      level. The chain's own cable is one too (rack_slot_t.cut, .out_lvl). Modulation: a modulator's targets after its first (tgt_id /
+ *      tgt_param and its Dpth), each with its parameter and depth. At most RACK_AUDIO_MAX audio cables into a module and as many out of it,
+ *      RACK_MOD_MAX targets per modulator. A cable joins modules by id; deleting a module deletes its cables. ---- */
+#define RACK_CABLES    32
+#define RACK_AUDIO_MAX 4
+#define RACK_MOD_MAX   6
+#define RACK_SENDS     2       // shared modules that voice modules may cable into (each takes one of the engine's send buses)
+typedef enum { CABLE_AUDIO, CABLE_MOD } rack_cable_kind_t;
+typedef struct {
+    uint8_t kind;        // rack_cable_kind_t
+    uint8_t from, to;    // module ids
+    uint8_t param;       // CABLE_MOD: the target's parameter (rack_param_name)
+    float   amt;         // CABLE_AUDIO: its level 0..1; CABLE_MOD: its depth in the target's unit (rack_depth_unit)
+} rack_cable_t;
 
 typedef struct {
     rack_slot_t slot[RACK_MAX];
     int         count;
-    uint8_t     next_id;   // ids start at 1
     uint8_t     fx;        // 1 = the pads' FX rack (rows = the chains FXA / FXB / FXC)
     uint8_t     fx_route;  // rack_route_t (an FX rack)
     float       br_lvl[RACK_BRANCHES], br_pan[RACK_BRANCHES];   // the MIX at the start of row M: each branch's level (0..1) and pan (-100..100 %)
     synth_config_t cfg;    // general settings (synth type, voices, volume): the GENERAL tab
     ms_pattern_t ms[MS_POOL];   // motion sequencer patterns (see ms_lane_t)
+    rack_cable_t cable[RACK_CABLES];   // the cables beyond the chains and the first targets (see rack_cable_t)
+    int          n_cables;
 } rack_t;
 
 void rack_init(rack_t *r);    // small demo rack (osc, filter, saturator, LFO; delay and reverb in row M; the tests build on it)
@@ -150,6 +189,7 @@ bool rack_is_fx(module_type_t t);                // an FX module
 bool rack_type_shared_only(module_type_t t);     // the heavy FX: always shared (they start their branch's shared part)
 bool rack_type_voice_only(module_type_t t);      // follows the key, so per voice only: the sources and the resonator
 bool rack_is_processor(module_type_t t);         // an audio module that processes the chain (not a source)
+bool rack_takes_audio(module_type_t t);          // audio cables may come into it: a processor, or the envelope follower
 bool rack_can_para(const rack_t *r, int slot);   // a branch processor that may carry the Para switch (not a heavy FX: always shared)
 bool rack_set_para(rack_t *r, int slot, bool on);   // false when refused (a per-voice module after it in the branch)
 int  rack_shared_start(const rack_t *r, int row);   // a branch's first shared slot (Para on, or a heavy FX), RACK_NONE: all per voice
@@ -169,17 +209,26 @@ const char *rack_param_long(module_type_t t, int p);       // "Cutoff"
 // The module's own editable parameters (what its pages show), stored in slot.v[].
 int         rack_mparam_count(module_type_t t);
 const char *rack_mparam_label(module_type_t t, int i);
+const char *rack_slot_mparam_label(const rack_slot_t *s, int i);   // the same, as this module shows it (an engine's PW is "Timb")
 bool        rack_mparam_adjust(rack_slot_t *s, int i, int dir);                   // true if changed
 // Continuous access for knobs (as param_norm in synth_params.h): 0..1 of the range, of the log range for a logarithmic one; not enumerations.
 // set_norm rounds to the decimals the parameter shows.
 bool        rack_mparam_is_continuous(module_type_t t, int i);
 float       rack_mparam_norm(const rack_slot_t *s, int i);
 bool        rack_mparam_set_norm(rack_slot_t *s, int i, float n);
+// Defaults (ADR-046 phase 5): value i, or every value of a module, back to what a new module starts with (the sampler's File, the
+// motion sequencer's pool stay). True if one changed.
+bool        rack_mparam_reset(rack_slot_t *s, int i);
+bool        rack_slot_reset(rack_t *r, int slot);
 void        rack_mparam_format(const rack_slot_t *s, int i, char *out, int n);    // "4.0kHz", "Saw"
+// The OSC's Wav is a position in a list ordered simple to complex; a generator's own number (the classic waves 0..5, the engines
+// OC_FIRST_ENGINE.., the models OC_FIRST_MI..) is what the engine and the previews use. Each entry also has a type, 'A'..'E' (rack.c).
+int         rack_wave_id(int wav);     // Wav (position) -> the generator's number
+int         rack_wave_pos(int id);     // the generator's number -> Wav
+char        rack_wave_class(int wav);  // A one shape, B blends / stacks, C shaped / table-based, D formant / physical / drums, E noise / chaos / stochastic
 
 // Lookup / connections
 int  rack_find(const rack_t *r, int id);                   // slot index or RACK_NONE
-int  rack_instance(const rack_t *r, int slot);             // 1-based count of this type so far
 int  rack_audio_prev(const rack_t *r, int slot);           // previous audio slot or RACK_NONE
 int  rack_audio_next(const rack_t *r, int slot);           // next audio slot or RACK_OUT
 bool rack_has_signal(const rack_t *r, int slot);           // a source exists at or before slot (row M: a branch has one, or FM / Strings)
@@ -189,6 +238,29 @@ bool rack_slot_is_audio(const rack_t *r, int slot);        // in the audio chain
 // Modulator target editing. dir = +1 / -1. Target cycles: none, each other module, none...
 void rack_cycle_target(rack_t *r, int slot, int dir);
 void rack_cycle_param(rack_t *r, int slot, int dir);
+bool rack_set_target(rack_t *r, int slot, int target, int param);   // modulator `slot` drives parameter `param` of slot `target` (its depth reset); false: refused
+bool rack_unlink(rack_t *r, int slot);     // every cable of `slot` gone, both ways: modulation, audio (its chain cables in and out cut); false: none
+
+// The cables (rack_cable_t). A refusal says why in `why` (may be NULL): "4 FL takes no audio", "a loop", ...
+float rack_chain_level(const rack_t *r, int slot);                  // an audio module's chain cable level (a source: its Lvl)
+void  rack_set_chain_level(rack_t *r, int slot, float v);
+int   rack_chain_to(const rack_t *r, int slot);                     // where its chain cable goes: a slot, RACK_OUT (the MIX / the output), RACK_NONE (cut)
+int   rack_audio_ins(const rack_t *r, int slot);                    // audio cables into it (its chain's and the others)
+int   rack_audio_outs(const rack_t *r, int slot);                   // ... out of it
+int   rack_mod_targets(const rack_t *r, int slot);                  // a modulator's targets (its first and the cables)
+bool  rack_audio_can(const rack_t *r, int from, int to, char *why, int n);
+bool  rack_audio_connect(rack_t *r, int from, int to);              // level 1; false: refused (rack_audio_can)
+bool  rack_mod_can(const rack_t *r, int from, int to, char *why, int n);
+bool  rack_mod_connect(rack_t *r, int from, int to, int param);     // its first target if it has none, else a cable (depth: the unit's default)
+void  rack_cable_remove(rack_t *r, int k);
+void  rack_cable_cycle_param(rack_t *r, int k, int dir);            // a modulation cable's parameter, the next one of its target (its depth reset)
+void  rack_target_remove(rack_t *r, int slot);                      // a modulator's first target gone (its next cable, if any, becomes the first)
+bool  rack_cable_adjust(rack_t *r, int k, int dir);                 // a level by 0.05, a depth by its unit's step; true if changed
+void  rack_cable_format(const rack_t *r, int k, char *out, int n);  // "0.80", "+2.00oct"
+bool  rack_audio_reaches(const rack_t *r, int from, int to);        // the audio of slot `from` gets to slot `to` (chains and cables)
+// A module outside the chains (the map's Add, its header): at the end of `row` (else its start), loose when it is an audio module; a
+// modulator without a target. Its slot, RACK_NONE when the rack refuses it there.
+int   rack_add_loose(rack_t *r, int row, module_type_t type);
 
 // Motion sequencer lanes (slot must be an MS). A lane's target is a (module, parameter) pair the engine mapper can realise.
 ms_pattern_t *rack_ms(rack_t *r, int slot);
@@ -203,13 +275,16 @@ void rack_ms_toggle_step(ms_lane_t *l, int step);
 // (level, PW), with a range that suits the target; changing the target resets it to a sensible default of the new unit.
 typedef struct { const char *unit; float min, max, step, def; uint8_t decimals; } depth_unit_t;
 const depth_unit_t *rack_depth_unit(module_type_t target, int param);      // NULL when the mapper cannot realise that target
+int rack_mix_param(module_type_t t);        // the target index of a module's Mix (a modulator moves it: the % unit), -1: it has none
 int  rack_depth_index(module_type_t modulator);                            // slot.v[] index of the modulator's depth, -1 when it has none
 bool rack_depth_adjust(rack_t *r, int slot, int dir);                      // true if changed
 void rack_depth_format(const rack_t *r, int slot, char *out, int n);       // "+12st", "1.50oct", "40%"
+float rack_depth_norm(const rack_t *r, int slot);                         // its place 0..1 in the unit's range (a bar)
 bool rack_ms_depth_adjust(const rack_t *r, int slot, ms_lane_t *l, int dir);
 void rack_ms_depth_format(const rack_t *r, ms_lane_t *l, char *out, int n);
 
-// "OC2" style short name, and "LF1 > FL1 Cutoff" description (modulators) / full name.
+// "7 FL" style short name (the module's number, then its type: the numbers of the Studio), and "4 LF > 7 FL Cutoff" description
+// (modulators) / full name.
 void rack_slot_name(const rack_t *r, int slot, char *buf, int n);
 void rack_describe(const rack_t *r, int slot, char *buf, int n);
 

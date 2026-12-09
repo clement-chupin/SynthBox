@@ -348,7 +348,21 @@ data), whose P4-P7 pages are `kRackFmPages` / `kRackStrPages`; row M's FX play a
 (an OSC on one: 1.06-1.73, dropouts; Braids 0.7): open, proposition 08. Runner: `rackvoices`, `rackwave`. Each type's level make-up: `kRackTypeGain` (+10 dB). Test
 `63_rack_fm_strings` (the runner's `racktype`).
 A reload that does not fit next to the sounding graph swaps in an empty rack first (`rackLoad()`, test
-`arenahold`). The lower half of the screen draws the selected module with his `ui_graphs.c` (shims in
+`arenahold`).
+**The friend's engine and rack merged up to his `c972b2e` (2026-12-09)**: `engine/` and `ritual/` three-way merged
+(`ritual/README.md` says how to do the next one: `SynthBox_rackmerge_wip/m3.py`). What it changed here: a modulator has
+several targets (its first + mod cables); our modulator-aims-at-modulator is a layer on that (`ritual/README.md`); new
+modules GN (Gain), HD (Hadamard FDN reverb), GL (Glitch) in RACK's menu (not his EF follower: audio cables); the reverb's
+quality / stereo page. Pitfalls met, all fixed: **`Engine::shutdown()` now frees the command ring, only `init()` takes it
+again** (`rateRestart()` for ECO's reload: RACK / 303 were mute at 32 kHz); the ring (32 x 264 bytes) comes from the engine's
+heap (the Pads heap 768 -> 784 KB, or the runtime marks no longer fitted: a STONE / GRANU start far in a file waited); the plan
+compiler's working tables (~45 KB) come from the heap at each load (the drum cook's temporary engine 48 -> 72 KB: NoMem); his
+Pads fast path skipped our `PadBlob.decay` / `boost` (guarded); new `constexpr`s of `kSampleRate` (a variable here) made
+run-time. **His IRAM placements (`SC_HOT`) grew by 53 KB**: the board booted with ~0 internal RAM (no audio task, a reboot loop)
+while the static "RAM:" figure did not move (IRAM is not in it: compare `xtensa-esp32s3-elf-size -A firmware.elf`'s `.iram0.text`,
+132 KB before, 136 KB after). `SC_HOT_X` (engine/dsp/config.h) puts those sites back in flash, SC_INLINE is a plain inline;
+`-DGRVEP_FUSION_IRAM_ALL` restores his. The boot's `[PSRAM]` lines give the internal free too. Board (2026-12-09): internal free
+36.5 KB at "I2S running", idle render 234 us. Runner / bridge `rackadd ROW CODE`; test `sim_hwv2/52_rack_fusion`. The lower half of the screen draws the selected module with his `ui_graphs.c` (shims in
 `ritual/README.md`). A branch's heavy FX gets `PARA_ENV_VOICE` (`rackNormalizeParaEnv()`): with his
 default shared envelope after it, a delay's echo stopped at key release. A modulator can aim at another
 (LFO Rate / Depth, ENV / EG Depth): a marked GrvEP-fusion change in `rack_graph.cpp` (`ritual/README.md`).
@@ -415,7 +429,7 @@ the vendored engine's SampleBank + Pads (same engine instance as the drums), see
   5, files were refused "unreadable"), a key's head 90 ms (`kKeyHeadMs`), and two marked GrvEP-fusion changes in
   `SampleBank`: heads keep 48 KB of the Pads heap free (`kHeadReserve`), and past that a sample streams from its start
   (one card read late) instead of failing. Board: 32 keys of a 156-file folder ready in ~5.6 s, cached; ~0.5 s a file
-  more the first time (conversion). The simulator's Pads heap is the board's 768 KB. Test `35_samples_dossier`.
+  more the first time (conversion). The simulator's Pads heap is the board's (784 KB). Test `35_samples_dossier`.
 - Small `GrvEP-fusion` additions in `engine/modules/sampler_modules.*` (live tune/direction on a
   sounding pad, `PadBlob.reverse`), `SampleBank::kMaxSamples` 32→64, and in `sample_bank.cpp` the head reserve and
   the streaming fallback (above) — marked in the source.
@@ -428,7 +442,7 @@ the vendored engine's SampleBank + Pads (same engine instance as the drums), see
   `GraphDesc`s moved to one PSRAM scratch, `scratchGraph()`); ~78 KB since AMY's removal. The
   Helix MP3 decoder's ~8.6 KB of small allocations are pushed to PSRAM
   (`heap_caps_malloc_extmem_enable()` around `MP3InitDecoder()`). The PSRAM is small: the pads
-  heap gets 768 KB and ~530 KB stay free (see "RAM is tight" below for the reserve).
+  heap gets 784 KB and ~515 KB stay free (see "RAM is tight" below for the reserve).
 - **The engine's command queue is single-producer and only `ENGINE_CMD_RING=32` deep; a full
   queue drops commands silently.** This facade is called from both `loop()` and main.cpp's
   `audioHandlerTask`, so every post to the Pads engine goes through `padsSetBlob()`/
@@ -998,7 +1012,7 @@ drivers. The simulator has effectively unlimited RAM and catches none of this:
   (frozen OLED, no other symptom). Free internal heap after boot was **~10KB with AMY**,
   **~78KB without it** (2026-11-01, SD mounted), **~65KB** since the FX code went to IRAM (2026-11-17), **~102KB** since the UI tables went to PSRAM (2026-11-24).
 - **PSRAM is shared too, and the board has only 2 MB** (measured 2026-11-13): `audioInit()` carves it
-  once, in order — the Pads heap (768 KB, `kPadsReserve` keeps back the rest), the punch history
+  once, in order — the Pads heap (784 KB since 2026-12-09, `kPadsReserve` keeps back the rest), the punch history
   (176 KB), then **one shared arena** (`g_arena`, 879 KB on the board, the simulator gets the same) for
   the master FX (314 KB) and the four parts' engines (main 37, T303 32, mod 31, RACK the rest) — and
   `kArenaKeep` (96 KB) for the streaming workers and later small tables. Nothing asks the PSRAM for a

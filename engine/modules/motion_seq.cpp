@@ -34,7 +34,7 @@ namespace {
 class MotionSeq : public Module {
 public:
     const ModuleInfo &info() const override {
-        static const ModuleInfo i = {"MotionSeq", Scope::Global, 0, kMsLanes, 0, false, {}, {"lane1", "lane2", "lane3", "lane4"}, {}};
+        static const ModuleInfo i = {"MotionSeq", Scope::Global, 0, kMsLanes, 0, false, {}, {"lane1", "lane2", "lane3", "lane4"}, {}, Rate::Control};
         return i;
     }
     void reset() override { for (int32_t &v : last_) v = 0; }
@@ -67,9 +67,7 @@ private:
 };
 
 template <typename T>
-// GrvEP-fusion: a temporary probe, not a static one. info() returns its own static ModuleInfo, so the instance
-// only serves the call; one static probe per module type cost GrvEP ~20 KB of internal RAM (Pads alone 6.2 KB).
-ModuleType type_of() { T *probe = new T(); const ModuleInfo *i = &probe->info(); delete probe; return {i, &create_module<T>}; }
+ModuleType type_of() { return module_type_of<T>(); }
 
 }  // namespace
 

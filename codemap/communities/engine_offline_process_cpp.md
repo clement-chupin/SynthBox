@@ -4,7 +4,7 @@ engine/offline/process.cpp, lines 65-579, 18 functions (vendored: keep changes m
 
 Calls into: [engine/core/sequencer.cpp](./engine_core_sequencer_cpp.md) (22), [engine/sampler/capture.cpp](./engine_sampler_capture_cpp.md) (11), [engine/offline/rfft.cpp](./engine_offline_rfft_cpp.md) (5), [engine/offline/rfft.h](./engine_offline_rfft_h.md) (1)
 
-Called from: [simulator/hal/SD.h](./simulator_hal_SD_h.md) (3), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (1), [simulator/hal/U8g2lib.h](./simulator_hal_U8g2lib_h.md) (1)
+Called from: [simulator/hal/SD.h](./simulator_hal_SD_h.md) (3), [engine/core/module.h](./engine_core_module_h.md) (2), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (1), [simulator/hal/U8g2lib.h](./simulator_hal_U8g2lib_h.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

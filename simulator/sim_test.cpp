@@ -86,6 +86,7 @@ bool        simtRackPreset(int i);
 bool        simtRackType(int t);
 bool        simtRackVoices(int n);
 bool        simtRackWave(int w);
+bool        simtRackAdd(int row, const char *code);
 int         simtFiltType();
 uint32_t    simtSeqLong(int k);
 int         simtScale(int what);   // src/scale_menu.inc
@@ -514,6 +515,11 @@ bool run(const Line& L) {
     if (c == "rackwave") {   // RACK: every OSC on wave N (15.. = the MI models, Braids then Plaits)
         if (!need(2)) return false;
         if (!simtRackWave(atoi(a[1].c_str()))) { printf("  !!   l.%d: rackwave %s refused\n", L.no, a[1].c_str()); return false; }
+        return true;
+    }
+    if (c == "rackadd") {   // RACK: rackadd ROW CODE: a module (HD, GL, GN, FL...) at the end of row 0, 1 or 2 (M)
+        if (!need(3)) return false;
+        if (!simtRackAdd(atoi(a[1].c_str()), a[2].c_str())) { printf("  !!   l.%d: rackadd %s %s refused\n", L.no, a[1].c_str(), a[2].c_str()); return false; }
         return true;
     }
     if (c == "rackvoices") {   // RACK: the current type's voice count (Strings: str_voices)

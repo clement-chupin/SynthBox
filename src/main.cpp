@@ -3197,10 +3197,12 @@ static float   rackLp[5] = {-1, -1, -1, -1, -1};   // P2, P4-P7 baselines
 // engine has no sample bank) and no MS (its step editor is not ported).
 struct RackFamily { const char *name; const module_type_t *types; uint8_t n; };
 static const module_type_t kRackFamSrc[]  = {MOD_OSC};
-static const module_type_t kRackFamProc[] = {MOD_FILTER, MOD_SAT, MOD_COMB, MOD_EQ, MOD_RING, MOD_COMP};
+// (2026-12-09, the friend's engine merged: GAIN, HADAMARD, GLITCH; not his envelope follower MOD_FOLLOW, fed by audio cables this
+// screen cannot draw yet)
+static const module_type_t kRackFamProc[] = {MOD_FILTER, MOD_SAT, MOD_COMB, MOD_EQ, MOD_RING, MOD_COMP, MOD_GAIN};
 static const module_type_t kRackFamMod[]  = {MOD_LFO, MOD_ENV, MOD_EG, MOD_VEL};
 static const module_type_t kRackFamFx[]   = {MOD_TREM, MOD_PHASER, MOD_FLANGER, MOD_CHORUS, MOD_ENSEMBLE, MOD_DELAY, MOD_REVERB,
-                                             MOD_SPECTRAL, MOD_CAB};
+                                             MOD_SPECTRAL, MOD_CAB, MOD_HADAMARD, MOD_GLITCH};
 #define RACK_FAM(name, a) {name, a, (uint8_t)(sizeof(a) / sizeof(a[0]))}
 static const RackFamily kRackFamilies[] = {
     RACK_FAM("SOURCE", kRackFamSrc), RACK_FAM("FILTRE", kRackFamProc), RACK_FAM("MODUL", kRackFamMod), RACK_FAM("EFFET", kRackFamFx)};
@@ -21153,6 +21155,21 @@ bool     simtRackWave(int w) {
     int n = 0;
     for (int i = 0; i < r->count; i++) if (r->slot[i].type == MOD_OSC) { r->slot[i].v[MP_OC_WAVE] = (float)w; n++; }
     return n > 0 && audioRackApply();
+}
+// RACK: a module of type `code` ("HD", "GL", "GN": rack_type_code()) added at the end of row `row` (0, 1, 2 = M), as the menu's
+// insertion does; false when not in RACK, an unknown code, or refused (the row's rules, the graph's limits, no room).
+bool     simtRackAdd(int row, const char *code) {
+    rack_t *r = audioRack();
+    if (currentMode != MODE_RACK || !r || row < 0 || row >= RACK_ROWS) return false;
+    int t = -1;
+    for (int k = 0; k < MOD_TYPE_COUNT && t < 0; k++) if (!strcmp(rack_type_code((module_type_t)k), code)) t = k;
+    if (t < 0) return false;
+    int sl[RACK_MAX]; const int n = rackRowSlots(r, row, sl);
+    const int pos = n > 0 ? sl[n - 1] + 1 : r->count;
+    if (!rack_insert_row(r, pos, row, (module_type_t)t)) return false;
+    rackNormalizeParaEnv(r);
+    if (!audioRackApply()) { rack_delete(r, pos); rackNormalizeParaEnv(r); audioRackApply(); return false; }
+    return true;
 }
 // RACK's voice count for the current type (Modular / FM: cfg.voices, Strings: cfg.str_voices); false when refused (no room).
 bool     simtRackVoices(int n) {

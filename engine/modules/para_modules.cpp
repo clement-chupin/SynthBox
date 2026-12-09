@@ -7,7 +7,7 @@ namespace {
 class GateIn : public Module {
 public:
     const ModuleInfo &info() const override {
-        static const ModuleInfo i = {"GateIn", Scope::Global, 0, 4, 0, false, {}, {"gate", "retrig", "pitch", "vel"}, {}};
+        static const ModuleInfo i = {"GateIn", Scope::Global, 0, 4, 0, false, {}, {"gate", "retrig", "pitch", "vel"}, {}, Rate::Control};
         return i;
     }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
@@ -34,7 +34,7 @@ private:
 class ParaGate : public Module {
 public:
     const ModuleInfo &info() const override {
-        static const ModuleInfo i = {"ParaGate", Scope::Voice, 1, 1, 0, false, {"in"}, {"out"}, {}};
+        static const ModuleInfo i = {"ParaGate", Scope::Voice, 1, 1, 0, false, {"in"}, {"out"}, {}, Rate::Follow};
         return i;
     }
     void reset() override { g_ = 0; muted_ = false; }
@@ -63,9 +63,7 @@ private:
 };
 
 template <typename T>
-// GrvEP-fusion: a temporary probe, not a static one. info() returns its own static ModuleInfo, so the instance
-// only serves the call; one static probe per module type cost GrvEP ~20 KB of internal RAM (Pads alone 6.2 KB).
-ModuleType type_of() { T *probe = new T(); const ModuleInfo *i = &probe->info(); delete probe; return {i, &create_module<T>}; }
+ModuleType type_of() { return module_type_of<T>(); }
 
 }  // namespace
 
