@@ -10011,6 +10011,8 @@ static void handleButtonLogical(uint8_t btn, bool pressed);
 // at once (the punch grid on press). The menu and MIDI keep the buttons as they are (MIDI: B2 is the sustain pedal).
 // REC / LOAD (src/project.inc)
 static void ldMove(int d);
+static bool ldEnc(int ea, int eb);   // src/project.inc: LOAD (the presets) - true: encoder A taken (naming)
+static void ldPushB();
 static void ldLoad();
 static void pjOpen();
 static void pjClose();
@@ -11207,7 +11209,7 @@ static void hwv2PotsToAccum() {
     if (currentMode == MODE_SLICER && s_overlay == OVERLAY_NONE && (ea || eb)) { if (slEnc(ea, eb)) ea = 0; eb = 0; }   // SLICER: B its files / the slice's start / F4's lines (A their values)
     if (currentMode == MODE_GRAIN && s_overlay == OVERLAY_NONE) { if (ea || eb) grEnc(ea, eb); return; }   // GRANU: A the position, B the scan's speed (the files / options: their lines)
     if (currentMode == MODE_BEAT && s_overlay == OVERLAY_NONE && (ea || eb)) { if (btEnc(ea, eb)) ea = 0; eb = 0; }   // BEAT: B the sequence / F4's lines (A their values)
-    if (currentMode == MODE_LOAD && s_overlay == OVERLAY_NONE && eb) { ldMove(eb); eb = 0; }                  // LOAD: B the list                 // SLICER: B its files / a slice's start (A the tempo)
+    if (currentMode == MODE_LOAD && s_overlay == OVERLAY_NONE && (ea || eb)) { if (ldEnc(ea, eb)) ea = 0; eb = 0; }   // LOAD: B the list; naming: A / B the two words
     if (eb) { const int vl = hwv2SdBrowserLines(); if (vl) { hwv2SdCursorMove(eb, vl); eb = 0; } }             // a file browser: B its cursor
     if (ea) {
         // 1 BPM a detent, always (2026-12-04, the owner: "je veux pouvoir regler les bpm à 1": a step of 5 when two detents came
@@ -11369,7 +11371,7 @@ static void hwv2QuickTick() {
         if (smIsOpen()) smPushB();   // GAMME: the next value
         else if (pjIsOpen()) pjPushB();   // the REC panel: its projects, then the one picked loaded
         else if (fm1ClearAsk && fm1ClearByEnc) { fm1ClearSel = 0; fm1ClearAskClose(true); }
-        else if (currentMode == MODE_LOAD && s_overlay == OVERLAY_NONE) ldLoad();
+        else if (currentMode == MODE_LOAD && s_overlay == OVERLAY_NONE) ldPushB();   // the picked preset loaded (naming: its name written)
         else if (hwv2Fm1Inst() && !fm1ClearAsk) fm1NextCategory();   // FM1 / FM2: the next category
         else if (si >= 0 && !fm1ClearAsk) { fm1ClearAskOpen((uint8_t)si); fm1ClearSel = 0; fm1ClearByEnc = true; s_fm1ClearByB3 = false; }
     }

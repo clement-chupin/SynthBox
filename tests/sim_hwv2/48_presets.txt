@@ -1,0 +1,131 @@
+# LOAD = le gestionnaire de presets (le propriétaire, 2026-12-08 : « un mode de gestion des preset enregistré, permettant de les
+# charger / supprimer / renommer, les renommer via une combinaison de 2 mots parmis une grande liste ») : deux configs enregistrées
+# (chacune reçoit un nom tiré au sort), une renommée avec les encodeurs, une supprimée, l'autre chargée.
+mode FM1
+wait 300
+fm1inst 12
+wait 100
+# 1er preset : B1 + B3, B2 (la config), une touche ferme le panneau
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+hwbtn B2 press
+wait 100
+expect pjcfg == 1
+expect pjnum == 1
+hwpad 0 0 press
+wait 100
+# 2e preset : un autre instrument
+fm1inst 30
+wait 100
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+hwbtn B2 press
+wait 100
+expect pjnum == 2
+hwpad 0 0 press
+wait 100
+# LOAD : les deux, le plus récent en premier, chacun son nom
+mode LOAD
+wait 300
+expect pjcount == 2
+expect ldnum == 2
+expect ldnamed == 1
+expect ldname >= 0
+screen ppm /tmp/claude_presets_list.ppm
+# NOMMER (B2) : A le nom, B l'adjectif ; tout au début des listes, puis A +3, B +2
+hwbtn B2 press
+wait 100
+expect ldview == 1
+enc A -300
+wait 50
+enc B -300
+wait 50
+expect ldw1 == 0
+expect ldw2 == 0
+enc A 1
+wait 50
+enc A 1
+wait 300
+enc A 1
+wait 50
+enc B 1
+wait 300
+enc B 1
+wait 50
+expect ldw1 == 3
+expect ldw2 == 2
+# le joystick : X à gauche choisit le nom, Y vers le bas le mot suivant
+joy -1 0
+wait 100
+joy 0 0
+wait 100
+joy 0 1
+wait 100
+joy 0 0
+wait 100
+expect ldw1 == 4
+screen ppm /tmp/claude_presets_nommer.ppm
+# B1 : écrit (nom.txt), retour à la liste : ARBRE (4) AGILE (2)
+hwbtn B1 press
+wait 200
+expect ldview == 0
+expect ldreq == 3
+expect ldname == 4002
+# relu depuis la carte : le nom est gardé
+mode FM1
+wait 200
+mode LOAD
+wait 300
+expect ldnum == 2
+expect ldname == 4002
+# NOMMER puis ANNULER (B3) : le nom ne change pas
+hwbtn B2 press
+wait 100
+enc A 5
+wait 50
+hwbtn B3 press
+wait 100
+expect ldview == 0
+expect ldname == 4002
+# SUPPRIMER : B3 demande, une touche annule ; B3 deux fois supprime
+hwbtn B3 press
+wait 100
+expect lddelask == 1
+screen ppm /tmp/claude_presets_suppr.ppm
+hwpad 0 0 press
+wait 100
+expect lddelask == 0
+expect pjcount == 2
+hwbtn B3 press
+wait 100
+hwbtn B3 press
+wait 300
+expect ldreq == 2
+expect pjcount == 1
+expect ldnum == 1
+# le reste chargé (B poussé) : FM1, l'instrument du 1er
+encpush B
+wait 500
+expect ldreq == 1
+expect mode == FM1
+expect fm1instno == 12
+# un nouveau preset prend le numéro après le plus haut (le 2 supprimé n'est pas repris... il n'y a plus que P001 : P002)
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+hwbtn B2 press
+wait 100
+expect pjnum == 2
+hwpad 0 0 press
+wait 100

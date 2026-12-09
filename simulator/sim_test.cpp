@@ -1079,6 +1079,14 @@ bool run(const Line& L) {
         else if (what == "pjrec") v = simtProj(5);      // the audio recording
         else if (what == "pjaudio") v = simtProj(6);    // ... its length, 1/100 s
         else if (what == "pjknob1") v = simtProj(7);    // FM1's K1 (the instrument's own value)
+        else if (what == "ldview") v = simtProj(8);     // LOAD (the presets): 1 naming
+        else if (what == "lddelask") v = simtProj(9);   // ... SUPPRIMER asked
+        else if (what == "ldnum") v = simtProj(10);     // ... the picked folder's number (Pnnn)
+        else if (what == "ldnamed") v = simtProj(11);   // ... it has a name
+        else if (what == "ldw1") v = simtProj(12);      // ... the naming wheels: the noun's place
+        else if (what == "ldw2") v = simtProj(13);      // ... the adjective's
+        else if (what == "ldname") v = simtProj(14);    // ... the picked one's name: noun x 1000 + adjective (-1: none)
+        else if (what == "ldreq") v = simtProj(15);     // ... the last action done (1 load, 2 delete, 3 name)
         else if (what == "fm1cat") v = simtSeqLong(17);      // its category (1-based)
         else if (what == "tribealts") v = simtSeqLong(12);   // the picked part's altered steps
         else if (what == "tribesel")  v = simtSeqLong(15);   // the picked part (1..8)
