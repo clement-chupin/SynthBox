@@ -41,10 +41,8 @@ wait 800
 expect slbrkcur == 3
 hwpad 0 3 up
 wait 50
-# F4 > BREAK SYNC : un pas = la longueur du sample / les portions (4 s / 8 = 500 ms)
+# F4 > BREAK SYNC (la 1re ligne en BREAK, 2026-12-10) : un pas = la longueur du sample / les portions (4 s / 8 = 500 ms)
 hwfn 4 press
-wait 50
-enc B 1
 wait 50
 enc A 1
 wait 50
@@ -70,7 +68,7 @@ wait 1500
 show sync
 expect rms > 300
 expect clip == 0
-# B3 encore : la vue des portions, le générateur arrêté (aucun DEROULE choisi)
+# B3 encore : GRANU (2026-12-10 : PORTIONS / BREAK / GRANU), le générateur arrêté
 hwbtn B3 press
 wait 700
 expect slbrk == 0

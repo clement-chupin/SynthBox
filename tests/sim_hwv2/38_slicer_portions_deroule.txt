@@ -76,8 +76,8 @@ expect rms > 300
 expect clip == 0
 # F4 : la division (1/16 : 8 par seconde) et les chances
 hwfn 4 press
-wait 50
-enc B 6
+wait 400
+enc B 4
 wait 50
 enc A 1
 wait 50

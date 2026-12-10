@@ -1,0 +1,121 @@
+# SAMPL : un projet garde ses touches (le propriétaire, 2026-12-10 : « le chargement d'une config de SAMPLE ne remap pas les samples aux
+# boutons correctement » : seul /REC/MICKEYS.TXT les gardait, le dernier état quel que soit le projet). Deux prises (440 / 880 Hz),
+# la config enregistrée ; puis les touches vidées et la 1re réenregistrée à 220 Hz ; LOAD rend 440 et 880 sur leurs touches.
+realtime on
+# une prise MIC007 sur la carte, sans MIC001-006 : la suivante est MIC008 (le premier numéro libre était repris : MIC001.., puis la
+# 7e prise écrivait sur MIC007, encore sur une touche : « des audios qui s'enregistrent mais qui ne se lisent pas », 2026-12-10)
+sdjunk REC/MIC007.wav
+mode MICRO
+wait 300
+expect micnext == 8
+micnr 0
+micin 440 0.2
+hwfn 2 press
+wait 50
+hwpad 3 0 press 60
+wait 800
+micin 880 0.2
+hwpad 3 1 press 60
+wait 800
+hwpad 3 1 press 60
+wait 300
+hwfn 2 press
+micin 0 0
+wait 300
+expect micfilled == 2
+# la config (B1 + B3, B2)
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+expect pjopen == 1
+hwbtn B2 press
+wait 200
+expect pjcfg == 1
+hwpad 0 0 press
+wait 100
+expect pjopen == 0
+# les touches vidées (B3 maintenu : RETIRER TOUT, les fichiers gardés), la 1re réenregistrée à 220 Hz
+hwbtn B3 down
+wait 700
+hwbtn B3 up
+wait 100
+hwbtn B3 press
+wait 300
+expect micfilled == 0
+micin 220 0.2
+hwfn 2 press
+wait 50
+hwpad 3 0 press 60
+wait 800
+hwpad 3 0 press 60
+wait 300
+hwfn 2 press
+micin 0 0
+wait 300
+expect micfilled == 1
+hwpad 3 0 down
+wait 200
+measure
+wait 400
+show nouvelle
+expect hz > 200
+expect hz < 240
+hwpad 3 0 up
+wait 300
+# LOAD : SAMPL rendu, ses deux touches à 440 et 880 Hz (la prise à 220 Hz reste sur la carte, plus sur la touche)
+mode DRUMS
+wait 300
+mode LOAD
+wait 300
+encpush B
+wait 1500
+expect mode == MICRO
+expect micfilled == 2
+hwpad 3 0 down
+wait 200
+measure
+wait 400
+show touche1
+expect hz > 420
+expect hz < 460
+hwpad 3 0 up
+wait 300
+hwpad 3 1 down
+wait 200
+measure
+wait 400
+show touche2
+expect hz > 840
+expect hz < 920
+hwpad 3 1 up
+wait 300
+# depuis SAMPL même (la 4e option du panneau) : les touches vidées, le projet rechargé
+hwbtn B3 down
+wait 700
+hwbtn B3 up
+wait 100
+hwbtn B3 press
+wait 300
+expect micfilled == 0
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+enc B 1
+wait 100
+encpush B
+wait 1500
+expect mode == MICRO
+expect micfilled == 2
+hwpad 3 0 down
+wait 200
+measure
+wait 400
+expect hz > 420
+expect hz < 460
+hwpad 3 0 up

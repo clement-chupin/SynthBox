@@ -127,7 +127,7 @@ threshold of 20..400 sat under a source's noise, RMS ~330 at +12 dB): `g_nf` = t
 half-second window of the last 12 s, `kNfHist`, x1.25 for the minimum's bias; windows almost all zeros skipped: the board pads a short DMA
 read with zeros; **nothing learnt while the input records**: a sound played across chained takes became "the noise" and the takes after the
 first were cut by the gate's floor, the owner: "le premier sample record est parfois beaucoup plus fort", test `sim_hwv2/37`), the threshold
-= max(10, `g_nf` x `audioInputSetGateAuto()`: x1.2..3 with the anti-noise), a ratio-4 expander, floor -10..-34 dB; a gain raised scales the
+= max(10, `g_nf` x `audioInputSetGateAuto()`: x1.2..3 with the anti-noise), **a gate, not an expander** since 2026-12-10 (the owner: "le noise limiteur de sample modifie le volume en live": the ratio-4 expander lowered a soft sound ~4 dB and followed its dynamics): open = gain 1 exactly, closes once the follower stays under the close threshold (half the open one, at least the noise's peak) for 120 ms, floor -10..-34 dB (test `sim_hwv2/59_micro_porte_transparente`); a gain raised scales the
 estimate up (`audioInputNoiseScale()`, never down). Board: 336 -> 45 / 26 / 15 / 6.7 at 30 / 50 / 70 / 100 %. Limits: a louder noise is
 learnt in ~12 s, **a sound held 12 s without a gap (outside a recording) is taken for the noise** (tests holding sines: runner `micnr 0`), a gate cannot remove the
 noise under a sound. HWV2 simulator: the input is always fed (+-1 LSB dither when idle; `micwhite AMP`, `micspike AMP HZ`, `micdrop N`),
@@ -135,6 +135,11 @@ metric `micnf` (also on the bridge, with `micpeak`). Tests `sim_hwv2/31_micro_br
 **B1-B3 held** (2026-12-07, main.cpp's `hwv2QuickTick()`): in SAMPL and SLICER the mode buttons act at their release, held 0.5 s they
 call the mode's hold (`micBtnHold()` / `slBtnHold()`), the release then does nothing. SAMPL: B3 held = "RETIRER TOUT ?" (`s_micDelAsk`
 2), B3 confirms (`micClearAll()`: every key emptied, no file removed), anything else cancels; test `sim_hwv2/39_sampl_retirer_tout`.
+**SAMPL in projects / the takes' numbers (2026-12-10**, the owner: "des audios qui s'enregistrent mais qui ne se lisent pas, le chargement
+d'une config de SAMPLE ne remap pas les samples aux boutons"): a project holds SAMPL's keys (`kPj[]`'s "micSlot" / "micPath"; `pjApply()`
+empties a key whose file is gone, writes MICKEYS.TXT, the mode's entry loads them; an older project leaves the keys as they are). Every
+take counter (MIC, IN, LOOP, SLICE, MIX, GRAIN) starts after the highest number in /REC (`recHighest()`, main.cpp): the first free number
+was taken, so after deleted takes the new ones wrote over a take still on a key. Runner `micnext`; test `sim_hwv2/60_sampl_projet_touches`.
 **RECORD INPUT in every sample browser** (same day, "dans BREAK, STONE, GRANU..."): `src/modes/inrec.inc`. `sdListDir()` puts
 `kSdRecLine` ("* ENREGISTRER L'ENTREE", a "folder": the loops over files skip it) right after ".." in STONE, GRANU, BREAK, SAMPS
 (`irBrowserMode()`, HWV2); DJ's browser has it above its first entry (`djBrMove()`, `s_djRecLine`, into the deck pushed). The click chain
@@ -872,6 +877,22 @@ slices, its own xorshift `slBrkRng`) a step per F4 DIVISION on one voice (`SL_RU
 F4's new lines (after DEROULE; the options scroll, 9 of 12 shown) BREAK SYNC (a step = the length / the slices, `slStepMsNow()`), BREAK
 RSD (a new seed), BREAK BOUCLE (OFF / 1 / 2 / 4 bars: the generator restarts from its seed: a pattern that repeats). Runner / bridge
 `slbrk`, `slbrksync`, `slbrkseed`, `slbrkloop`, `slbrkretrig`, `slbrkcx`, `slbrkcur`, `slstepms`; test `sim_hwv2/47_slicer_break`.
+**STONE + GRANU + BREAK + SLICER = SLICER (2026-12-10**, the owner: "fusionner les modes STONE, GRANU, BREAK et SLICER [...] SLICER
+est cool, mais on manque d'intéraction entre le clavier et la lecture du sample, comme dans BREAK [...] GRANU est un algorithme différent
+[...] je veux conserver les 2 [...] un mode pitch play [...] ce que faisait le mode STONE [...] sur un double clic de F4 [...] contrôler le
+start et end du sample"; picked: F4 CLAVIER AU PAS / IMMEDIAT, STONE / GRANU off the menu, pitch play in fourths with the GAMME):
+encoders A / B = the window's start / end on the file (`slW0` / `slW1`, a pixel of `slView()` a detent; the view: the file, or 3 x a short
+window), the slices cut in it 300 ms after the last detent (`slRecut()`, `audioSlicerDetect(idx, n, f0, f1)`: the analysis on that part),
+the window = the engine's 17th window (`SL_WIN`, `GRAN2_MAX_SLICES` 17), F1 alone loops it; **B3 = the algorithm** (`slAlgo`: PORTIONS /
+BREAK / GRANU; `slBrk` is `slAlgo == 1`); **GRANU** = MODE_GRAIN's engine on the window (`slg*`; `audioGrainLoad(path, from, to)` reads
+that part, its buffer's limit 2.6 s / 5.3 s LONG; `audioGrainNotePos()` a voice at its own place): the keys = the slices' places, K1-K4
+TAILLE DENSITE PITCH SPRAY, F1 the drone, B1 MAINTIEN, B2 FREEZE, the rest in F4 (each algorithm its options: `slOptList()`, `slOptId()`);
+**F4 CLAVIER** (a run going): AU PAS (the held key takes the next steps, DEROULE too: `slBrkHeld*`) / IMMEDIAT (now, the run from it,
+`slRunNext` from now); **F4 twice = PITCH PLAY** (`slPitch`, `slF4At`: any action between cancels the double tap; `hwv2LayoutFor()`
+gives NOTES, `scaleNoteMode()` the GAMME): `slSemisOf()` = the note - C4 - the root - the octave other modes left (the tonic = the sample's
+own pitch); stopped: each key the window (F4 PITCH: or the slice picked) at its pitch, B1's mode; a run going: the last key held
+transposes it (`slTransp`); GRANU: a grain voice a key. Runner `slalgo`, `slpitch`, `slw0`, `slw1`, `slkeys`, `sltransp`, `slgstate`,
+`sloptid`; test `sim_hwv2/61_slicer_fusion` (window, cuts in it, pitch 200 / 267 Hz, AU PAS, IMMEDIAT, transposition, GRANU).
 **The input instead of a file** (2026-12-05, the owner): the browser's first line "ENREGISTRER L'ENTREE" records MICRO's input setup (`micApply()`, no monitor) to `/REC/SLICEnnn.wav` + live .smp, 60 s at most; a key / F1 / F2 / B pushed / B1-B3 stops it and loads it as a file, raised to -1 dBFS (`audioGranular2SetBoost()`, `GranSample::boost`). Runner `slrec`, `slrecline`, `slboost`; test `sim_hwv2/32_slicer_entree`.
 
 ## MODE_BEAT — the MPC Sample's ideas (2026-12-08, `src/modes/beat.inc`)

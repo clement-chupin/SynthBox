@@ -1,0 +1,169 @@
+# SLICER = STONE + GRANU + BREAK + SLICER (le propriétaire, 2026-12-10 : « fusionner les modes STONE, GRANU, BREAK et SLICER [...] un mode
+# pitch play, où les 16 touches jouent le sample à une fréquence différente [...] sur un double clic de F4 [...] contrôler le start et end
+# du sample »). Des kicks toutes les 500 ms (le 1er à 100 ms), 4 s.
+sdbeat sl/k8.wav 4 120 100
+sleep 2000
+realtime on
+bpm 120
+mode SLICER
+wait 200
+slicer /sl/k8.wav
+wait 3000
+expect slstate == 3
+expect slw0 == 0
+expect slw1 > 3990
+# la fenêtre : l'encodeur A son début (un pixel de la vue par cran, x8 tourné vite : 8 x 8 x 31 ms = 2 s), B sa fin ; les portions
+# recoupées dedans (détectées) 300 ms après le dernier cran
+enc A 8
+wait 100
+show fenetre
+expect slw0 > 1950
+expect slw0 < 2050
+wait 1500
+expect slstate == 3
+expect slstart1 > 1950
+expect slstart1 < 2110
+expect slstart8 > 3400
+expect slstart8 < 4000
+# F1 : la fenêtre, en boucle
+hwfn 1 press
+wait 200
+measure
+wait 800
+show fenetre_joue
+expect rms > 300
+expect clip == 0
+hwfn 1 press
+wait 300
+# F4 deux fois : PITCH PLAY (les options comme avant) ; la touche de la tonique (la 13e note : rangée 2 depuis le bas, 3e colonne) joue
+# la fenêtre à sa hauteur, celle d'une octave au-dessus deux fois plus vite
+hwfn 4 press
+wait 100
+hwfn 4 press
+wait 100
+expect slpitch == 1
+expect slopt == 0
+hwpad 1 2 down
+wait 100
+measure
+wait 400
+show tonique
+expect rms > 300
+hwpad 1 2 up
+wait 300
+hwfn 4 press
+wait 100
+hwfn 4 press
+wait 100
+expect slpitch == 0
+# DEROULE (SUITE) lancé ; CLAVIER AU PAS : la touche tenue (portion 6) prend les pas, relâchée la lecture reprend
+hwfn 4 press
+wait 400
+enc A 1
+wait 50
+hwfn 4 press
+wait 400
+expect slrun == 1
+expect slkeys == 0
+hwfn 1 press
+wait 600
+expect slrunon == 1
+hwpad 1 1 down
+wait 700
+expect slsel == 5
+hwpad 1 1 up
+wait 700
+expect slsel != 5
+# CLAVIER IMMEDIAT : la portion tout de suite
+hwfn 4 press
+wait 400
+enc B 1
+wait 50
+enc A 1
+wait 50
+hwfn 4 press
+wait 400
+expect slkeys == 1
+hwpad 0 2 press 40
+wait 20
+expect slsel == 2
+# PITCH PLAY pendant la lecture (elle continue) : la touche tenue la transpose (en haut à gauche : la 16e note, +3)
+hwfn 4 press
+wait 100
+hwfn 4 press
+wait 100
+expect slpitch == 1
+expect slrunon == 1
+hwpad 0 0 down
+wait 300
+show transp
+expect sltransp == 3
+hwpad 0 0 up
+wait 100
+expect sltransp == 0
+hwfn 1 press
+wait 100
+hwfn 4 press
+wait 100
+hwfn 4 press
+wait 100
+expect slpitch == 0
+# B3 : BREAK, puis GRANU (le tampon des grains chargé depuis le début de la fenêtre) ; une touche = des grains à sa portion
+hwbtn B3 press
+wait 700
+expect slalgo == 1
+hwbtn B3 press
+wait 700
+expect slalgo == 2
+wait 1500
+expect slgstate == 3
+hwpad 0 0 down
+wait 200
+measure
+wait 600
+show granu
+expect rms > 100
+expect clip == 0
+hwpad 0 0 up
+wait 1000
+# F1 : le drone
+hwfn 1 press
+wait 300
+measure
+wait 600
+expect rms > 100
+hwfn 1 press
+wait 1200
+hwbtn B3 press
+wait 700
+expect slalgo == 0
+expect slgstate == -1
+# la hauteur en PITCH PLAY : un son de 200 Hz ; la tonique à 200 Hz, la touche en haut à la 3e colonne (+5) à 267 Hz (B1 : TENU)
+sdgen sl/ton.wav 4
+slicer /sl/ton.wav
+wait 3000
+expect slstate == 3
+hwbtn B1 press
+wait 700
+hwfn 4 press
+wait 100
+hwfn 4 press
+wait 100
+expect slpitch == 1
+hwpad 1 2 down
+wait 200
+measure
+wait 500
+show ton_tonique
+expect hz > 190
+expect hz < 210
+hwpad 1 2 up
+wait 300
+hwpad 0 2 down
+wait 200
+measure
+wait 500
+show ton_quarte
+expect hz > 255
+expect hz < 280
+hwpad 0 2 up

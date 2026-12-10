@@ -523,13 +523,15 @@ uint32_t audioGranular2SampleLenMs(uint8_t sampleIdx);
 // MODE_SLICER (2026-12-04): any windows (fractions), the transients looked for on the loader task, then polled (1 done: 9 cuts, the
 // last the sound's end; -1 failed; 0 not yet)
 void audioSetGranular2Windows(uint8_t sampleIdx, const float* f0, const float* f1, int n);
-void audioSlicerDetect(uint8_t sampleIdx, int nCuts = 8);   // 8 or 16 slices
+void audioSlicerDetect(uint8_t sampleIdx, int nCuts = 8, float f0 = 0.0f, float f1 = 1.0f);   // 8 or 16 slices, within [f0, f1] of the sample
 
 int  audioSlicerResult(float* cuts);   // nCuts + 1 fractions (the last: the end)  // total sample duration in ms (0 if not loaded)
 
 // ---- GRANU (2026-12-08): a granular sampler on one buffer in memory (audio_engine.cpp's "GRANU" section) ----
 void audioGrainOpen(bool on);                     // the mode entered / left: its buffer taken (the loader task) / given back
-void audioGrainLoad(const char* path);            // a card's file into the buffer (its .smp: converted once)
+void audioGrainLoad(const char* path, float from = 0.0f, float to = 1.0f);   // a card's file into the buffer (its .smp: converted once); from / to: a part of it (SLICER's window)
+float audioGrainFrom();                           // the buffer's start, fraction of the file (the part's start, rounded down to a block)
+void audioGrainNotePos(int voice, int semis, float pos);   // a voice at its own place (0..1 of the buffer; < 0: POSITION's) (SLICER's keys)
 void audioGrainLong(bool on);                     // LONG: the buffer at half the rate (twice the time), for the next load / REC
 bool audioGrainIsLong();
 void audioGrainParams(float pos, float sizeMs, float dens, float pitch, float spray, float spread, float detune, float shape, float rev,

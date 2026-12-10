@@ -15,6 +15,7 @@ static bool scaleNoteMode(AppMode m) {
     switch (m) {
         case MODE_FELUCA: return !fm1IsKit(fm1Inst);
         case MODE_RACK: case MODE_SYSEQ: case MODE_303S: case MODE_303S2: case MODE_STONE: case MODE_LIGHTPLAY: return true;
+        case MODE_SLICER: return slPitchOn();   // (PITCH PLAY)
         default: return false;
     }
 }

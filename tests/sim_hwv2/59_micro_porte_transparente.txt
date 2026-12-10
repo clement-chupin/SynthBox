@@ -1,0 +1,25 @@
+# SAMPL : l'anti-bruit ne touche pas au volume d'un son qui joue (le propriétaire, 2026-12-10 : « le noise limiteur de sample modifie le
+# volume en live »). Un expandeur (ratio 4 sous un seuil à ~3 fois le bruit) baissait un son doux de ~4 dB et suivait ses nuances :
+# c'est une porte maintenant, à gain 1 tant qu'elle est ouverte (hystérésis, 120 ms de maintien).
+realtime on
+mode MICRO
+wait 200
+micwhite 0.002
+wait 3000
+show bruit
+expect micnoise > 500
+expect micgated < 80
+# un son fort ouvre la porte : passé tel quel
+micin 440 0.05
+wait 2500
+expect micgated > 11000
+# puis doux, juste au-dessus du bruit : la porte reste ouverte, le son passe tel quel (avant : 1935 -> 1178)
+micin 440 0.008
+wait 2500
+show doux
+expect micnoise > 1800
+expect micgated > 1850
+# le son fini, la porte se referme : le bruit baissé comme avant
+micin 0 0
+wait 2500
+expect micgated < 80

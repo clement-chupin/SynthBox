@@ -119,7 +119,7 @@ static void djRecToggle() {
     if (!sdReady) { msgShow("REC", "PAS DE CARTE SD"); return; }
     SD.mkdir("/REC");
     char p[32];
-    if (s_djRecNext < 0) { s_djRecNext = 1; for (;;) { snprintf(p, sizeof p, "/REC/MIX%03d.wav", s_djRecNext); if (!SD.exists(p)) break; s_djRecNext++; } }
+    if (s_djRecNext < 0) s_djRecNext = recHighest("MIX") + 1;
     else s_djRecNext++;
     snprintf(p, sizeof p, "/REC/MIX%03d.wav", s_djRecNext);
     s_djRecF = SD.open(p, FILE_WRITE);

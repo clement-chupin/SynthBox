@@ -329,6 +329,18 @@ MENU_BREAK; SLICER's B3 runs BB Gen's generator on its slices (`slBrk*` in `src/
 sequencer, draw, keys, B4's reseed / sync, `irBrowserMode()`'s MODE_BREAK) stays: HWV1's menu still has it, the runner's `mode BREAK`
 (tests/sim/14_break, 01) reaches it on HWV2. `slNextFile()` (SLICER's B3 "next file" until 2026-12-08) is unreachable again (3a7).
 
+## 3a12. STONE and GRANU (MODE_GRAIN), merged into SLICER on 2026-12-10 (HWV2)
+
+The owner: "fusionner les modes STONE, GRANU, BREAK et SLICER : SLICER sera le nom du nouveau mode [...] BREAK [...] sera supprimé [...]
+GRANU est un algorithme différent de SLICER, je veux conserver les 2". HWV2's SAMPL tab lists SAMPLE, DJ, SLICER, BEAT, LOOP, DUO
+(MENU_STONE, MENU_GRANULAR2 and MENU_BREAK off it; BREAK was still listed there despite 3a10). SLICER took: STONE's window and pitch
+play (its encoders A / B, the keys at a pitch: `slW0` / `slW1`, `slPitch`, the engine's 17th window `SL_WIN`), GRANU's engine
+(`slg*`, audio_engine.cpp's "GRANU" section, now with a part of the file `audioGrainLoad(path, from, to)` and a place per voice
+`audioGrainNotePos()`), BREAK's generator (3a10). Left, reachable on HWV1 and by the runner's `mode STONE` / `mode GRANU` / `mode BREAK`:
+MODE_STONE (main.cpp's STONE state, `stoneEnc()`, `sampleWinEdit()`'s STONE use, its draw / keys / pots, `audioStone*` in audio_engine.cpp,
+the Pads' `kPadStone` voices), MODE_GRAIN (`src/modes/grain.inc`: its UI only; the engine is SLICER's), MODE_BREAK (3a10). Their tests
+(`sim_hwv2/15_zoom_defilant`'s STONE part, `46_granu_evilpet`, tests/sim/14_break) still run them through `mode`.
+
 ## 3a11. The HWV2 simulator's plain window, replaced by the skin on 2026-12-08
 
 `simulator/sim_window_hwv2_plain.cpp.old` (not built): the HWV2 desktop window drawn in flat shapes, before the window took the

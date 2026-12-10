@@ -3637,6 +3637,7 @@ static std::atomic<int32_t> g_inGainQ8{256};       // the digital gain after the
 // recording and the scope. The noise measured before / after it: audioInputNoise() (the board bridge's "micnoise" / "micgated").
 static std::atomic<float> g_gateThr{0.0f}, g_gateFloor{1.0f};   // threshold in samples (0: off), the lowest gain
 static float g_hpX = 0.0f, g_hpY = 0.0f, g_gateEnv = 0.0f, g_gateG = 1.0f;
+static bool g_gateOpen = true; static int32_t g_gateHold = 0;   // the gate's state, its hold left (samples)
 // The threshold follows the noise (2026-12-07, the owner: "les paramètres de filtre du bruit n'affectent pas l'enregistrement [...] le bruit est
 // toujours autant présent"): a fixed one, after the gain, sat under the noise as soon as the gain was raised (a passive mic: the gate stayed
 // open). g_nf: the noise's PEAK, the quietest half-second window of the last 12 s (minimum statistics: any steady noise is learnt in half
@@ -3896,7 +3897,11 @@ extern "C" void audioInputBlock(const int16_t *in, int frames) {
         if (sc != 1.0f) { g_nf *= sc; for (int k = 0; k < kNfHist; k++) g_nfHist[k] *= sc; }
     }
     const float gthrE = gthr > 0.0f && gauto > 0.0f && g_nf * gauto > gthr ? g_nf * gauto : gthr;
-    const float ginv = gthrE > 0.0f ? 1.0f / gthrE : 0.0f;
+    // a GATE, not an expander (2026-12-10, the owner: "le noise limiteur de sample modifie le volume en live": the ratio-4 expander under
+    // the threshold lowered a soft sound ~4..10 dB and followed its dynamics): open = gain 1 exactly; it opens over gthrE, closes once the
+    // follower stays under gthrC for kGtHoldMs (hysteresis: a sound fading stays whole), then the gain falls to the floor over ~60 ms
+    const float gthrC = gthrE * 0.5f > (g_nf < gthrE * 0.85f ? g_nf : gthrE * 0.85f) ? gthrE * 0.5f : (g_nf < gthrE * 0.85f ? g_nf : gthrE * 0.85f);
+    const int32_t holdN = (int32_t)(kSampleRate * 0.12f);
     float nzPre = 0.0f, nzPost = 0.0f;   // (the block's sums: the S3 has no double FPU)
     int zeros = 0;                       // frames of digital silence (the board pads a short DMA read with zeros)
     float blkPk = 0.0f;
@@ -3913,11 +3918,14 @@ extern "C" void audioInputBlock(const int16_t *in, int frames) {
             if (a > blkPk) blkPk = a;
             if (gthr > 0.0f) {
                 g_gateEnv = a > g_gateEnv ? g_gateEnv + (a - g_gateEnv) * kGtUp : g_gateEnv * kGtDownPole;   // 0.5 ms up, 60 ms down
-                float tg = 1.0f;
-                if (g_gateEnv < gthrE) { const float r = g_gateEnv * ginv; tg = r * r; tg *= tg; if (tg < gfloor) tg = gfloor; }   // (ratio 4, 2026-12-07)
+                if (g_gateEnv >= gthrE) { g_gateOpen = true; g_gateHold = holdN; }
+                else if (g_gateEnv >= gthrC) g_gateHold = holdN;
+                else if (g_gateHold > 0) g_gateHold--;
+                else g_gateOpen = false;
+                const float tg = g_gateOpen ? 1.0f : gfloor;
                 g_gateG += (tg - g_gateG) * (tg > g_gateG ? kGtOpen : kGtClose);                          // 1 ms open, 60 ms close
                 y *= g_gateG;
-            } else g_gateG = 1.0f;
+            } else { g_gateG = 1.0f; g_gateOpen = true; g_gateHold = 0; }
             nzPost += y * y;
             s = (int32_t)(y < 0.0f ? y - 0.5f : y + 0.5f);
         }
@@ -6205,6 +6213,8 @@ static std::atomic<int8_t>   g_grnNote[kGrnVoices];          // a voice's note (
 static std::atomic<uint32_t> g_grnLoadFrames{0}, g_grnFileFrames{0};
 static char     g_grnPath[128];
 static std::atomic<bool> g_grnLoadReq{false};
+static float    g_grnFrom = 0.0f, g_grnTo = 1.0f;          // the part of the file read (SLICER's window, 2026-12-10; GRANU: all of it)
+static std::atomic<float> g_grnVPos[kGrnVoices];             // a voice's own position (0..1 of the buffer; < 0: POSITION's) (SLICER's keys)
 static std::atomic<uint32_t> g_grnGrainsMax{0};             // the most grains at once (the tests)
 static std::atomic<uint32_t> g_grnSpawned{0};
 static std::atomic<uint16_t> g_grnVis[kGrnGrains];           // where each grain reads (x 65535 of the buffer) | 0xFFFF none (the screen)
@@ -6284,6 +6294,7 @@ bool grnRender(q15* L, q15* R, int n) {
         const int8_t nt = g_grnNote[v].load(std::memory_order_relaxed);
         if (nt >= 0) { if (!vo.gate) vo.timer = 0.0f; vo.gate = true; vo.semis = (float)(nt - 64); }
         else vo.gate = false;
+        const float vpos = g_grnVPos[v].load(std::memory_order_relaxed);
         if (vo.gate) vo.env = fminf(1.0f, vo.env + blkMs / fmaxf(1.0f, p.attackMs));
         else vo.env = fmaxf(0.0f, vo.env - blkMs / fmaxf(1.0f, p.releaseMs));
         if (vo.env <= 0.0f || len < 256) continue;
@@ -6305,7 +6316,7 @@ bool grnRender(q15* L, q15* R, int n) {
                 st = w - span - fminf(1.0f, p.pos + p.spray * grnRand()) * ((float)len - 3.0f * span);   // (never across the head)
                 if (back) st += span - 4.0f;
             } else {
-                st = (p.pos + p.scrub) * (float)len + g_grnScan + p.spray * (grnRand() * 2.0f - 1.0f) * 0.5f * (float)len;
+                st = ((vpos >= 0.0f ? vpos : p.pos) + p.scrub) * (float)len + g_grnScan + p.spray * (grnRand() * 2.0f - 1.0f) * 0.5f * (float)len;
             }
             while (st < 0.0f) st += (float)len;
             while (st >= (float)len) st -= (float)len;
@@ -6433,11 +6444,14 @@ void grnService() {
         if (!f || f.read(hdr, sizeof hdr) != (int)sizeof hdr) { if (f) f.close(); smpRelease(src); src = 0; g_grnState.store(4); return; }
         frames = s->frames;
         g_grnFileFrames.store(frames);
+        const uint32_t from = (uint32_t)(g_grnFrom * (float)frames), to = (uint32_t)(g_grnTo * (float)frames);
+        const uint32_t b0 = from / kSmpBlockFrames;          // (from the block holding the part's start; to its end)
+        frames = to > b0 * kSmpBlockFrames + 256 ? to - b0 * kSmpBlockFrames : (uint32_t)s->frames - b0 * kSmpBlockFrames;
         g_grnRate.store((s->rate ? s->rate : 44100) / (g_grnLong.load() ? 2u : 1u));
         g_grnReadOk.store(false, std::memory_order_release);   // (the render stops while the buffer changes)
         while (g_grnReading.load(std::memory_order_acquire)) vTaskDelay(1);
         g_grnLen.store(0);
-        f.seek(kSmpBlockBytes);
+        f.seek(kSmpBlockBytes * (1 + (uint32_t)(g_grnFrom * (float)s->frames) / kSmpBlockFrames));
         g_grnReadOk.store(true, std::memory_order_release);
     }
     const bool lg = g_grnLong.load();
@@ -6474,14 +6488,27 @@ void grnService() {
 }
 // ---- the UI's side ----
 void audioGrainOpen(bool on) {
-    if (on) { grnTables(); for (auto& n : g_grnNote) n.store(-1); }
+    if (on) { grnTables(); for (auto& n : g_grnNote) n.store(-1); for (auto& q : g_grnVPos) q.store(-1.0f); }
     else { for (auto& n : g_grnNote) n.store(-1); g_grnRec.store(0); }
     g_grnWant.store(on, std::memory_order_release);
     if (!on) g_grnLoadReq.store(false);
 }
 void audioGrainLong(bool on) { g_grnLong.store(on); }
 bool audioGrainIsLong() { return g_grnLong.load(); }
-void audioGrainLoad(const char* path) { snprintf(g_grnPath, sizeof g_grnPath, "%s", path); g_grnLoadReq.store(true, std::memory_order_release); }
+void audioGrainLoad(const char* path, float from, float to) {
+    snprintf(g_grnPath, sizeof g_grnPath, "%s", path);
+    g_grnFrom = from < 0.0f ? 0.0f : from > 0.99f ? 0.99f : from; g_grnTo = to <= g_grnFrom ? 1.0f : to > 1.0f ? 1.0f : to;
+    g_grnLoadReq.store(true, std::memory_order_release);
+}
+float audioGrainFrom() {   // the buffer's start, fraction of the file (the part's start rounded down to its block)
+    const uint32_t ff = g_grnFileFrames.load();
+    return ff ? (float)((uint32_t)(g_grnFrom * (float)ff) / kSmpBlockFrames * kSmpBlockFrames) / (float)ff : 0.0f;
+}
+void audioGrainNotePos(int voice, int semis, float pos) {
+    if (voice < 0 || voice >= kGrnVoices) return;
+    g_grnVPos[voice].store(pos, std::memory_order_relaxed);
+    audioGrainNote(voice, semis);
+}
 void audioGrainParams(float pos, float sizeMs, float dens, float pitch, float spray, float spread, float detune, float shape, float rev,
                       float speed, float level, float fb, float attackMs, float releaseMs, float bend, float scrub) {
     g_grnPSeq.fetch_add(1, std::memory_order_acq_rel);
@@ -6978,14 +7005,17 @@ constexpr uint32_t kSlcHop = 256, kSlcMaxSec = 30;
 struct SlcJob {
     std::atomic<uint8_t> state{0};      // 0 idle, 1 asked, 2 being read (loader), 3 done, 4 failed
     uint8_t s1 = 0, n = 8;              // 8 or 16 slices
+    float f0 = 0.0f, f1 = 1.0f;         // the part of the sample cut (SLICER's window, 2026-12-10)
     float cuts[17] = {};
 };
 SlcJob g_slc;
 }
-void audioSlicerDetect(uint8_t sampleIdx, int nCuts) {
+void audioSlicerDetect(uint8_t sampleIdx, int nCuts, float f0, float f1) {
     if (!g_gs || sampleIdx >= GRAN2_ENGINE_SAMPLES) return;
     g_slc.s1 = g_gs->sample[sampleIdx].src1;
     g_slc.n = nCuts == 16 ? 16 : 8;
+    g_slc.f0 = f0 < 0.0f ? 0.0f : f0 > 1.0f ? 1.0f : f0;
+    g_slc.f1 = f1 <= g_slc.f0 ? 1.0f : f1 > 1.0f ? 1.0f : f1;
     g_slc.state.store(1);
 }
 int audioSlicerResult(float* cuts) {
@@ -6995,7 +7025,7 @@ int audioSlicerResult(float* cuts) {
     return 0;
 }
 // The cuts from the envelope (hops of kSlcHop frames); f reads the frames to refine them. false: nothing to cut.
-static bool slcAnalyse(const uint16_t* env, uint32_t H, uint32_t frames, File& f, float* cuts, int N) {   // N slices: cuts[0..N]
+static bool slcAnalyse(const uint16_t* env, uint32_t H, uint32_t frames, File& f, float* cuts, int N, uint32_t hB, uint32_t eWin) {   // N slices: cuts[0..N]; env[h] = hop hB + h; eWin: the part's end (frames)
     uint32_t emax = 0;
     for (uint32_t h = 0; h < H; h++) if (env[h] > emax) emax = env[h];
     if (emax < 8 || H < 16) return false;
@@ -7043,9 +7073,9 @@ static bool slcAnalyse(const uint16_t* env, uint32_t H, uint32_t frames, File& f
     int16_t win[2 * kSlcHop];
     for (int i = 0; i < N; i++) {                             // each cut on its frames
         const uint32_t h = cut[i];
-        uint32_t fr = (h ? h - 1 : 0) * kSlcHop;
-        if (i == 0 && h0 == 0) { cuts[0] = 0.0f; continue; }
-        if (!f.seek(kSmpBlockBytes + fr * 2) || f.read((uint8_t*)win, sizeof win) != (int)sizeof win) { cuts[i] = (float)(h * kSlcHop) / frames; continue; }
+        uint32_t fr = (hB + (h ? h - 1 : 0)) * kSlcHop;
+        if (i == 0 && h0 == 0) { cuts[0] = (float)(hB * kSlcHop) / frames; continue; }
+        if (!f.seek(kSmpBlockBytes + fr * 2) || f.read((uint8_t*)win, sizeof win) != (int)sizeof win) { cuts[i] = (float)((hB + h) * kSlcHop) / frames; continue; }
         int pk = 0;
         for (int k = 0; k < (int)(2 * kSlcHop); k++) { const int a = win[k] < 0 ? -win[k] : win[k]; if (a > pk) pk = a; }
         int thr = pk / 5;
@@ -7057,10 +7087,11 @@ static bool slcAnalyse(const uint16_t* env, uint32_t H, uint32_t frames, File& f
         cuts[i] = (float)(c > 0 ? c : 0) / (float)frames;
     }
     for (int i = 1; i < N; i++) if (cuts[i] <= cuts[i - 1]) cuts[i] = cuts[i - 1] + 64.0f / frames;
-    uint64_t e = (uint64_t)hEnd * kSlcHop + 2205;
-    if (hEnd >= H) e = (uint64_t)(H + 1) * kSlcHop >= frames ? frames : (uint64_t)H * kSlcHop;   // (a long file: the part analysed)
+    uint64_t e = (uint64_t)(hB + hEnd) * kSlcHop + 2205;
+    if (hEnd >= H) e = (uint64_t)(hB + H + 1) * kSlcHop >= eWin ? eWin : (uint64_t)(hB + H) * kSlcHop;   // (a long file: the part analysed)
+    if (e > eWin) e = eWin;
     cuts[N] = (float)(e < frames ? e : frames) / (float)frames;
-    if (cuts[N] <= cuts[N - 1]) cuts[N] = 1.0f;
+    if (cuts[N] <= cuts[N - 1]) cuts[N] = (float)eWin / (float)frames;
     return true;
 }
 // Loader task: a few blocks a pass (one every 15 ms while a pad sounds: the card is the streams' first).
@@ -7069,7 +7100,7 @@ void slicerStep() {
     static File f;
     static uint16_t *env = nullptr;
     static int16_t *buf = nullptr;
-    static uint32_t H = 0, done = 0, frames = 0, nextUs = 0;
+    static uint32_t H = 0, done = 0, frames = 0, nextUs = 0, hB = 0, eWin = 0;
     auto finish = [&](uint8_t st) {
         if (f) f.close();
         free(env); env = nullptr; free(buf); buf = nullptr;
@@ -7083,7 +7114,11 @@ void slicerStep() {
         SmpSource *sm = src1(g_slc.s1);
         if (!sm || sm->state.load() != SRC_READY || !sm->frames || !sm->rate) { g_slc.state.store(4); return; }
         frames = (uint32_t)sm->frames;
-        uint32_t span = frames < kSlcMaxSec * sm->rate ? frames : kSlcMaxSec * sm->rate;
+        hB = (uint32_t)(g_slc.f0 * (float)frames) / kSlcHop;                    // (the window: from its hop)
+        eWin = (uint32_t)(g_slc.f1 * (float)frames); if (eWin > frames) eWin = frames;
+        if (eWin < hB * kSlcHop + 16 * kSlcHop) eWin = frames;
+        const uint32_t len = eWin - hB * kSlcHop;
+        uint32_t span = len < kSlcMaxSec * sm->rate ? len : kSlcMaxSec * sm->rate;
         H = span / kSlcHop; done = 0;
         env = (uint16_t *)smpBigAlloc(H * sizeof(uint16_t) + 2);
         if (!buf) buf = (int16_t *)smpBigAlloc(kSmpBlockBytes);
@@ -7098,12 +7133,12 @@ void slicerStep() {
     const uint32_t t0 = micros();
     constexpr uint32_t kHopsBlk = kSmpBlockFrames / kSlcHop;
     while (done < H && (busy ? micros() == t0 : micros() - t0 < 3000)) {
-        const uint32_t b = done / kHopsBlk;
+        const uint32_t b = (hB + done) / kHopsBlk;
         if (!f.seek((b + 1) * kSmpBlockBytes)) { finish(4); return; }
         const int got = f.read((uint8_t *)buf, kSmpBlockBytes);
         if (got <= 0) { H = done; break; }
         const int nfr = got / 2;
-        for (uint32_t k = 0; k < kHopsBlk && done < H; k++) {
+        for (uint32_t k = (hB + done) % kHopsBlk; k < kHopsBlk && done < H; k++) {
             const int a = (int)(k * kSlcHop);
             if (a >= nfr) { H = done; break; }
             uint32_t sum = 0;
@@ -7115,7 +7150,7 @@ void slicerStep() {
     nextUs = micros() + 15000;
     if (done < H) return;
     float cuts[17];
-    if (!slcAnalyse(env, H, frames, f, cuts, g_slc.n)) { finish(4); return; }
+    if (!slcAnalyse(env, H, frames, f, cuts, g_slc.n, hB, eWin)) { finish(4); return; }
     memcpy(g_slc.cuts, cuts, sizeof cuts);
     finish(3);
 }
