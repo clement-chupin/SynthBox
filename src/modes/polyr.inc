@@ -302,8 +302,9 @@ static void pyKey(uint8_t row, uint8_t col, bool pressed) {
             pyPressMs[step] = millis(); pyPressMoves[step] = g_kMoves;
         } else {
             if ((pyHeldWasOn & b) && !(pyHeldEdit & b) && !stepKeptOnRelease(pyPressMs[step], pyPressMoves[step])) {
-                v = 0;
-                memset(pyMem->lk[pyCur][pySel][step], (uint8_t)PY_NOLOCK, 3);
+                // as DRUMS: a tap with another alteration armed gives it the armed one; with the same: off
+                if (pyAlt(pyCur, pySel, step) != pyMem->arm[pySel]) pySetAlt(pyCur, pySel, step, pyMem->arm[pySel]);
+                else { v = 0; memset(pyMem->lk[pyCur][pySel][step], (uint8_t)PY_NOLOCK, 3); }
             }
             pyHeld &= ~b; pyHeldEdit &= ~b; pyHeldWasOn &= ~b;
         }

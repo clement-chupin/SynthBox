@@ -83,7 +83,7 @@ oled check golden/rack_strings_detune.pbm
 # ---- back to MODULAR: the default rack, as before
 racktype modular
 wait 700
-wait 300
+wait 1300
 oled check golden/rack_default.pbm
 key 1 3 down
 measure

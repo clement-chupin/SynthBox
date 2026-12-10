@@ -4,7 +4,7 @@ ritual/core/synth_params.c, lines 67-130, 10 functions (vendored: keep changes m
 
 Calls into: [ritual/control/param.h](./ritual_control_param_h.md) (7)
 
-Called from: [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (6), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (4), [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (4), [src/audio_engine.cpp § RACK (MODE_RACK)](./src_audio_engine_cpp_RACK_MODE_RACK.md) (1), [engine/core/module.h](./engine_core_module_h.md) (1), [engine/mi/plaits/dsp/engine/engine.h](./engine_mi_plaits_dsp_engine_engine_h.md) (1)
+Called from: [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (6), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (4), [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (4), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (2), [src/audio_engine.cpp § RACK (MODE_RACK)](./src_audio_engine_cpp_RACK_MODE_RACK.md) (1), [engine/core/module.h](./engine_core_module_h.md) (1), [engine/mi/plaits/dsp/engine/engine.h](./engine_mi_plaits_dsp_engine_engine_h.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

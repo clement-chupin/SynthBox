@@ -1,10 +1,10 @@
 # src/audio_engine.cpp
 
-src/audio_engine.cpp, lines 163-2947, 91 functions.
+src/audio_engine.cpp, lines 163-2948, 91 functions.
 
 > audio_engine.cpp — GrvEP-fusion facade over SevenistSynth_RitualMachine's graph-based engine (engine/core/engine.h), replacing the old AMY-backed implementation. Engine roles today: the main graph (SYNTH and friends), T303, "mod" (wavetable modes), one shared Pads instance (drums + SD sample streaming). Functions still empty are listed by tools/amy_report.py and scheduled in structure/MIGRATION_PLAN.md (goal: remove AMY). Do not add new engine slots/instances ad hoc outside that plan — each one has a real RAM/CPU cost.
 
-Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (26), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (12), [engine/dsp/svf.h](./engine_dsp_svf_h.md) (11), [simulator/hal/freertos/queue.h](./simulator_hal_freertos_queue_h.md) (6), [src/smp_import.cpp](./src_smp_import_cpp.md) (4), [engine/core/heap.cpp](./engine_core_heap_cpp.md) (4), [simulator/hal/freertos/task.h](./simulator_hal_freertos_task_h.md) (4), [src/metal_sophie.inc](./src_metal_sophie_inc.md) (4), [engine/modules/synth_modules.cpp](./engine_modules_synth_modules_cpp.md) (3), [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](./src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) (2), [engine/core/sequencer.cpp](./engine_core_sequencer_cpp.md) (2), [src/audio_out_esp32.cpp](./src_audio_out_esp32_cpp.md) (2)
+Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (27), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (12), [engine/dsp/svf.h](./engine_dsp_svf_h.md) (11), [simulator/hal/freertos/queue.h](./simulator_hal_freertos_queue_h.md) (6), [src/smp_import.cpp](./src_smp_import_cpp.md) (4), [engine/core/heap.cpp](./engine_core_heap_cpp.md) (4), [simulator/hal/freertos/task.h](./simulator_hal_freertos_task_h.md) (4), [src/metal_sophie.inc](./src_metal_sophie_inc.md) (4), [engine/modules/synth_modules.cpp](./engine_modules_synth_modules_cpp.md) (3), [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](./src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) (2), [engine/core/sequencer.cpp](./engine_core_sequencer_cpp.md) (2), [src/audio_out_esp32.cpp](./src_audio_out_esp32_cpp.md) (2)
 
 Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (33), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (30), [src/audio_engine.cpp § THE RATE AT RUN TIME (ECO = 32 kHz, 2026-12-07)](./src_audio_engine_cpp_THE_RATE_AT_RUN_TIME_ECO_32_kHz_2026_12_07.md) (19), [src/main.cpp § MOD2 HELPERS](./src_main_cpp_MOD2_HELPERS.md) (18), [src/main.cpp § MODE_MASTER: the mixer](./src_main_cpp_MODE_MASTER_the_mixer.md) (17), [src/main.cpp § OVERLAY KEY HANDLER](./src_main_cpp_OVERLAY_KEY_HANDLER.md) (15), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (12), [src/hw_test.cpp](./src_hw_test_cpp.md) (8), [src/main.cpp § SEQUENCER TRANSPORT](./src_main_cpp_SEQUENCER_TRANSPORT.md) (6), [src/audio_engine.h](./src_audio_engine_h.md) (5), [src/main.cpp § NOOB STATE (MODE_NOOB)](./src_main_cpp_NOOB_STATE_MODE_NOOB.md) (5), [src/main.cpp § MIDI IN (proposition 07)](./src_main_cpp_MIDI_IN_proposition_07.md) (5)
 
@@ -84,20 +84,20 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (33), [src/audio_eng
 | 2514 | `audioFxBenchRun(int blocks, uint32_t *avgUs, uint32_t *worstUs)` | The FX benchmark (build flag GRVEP_FX_BENCH, main.cpp's fxBenchRun()): applyMasterFx() timed alone on a synthetic signal (a three-saw chord at about -12 dBFS... | applyMasterFx, micros |
 | 2533 | `audioFxBenchStartOutput()` |  | audioOutStart |
 | 2538 | `psramMark(const char *stage)` | The PSRAM left after a stage of the start (and the largest block, what a big heap can still get): the memory map the engine-management work starts from (the ... | feHostInit, heap_caps_get_free_size, heap_caps_get_largest_free_block, rackInit |
-| 2550 | `audioBootError()` |  | audioRateCoeffs, metalAlloc, metalSetHalfRate, metalSetVoices, punchAlloc, recAlloc, sirenAlloc |
-| 2559 | `audioInit()` |  | arenaEngine, arenaInit, audioOutStart, audioRateCoeffs, bootErr, buildMainGraph, cookAndLoadDrumSamples, feHostInit +16 |
-| 2643 | `oscxShapeVoiceCap(SynthShape s)` |  |  |
-| 2649 | `audioAllNotesOff()` |  | all_notes_off, audioStrumAllOff |
-| 2655 | `audioNoteOn(uint8_t note, float velocity)` |  | note_off, note_on, oscxShapeVoiceCap |
-| 2675 | `audioNoteOff(uint8_t note)` |  | note_off |
-| 2686 | `audioSetEnvelope(const EnvParams &env)` |  | set_param |
-| 2695 | `audioSetT303Volume(float vol)` |  | set_param, t303Volume |
-| 2700 | `audioSetVolume(float vol)` |  | set_param, setupPadBlobs, smpRefreshGains, t303Volume |
-| 2757 | `audioSetShape(SynthShape shape)` |  | set_param |
-| 2788 | `audioGetShapeDefaults(SynthShape shape, float *cutoffHz, float *resonance, floa...)` | Inverse of this file's own hzToPitchUnits()/resoQ conventions, and the two hardcoded OSCX_TIMBRE literals audioSetShape() uses for SAW_FM/SUPERSAW above (200... |  |
-| 2807 | `audioSetPitchBend(float ratio)` |  | set_param |
-| 2850 | `polyBlep(float t, float dt)` |  |  |
-| 2856 | `strumTick()` | One sample of every sounding strum voice, summed (mono). | polyBlep |
-| 2882 | `strumSync()` | Called once per audio block, before the per-sample loop: picks up new plucks / all-off. | load |
-| 2895 | `audioStrumPluck(uint8_t voice, uint8_t midiNote, float vel, uint8_t wave)` |  |  |
-| 2904 | `audioStrumAllOff()` |  |  |
+| 2551 | `audioBootError()` |  | audioRateCoeffs, metalAlloc, metalSetHalfRate, metalSetVoices, punchAlloc, recAlloc, sirenAlloc |
+| 2560 | `audioInit()` |  | arenaEngine, arenaInit, audioOutStart, audioRateCoeffs, bootErr, buildMainGraph, cookAndLoadDrumSamples, feHostInit +16 |
+| 2644 | `oscxShapeVoiceCap(SynthShape s)` |  |  |
+| 2650 | `audioAllNotesOff()` |  | all_notes_off, audioStrumAllOff |
+| 2656 | `audioNoteOn(uint8_t note, float velocity)` |  | note_off, note_on, oscxShapeVoiceCap |
+| 2676 | `audioNoteOff(uint8_t note)` |  | note_off |
+| 2687 | `audioSetEnvelope(const EnvParams &env)` |  | set_param |
+| 2696 | `audioSetT303Volume(float vol)` |  | set_param, t303Volume |
+| 2701 | `audioSetVolume(float vol)` |  | set_param, setupPadBlobs, smpRefreshGains, t303Volume |
+| 2758 | `audioSetShape(SynthShape shape)` |  | set_param |
+| 2789 | `audioGetShapeDefaults(SynthShape shape, float *cutoffHz, float *resonance, floa...)` | Inverse of this file's own hzToPitchUnits()/resoQ conventions, and the two hardcoded OSCX_TIMBRE literals audioSetShape() uses for SAW_FM/SUPERSAW above (200... |  |
+| 2808 | `audioSetPitchBend(float ratio)` |  | set_param |
+| 2851 | `polyBlep(float t, float dt)` |  |  |
+| 2857 | `strumTick()` | One sample of every sounding strum voice, summed (mono). | polyBlep |
+| 2883 | `strumSync()` | Called once per audio block, before the per-sample loop: picks up new plucks / all-off. | load |
+| 2896 | `audioStrumPluck(uint8_t voice, uint8_t midiNote, float vel, uint8_t wave)` |  |  |
+| 2905 | `audioStrumAllOff()` |  |  |

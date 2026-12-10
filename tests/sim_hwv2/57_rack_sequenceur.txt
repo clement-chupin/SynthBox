@@ -1,0 +1,80 @@
+# RACK (le propriétaire, 2026-12-10) : « comme pour FM1, F1 et F2 servent à play et rec, avec la possibilité de changer le nombre de step
+# avec F2 + joystick, le F3 pour FX, F4 pour octave, et que les presets soient accessible via B1 » ; « je ne veux pas du menu B2 lier pour
+# LFO, je veux que ça puisse se faire via le K4 ».
+mode RACK
+wait 300
+expect rkpat == 0
+expect rklen == 16
+expect rknotes == 0
+# F2 à l'arrêt : REC pas à pas, deux notes posées, le curseur avance
+hwfn 2 press
+wait 100
+expect rkrec == 1
+hwpad 3 0 press
+wait 100
+hwpad 3 1 press
+wait 100
+expect rknotes == 2
+expect rkcursor == 2
+hwfn 2 press
+wait 100
+expect rkrec == 0
+# F2 tenu + JY en haut : 32 pas (la 2e moitié une copie), le REC ne bascule pas au relâché
+hwfn 2 down
+wait 100
+joy 0 1
+wait 200
+joy 0 0
+wait 100
+hwfn 2 up
+wait 100
+expect rklen == 32
+expect rknotes == 4
+expect rkrec == 0
+# F1 : la lecture (l'horloge partagée), les notes sonnent ; F1 encore : tout s'arrête
+measure
+hwfn 1 press
+wait 1500
+expect playing == 1
+expect rms > 100
+expect clip == 0
+hwfn 1 press
+wait 600
+expect playing == 0
+expect rksounding == 0
+# l'encodeur B : le motif 2 (vide)
+enc B 1
+wait 100
+expect rkpat == 1
+expect rknotes == 0
+enc B -1
+wait 100
+expect rkpat == 0
+# F4 : l'octave suivante
+expect octave == -1
+hwfn 4 press
+wait 100
+expect octave == 0
+# l'encodeur B poussé : la page suivante du module (OC1)
+expect rackpage == 0
+encpush B
+wait 100
+expect rackpage == 1
+# un LFO sur la rangée M : B2 n'y fait rien, K4 = sa cible
+rackadd 2 LF
+wait 300
+joy 0 -1
+wait 260
+joy 0 0
+wait 100
+joy 0 -1
+wait 260
+joy 0 0
+wait 100
+expect racksel == 3
+expect racktgt == 0
+knob K4 0.0
+wait 100
+knob K4 0.3
+wait 300
+expect racktgt > 0

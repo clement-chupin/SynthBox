@@ -6,7 +6,7 @@ src/hwv2/codec_es8388.cpp, lines 37-162, 9 functions.
 
 Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (6)
 
-Called from: [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (4), [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (4), [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (2), [src/main.cpp § SETUP](./src_main_cpp_SETUP.md) (2), [src/audio_out_esp32.cpp](./src_audio_out_esp32_cpp.md) (1), [src/modes/duo.inc](./src_modes_duo_inc.md) (1), [src/modes/loop.inc](./src_modes_loop_inc.md) (1), [engine/core/module.h](./engine_core_module_h.md) (1), [engine/mi/plaits/dsp/engine/engine.h](./engine_mi_plaits_dsp_engine_engine_h.md) (1)
+Called from: [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (4), [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (4), [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (2), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (2), [src/main.cpp § SETUP](./src_main_cpp_SETUP.md) (2), [src/audio_out_esp32.cpp](./src_audio_out_esp32_cpp.md) (1), [src/modes/duo.inc](./src_modes_duo_inc.md) (1), [src/modes/loop.inc](./src_modes_loop_inc.md) (1), [engine/core/module.h](./engine_core_module_h.md) (1), [engine/mi/plaits/dsp/engine/engine.h](./engine_mi_plaits_dsp_engine_engine_h.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

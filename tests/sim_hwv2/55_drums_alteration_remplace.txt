@@ -1,0 +1,27 @@
+# DRUMS (le propriétaire, 2026-12-10) : « 50% sur case 1, puis RND sur case 1, ce qui laisse une case vide plutôt qu'une case remplie
+# de RND ». Un pas allumé tapé avec une autre altération armée la prend ; avec la même, il s'éteint.
+mode DRUMS
+wait 200
+expect dxsteps == 0
+# B2 : les altérations ; le pad choisi (rang 2, 1re colonne) arme 50%
+hwbtn B2 press
+wait 50
+hwpad 2 0 press
+wait 50
+expect dxarm == 1
+hwpad 0 0 press
+wait 50
+expect dxsteps == 1
+expect dxalt1 == 1
+# RND armé, le pas 1 tapé : RND, toujours allumé
+hwpad 2 0 press
+wait 50
+expect dxarm == 2
+hwpad 0 0 press
+wait 50
+expect dxsteps == 1
+expect dxalt1 == 2
+# tapé encore avec RND : éteint
+hwpad 0 0 press
+wait 50
+expect dxsteps == 0

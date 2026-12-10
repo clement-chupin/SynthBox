@@ -1,3 +1,4 @@
+#@HWV1 (RACK: the first board's B1-B4 / P2; HWV2: tests/sim_hwv2/53_rack_ergonomie)
 # Mode RACK (le rack modulaire de la Ritual Machine, proposition 18) : le rack par défaut
 # (OC FL SA + LFO sur la coupure en ligne 1 ; delay et reverb : ceux du FX de GrvEP) sonne au niveau
 # des autres synthés, un accord ne sature pas, tout s'éteint ; P4 change l'onde de

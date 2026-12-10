@@ -2,7 +2,7 @@
 
 engine/sampler/capture.cpp, lines 5-103, 7 functions (vendored: keep changes minimal and marked).
 
-Called from: [ritual/platform/engine/rack_graph.cpp](./ritual_platform_engine_rack_graph_cpp.md) (21), [engine/offline/process.cpp](./engine_offline_process_cpp.md) (11), [engine/core/module.h](./engine_core_module_h.md) (1), [engine/modules/mi_osc.cpp](./engine_modules_mi_osc_cpp.md) (1), [engine/modules/motion_seq.cpp](./engine_modules_motion_seq_cpp.md) (1)
+Called from: [ritual/platform/engine/rack_graph.cpp](./ritual_platform_engine_rack_graph_cpp.md) (22), [engine/offline/process.cpp](./engine_offline_process_cpp.md) (11), [engine/core/module.h](./engine_core_module_h.md) (1), [engine/modules/mi_osc.cpp](./engine_modules_mi_osc_cpp.md) (1), [engine/modules/motion_seq.cpp](./engine_modules_motion_seq_cpp.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

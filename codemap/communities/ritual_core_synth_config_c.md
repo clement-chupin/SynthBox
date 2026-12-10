@@ -4,7 +4,7 @@ ritual/core/synth_config.c, lines 13-109, 9 functions (vendored: keep changes mi
 
 Calls into: [ritual/core/synth_config.h](./ritual_core_synth_config_h.md) (4), [ritual/core/dx7.c](./ritual_core_dx7_c.md) (2)
 
-Called from: [src/audio_engine.cpp § RACK (MODE_RACK)](./src_audio_engine_cpp_RACK_MODE_RACK.md) (4), [ritual/core/synth_config.h](./ritual_core_synth_config_h.md) (4), [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (3), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (2), [ritual/core/rack.c](./ritual_core_rack_c.md) (1)
+Called from: [src/audio_engine.cpp § RACK (MODE_RACK)](./src_audio_engine_cpp_RACK_MODE_RACK.md) (4), [ritual/core/synth_config.h](./ritual_core_synth_config_h.md) (4), [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (3), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (2), [ritual/core/rack.c](./ritual_core_rack_c.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

@@ -1,3 +1,4 @@
+#@HWV1 (RACK: the first board's B1-B4 / P2; HWV2: tests/sim_hwv2/53_rack_ergonomie)
 # RACK : un delay au bout de la ligne 1 (une branche). Un effet lourd y tourne une seule fois sur la
 # somme des voix ; avec l'enveloppe partagée par défaut du rack (PARA_ENV_LEGATO), l'ampli de la branche
 # venait après lui et coupait l'écho au relâchement (le propriétaire, 2026-11-01 : « le delay est actif

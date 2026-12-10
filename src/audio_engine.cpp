@@ -4741,6 +4741,11 @@ void audioSetDelayType(float level, float delay_ms, float feedback, uint8_t type
     float fb = constrain(feedback, 0.0f, 0.95f), hz = 12000.0f, tmod = 0.0f;
     if (type == 1) { hz = 2600.0f; tmod = 1.6f; }
     else if (type == 2) { fb = 0.6f + fb * 0.4f; hz = 7000.0f; }
+    else if (type == 3) { hz = 9000.0f; while (delay_ms * 2.0f > ENGINE_DELAY_MAX_MS) delay_ms *= 0.5f; }   // PING PONG (2026-12-09): the
+    // echoes left / right in turn, a period of 2 x the time on the one line (ENGINE_FX_MONO): a time past half the line halved (still on
+    // the tempo)
+    m->set_param(DLY_TIME, (int32_t)(delay_ms * 16.0f));
+    m->set_param(DLY_PINGPONG, type == 3 ? 1 : 0);
     m->set_param(DLY_FEEDBACK, (int32_t)(constrain(fb, 0.0f, 0.985f) * 32767.0f));
     m->set_param(DLY_DAMP, (int32_t)((69.0f + 12.0f * log2f(hz / 440.0f)) * 256.0f));
     m->set_param(DLY_TIME_MOD, (int32_t)(tmod * 16.0f));

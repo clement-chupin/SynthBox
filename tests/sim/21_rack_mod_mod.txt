@@ -1,3 +1,4 @@
+#@HWV1 (RACK: the first board's B1-B4 / P2; HWV2: tests/sim_hwv2/53_rack_ergonomie)
 # RACK : un modulateur module un autre modulateur (le propriétaire, 2026-11-01 : un LFO sur le Rate d'un autre
 # LFO ne faisait rien ; le compilateur du rack de l'ami ne réalisait pas ce cas). LF2, ajouté au bout de la
 # ligne 1, vise le Rate de LF1 (qui module la coupure de FL1) : il doit exister dans le graphe (un nœud et un

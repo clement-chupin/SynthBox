@@ -32,6 +32,8 @@ for d in $DIRS; do for t in "$d"/*.txt; do
     [ -f "$t" ] || continue
     name="$(basename "$t")"
     [ -n "$FILTER" ] && [[ "$name" != *"$FILTER"* ]] && continue
+    # a line "#@HWV1": the script tests the first board's controls (HWV2's differ, its own script covers them): not run on HWV2
+    if [ -n "$HW" ] && grep -q '^#@HWV1' "$t"; then echo "== $t  (HWV1 only: skipped)"; continue; fi
     out="$(timeout 300 "$SIM" --test "$t" 2>/dev/null)"
     rc=$?
     # Only the runner's own lines (indented), not the firmware's boot chatter.

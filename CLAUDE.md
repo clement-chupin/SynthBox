@@ -48,6 +48,8 @@ a 6-LED VU meter, the ES8388 codec, a 4-bit SDMMC card. **This tree now continue
   **FM1 / FM2 (2026-12-03**, the owner: "l'encodeur B serve à changer l'instrument, et B1-3 les patternes"): B turned = the instrument
   (`fm1InstStep()`), pushed = the next category; B1 / B2 the previous / next pattern, B3 the clear popup (`s_fm1ClearByB3`: "B3: OUI",
   B3 again clears); `hwv2Fm1Inst()`. Runner `fm1instno`, `fm1cat`; test `sim_hwv2/18_fm1_encodeur_boutons`.
+  **A list on K1-K4** (a type, a wave: `potEnum()`): the knob's catch steps the value until it is the one the knob points at (2026-12-09:
+  it stopped 0.65 of a value short, so FX > DELAY > K4 could not reach RESO / the last type).
   **DRUMS: several step keys held** edit together (`trHeldSet`, each step its own released-untouched-goes-off bit; P4-P6 and row 1
   apply to all, each from its own value; help "N PAS"). DRUMS's help names the keys as on this board (HAUT / BAS / B2>BAS / F1-F4). Test `sim_hwv2/01` (the runner's `tribesel`).
   **MODE_INPUT** (`src/modes/input.inc`, AUTRE tab): every control's name and state, the mux's raw readings, the last change also on
@@ -362,7 +364,28 @@ run-time. **His IRAM placements (`SC_HOT`) grew by 53 KB**: the board booted wit
 while the static "RAM:" figure did not move (IRAM is not in it: compare `xtensa-esp32s3-elf-size -A firmware.elf`'s `.iram0.text`,
 132 KB before, 136 KB after). `SC_HOT_X` (engine/dsp/config.h) puts those sites back in flash, SC_INLINE is a plain inline;
 `-DGRVEP_FUSION_IRAM_ALL` restores his. The boot's `[PSRAM]` lines give the internal free too. Board (2026-12-09): internal free
-36.5 KB at "I2S running", idle render 234 us. Runner / bridge `rackadd ROW CODE`; test `sim_hwv2/52_rack_fusion`. The lower half of the screen draws the selected module with his `ui_graphs.c` (shims in
+36.5 KB at "I2S running", idle render 234 us. Runner / bridge `rackadd ROW CODE`; test `sim_hwv2/52_rack_fusion`. **RACK's ergonomics (2026-12-09**, the owner: "améliorer l'ergonomie de RACK, notamment avec B1-3, limiter le pop up de paramètres",
+"je n'aime pas le mapping d'un LFO via l'encodeur B", "2 osc [...] je préfère une multiplication"): `rackDrawScreen()`: the rows' cells in
+their family's colour (`rackFamCol()`: SOURCE green, FILTRE violet, MODUL orange, EFFET cyan; "x" = an OSC multiplying, "~" a modulator),
+the module's name and page, **K1-K4's four values with gauges, no pop-up** (the cell turned lit, "~" on a modulated value), its picture
+(an LFO at its depth with a dot at its phase and its rate) and its links (`rackDrawLinks()`: a modulator's targets with depths, else
+what reaches it). The pages are `rackParamList()` (an OSC: Wav PW Lvl Crs first, what does nothing with its setting left out). HWV2:
+**B1 PRESET** (the menu, its PRESET tab first then the modules' families, `rackFamAt()` / `rackFamPos()`; JX the tab, encoder B the
+line; B1 / B pushed CHARGER / AJOUTER, B3 cancels), **B2 LIER** on an OSC (`rackLinkStart()`: the
+joystick to the target, K1-K4 its modulatable parameters, `rackLinkTargets()`: a first turn links (`rack_mod_connect()`: several
+targets), the next ones set that link's depth; B3 DELIER the last one; B2 FIN), **B2 MODULER** on another module (a new LFO linked the
+same way, removed if nothing is linked), **B3 SUPPR** (twice). **2026-12-10** (the owner: "je ne veux pas du menu B2 lier pour LFO, je
+veux que ça puisse se faire via le K4"; "comme pour FM1, F1 et F2 servent à play et rec [...] F2 + joystick, le F3 pour FX, F4 pour
+octave"): a modulator's (LFO, ENV, EG...) **K4 = its target** (`RACK_P_TGT`, a pseudo value in `rackParamList()` at K4 of page 1:
+AUCUNE + every reachable parameter, `rackTgtList()` / `rackTgtStep()` -> `rack_set_target()`; no B2 there); **RACK's sequencer**
+(`src/modes/rack_seq.inc`: FM1's model, 4 patterns of 16..128 steps, 4 notes a step stored without the octave, on the shared clock
+from `rkStepPlay()`; F1 PLAY, F2 REC (stopped: step entry at the cursor), F2 held + JY x2 / /2, F4 the next octave; **encoder B turned
+= the pattern** (queued at the bar's end), **pushed = the page** (`rackPushB()`); the header "RACK P1 05/32 REC", `rkHeader()`. Not in
+projects yet. Runner `racktgt`, `racksel`, `rackpage`, `rk*`; test `sim_hwv2/57_rack_sequenceur`.
+`rackPotLive()` gives the catch (LIER: none). The first board keeps its B1-B4 / P2 target. **An OSC's Op** (`MP_OC_COMB`, a
+GrvEP-fusion parameter in `rack.c` / `rack_graph.cpp`): Mul = the sources before it in its row times it (`T_MULT_V`), Add the old sum;
+an OSC added after a source starts on Mul, the factory racks keep Add. Test `sim_hwv2/53_rack_ergonomie`.
+The lower half of the screen draws the selected module with his `ui_graphs.c` (shims in
 `ritual/README.md`). A branch's heavy FX gets `PARA_ENV_VOICE` (`rackNormalizeParaEnv()`): with his
 default shared envelope after it, a delay's echo stopped at key release. A modulator can aim at another
 (LFO Rate / Depth, ENV / EG Depth): a marked GrvEP-fusion change in `rack_graph.cpp` (`ritual/README.md`).
@@ -453,7 +476,9 @@ the vendored engine's SampleBank + Pads (same engine instance as the drums), see
 
 `fxList[]` (main.cpp) holds 16 FX, in the grid's column-major order, and `audio_engine.cpp`'s `kFxIdxToStage[]`
 follows it: FILT DRIVE REVERB CHORUS | FLANGER DELAY EQ PHASER | CRUSH TAPE TREMOLO RINGMOD | COMPRESS SLICER DUCK RESO.
-RES / RESECHO became DELAY's types (CLEAN / TAPE / RESO), REP DRIVE's FOLD, BITCRS a real crusher (CRUSH). DRIVE
+RES / RESECHO became DELAY's types (CLEAN / TAPE / RESO; PING PONG since 2026-12-09: the engine's mono delay reads its one line
+at T for the left and 2T for the right, fed back at fb^2, a GrvEP-fusion change in `fx_modules.cpp`; a time past 500 ms halved; test
+`sim_hwv2/54_delay_pingpong`, the runner's `dlytyp`), REP DRIVE's FOLD, BITCRS a real crusher (CRUSH). DRIVE
 normalises its input by its peak and matches its output's RMS to the input's (it added +15 dB). TAPE, TREMOLO, SLICER,
 DUCK and CRUSH are hand-written in "Master FX chain, part 3"; the synced ones read a bar position the audio thread
 advances (`audioFxClock(bpm)`) and re-aligns on the shared clock's steps (`audioFxStepSync()`). An enum parameter's
@@ -514,7 +539,11 @@ TRIG and MACHINE are deleted** (their code, menu entries, runner metrics and tes
   decay / level in `dPitch` / `dDecay` / `dLevel`), 8-14 METAL's 7 models (SOPHIE's voice, a `MetalPatch` per drum in `mp[]`, on the METAL
   engine's pads 0..15: `audioMetalHit(pad, ...)`), 15-30 MACHINE's 16 models (`MachinePatch` in `mc[]`, the MACHINE engine's pads 0..15:
   `audioMachineHit()`), 31 SAMPLE. The factory kit: 1-8 METAL's first eight, 9-16 DRUMS's eight (`dxFactoryModel()`). A drum keeps its own
-  name while it has its factory model, else its model's. `src/modes/drum_voices.inc` keeps METAL's / MACHINE's tables and editors
+  name while it has its factory model, else its model's. **F4 held 1 s = "KIT D'USINE ?"** (2026-12-10, the owner: "ne pas réussir à
+  revenir aux drums originales"), F4 again: the 16 sounds back to the factory kit (`dxResetKit()`: models, patches, pitch / length /
+  level, samples, armed alterations, mutes; the patterns kept), anything else cancels; not while a step uses FILL. A lit step tapped
+  with another alteration armed takes it (it went off; the same one: off). Tests `sim_hwv2/55_drums_alteration_remplace`, `56_drums_kit_usine`.
+  `src/modes/drum_voices.inc` keeps METAL's / MACHINE's tables and editors
   (`mtFactoryPatch` / `mtFmtP` / `mtEditP`, `mcFactoryPatch` / `mcFmtP` / `mcEditP`), B3 their pages (METAL 5, MACHINE 2: SON / TIMBRE).
 - **SAMPLE (ALEA's idea)**: a file of the card on one of the sampler's keys 32..39 (`DX_SMP_KEY_BASE`, `DX_SMP_KEYS` 8: 8 sample drums at
   most, `dxSmpKey[]`; the 32 user keys untouched, ALEA's head reserves in audio_engine.cpp kept), drawn at random by ALEA's walk (`dxpTick()`:
@@ -1078,7 +1107,8 @@ adding a new mode, most of the wiring is copy-a-template-and-fill-in-the-blanks)
 
 ## Testing methodology
 
-**Automated headless tests first** (`tests/sim/README.md`): `tests/run_sim_tests.sh` builds
+**Automated headless tests first** (`tests/sim/README.md`; a `tests/sim` script whose line `#@HWV1` says it tests the first board's
+controls is skipped by the HWV2 run, 2026-12-09: RACK's 16, 17, 18, 21): `tests/run_sim_tests.sh` builds
 the simulator and runs every `tests/sim/*.txt` script through `grvep_sim --test` — the real
 firmware code with no window/sound card, a virtual clock (`millis()`/`delay()`), and audio
 rendered offline through `audioEngineRenderBlock()` (the exact function the audio output

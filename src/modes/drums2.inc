@@ -97,6 +97,8 @@ static uint32_t dxPressMs[DX_STEPS], dxPressMoves[DX_STEPS];
 static uint32_t dxLoops = 0;                         // the pattern's loops since play (A:B, 1ST)
 static bool     dxFiredAny = false, dxPre[DX_PADS] = {};
 static uint32_t dxCondSkips = 0;                     // steps a condition kept silent (the runner's)
+static bool     dxResetAsk = false;                   // F4 held: the factory kit asked (dxResetPoll())
+static uint32_t dxResetAskMs = 0;
 static uint32_t dxTickN = 0;                         // the shared clock's steps since play
 struct DxPend { int32_t n; uint8_t pat, step; uint32_t at; bool fired; };
 static DxPend   dxPend[2] = {{-1, 0, 0, 0, true}, {-1, 0, 0, 0, true}};
@@ -169,6 +171,13 @@ static void dxSmpAssign(bool load) {
 }
 static int dxSmpCount(int except) { int n = 0; if (dxMem) for (int p = 0; p < DX_PADS; p++) n += p != except && dxMem->model[p] == DX_M_SMP; return n; }
 
+static void dxFactoryPad(uint8_t i) {   // a drum's factory sound (its steps untouched)
+    mtFactoryPatch(i, dxMem->mp[i]);
+    mcFactoryPatch(i, dxMem->mc[i]);
+    dxMem->model[i] = dxFactoryModel(i);
+    dxMem->dPitch[i] = 0; dxMem->dDecay[i] = 0; dxMem->dLevel[i] = 80;
+    dxMem->path[i][0] = 0; dxMem->arm[i] = 0; dxMem->mute[i] = 0;
+}
 static void dxEnsure() {
     if (dxMem) return;
     dxMem = (DxMem*)audioModeMem(sizeof(DxMem));
@@ -177,12 +186,7 @@ static void dxEnsure() {
     memset(dxMem->lk, (uint8_t)DX_NOLOCK, sizeof dxMem->lk);
     memset(dxMem->len, g_seqInitLen, sizeof dxMem->len);
     memset(dxSmpKey, -1, sizeof dxSmpKey);
-    for (int i = 0; i < DX_PADS; i++) {
-        mtFactoryPatch(i, dxMem->mp[i]);
-        mcFactoryPatch(i, dxMem->mc[i]);
-        dxMem->model[i] = dxFactoryModel((uint8_t)i);
-        dxMem->dLevel[i] = 80;
-    }
+    for (int i = 0; i < DX_PADS; i++) dxFactoryPad((uint8_t)i);
     // pattern 1 empty (as every mode's); 2: METAL's kick and clap, DRUMS's snare and hats; 3: DRUMS's kick, METAL's snare and hats,
     // with alterations; 4: toms against the FX drums
     auto on = [](int pat, int pad, std::initializer_list<int> st, uint8_t alt = 0) {
@@ -674,9 +678,40 @@ static CtrlLabels dxLabels() {
     return {"PAGE", dxParName(0), dxParName(1), dxParName(2), dxParName(3), "PLAY", "FX", "REC", "BANQUE"};
 }
 static void dxEnter(uint8_t prev) { (void)prev; dxEnsure(); if (dxSnd >= dxSndPages()) dxSnd = 0; if (dxPage >= dxPages()) dxPage = 0; }
-static void dxExit(uint8_t next) { (void)next; dxRec = false; dxJoyTune = 0.0f; dxJoyDecay = 1.0f; dxJoyOn = false; dxHeld = dxHeldEdit = dxHeldWasOn = 0; }
+static void dxExit(uint8_t next) { (void)next; dxRec = false; dxJoyTune = 0.0f; dxJoyDecay = 1.0f; dxJoyOn = false; dxHeld = dxHeldEdit = dxHeldWasOn = 0; dxResetAsk = false; }
+// F4 held 1 s: "KIT D'USINE ?" (the owner, 2026-12-10: "explorer pleins de choses [...] ne pas réussir à revenir aux drums originales");
+// F4 again: the 16 drums' sounds back to the factory kit (models, METAL / MACHINE patches, pitch / length / level, samples, alterations
+// armed, mutes), the patterns kept; anything else cancels. Not while a pattern's step uses FILL (F4 held is its fill).
+static void dxResetKit() {
+    if (!dxMem) return;
+    if (dxpDir) dxpDir.close();
+    dxpState = DXP_IDLE; dxpPad = -1; dxpQueue = 0;
+    for (uint8_t i = 0; i < DX_PADS; i++) dxFactoryPad(i);
+    dxSmpAssign(false);
+    for (uint8_t i = 0; i < DX_PADS; i++) dxSendPad(i);
+    dxSnd = 0;
+    bigPopupShow("DRUMS", "D'USINE", "LES 16 SONS REMIS");
+}
+static bool dxUsesFill() {
+    for (int p = 0; p < DX_PADS; p++) for (int s = 0; s < dxLen(); s++)
+        if (dxOn(dxCur, (uint8_t)p, (uint8_t)s)) { const uint8_t c = dxCond(dxCur, (uint8_t)p, (uint8_t)s); if (c == DXC_FILL || c == DXC_NFILL) return true; }
+    return false;
+}
+static void dxResetPoll() {   // from dxTick (loop())
+    const uint32_t now = millis();
+    if (dxResetAsk) {
+        if (now - dxResetAskMs > 5000) { dxResetAsk = false; return; }
+        bigPopupShow("KIT D'USINE ?", "F4: OUI", "LES MOTIFS RESTENT");   // kept on screen while asked
+        return;
+    }
+    if (g_physHeld[3] && g_physPressMs[3] && !g_physJoyUsed[3] && now - g_physPressMs[3] >= 1000 && !dxUsesFill()) {
+        g_physJoyUsed[3] = true;   // (its release: no bank switch)
+        dxResetAsk = true; dxResetAskMs = now;
+    }
+}
 static void dxButton(uint8_t btn, bool pressed) {   // the logical buttons (btnMap kB2Fx): 1 FX, 2 REC, 3 the bank
     if (!pressed) return;
+    if (dxResetAsk) { dxResetAsk = false; if (btn == 3) dxResetKit(); else s_bigUntilMs = 0; return; }
     if (btn == 1) {
         OverlayType old = s_overlay; s_overlay = OVERLAY_NONE; s_overlayCloseAt = 0;
         if (old != OVERLAY_FX) s_overlay = OVERLAY_FX;
@@ -687,6 +722,7 @@ static void dxButton(uint8_t btn, bool pressed) {   // the logical buttons (btnM
 // HWV2's B1..B3: the steps' page (hidden at 8 steps), the drums' 2nd function (the alterations), the sound's page (a SAMPLE drum: a new
 // sound; F4 held: the one before)
 static bool dxModeBtn(int i, char* lbl, size_t n, bool act) {
+    if (act && dxResetAsk) { dxResetAsk = false; s_bigUntilMs = 0; act = false; }   // (cancels, does nothing else)
     if (i == 0) {
         if (dxPages() <= 1) return false;
         if (act) dxPageNext();
@@ -715,6 +751,7 @@ static bool dxModeBtn(int i, char* lbl, size_t n, bool act) {
 static void dxKey(uint8_t row, uint8_t col, bool pressed) {
     dxEnsure();
     if (!dxMem || row >= KBD_NOTE_ROWS || col >= KBD_COLS) return;
+    if (dxResetAsk) { if (pressed) { dxResetAsk = false; s_bigUntilMs = 0; } return; }   // a key cancels the reset asked, nothing else
     const uint8_t c7 = (uint8_t)(KBD_COLS - 1 - col);
     if (row >= 2) {                                // a step: lit at its press; released untouched and lit before: off
         const uint8_t step = (uint8_t)(dxPage * 8 + (row == 3 ? 0 : 8) + c7);
@@ -727,8 +764,11 @@ static void dxKey(uint8_t row, uint8_t col, bool pressed) {
             dxPressMs[step] = millis(); dxPressMoves[step] = g_kMoves;
         } else {
             if ((dxHeldWasOn & b) && !(dxHeldEdit & b) && !stepKeptOnRelease(dxPressMs[step], dxPressMoves[step])) {
-                v = 0;   // its own settings and condition go with it
-                memset(dxMem->lk[dxCur][dxSel][step], (uint8_t)DX_NOLOCK, 3);
+                // a tap on a lit step with another alteration armed: it takes the armed one, its settings kept (the owner, 2026-12-10:
+                // "50% sur case 1, puis RND sur case 1 [...] une case remplie de RND"); with the same one: off, its own settings and
+                // condition with it
+                if (dxAlt(dxCur, dxSel, step) != dxMem->arm[dxSel]) dxSetAlt(dxCur, dxSel, step, dxMem->arm[dxSel]);
+                else { v = 0; memset(dxMem->lk[dxCur][dxSel][step], (uint8_t)DX_NOLOCK, 3); }
             }
             dxHeld &= ~b; dxHeldEdit &= ~b; dxHeldWasOn &= ~b;
         }
@@ -900,6 +940,7 @@ static void dxJoyBurst() {
     dxJoyNextMs = now + (unsigned long)fmaxf(10.0f, 60000.0f / bpmF() / dxJoyDecay);
 }
 static void dxTick() {
+    dxResetPoll();
     // the joystick alone: the picked drum's burst (dxJoyBurst()); F4 held: the patterns (JX), clear (JY down)
     static bool hx = false, hy = false;
     const float jx = constrain(cachedJoyX / 64.0f, -1.0f, 1.0f), jy = constrain(cachedJoyY / 64.0f, -1.0f, 1.0f);
