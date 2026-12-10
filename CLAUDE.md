@@ -285,6 +285,11 @@ shared browser, SAMPLER, its recording, the granular engine): `structure/SAMPLER
 
 ## Modes removed, merged (2026-11-13)
 
+**Deleted on 2026-12-10** (the owner: "supprime le code inutilisé [...] les modes : OMNI I303 LIFE SWRN EXP2 EXP3"): those modes
+(OMNI2 too), the PKMN / MOD2 / FELU / PRESETS overlays and the unused code the compiler found; what is left: `structure/CLEANUP.md` 0b.
+The mentions of OMNI / I303 / LIFE / SWARM below are history.
+The SYNTH tab is FM1, FM2, RACK (`kMenuCatSynth`; FM2 also in SEQNC, the owner: "je veux dans synth FM1, FM2 et RACK").
+
 SYNTH, PRSET, PKMN (their sounds: FM1; the Pokémon sprites stay in `src/sprites/`), SERUM (MODE_MODULAR), MOD2, FELU,
 AMBNT (all buildable in RACK) and X0X (DRUMS2/DRUMS3) are gone from the menu, the `AppMode` / `MenuItem` enums and
 their dispatch. **What they leave unreachable stays in the tree during development** (the owner: keep a maximum of
@@ -380,8 +385,8 @@ octave"): a modulator's (LFO, ENV, EG...) **K4 = its target** (`RACK_P_TGT`, a p
 AUCUNE + every reachable parameter, `rackTgtList()` / `rackTgtStep()` -> `rack_set_target()`; no B2 there); **RACK's sequencer**
 (`src/modes/rack_seq.inc`: FM1's model, 4 patterns of 16..128 steps, 4 notes a step stored without the octave, on the shared clock
 from `rkStepPlay()`; F1 PLAY, F2 REC (stopped: step entry at the cursor), F2 held + JY x2 / /2, F4 the next octave; **encoder B turned
-= the pattern** (queued at the bar's end), **pushed = the page** (`rackPushB()`); the header "RACK P1 05/32 REC", `rkHeader()`. Not in
-projects yet. Runner `racktgt`, `racksel`, `rackpage`, `rk*`; test `sim_hwv2/57_rack_sequenceur`.
+= the pattern** (queued at the bar's end), **pushed = the page** (`rackPushB()`); the header "RACK P1 05/32 REC", `rkHeader()`. In
+projects: `kPj[]`'s "rkSeq" + `rkCur` (test `sim_hwv2/58_rack_motifs_projet`). Runner `racktgt`, `racksel`, `rackpage`, `rk*`; test `sim_hwv2/57_rack_sequenceur`.
 `rackPotLive()` gives the catch (LIER: none). The first board keeps its B1-B4 / P2 target. **An OSC's Op** (`MP_OC_COMB`, a
 GrvEP-fusion parameter in `rack.c` / `rack_graph.cpp`): Mul = the sources before it in its row times it (`T_MULT_V`), Add the old sum;
 an OSC added after a source starts on Mul, the factory racks keep Add. Test `sim_hwv2/53_rack_ergonomie`.
@@ -394,6 +399,16 @@ not silent (`kRackQuiet` / `kRackQuietMs`, 60 s at most): a fixed 4 s cut a long
 in the line until the next note (test `40_rack_delay_queue`). Test `16_rack` (level, chord, insert/delete, OLED goldens).
 
 ## Sample playback from SD (keys, preview, MODE_DJ) — the engine's own streaming sampler
+
+**The cooked drums are in the flash** (2026-12-10, the owner: "utilise pcmcache pour la batterie précalculée"): the 10 drum sounds
+(kick, tom, snare, clap, hats, the 4 FX drums; 208 KB) were cooked at each boot to the card's `/grvsmp/*.smp` and read whole into
+the Pads heap. `cookAndLoadDrumSamples()` still cooks them at each boot (the engine's code makes their sound), compares each with the
+`pcmcache` partition's copy (`GrvEP_16MB.csv`, 9.9 MB, unused since AMY; a set per boot rate: 44.1 kHz at 0, ECO's 32 kHz at 1 MB; a
+4 KB directory `DrumFlashDir` "GRVDRM01" with each file's offset / size / FNV-1a), writes the flash only where it differs (after a
+firmware that changes a drum), maps the set (`esp_partition_mmap`, no RAM) and hands each file to `SampleBank::load_mapped()`
+(GrvEP-fusion: a resident sample on the caller's memory, never freed). No partition / a write failed: that drum is a PSRAM copy
+(the simulator always: no partition). The Pads heap went 784 -> 576 KB (the samples keep the same room) and `kArenaKeep` 96 -> 304 KB:
+the 208 KB are free PSRAM. Boot line `[DRUMS] N kept in the flash, M written, K in PSRAM; X KB mapped`. The drums need no card now.
 
 The sample keys (MODE_SAMPLE/SS2), the browser preview and MODE_DJ's deck all play through
 the vendored engine's SampleBank + Pads (same engine instance as the drums), see the
@@ -452,7 +467,7 @@ the vendored engine's SampleBank + Pads (same engine instance as the drums), see
   5, files were refused "unreadable"), a key's head 90 ms (`kKeyHeadMs`), and two marked GrvEP-fusion changes in
   `SampleBank`: heads keep 48 KB of the Pads heap free (`kHeadReserve`), and past that a sample streams from its start
   (one card read late) instead of failing. Board: 32 keys of a 156-file folder ready in ~5.6 s, cached; ~0.5 s a file
-  more the first time (conversion). The simulator's Pads heap is the board's (784 KB). Test `35_samples_dossier`.
+  more the first time (conversion). The simulator's Pads heap is the board's (576 KB since 2026-12-10). Test `35_samples_dossier`.
 - Small `GrvEP-fusion` additions in `engine/modules/sampler_modules.*` (live tune/direction on a
   sounding pad, `PadBlob.reverse`), `SampleBank::kMaxSamples` 32→64, and in `sample_bank.cpp` the head reserve and
   the streaming fallback (above) — marked in the source.
@@ -465,7 +480,7 @@ the vendored engine's SampleBank + Pads (same engine instance as the drums), see
   `GraphDesc`s moved to one PSRAM scratch, `scratchGraph()`); ~78 KB since AMY's removal. The
   Helix MP3 decoder's ~8.6 KB of small allocations are pushed to PSRAM
   (`heap_caps_malloc_extmem_enable()` around `MP3InitDecoder()`). The PSRAM is small: the pads
-  heap gets 784 KB and ~515 KB stay free (see "RAM is tight" below for the reserve).
+  heap gets 576 KB since 2026-12-10 (784 before: the cooked drums left it for the flash) (see "RAM is tight" below for the reserve).
 - **The engine's command queue is single-producer and only `ENGINE_CMD_RING=32` deep; a full
   queue drops commands silently.** This facade is called from both `loop()` and main.cpp's
   `audioHandlerTask`, so every post to the Pads engine goes through `padsSetBlob()`/
@@ -747,7 +762,7 @@ to the script), metrics `menutabs`, `menucols`, `themesprites`; test `sim_hwv2/3
 **The website** (2026-12-08, the owner: "faire le site web, hébergé par github"): GitHub Pages from `main` / `docs/` (`docs/.nojekyll`).
 `docs/index.html` = the GRV-mini site (French, no build step: hero = the press kit's 3D render (`docs/site/rendu-3d.jpg`, its black blended with `mix-blend-mode: lighten`), the controls, the modes' screens from
 `docs/livret/images/`, the web simulator `docs/grvmini/`, the videos with posters in `docs/site/`, downloads, docs, licence);
-the APK / .exe are NOT in the repo (the owner: "le repo le plus léger possible"): the buttons point to `releases/latest/download/GRV-mini.apk` / `.exe`, files to attach to a GitHub Release (`docs/telecharger/` is gitignored, a local copy); the first board's page moved to
+the APK / .exe are NOT in the repo (the owner: "le repo le plus léger possible"): the buttons point to `releases/latest/download/GRV-mini.apk` / `.exe`, files to attach to a GitHub Release (`docs/telecharger/` is gitignored, a local copy); the friend's technical drawings in the instrument section ("Sous le capot": `docs/site/plan_*.png`, light lines on the site's dark panel, made from his `drawingsgrvmini` captures / front view SVG; the booklet's page 6 has the black-on-white `docs/livret/images/eclate_*.png`); the first board's page moved to
 `docs/grvep-v1.html` (its simulator `docs/grvep.js` / `.wasm` where they were). The simulator needs cross-origin isolation:
 `docs/coi-serviceworker.js` (first script of `web/grvmini/shell.html`).
 
@@ -762,7 +777,7 @@ et le son". `tools/anim/grvanim.py` holds the board's LAYOUT (SVG units, the rea
 script played by the HWV2 runner, whose `film DIR FPS` (`@FILM @FPS` in the scripts) records every frame (`filmFrame()` in sim_test.cpp:
 the screen in its colours, the chain's 35 LEDs, the knobs, keys, F row, buttons, encoders, joystick) and the sound from the same moment;
 `film note TEXT` = the caption; `# TITRE ...` the title. The board is rendered without its lit parts (inkscape), each frame drawn over it
-(Pillow, every core), joined with the sound (ffmpeg, loudnorm -16 LUFS). Scripts: `fm1.txt`, `303s.txt`, `metal.txt`, and one per menu navigation `nav_*.txt` (2026-12-05: the 9 + CHATEAU; a script ends with `film stop`, or its last frame is cut and the video fails; `sdcopy` paths are made absolute by grvanim). `GRVANIM_KEEP=1` keeps
+(Pillow, every core), joined with the sound (ffmpeg, loudnorm -16 LUFS). Scripts: `fm1.txt`, `303s.txt`, `drums.txt` (2026-12-10, the one DRUMS; METAL's video went with the mode), and one per menu navigation `nav_*.txt` (2026-12-05: the 9 + CHATEAU; a script ends with `film stop`, or its last frame is cut and the video fails; `sdcopy` paths are made absolute by grvanim). `GRVANIM_KEEP=1` keeps
 the frames. **The skin** (2026-12-08, the owner: "que grvanim.py se base sur un maximum de .svg dans un dossier à côté"): the videos draw
 `tools/anim/habillage/*.svg` (planche, touche, its lumiere / appuyee, fonction..., potard + aiguille, led, encodeur + repere / pousse,
 bouton, joystick, bandeau; `{COULEUR}` / `{NOM}` placeholders; a "lumiere" in white, tinted by the frame's LED; every element stretched
@@ -1041,7 +1056,7 @@ drivers. The simulator has effectively unlimited RAM and catches none of this:
   (frozen OLED, no other symptom). Free internal heap after boot was **~10KB with AMY**,
   **~78KB without it** (2026-11-01, SD mounted), **~65KB** since the FX code went to IRAM (2026-11-17), **~102KB** since the UI tables went to PSRAM (2026-11-24).
 - **PSRAM is shared too, and the board has only 2 MB** (measured 2026-11-13): `audioInit()` carves it
-  once, in order — the Pads heap (784 KB since 2026-12-09, `kPadsReserve` keeps back the rest), the punch history
+  once, in order — the Pads heap (576 KB since 2026-12-10, 784 before; `kPadsReserve` keeps back the rest), the punch history
   (176 KB), then **one shared arena** (`g_arena`, 879 KB on the board, the simulator gets the same) for
   the master FX (314 KB) and the four parts' engines (main 37, T303 32, mod 31, RACK the rest) — and
   `kArenaKeep` (96 KB) for the streaming workers and later small tables. Nothing asks the PSRAM for a
@@ -1059,6 +1074,16 @@ drivers. The simulator has effectively unlimited RAM and catches none of this:
   RAM: the first version of `PSRAM_TABLE` gained nothing on the board). The boot line `[PSRAM] UI tables: N bytes (M of them in
   internal RAM)` must say 0. The map, what is left and why: `structure/RAM_BUDGET.md`
   (proposition 06). Boot failures (a task not created, an engine not loaded) go to `[BOOT] FAILED`, a popup and DIAG.
+- **A card that "fails" can be internal RAM** (2026-12-10, the owner: loads / recordings refused on a freshly formatted card): static RAM had grown 140 -> 153.8 KB, the heap after boot was ~11 KB with a 7.6 KB largest block, and FatFs / fopen / the SDMMC bounce buffers failed ("unreadable (err 2)", a project written as zeros). HWV2's display buffers (`shown`, `shownAttr`, `shownBg`) went to PSRAM and the cordic's six 1 KB scratches became one (`cordic_bins_scratch()`, GrvEP-fusion): static 153.1 -> 143.9 KB, "I2S running" 36 -> 45 KB, the menu's heap 20 KB (block 12 KB). Board 2026-12-10: a MICRO take recorded and replayed, a project saved, read back and loaded. Read the bridge's `heap` / `heapblk` / `heapmin` before blaming a card. **A write can be lost without an error** (2026-12-10, the owner: "je n'arrive plus à save la config dans SAMPLE" after
+  many takes): FatFs's sector buffers are in PSRAM (`CONFIG_FATFS_ALLOC_PREFER_EXTRAM`), the SDMMC bounces them through internal DMA
+  RAM, and with ~10 KB free the file kept its size but held zeros. `pjSaveConfig()` now reads the file back whole and compares an
+  FNV-1a checksum (`pjWriteConfig()` / `pjCheckConfig()`), retries 3 times, logs `[PROJ] ... saved (try N, X bytes)` and says
+  "CARTE: ECRITURE PERDUE" when all fail. Board 2026-12-10 (OMNI, I303... deleted): "I2S running" 46.7 KB, SAMPL with 16 takes
+  16.4 KB (block 8 KB), two saves right at the first try. Then (the owner: "fais le 2 et le 3"): **a 4 KB write reserve** (`include/sd_reserve.h`): taken at the end of
+  `setup()` (boot line `[SD] write reserve held`), handed back to the heap only while card writes run (`SdWriteGuard`, nested, any
+  task: the project panel / pjTick / LOAD, irTick, the ticks of MICRO LOOP DUO SLICER DJ LOAD GRANU, `SmpImporter` / `SmpLiveWriter`'s
+  writes, the cooked drums, DJ's peak file), taken again after; **a new card writer goes inside a guard.** METAL's sine table and
+  pads' patches moved to PSRAM (`metalAlloc()`, 6.6 KB): static RAM 142.5 -> 135.9 KB.
 - `tools/check_ram_budget.py` (run in CI) fails a build whose static RAM grows more than
   512 bytes over `tools/ram_budget.txt`. After a deliberate increase: flash, read the
   `[AUDIO] I2S running; internal free ...` boot line, then `--update`.

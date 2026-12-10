@@ -4,8 +4,7 @@
 
 // ==================== MODES ====================
 enum AppMode : uint8_t {
-    MODE_OMNI = 0,
-    MODE_SAMPLE,
+    MODE_SAMPLE = 0,
     MODE_LIGHT,
     MODE_LIGHTPLAY, // live light ripple mode
     MODE_BATTERY,
@@ -17,12 +16,9 @@ enum AppMode : uint8_t {
     MODE_303S,      // 16-step TB-303 step sequencer (note + accent + slide per step)
     MODE_SS2,       // 16-step sample sequencer: 16 slots, per-step alteration, shared clock
     MODE_ANIM,      // visual animations: wave / bars / techno / acid / 8bit
-    MODE_I303,      // polyphonic TB-303: 6-voice chord/melody with full 303S sound engine
     MODE_VID,       // video player: 128×128 1bpp .bvid files from SD card
     MODE_LANIM,     // LED animations: flash, rainbow, chase, noise, organic — pot-controlled
     MODE_EXP,       // experimental theremin: joystick Y=pitch X=texture, keys=modifiers
-    MODE_EXP2,      // polybounce: balls in rotating hexagon, bounces trigger notes
-    MODE_EXP3,      // orbital: planets orbit star, passing trigger zone plays notes
     MODE_303S2,     // live 303 recorder: last 13 played notes loop at BPM
     MODE_GEST,      // sequencer manager: 4×8 pattern grid, volume pots, copy/paste, LOOP/LIVE
     MODE_PCMCLEAN,  // SD cache cleaner: recursively delete all .pcm/.pcm16 cache files
@@ -30,8 +26,6 @@ enum AppMode : uint8_t {
     MODE_STONE,     // sample tone: one SD sample pitched across the keyboard; JY=browse P2=cycle folder
     MODE_DR2,       // hierarchical drum sequencer: 64 steps addressed as beat.step.micro (4.4.4)
     MODE_IMPORT,    // Android-only: SAF folder picker, imports phone files onto the SD root
-    MODE_LIFE,      // Conway's-Game-of-Life on the key grid: column=pitch, birth=note-on
-    MODE_SWARM,     // boids flocking: joystick-steered attractor zone triggers notes
     MODE_GEN,       // generative: joystick X=procedural texture, Y=sound-making method, independently tunable
     MODE_DJ,        // DJ/remix deck: one big SD track (mp3/wav), scrub/speed/reverse + shared FX
     MODE_GROOVE,    // unified step sequencer: 8 drum pads + synth + 303 on the full 4x8 grid
@@ -39,8 +33,6 @@ enum AppMode : uint8_t {
     MODE_EUCLI,     // euclidean drum sequencer: 4 lanes, per-lane step count + pulse count, concentric-ring display
     MODE_NOOB2,     // NOOB's generative engine (density/rhythm/shape/variation), sounding through the
                     // MODE_AMBIENT engine instead of SYNTH_CH — P2 picks an AmbientPresetDef instead of a SynthShape
-    MODE_OMNI2,     // OMNI's chord-grid + strum strip, chord notes sounding through the MODE_AMBIENT engine —
-                    // P2 picks an AmbientPresetDef instead of a SynthShape
     MODE_BREAK,     // probabilistic breakbeat generator (X0X/BB-Gen-inspired): an SD loop sliced into 8,
                     // a MOVE/STAY generator plays it, the 4x8 grid is a live performance layer on top
                     // (column=slice, row=variant: normal/reverse/half-speed/stutter) — built on the
@@ -71,17 +63,15 @@ enum AppMode : uint8_t {
 // ==================== MENU ====================
 #define MENU_COLS 3
 enum MenuItem : uint8_t {
-    MENU_OMNI, MENU_SAMPLE,
+    MENU_SAMPLE,
     MENU_LIGHT, MENU_LIGHTPLAY, MENU_SD,
     MENU_ABOUT,
     MENU_GRANULAR2, MENU_MIDI,
     MENU_DRUM2, MENU_SYSEQ, MENU_303S,
-    MENU_SS2, MENU_ANIM, MENU_I303,
+    MENU_SS2, MENU_ANIM,
     MENU_VID,
     MENU_LANIM,
     MENU_EXP,
-    MENU_EXP2,
-    MENU_EXP3,
     MENU_303S2,
     MENU_GEST,
     MENU_PCMCLEAN,
@@ -89,15 +79,12 @@ enum MenuItem : uint8_t {
     MENU_STONE,
     MENU_DR2,
     MENU_IMPORT,
-    MENU_LIFE,
-    MENU_SWARM,
     MENU_GEN,
     MENU_DJ,
     MENU_GROOVE,
     MENU_NOOB,
     MENU_EUCLI,
     MENU_NOOB2,
-    MENU_OMNI2,
     MENU_BREAK,
     MENU_RACK,
     MENU_FELUCA,
@@ -125,21 +112,21 @@ enum MenuItem : uint8_t {
 // it has absorbed the role (patches, held-modifier alterations, etc.) and "303S" unambiguously
 // means this one in practice.
 static const char* menuLabels[] = {   // in MenuItem's order
-    "OMNI","SAMPL",
+    "SAMPL",
     "LIGHT","LPLY","DIAG",
     "BATT",
     "GRANU","MIDI",
     "DRUM2","SYNS","303S",
-    "SAMPS","ANIM","I303",
+    "SAMPS","ANIM",
     "MEDIA","LANIM","EXP",
-    "EXP2","EXP3","303S",
+    "303S",
     "GEST",
     "PURGE","USB","STONE",
     "GEST2",
-    "IMPRT","LIFE","SWRM",
+    "IMPRT",
     "GEN","DJ","GROOV",
     "NOOB","EUCLI",
-    "NOOB2","OMNI2",
+    "NOOB2",
     "BREAK",
     "RACK","FM1","MASTR",
     "FM2","SIREN","PARAM","INPUT","MICRO","LOOP","DUO","MOD","NOISE","SLICER","LOAD","BEAT","DRUMS","POLY"
@@ -222,7 +209,6 @@ enum ModShape : uint8_t {
 static const SynthShape modShapeMap[] = {
     SHAPE_SAW, SHAPE_SQUARE, SHAPE_SINE, SHAPE_SUPERSAW, SHAPE_PLUCK
 };
-static const char* modShapeNames[] = {"SAW","SQR","SIN","SSAW","KS"};
 
 // ==================== ENVELOPES ====================
 enum EnvPreset : uint8_t {
@@ -246,7 +232,6 @@ static const EnvParams envTable[] = {
 
 // ==================== EFFECTS ====================
 enum FxSlot : uint8_t { FX_LPF=0, FX_DRIVE, FX_DELAY, FX_REVERB, FX_SLOT_COUNT };
-static const char* fxNames[] = {"LPF","DRIVE","DELAY","REVERB"};
 
 // ==================== DRUMS ====================
 #define DRUM_ROWS 4
@@ -720,39 +705,7 @@ static const PresetDef kPresets[] = {
 static const uint8_t mod2LfoModeDest[]  = {0, 1,1,1,1,1,1, 2,2,2,2,2,2};
 // shape: 0=Sine 1=Tri 2=Saw 3=RevSaw 4=Square 5=S&H
 static const uint8_t mod2LfoModeShape[] = {0, 0,1,2,3,4,5, 0,1,2,3,4,5};
-static const char* mod2LfoModeNames[]   = {
-    "Off",
-    "Pt:SIN","Pt:TRI","Pt:SAW","Pt:RSW","Pt:SQR","Pt:S&H",
-    "Ft:SIN","Ft:TRI","Ft:SAW","Ft:RSW","Ft:SQR","Ft:S&H"
-};
 
 // MOD2 play mode
 enum Mod2PlayMode : uint8_t { MOD2_POLY=0, MOD2_MONO, MOD2_SLIDE, MOD2_PLAY_COUNT };
-static const char* mod2PlayModeNames[] = {"Poly","Mono","Slid"};
 
-static const char* btnLabels[][4] = {
-    {"FX","Scl/Arp","Env","Instr"},  // SYNTH      (0)
-    {"Shape","Mix","Sus","Oct"},     // OMNI       (1)
-    {"Patt","Play","Clr","Bank"},    // SAMPLE     (2)
-    {"Spd","Sprd","Brt","Sat"},      // LIGHT      (3)
-    {"","","",""},                   // LIGHTPLAY  (4)
-    {"","","",""},                   // BATTERY    (5)
-    {"","","",""},                   // SYSINFO    (6)
-    {"FX","Env","Algo","Md"},        // MOD2       (7)
-    {"","","",""},                   // GRANULAR2  (8)
-    {"","","",""},                   // MIDI       (9)
-    {"FX","Ply","Rec","Seq"},        // DRUM2      (10)
-    {"FX","Ply","Env","Seq"},        // SYSEQ      (11)
-    {"FX","Ply","Opt","Seq"},        // 303S       (12)
-    {"Bck","FX","Map","Seq"},        // SS2        (13)
-    {"","","",""},                   // ANIM       (14)
-    {"FX","Wv","Sld","Oct"},         // I303       (15)
-    {"","","",""},                   // VID        (16)
-    {"","","",""},                   // LANIM      (17)
-    {"","","",""},                   // EXP        (18)
-    {"","","",""},                   // EXP2       (19)
-    {"","","",""},                   // EXP3       (20)
-    {"","","",""},                   // 303S2      (21)
-    {"","","",""},                   // POKEMON    (22)
-    {"OSC","Env","Flt","Oct"},       // MODULAR    (23)
-};

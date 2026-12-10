@@ -1,12 +1,12 @@
 # Menu principal sans joystick, deux autres façons : la croix allumée sur les touches de notes (flèches à gauche,
 # centre bleu = entrer / ouvrir ; rouge = retour, bleu = entrer / ouvrir à droite) et les potards P2 (onglets) /
 # P3 (modes de l'onglet).
-# Onglet SYNTH : SYNTH, OMNI, MOD2, I303, SERUM, AMBNT, FELU, PRSET, RACK (3 colonnes).
+# Onglet SYNTH : FM1, FM2, RACK (3 colonnes ; OMNI et I303 supprimés, FM2 ajouté le 2026-12-10).
 
 mode SYNS
 wait 200
 menu tab 1
-# Croix (allumée) : bas = entrer, droite x2 -> MOD2, bas -> AMBNT, haut x2 -> barre, vert -> entrer
+# Croix (allumée) : bas = entrer, droite x2, bas, haut x2 -> barre, vert -> entrer
 tap 0 6 50
 expect menu == 1
 keyled 2 6 on
@@ -24,18 +24,19 @@ tap 2 6 50
 tap 2 6 50
 tap 1 0 50
 expect menu == 1
-# Rouge : retour à la barre ; bleu : entrer (SYNTH) ; bas -> RACK (2e ligne) ; le centre de la croix l'ouvre
+# Rouge : retour à la barre ; bleu : entrer (SYNTH, sur FM1) ; droite x2 -> FM2, RACK ; le centre de la croix l'ouvre
 tap 1 1 50
 tap 1 0 50
-tap 0 6 50
+tap 1 5 50
+tap 1 5 50
 tap 1 6 50
 wait 300
 expect menu == 0
 expect mode == RACK
 expect overlay == 0
 
-# Potards : P2 onglet suivant puis précédent (retour sur SYNTH) ; P3 : un cran entre dans la grille (FM1), 4 crans ->
-# RACK (le dernier, on y reste), un cran en arrière -> I303, un en avant -> RACK, B2 l'ouvre. En menu, P3 ne touche pas le BPM. Un cran = 0.08 ;
+# Potards : P2 onglet suivant puis précédent (retour sur SYNTH) ; P3 : un cran entre dans la grille (FM1), puis FM2,
+# RACK, un cran en arrière -> FM2, un en avant -> RACK, B2 l'ouvre. En menu, P3 ne touche pas le BPM. Un cran = 0.08 ;
 # les valeurs sont choisies pour ne jamais tomber pile sur un cran (le reste s'accumule d'un tour à l'autre).
 # (P2/P3 d'abord à 0.5 hors menu : P3 = BPM 40 + 0.5² x 560 = 180 ; ensuite chaque `pot` en menu est un cran
 # relatif à cette valeur, figée tant que le menu est ouvert.)
@@ -56,13 +57,9 @@ pot 3 0.585
 wait 30
 pot 3 0.585
 wait 30
-pot 3 0.585
-wait 30
-pot 3 0.585
-wait 30
 pot 3 0.37
 wait 30
-pot 3 0.6
+pot 3 0.66
 wait 30
 expect bpm == 180
 expect menu == 1

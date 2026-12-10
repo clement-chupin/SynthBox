@@ -89,7 +89,6 @@ static void btPush(uint8_t op, uint8_t pad, uint8_t var, uint32_t ms) {
 static volatile bool btHeld[16];
 static uint8_t  btHeldPad[16], btHeldVar[16];
 static double   btRepNext[16];
-static uint8_t  btFlexKey = 0;                        // (FLEX's page: the preset playing, 0 none)
 static volatile int8_t btFlexReq = -1;
 
 // ---- a pad played ----

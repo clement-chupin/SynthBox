@@ -179,12 +179,6 @@ void audioSetLadderFilter(float cutoffHz, float resonance, bool on);
 // audio_engine.cpp). type: 0=LPF, 1=HPF, 2=BPF.
 void audioSetFiltBus(float cutoffHz, float resonance, uint8_t type, bool on);
 
-// OMNI/OMNI2's strum strip: 8 plucked voices (one per strip position) rendered by the
-// facade itself, mixed in before the master FX. wave: STRUM_SINE..STRUM_SQR. A new pluck on a
-// voice restarts it. Volume follows the VOL pot like every other sound.
-enum { STRUM_SINE, STRUM_TRI, STRUM_SAW, STRUM_SQR, STRUM_WAVE_COUNT };
-void audioStrumPluck(uint8_t voice, uint8_t midiNote, float vel, uint8_t wave);
-void audioStrumAllOff();
 
 // Milliseconds of audio rendered since boot: the clock to schedule sound against (it
 // advances with the audio itself, unlike millis()).
@@ -578,12 +572,10 @@ void audioT303NoteOff(uint8_t midiNote);
 void audioT303AllNotesOffEngine();   // every T303 voice off (mode switch), held count forgotten
 void audioT303Params(float cutoff, float reso, float envMod, float decay);  // update synth params live
 void audioT303SetAmpEnv(float atkMs, float sus, float relMs);               // no-op for monophonic 303 (uses single EG)
-void audioI303SetAmpEnv(float atkMs, float sus, float decMs, float relMs);  // apply amp EG0 to polyphonic I303 voices
 void audioT303SetSustain(float sustain);                                    // 0.0=pluck, 1.0=full sustain
 void audioT303PitchBend(float ratio);
 void audioT303Joy(float x, float y);                                        // the joystick alone (I303 / 303S): x bend +-2 st, y up opens the filter
 void audioT303Wave(uint8_t amyWave);                                        // any AMY wave constant
-void audioI303Init(float cutoff, float reso, float envMod, float decay, uint8_t amyWave); // polyphonic 303 (6 voices)
 void audioT303Pwm(float depth);                                              // SQ2's P2: pulse-width modulation depth 0..1 (a 1.5 Hz sine)
 void audioT303Duty(float duty);                                             // PULSE duty 0.5→0.01 for continuous wave morphing
 void audioT303Wavefold(float depth);                                        // wavefolder depth 0→1 symmetric — drives signal into triangle fold (1x→8x)

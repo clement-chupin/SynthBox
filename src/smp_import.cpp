@@ -4,6 +4,7 @@
 
 #include <Arduino.h>
 #include "grv_sd.h"
+#include "sd_reserve.h"   // SdWriteGuard: the card's writes find internal RAM
 #include <cstring>
 #include <cstdlib>
 #include <cctype>
@@ -128,6 +129,7 @@ bool smpCacheValid(const char* src, const char* cache, uint8_t* wave, uint32_t* 
 }
 
 bool SmpImporter::begin(const char* src, const char* cache, bool normalize) {
+    SdWriteGuard g_;
     abort();
     err_ = KEY_ERR_IO;
     frames_ = blocks_ = normBlk_ = srcSize_ = rate_ = 0;
@@ -360,6 +362,7 @@ bool SmpImporter::fillMp3() {
 }
 
 bool SmpImporter::flushBlock() {
+    SdWriteGuard g_;
     int32_t pk = 0;
     for (uint32_t i = 0; i < outN_; i++) { const int32_t v = out_[i] < 0 ? -out_[i] : out_[i]; if (v > pk) pk = v; }
     for (uint32_t i = outN_; i < 2048; i++) out_[i] = 0;
@@ -454,6 +457,7 @@ SmpImporter::Result SmpImporter::step() {
 }
 
 bool SmpImporter::finish() {
+    SdWriteGuard g_;
     SmpHeader h;
     h.sample_rate = rate_;
     h.frames = frames_;
@@ -529,6 +533,7 @@ bool SmpLiveWriter::begin(const char* src) {
     return true;
 }
 bool SmpLiveWriter::flush() {
+    SdWriteGuard g_;
     int32_t pk = 0;
     for (uint32_t i = 0; i < outN_; i++) { const int32_t v = out_[i] < 0 ? -out_[i] : out_[i]; if (v > pk) pk = v; }
     for (uint32_t i = outN_; i < 2048; i++) out_[i] = 0;
@@ -554,6 +559,7 @@ bool SmpLiveWriter::write(const int16_t* s, int n) {
     return true;
 }
 bool SmpLiveWriter::finish(uint32_t srcSize, int32_t* peak) {
+    SdWriteGuard g_;
     if (!f_) return false;
     if (outN_ && !flush()) { abort(); return false; }
     if (peak) *peak = peak_;

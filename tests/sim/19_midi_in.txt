@@ -52,22 +52,6 @@ measure
 wait 300
 expect rms < 5
 
-# I303
-mode I303
-wait 300
-midi 0x91 45 120
-measure
-wait 400
-show
-expect rms > 100
-expect notesout == 0
-# All Notes Off (CC 123), ce qu'envoie un DAW à l'arrêt
-midi 0xB1 123 0
-wait 3000
-measure
-wait 300
-expect rms < 5
-
 # mode MIDI : rien ne joue
 mode MIDI
 wait 300

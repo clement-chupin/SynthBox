@@ -143,10 +143,7 @@ static void gmGlyph(MenuItem it, int cx, int cy, unsigned long t) {
             oled.drawFrame(cx - 5, cy - 4, 11, 9);
             for (int i = 1; i < 5; i++) oled.drawVLine(cx - 5 + i * 2, cy - 4, 9);
             break;
-        case MENU_OMNI:                                                                   // strings
-            for (int i = 0; i < 4; i++) oled.drawLine(cx - 5 + i * 3, cy + 4, cx - 2 + i * 3, cy - 4);
-            break;
-        case MENU_I303: case MENU_303S2:                                                  // a saw
+        case MENU_303S2:                                                  // a saw
             for (int i = 0; i < 3; i++) { oled.drawLine(cx - 6 + i * 4, cy + 3, cx - 2 + i * 4, cy - 3); oled.drawVLine(cx - 2 + i * 4, cy - 3, 7); }
             break;
         case MENU_RACK:                                                                   // patched modules
@@ -158,7 +155,7 @@ static void gmGlyph(MenuItem it, int cx, int cy, unsigned long t) {
             for (int i = 0; i < 6; i++) oled.drawVLine(cx - 5 + i * 2, cy - h[i], 2 * h[i] + 1);
             break;
         }
-        case MENU_STONE: case MENU_GRANULAR2: case MENU_SWARM: {                          // grains
+        case MENU_STONE: case MENU_GRANULAR2: {                          // grains
             static const int8_t p[7][2] = {{-5, -2}, {-2, 2}, {0, -3}, {3, 1}, {5, -1}, {-4, 3}, {2, 4}};
             for (int i = 0; i < 7; i++) oled.drawPixel(cx + p[i][0] + (int)((t / 200 + i) % 3) - 1, cy + p[i][1]);
             break;
@@ -215,12 +212,7 @@ static void gmGlyph(MenuItem it, int cx, int cy, unsigned long t) {
             for (int i = 0; i < 3; i++) { oled.drawVLine(cx - 4 + i * 4, cy - 4, 9); oled.drawBox(cx - 5 + i * 4, cy + k[i] - 1, 3, 2); }
             break;
         }
-        case MENU_LIFE: {                                                                 // cells
-            const uint16_t m = (t / 400) & 1 ? 0x0BA : 0x1D4;
-            for (int i = 0; i < 9; i++) if (m >> i & 1) oled.drawBox(cx - 4 + (i % 3) * 3, cy - 4 + (i / 3) * 3, 2, 2);
-            break;
-        }
-        case MENU_GEN: case MENU_EXP: case MENU_EXP2: case MENU_EXP3:                    // a star
+        case MENU_GEN: case MENU_EXP:                    // a star
             oled.drawHLine(cx - 5, cy, 11); oled.drawVLine(cx, cy - 4, 9);
             oled.drawLine(cx - 3, cy - 3, cx + 3, cy + 3); oled.drawLine(cx - 3, cy + 3, cx + 3, cy - 3);
             break;

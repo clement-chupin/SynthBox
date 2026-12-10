@@ -9,6 +9,7 @@
 #include "audio_engine.h"
 #include "config.h"
 #include "amy_ids.h"
+#include "sd_reserve.h"
 
 // The audio output belongs to the project now (structure/MIGRATION_PLAN.md, phase C): the
 // engine's HAL, src/audio_out_esp32.cpp on the board (I2S), simulator/audio_out_miniaudio.c
@@ -100,6 +101,7 @@ bool g_fe32 = false;   // the 32 kHz host plays (the rate is 32000)
 // than re-tuning a static size against a moving target.
 #if defined(ESP_PLATFORM) && !defined(SIMULATOR)
 #include <esp_heap_caps.h>
+#include <esp_partition.h>   // the cooked drums in the pcmcache partition
 #define GRVEP_FUSION_USE_PSRAM 1
 #endif
 
@@ -136,7 +138,8 @@ enum MainNode : int { N_NOTE = 1, N_OSC, N_OSCX, N_FILTER, N_ENV, N_VCA, N_VOICE
 // The Heap is not thread-safe: every init() / load() / gc() of a part holds g_arenaMtx; the audio thread only
 // tries it (its gc() then waits for the next block), on a bare flag: a FreeRTOS mutex taken every block cost ~15 us.
 #ifdef GRVEP_FUSION_USE_PSRAM
-constexpr size_t kArenaKeep = 96 * 1024;   // the sample streaming workers (33 KB measured), the automap's paths, RACK's preset backup...
+// (+208 KB since 2026-12-10: what the cooked drums left in the Pads heap stays free PSRAM, not the arena's)
+constexpr size_t kArenaKeep = (96 + 208) * 1024;   // the sample streaming workers (33 KB measured), the automap's paths, RACK's preset backup...
 #else
 constexpr size_t kArenaSim = 880 * 1024;   // the simulator has no PSRAM to measure: the board's arena (879 KB, 2026-11-13), so what doesn't fit there doesn't fit in the tests
 #endif
@@ -1219,7 +1222,8 @@ bool buildPadsGraph(GraphDesc &g, const Registry &reg) {
 // free the temporary Engine entirely — it only ever existed to render this one sound.
 constexpr int kCookMaxFrames = 24000;   // ~545ms @44.1kHz, covers every role's own decay+release+tail
 // half: stored at 22.05 kHz (pairs averaged; the Sampler reads the header's rate), half the Pads heap (the FX drums).
-bool cookDrumSample(const char *path, bool (*build)(GraphDesc &, const Registry &), int frames, uint8_t note, const char *label, bool half = false) {
+// (2026-12-10: into `out`, a whole .smp file in memory; cookAndLoadDrumSamples() keeps it in the flash, no longer on the card)
+bool cookDrumSample(std::vector<uint8_t> &out, bool (*build)(GraphDesc &, const Registry &), int frames, uint8_t note, const char *label, bool half = false) {
     // PSRAM, not a static global array: a plain `int16_t g_cookPcm[24000]` landed 47KB
     // in scarce internal RAM for a buffer only ever needed transiently during boot-time
     // cooking — part of the same internal-RAM blowup SampleBank's own comment describes.
@@ -1268,17 +1272,13 @@ bool cookDrumSample(const char *path, bool (*build)(GraphDesc &, const Registry 
     h.sample_rate = half ? kSampleRate / 2 : kSampleRate;
     h.frames = (uint32_t)frames;
     h.root_note = note;
-    std::vector<uint8_t> file = smp_build(h, pcm);
+    out = smp_build(h, pcm);
 #ifdef GRVEP_FUSION_USE_PSRAM
     heap_caps_free(pcm);
 #else
     free(pcm);
 #endif
-    File f = SD.open(path, FILE_WRITE);
-    if (!f) { Serial.printf("cook %s: SD write failed\n", label); return false; }
-    f.write(file.data(), file.size());
-    f.close();
-    return true;
+    return !out.empty();
 }
 
 // Reuses the DRUM2 role-grouping already established (KK1/BNG tonal, the rest noise) for
@@ -1331,20 +1331,108 @@ const DrumSampleSpec kDrumSamples[CK_COUNT] = {
 };
 int16_t g_drumSlot[CK_COUNT] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 
+// ---- The cooked drums in the flash (2026-12-10, the owner: "utilise pcmcache pour la batterie précalculée") ----
+// They were written to the card at each boot (/grvsmp/*.smp) and read whole into the Pads heap (208 KB of PSRAM). Now they
+// stay in the flash's `pcmcache` partition (GrvEP_16MB.csv, 9.9 MB, unused since AMY), memory-mapped (no RAM), and the Pads
+// engine plays them from there (SampleBank::load_mapped(), GrvEP-fusion). Still cooked at each boot (the engine's code decides
+// their sound): a file is written only when it differs from the flash's (its size and FNV-1a in the set's directory), so the
+// flash is erased only after a firmware that changes a drum. A set per rate (the boot's: 44.1 kHz at 0, ECO's 32 kHz at 1 MB).
+// No partition / a write failed: that drum is kept in a PSRAM copy (the old cost, outside the Pads heap).
+static constexpr uint32_t kDrumFlashSet = 1024 * 1024;
+static constexpr uint32_t kDrumFlashSec = 4096;
+struct DrumFlashDir {
+    char magic[8];                    // "GRVDRM01"
+    uint32_t rate;
+    uint32_t off[CK_COUNT], bytes[CK_COUNT], sum[CK_COUNT];
+};
+static uint32_t drumFnv(const uint8_t *p, size_t n) {
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < n; i++) { h ^= p[i]; h *= 16777619u; }
+    return h;
+}
+static uint8_t *drumKeepCopy(const std::vector<uint8_t> &f) {   // the fallback: the file in PSRAM, kept
+#ifdef GRVEP_FUSION_USE_PSRAM
+    uint8_t *m = (uint8_t *)heap_caps_malloc(f.size(), MALLOC_CAP_SPIRAM);
+#else
+    uint8_t *m = (uint8_t *)malloc(f.size());
+#endif
+    if (m) memcpy(m, f.data(), f.size());
+    return m;
+}
+int g_drumFlashKept = 0, g_drumFlashWritten = 0, g_drumFlashCopied = 0;   // (the boot's log; the bridge's metrics)
+
 void cookAndLoadDrumSamples() {
     g_drumCookSr = kSampleRate;
-    SD.mkdir("/grvsmp");
+    SD.mkdir("/grvsmp");                              // (the samples' cache lives there; the browsers list it)
+    const uint32_t base = kSampleRate == 44100 ? 0 : kDrumFlashSet;
+    DrumFlashDir dir = {};
+    bool dirOk = false, dirty = false;
+    uint32_t off = kDrumFlashSec;                     // the files after the directory, each on a 4 KB sector
+    const uint8_t *mem[CK_COUNT] = {};                // the fallback copies
+    uint32_t bytes[CK_COUNT] = {};
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+    const esp_partition_t *part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, (esp_partition_subtype_t)0xff, "pcmcache");
+    if (part && part->size >= base + kDrumFlashSet) {
+        if (esp_partition_read(part, base, &dir, sizeof dir) == ESP_OK)
+            dirOk = memcmp(dir.magic, "GRVDRM01", 8) == 0 && dir.rate == (uint32_t)kSampleRate;
+    } else {
+        part = nullptr;
+        Serial.println("[DRUMS] no pcmcache partition: the drums in PSRAM");
+    }
+#else
+    void *part = nullptr;
+#endif
+    std::vector<uint8_t> file;
+    bool inFlash[CK_COUNT] = {};
     for (int i = 0; i < CK_COUNT; i++) {
         // CK_TOM_HI served only pad 11 (DRUMS2/3's HT, no mode plays pads 8-15 since X0X left the menu): not cooked since
         // 2026-11-25, its 26 KB of the Pads heap went to the FX drums (structure/CLEANUP.md)
         if (i == CK_TOM_HI) continue;
-        if (!cookDrumSample(kDrumSamples[i].path, kDrumSamples[i].build, sr44(kDrumSamples[i].frames), kDrumSamples[i].note, kDrumSamples[i].label, kDrumSamples[i].half)) continue;
-        int slot = g_sampleBank.load(kDrumSamples[i].path, 0);   // head_ms=0: fully resident, no streaming needed for a one-shot this short
-        if (slot < 0) { Serial.printf("load %s: no free slot\n", kDrumSamples[i].label); continue; }
-        for (int p = 0; p < 20 && !g_sampleBank.ready(slot) && !g_sampleBank.failed(slot); p++) g_sampleBank.pump(0);
-        if (g_sampleBank.failed(slot)) { Serial.printf("load %s: failed\n", kDrumSamples[i].label); continue; }
-        g_drumSlot[i] = (int16_t)slot;
+        if (!cookDrumSample(file, kDrumSamples[i].build, sr44(kDrumSamples[i].frames), kDrumSamples[i].note, kDrumSamples[i].label, kDrumSamples[i].half)) continue;
+        bytes[i] = (uint32_t)file.size();
+        const uint32_t span = (bytes[i] + kDrumFlashSec - 1) / kDrumFlashSec * kDrumFlashSec;
+        const uint32_t sum = drumFnv(file.data(), file.size());
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+        if (part && off + span <= kDrumFlashSet) {
+            if (dirOk && dir.off[i] == off && dir.bytes[i] == bytes[i] && dir.sum[i] == sum) {
+                inFlash[i] = true; g_drumFlashKept++;
+            } else {
+                if (!dirty) { esp_partition_erase_range(part, base, kDrumFlashSec); dirty = true; }   // (half-written: not trusted)
+                if (esp_partition_erase_range(part, base + off, span) == ESP_OK &&
+                    esp_partition_write(part, base + off, file.data(), bytes[i]) == ESP_OK) {
+                    inFlash[i] = true; g_drumFlashWritten++;
+                } else Serial.printf("[DRUMS] %s: flash write failed\n", kDrumSamples[i].label);
+            }
+        }
+#endif
+        if (inFlash[i]) { dir.off[i] = off; dir.bytes[i] = bytes[i]; dir.sum[i] = sum; }
+        else { dir.off[i] = 0; dir.bytes[i] = 0; mem[i] = drumKeepCopy(file); if (mem[i]) g_drumFlashCopied++; }
+        off += span;
     }
+    file.clear(); file.shrink_to_fit();
+    const uint8_t *map = nullptr;
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+    if (part) {
+        if (dirty) {
+            memcpy(dir.magic, "GRVDRM01", 8); dir.rate = (uint32_t)kSampleRate;
+            if (esp_partition_write(part, base, &dir, sizeof dir) != ESP_OK) Serial.println("[DRUMS] flash directory write failed");
+        }
+        const void *p = nullptr; esp_partition_mmap_handle_t mh;
+        if (esp_partition_mmap(part, base, off, ESP_PARTITION_MMAP_DATA, &p, &mh) == ESP_OK) map = (const uint8_t *)p;   // (kept mapped)
+        else Serial.println("[DRUMS] flash mmap failed");
+    }
+#endif
+    uint32_t mapped = 0;
+    for (int i = 0; i < CK_COUNT; i++) {
+        const uint8_t *d = inFlash[i] && map ? map + dir.off[i] : mem[i];
+        if (!d) continue;   // (not cooked, or the map failed: that drum is silent)
+        const int slot = g_sampleBank.load_mapped(d, bytes[i]);
+        if (slot < 0) { Serial.printf("load %s: no free slot\n", kDrumSamples[i].label); continue; }
+        g_drumSlot[i] = (int16_t)slot;
+        if (d != mem[i]) mapped += bytes[i];
+    }
+    Serial.printf("[DRUMS] %d kept in the flash, %d written, %d in PSRAM; %u KB mapped\n", g_drumFlashKept, g_drumFlashWritten,
+                  g_drumFlashCopied, (unsigned)(mapped / 1024));
 }
 
 bool initPadsEngine() {
@@ -1367,12 +1455,13 @@ bool initPadsEngine() {
     // init failed (T303, modular, the loader task) — measured on the board. 448KB reproduces the
     // last working layout (768KB here, 441KB free after). The 768KB try stays the last resort.
 #ifdef GRVEP_FUSION_USE_PSRAM
-    static const size_t kPadsHeapTry[] = { 2048 * 1024, 1280 * 1024, 784 * 1024 };
+    static const size_t kPadsHeapTry[] = { 2048 * 1024, 1280 * 1024, 576 * 1024 };
 #else
     // The simulator gets what the board gets (768 KB, 2 MB of PSRAM): a sample set that doesn't fit there doesn't fit
     // in the tests either (it used to get 2 MB, and 32 keys loaded in the tests that failed on the board, 2026-11-13).
-    static const size_t kPadsHeapTry[] = { 784 * 1024, 784 * 1024, 784 * 1024 };
+    static const size_t kPadsHeapTry[] = { 576 * 1024, 576 * 1024, 576 * 1024 };
 #endif
+    // (576 since 2026-12-10: the cooked drums (208 KB) play from the flash, cookAndLoadDrumSamples(); 784 before)
     // (784 = 768 + 16 KB since the 2026-12-09 merge: the engine's command ring (32 x 264 bytes) now comes from this heap, no
     // longer from the Engine object, and the runtime marks lacked it: a STONE / GRANU start far in a file waited for the card)
     // 2026-11-13: Pads comes first now, and keeps back the arena's needs (~800 KB: master FX 314, main 37, T303 32,
@@ -2649,7 +2738,6 @@ int oscxShapeVoiceCap(SynthShape s) {
 
 void audioAllNotesOff() {
     if (g_mainReady) g_mainEngine.all_notes_off();
-    audioStrumAllOff();
     g_mainHeldCount = 0;
 }
 
@@ -2822,87 +2910,15 @@ void audioSetPitchBend(float ratio) {
 
 // Render entry point for the HAL audio-out callback (wired in Phase 1d/2's
 // engine_hal_sim/engine_hal_esp32/engine_hal_web). Replaces AMY's amy_render_audio() role.
-// ---- OMNI strum voices: a tiny hand-written voice bank (no Engine instance) ----
-// Replaces the AMY oscillators the strum strip used to fire directly. Matched to them by
-// measurement (tests/sim, AMY alone via GRVEP_MUTE_ENGINE=1): instant attack (2 ms), then
-// amplitude (1 - t/600ms)^2 (AMY's plucked envelope fits exponent ~2.2 — 126/81/46/24/11/3
-// RMS per 100 ms window — inaudibly close, and a square costs one multiply per sample), the
-// levels per wave within ~10% and the brightness alike. Saw/square are polyBLEP band-limited.
-// UI thread -> audio thread handoff: the UI fills a voice's `next*` fields, then bumps its
-// `gen`; the audio thread starts the voice when it sees a new gen.
-namespace {
-constexpr int kStrumVoices = 8;
-#define kStrumAttack (0.002f * (float)kSampleRate)   // (the run-time rate)
-#define kStrumDecay  (0.600f * (float)kSampleRate)
-// Per-voice peak at vel 1 and VOL default — calibrated against AMY's strum (see above).
-constexpr float kStrumGain = 0.0123f;
-struct StrumVoice {
-    // written by the UI thread
-    float nextInc = 0, nextAmp = 0; uint8_t nextWave = 0;
-    std::atomic<uint32_t> gen{0};
-    // audio thread only
-    uint32_t seenGen = 0;
-    float phase = 0, inc = 0, amp = 0, age = 0; uint8_t wave = 0; bool on = false;
-};
-StrumVoice g_strum[kStrumVoices];
-std::atomic<uint32_t> g_strumOffGen{0};
-uint32_t g_strumOffSeen = 0;
 
+// polyBLEP: a saw / square's step band-limited (the strum's until 2026-12-10, SIREN's since)
+namespace {
 inline float polyBlep(float t, float dt) {
     if (t < dt) { t /= dt; return t + t - t * t - 1.0f; }
     if (t > 1.0f - dt) { t = (t - 1.0f) / dt; return t * t + t + t + 1.0f; }
     return 0.0f;
 }
-// One sample of every sounding strum voice, summed (mono).
-inline float strumTick() {
-    float sum = 0.0f;
-    for (StrumVoice &v : g_strum) {
-        if (!v.on) continue;
-        float t = v.phase, x;
-        switch (v.wave) {
-            case STRUM_TRI: x = 4.0f * fabsf(t - 0.5f) - 1.0f; break;
-            case STRUM_SAW: x = (1.0f - 2.0f * t + polyBlep(t, v.inc)) * 0.88f; break;   // falling ramp, like AMY's SAW_DOWN
-            case STRUM_SQR: { float t2 = t + 0.5f; if (t2 >= 1.0f) t2 -= 1.0f;
-                              x = (t < 0.5f ? 1.0f : -1.0f) + polyBlep(t, v.inc) - polyBlep(t2, v.inc); x *= 0.85f; break; }
-            default: {     // parabolic sine approximation (max error ~0.1%)
-                float y = t < 0.5f ? 2.0f * t : 2.0f * t - 2.0f;   // -1..1, sin(pi*y) has the phase of sin(2*pi*t)
-                float p = 4.0f * y * (1.0f - fabsf(y));
-                x = 0.225f * (p * fabsf(p) - p) + p;
-            }
-        }
-        float env;
-        if (v.age < kStrumAttack) env = v.age / kStrumAttack;
-        else { float d = 1.0f - (v.age - kStrumAttack) / kStrumDecay; if (d <= 0.0f) { v.on = false; continue; } env = d * d; }
-        sum += x * env * v.amp;
-        v.age += 1.0f;
-        v.phase += v.inc; if (v.phase >= 1.0f) v.phase -= 1.0f;
-    }
-    return sum;
-}
-// Called once per audio block, before the per-sample loop: picks up new plucks / all-off.
-inline void strumSync() {
-    uint32_t off = g_strumOffGen.load(std::memory_order_acquire);
-    if (off != g_strumOffSeen) { g_strumOffSeen = off; for (StrumVoice &v : g_strum) v.on = false; }
-    for (StrumVoice &v : g_strum) {
-        uint32_t g = v.gen.load(std::memory_order_acquire);
-        if (g == v.seenGen) continue;
-        v.seenGen = g;
-        v.inc = v.nextInc; v.amp = v.nextAmp; v.wave = v.nextWave;
-        v.age = 0; v.on = true;   // phase kept: a re-pluck doesn't click
-    }
-}
 }  // namespace
-
-void audioStrumPluck(uint8_t voice, uint8_t midiNote, float vel, uint8_t wave) {
-    if (voice >= kStrumVoices) return;
-    StrumVoice &v = g_strum[voice];
-    v.nextInc  = 440.0f * powf(2.0f, ((float)midiNote - 69.0f) / 12.0f) / (float)kSampleRate;
-    v.nextAmp  = vel * kStrumGain * g_masterVolume / 0.15f;   // 0.15 = g_masterVolume's default
-    v.nextWave = wave < STRUM_WAVE_COUNT ? wave : STRUM_SINE;
-    v.gen.fetch_add(1, std::memory_order_release);
-}
-
-void audioStrumAllOff() { g_strumOffGen.fetch_add(1, std::memory_order_release); }
 
 // ==================== SIREN (MODE_SIREN) ====================
 // A dub siren (2026-11-27, the owner: "un SIREN, qui serait comme un drums, mais avec des FX avec delay et reverb [...]
@@ -4266,7 +4282,6 @@ struct QuietSkip {
     }
 };
 static QuietSkip g_mainQuiet, g_padsQuiet;
-static bool strumAnyOn() { for (const StrumVoice &v : g_strum) if (v.on) return true; return false; }
 
 std::atomic<bool> g_rateHold{false};       // audioSetSampleRate(): the engines are being reloaded, the blocks are silence
 std::atomic<uint32_t> g_rateHoldSeen{0};
@@ -4290,8 +4305,6 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
     PR_BEGIN;
     uint32_t prLoop0 = prNow(), prInner = 0;
     g_prCalls++;
-    strumSync();
-    const bool strumOn = strumAnyOn();
     granAudioService();
     for (int i = 0; i < frames; i++) {
         if (blockPos >= kBlock) {
@@ -4368,10 +4381,8 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
             prInner += prT - prIn0;
             blockPos = 0;
         }
-        int32_t strum = strumOn ? (int32_t)(strumTick() * 32767.0f) : 0;
-        if (strum) strum = (strum * g_busGainQ12[MIX_SYNTH].load(std::memory_order_relaxed)) >> 12;
-        int32_t l = (int32_t)blockL[blockPos] + (int32_t)padL[blockPos] + (int32_t)t3L[blockPos] + (int32_t)modL[blockPos] + (int32_t)rkL[blockPos] + (int32_t)feL[blockPos] + (int32_t)sirL[blockPos] + (int32_t)metL[blockPos] + (int32_t)macL[blockPos] + (int32_t)grnL[blockPos] + strum;
-        int32_t r = (int32_t)blockR[blockPos] + (int32_t)padR[blockPos] + (int32_t)t3R[blockPos] + (int32_t)modR[blockPos] + (int32_t)rkR[blockPos] + (int32_t)feL[blockPos] + (int32_t)sirR[blockPos] + (int32_t)metR[blockPos] + (int32_t)macR[blockPos] + (int32_t)grnR[blockPos] + strum;
+        int32_t l = (int32_t)blockL[blockPos] + (int32_t)padL[blockPos] + (int32_t)t3L[blockPos] + (int32_t)modL[blockPos] + (int32_t)rkL[blockPos] + (int32_t)feL[blockPos] + (int32_t)sirL[blockPos] + (int32_t)metL[blockPos] + (int32_t)macL[blockPos] + (int32_t)grnL[blockPos];
+        int32_t r = (int32_t)blockR[blockPos] + (int32_t)padR[blockPos] + (int32_t)t3R[blockPos] + (int32_t)modR[blockPos] + (int32_t)rkR[blockPos] + (int32_t)feL[blockPos] + (int32_t)sirR[blockPos] + (int32_t)metR[blockPos] + (int32_t)macR[blockPos] + (int32_t)grnR[blockPos];
         if (inMon && i < g_inFrames) { const int32_t m = ((int32_t)g_inMonBlk[i] * inMon) >> 12; l += m; r += m; }   // MICRO's monitor
         if (duoOn && i < g_inFrames) { l += g_duoOut[i]; r += g_duoOut[i]; }                                       // DUO's mix
         if (l > 32767) l = 32767; else if (l < -32768) l = -32768;
@@ -5000,15 +5011,6 @@ void audioT303SetAmpEnv(float atkMs, float sus, float relMs) {
     t303SetRelease(relMs);
 }
 
-// I303 shares this same T303 voice (see its own comment) rather than a dedicated 6-voice
-// graph — decMs folded into ENV_DECAY, same as audioT303Params.
-void audioI303SetAmpEnv(float atkMs, float sus, float decMs, float relMs) {
-    if (!g_t303Role.ready) return;
-    g_t303Engine.set_param(T3_ENV, ENV_ATTACK, (int32_t)atkMs);
-    g_t303Engine.set_param(T3_ENV, ENV_DECAY, (int32_t)decMs);
-    g_t303Engine.set_param(T3_ENV, ENV_SUSTAIN, (int32_t)(sus * 32767.0f));
-    t303SetRelease(relMs);
-}
 
 void audioT303SetSustain(float sustain) {
     if (g_t303Role.ready) g_t303Engine.set_param(T3_ENV, ENV_SUSTAIN, (int32_t)(sustain * 32767.0f));
@@ -5065,14 +5067,6 @@ void audioT303Pwm(float depth) {
     g_t303Engine.set_param(T3_LFO, LFO_LEVEL, (int32_t)(depth * 14000.0f));
 }
 
-// Poly 6-voice I303 is not implemented — this engine's own T303 voice is kT303Voices=2,
-// shared with 303S/303S2/SS2/GEST/GROOVE/DRUM2's T303 lane; I303 reuses it rather than
-// staying silent, so only its first ~2 simultaneous notes actually sound, not all 6. A
-// real dedicated poly voice is a separate, bigger task than "la 303S ne fait pas de
-// sons" asked for.
-void audioI303Init(float cutoff, float reso, float envMod, float decay, uint8_t amyWave) {
-    audioT303Init(cutoff, reso, envMod, decay, amyWave);
-}
 
 void audioT303Duty(float duty) {
     if (!g_t303Role.ready) return;
@@ -6114,6 +6108,7 @@ void djPeaksStep() {
         sm->djPkN.store(i);
         if (i >= sm->djPkTotal && sm->djPkTotal == total) {                   // done: kept for the next load
             f.close();
+            SdWriteGuard g_;
             File w = SD.open(side, FILE_WRITE);
             if (w) { w.write(sm->djPk, total); w.close(); }
         }
@@ -7755,7 +7750,6 @@ bool audioSetSampleRate(int sr) {
     bool ok = true;
     sc::set_sample_rate(sr);
     audioRateCoeffs();
-    audioStrumAllOff();
     if (g_feInit) feRateSwitch(sr == 32000);
     {
         std::unique_lock<ArenaLock> lk(g_arenaMtx);

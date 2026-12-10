@@ -45,15 +45,6 @@ static void lanimButton(uint8_t btn, bool pressed);
 static void lanimDraw(char* buf, size_t bufN);
 static void lanimLeds();
 static void lanimKey(uint8_t row, uint8_t col, bool pressed);
-static CtrlLabels lifeLabels();                                                    // life.inc
-static void lifeEnter(uint8_t prev);
-static void lifeExit(uint8_t next);
-static void lifePlay();
-static void lifeKey(uint8_t row, uint8_t col, bool pressed);
-static void lifePots();
-static void lifeTick();
-static void lifeDraw(char* buf, size_t bufN);
-static void lifeLeds();
 static CtrlLabels srLabels();                                                      // siren.inc
 static void srEnter(uint8_t prev);
 static void srExit(uint8_t next);
@@ -196,7 +187,6 @@ static void moLeds();
 
 #define MODE_ONLY(id, name, flags) {id, name, flags, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr}
 static constexpr ModeDesc kModes[] = {
-    MODE_ONLY(MODE_OMNI,      "OMNI",    0),
     MODE_ONLY(MODE_SAMPLE,    "SAMPL",   0),
     MODE_ONLY(MODE_LIGHT,     "LIGHT",   0),
     MODE_ONLY(MODE_LIGHTPLAY, "LPLY",    0),
@@ -209,12 +199,9 @@ static constexpr ModeDesc kModes[] = {
     MODE_ONLY(MODE_303S,      "303S",    MF_SEQ),
     MODE_ONLY(MODE_SS2,       "SAMPS",   MF_SEQ),
     MODE_ONLY(MODE_ANIM,      "ANIM",    0),
-    MODE_ONLY(MODE_I303,      "I303",    0),
     MODE_ONLY(MODE_VID,       "MEDIA",   0),
     {MODE_LANIM, "LANIM", 0, nullptr, nullptr, nullptr, lanimButton, lanimKey, nullptr, nullptr, lanimDraw, lanimLeds, lanimLabels},
     MODE_ONLY(MODE_EXP,       "EXP",     0),
-    MODE_ONLY(MODE_EXP2,      "EXP2",    0),
-    MODE_ONLY(MODE_EXP3,      "EXP3",    0),
     MODE_ONLY(MODE_303S2,     "303S",    MF_SEQ),   // shown as 303S too (simtModeName() tells them apart)
     MODE_ONLY(MODE_GEST,      "GEST",    MF_SEQ),
     MODE_ONLY(MODE_PCMCLEAN,  "PURGPCM", 0),
@@ -222,15 +209,12 @@ static constexpr ModeDesc kModes[] = {
     MODE_ONLY(MODE_STONE,     "STONE",   0),
     MODE_ONLY(MODE_DR2,       "GEST2",   MF_SEQ),
     MODE_ONLY(MODE_IMPORT,    "IMPORT",  0),
-    {MODE_LIFE, "LIFE", 0, lifeEnter, lifeExit, lifePlay, nullptr, lifeKey, lifePots, lifeTick, lifeDraw, lifeLeds, lifeLabels},
-    MODE_ONLY(MODE_SWARM,     "SWARM",   0),
     MODE_ONLY(MODE_GEN,       "GEN",     0),
     {MODE_DJ, "DJ", 0, djEnter, djExit, djPlay, djButton, djKey, djPots, djTick, djDraw, djLeds, djLabels},
     MODE_ONLY(MODE_GROOVE,    "GRV",     MF_SEQ),
     MODE_ONLY(MODE_NOOB,      "NOOB",    0),
     MODE_ONLY(MODE_EUCLI,     "EUCLI",   MF_SEQ),
     MODE_ONLY(MODE_NOOB2,     "NOOB2",   0),         // played instruments, not sequencers
-    MODE_ONLY(MODE_OMNI2,     "OMNI2",   0),
     MODE_ONLY(MODE_BREAK,     "BREAK",   MF_SEQ),    // its own transport / clock (breakPlaying)
     MODE_ONLY(MODE_RACK,      "RACK",    0),
     MODE_ONLY(MODE_FELUCA,    "FM1",     0),         // its pattern stops when it is left

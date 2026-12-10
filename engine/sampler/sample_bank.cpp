@@ -65,7 +65,7 @@ void SampleBank::shutdown() {
 }
 
 void SampleBank::free_heads(SampleSlot &s) {
-    for (int i = 0; i < s.n_heads; i++) { mem_.bulk->free(s.head[i].data); s.head[i].data = nullptr; }
+    for (int i = 0; i < s.n_heads; i++) { if (!s.mapped) mem_.bulk->free(s.head[i].data); s.head[i].data = nullptr; }   // (GrvEP-fusion: mapped)
     s.n_heads = 0;
     __atomic_store_n(&s.n_marks, 0, __ATOMIC_RELEASE);                               // GrvEP-fusion: the runtime marks
     for (int i = 0; i < s.mark_count; i++) { mem_.bulk->free(s.mark[i].data); s.mark[i].data = nullptr; }
@@ -97,6 +97,27 @@ int SampleBank::load(const char *name, int head_ms, uint32_t spare, uint32_t who
     s.whole_max = whole_max;                                // GrvEP-fusion
     s.epoch = ++epoch_next_;                                // GrvEP-fusion
     s.next_issue = 0;
+    return id;
+}
+
+// GrvEP-fusion: see the header. The data follows the .smp's header block as the file has it (whole blocks of q15 frames).
+int SampleBank::load_mapped(const uint8_t *smp, uint32_t bytes) {
+    SmpHeader h;
+    if (!smp || bytes < kSmpBlockBytes || !smp_parse_header(smp, kSmpBlockBytes, h) || h.file_bytes() > bytes) return -1;
+    int id = -1;
+    for (int i = 0; i < kMaxSamples; i++) if (slot_[i].state == SLOT_FREE) { id = i; break; }
+    if (id < 0) return -1;
+    SampleSlot &s = slot_[id];
+    s = SampleSlot{};
+    s.h = h;
+    s.resident = true;
+    s.mapped = true;
+    s.epoch = ++epoch_next_;
+    s.head[0].start_frame = 0;
+    s.head[0].frames = h.blocks() * kSmpBlockFrames;
+    s.head[0].data = const_cast<q15 *>(reinterpret_cast<const q15 *>(smp + kSmpBlockBytes));
+    s.n_heads = 1;
+    s.state = SLOT_READY;
     return id;
 }
 

@@ -186,18 +186,6 @@ static void slBrowsePick() {                      // the cursor's entry: the inp
     if (!strcmp(s_djBr[s_djBrCur], "..") || s_djBrDir[s_djBrCur]) { djOpen(); return; }
     slLoad(p, s_djBr[s_djBrCur]);
 }
-static void slNextFile() {                        // B3: the next audio file of the folder (B3 again since 2026-12-08)
-    if (!s_djBrN) slBrowseOpen(), slBrowsing = false;
-    for (int k = 1; k <= s_djBrN; k++) {
-        const int i = (s_djBrCur + k) % s_djBrN;
-        if (s_djBrDir[i]) continue;
-        s_djBrCur = i;
-        char p[96];
-        if (djEntryPath(p, sizeof p)) slLoad(p, s_djBr[i]);
-        return;
-    }
-    msgShow("SLICER", "PAS DE FICHIER");
-}
 
 static int slKeyOf(int slice, bool rev) { return slN == 16 ? slice : ((slice >> 2) + (rev ? 2 : 0)) * 4 + (slice & 3); }   // the key showing a slice
 static void slKeySlice(int key, int& slice, bool& rev) {   // key 0 the top row's left: its slice

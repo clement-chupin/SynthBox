@@ -81,6 +81,8 @@ static const PjVar kPj[] = {
     PJV(s_autoOrder),
     PJM("rack", if (ld) audioRackEnter(); return audioRack();, sizeof(rack_t)),
     PJM("rackpar", if (ld) audioRackEnter(); return audioRack() ? (void*)audioRackParams() : nullptr;, sizeof(synth_params_t)),
+    PJM("rkSeq", if (ld) rkEnsure(); return rkSeq;, sizeof(RkSeq)),   // RACK's patterns (2026-12-10, src/modes/rack_seq.inc)
+    PJV(rkCur),
 };
 #undef PJV
 #undef PJM
@@ -99,6 +101,7 @@ static void pjGather() {   // the values kept elsewhere into the table's variabl
 #include "preset_words.inc"
 static void psRandomName(char* out, size_t n) { snprintf(out, n, "%s %s", kPsNoun[random(PS_NOUNS)], kPsAdj[random(PS_ADJS)]); }
 static bool psWriteName(int num, const char* name) {
+    SdWriteGuard g_;   // (the card's write reserve, include/sd_reserve.h)
     char p[48]; snprintf(p, sizeof p, PJ_DIR "/P%03d/nom.txt", num);
     File f = SD.open(p, FILE_WRITE);
     if (!f) return false;
@@ -152,28 +155,65 @@ static bool pjFolder(char* out, size_t n) {   // the panel's folder, made at its
     return true;
 }
 
+// One write of projet.grv; its bytes' checksum (FNV-1a) and size, to compare with a read back
+static bool pjWriteConfig(const char* p, uint32_t& sum, uint32_t& size) {
+    File f = SD.open(p, FILE_WRITE);
+    if (!f) return false;
+    sum = 2166136261u; size = 0;
+    auto put = [&](const void* d, size_t n) {
+        const uint8_t* b = (const uint8_t*)d;
+        for (size_t i = 0; i < n; i++) sum = (sum ^ b[i]) * 16777619u;
+        size += (uint32_t)n;
+        return f.write(b, n) == n;
+    };
+    bool ok = put("GRVPROJ1", 8);
+    for (const PjVar& v : kPj) {
+        const void* d = v.ptr(false);
+        if (!d) continue;   // (a mode never entered: nothing of it to keep)
+        const uint8_t l = (uint8_t)strlen(v.name);
+        ok = ok && put(&l, 1) && put(v.name, l) && put(&v.size, 4) && put(d, v.size);
+    }
+    f.close();
+    return ok;
+}
+// The file read back whole: the same size and checksum
+static bool pjCheckConfig(const char* p, uint32_t sum, uint32_t size) {
+    File c = SD.open(p, FILE_READ);
+    if (!c) return false;
+    uint8_t* buf = (uint8_t*)g_ioScratch;   // (2048 bytes)
+    uint32_t h = 2166136261u, n = 0;
+    for (;;) {
+        const int got = c.read(buf, 2048);
+        if (got <= 0) break;
+        for (int i = 0; i < got; i++) h = (h ^ buf[i]) * 16777619u;
+        n += (uint32_t)got;
+    }
+    c.close();
+    return n == size && h == sum;
+}
+
 static bool pjSaveConfig() {
     char dir[32], p[48];
     if (!pjFolder(dir, sizeof dir)) return false;
     pjGather();
     snprintf(p, sizeof p, "%s/projet.grv", dir);
-    File f = SD.open(p, FILE_WRITE);
-    if (!f) return false;
-    bool ok = f.write((const uint8_t*)"GRVPROJ1", 8) == 8;
-    for (const PjVar& v : kPj) {
-        const void* d = v.ptr(false);
-        if (!d) continue;   // (a mode never entered: nothing of it to keep)
-        const uint8_t l = (uint8_t)strlen(v.name);
-        ok = ok && f.write(&l, 1) == 1 && f.write((const uint8_t*)v.name, l) == l && f.write((const uint8_t*)&v.size, 4) == 4
-                && f.write((const uint8_t*)d, v.size) == v.size;
+    // written, then read back whole and written again if it differs (2026-12-10): with the internal RAM short (SAMPL's 16 takes
+    // loaded), a sector of the card's writes could be lost without an error (FatFs's buffers are in the PSRAM: each write needs a
+    // small DMA block of internal RAM); the file then began with zeros and its LOAD said "FICHIER ABIME"
+    bool ok = false;
+    for (int t = 0; t < 3 && !ok; t++) {
+        uint32_t sum = 0, size = 0;
+        if (t) { SD.remove(p); delay(50); }
+        if (!pjWriteConfig(p, sum, size)) { Serial.printf("[PROJ] %s: WRITE FAILED (try %d)\n", p, t + 1); continue; }
+        ok = pjCheckConfig(p, sum, size);
+        Serial.printf("[PROJ] %s %s (try %d, %u bytes)\n", p, ok ? "saved" : "read back differs", t + 1, (unsigned)size);
     }
-    f.close();
-    Serial.printf("[PROJ] %s %s\n", p, ok ? "saved" : "WRITE FAILED");
+    if (!ok) { s_pjErr = "CARTE: ECRITURE PERDUE"; return false; }
     // a name drawn at the first save (renamed in LOAD: the presets' manager)
     char nm[16]; psReadName(s_pjNum, nm, sizeof nm);
-    if (ok && !nm[0]) { psRandomName(nm, sizeof nm); psWriteName(s_pjNum, nm); }
-    if (ok) snprintf(s_pjName, sizeof s_pjName, "%s", nm);
-    return ok;
+    if (!nm[0]) { psRandomName(nm, sizeof nm); psWriteName(s_pjNum, nm); }
+    snprintf(s_pjName, sizeof s_pjName, "%s", nm);
+    return true;
 }
 
 // The engines told what the variables now say, then the saved mode entered.
@@ -186,6 +226,11 @@ static void pjApply() {
     mixDirty = true;
     // the sequencers' live patterns, FM1 / FM2's instruments (their knobs after: the instrument load resets them)
     for (uint8_t si = 0; si < SEQ_NSEQ; si++) seqPatLoad(si);
+    rkAllOff();   // RACK's sequence: its notes off, from its saved pattern's start
+    if (rkCur >= RK_PATS) rkCur = 0;
+    if (rkSeq) for (int p = 0; p < RK_PATS; p++) { uint8_t& l = rkSeq->len[p]; if (l < 16 || l > RK_STEPS || (l & (l - 1))) l = 16; }
+    rkQueued = -1; rkRec = false; rkCursor = 0; rkStepHeld = 0; rkStepAt = 255; rkOrg = seqAbsStep();
+    memset(rkRecKey, 0, sizeof rkRecKey);
     for (int t = 0; t < FM_TRACKS; t++) {
         FmTrack& T = fmT[t];
         T.queued = T.view = -1; T.rec = false; T.cursor = 0; T.org = seqAbsStep();
@@ -233,19 +278,31 @@ static int pjLoadFile(const char* path) {
     File f = SD.open(path, FILE_READ);
     if (!f) return -1;
     char mg[8];
-    if (f.read((uint8_t*)mg, 8) != 8 || memcmp(mg, "GRVPROJ1", 8)) { f.close(); return -2; }
+    const int gotH = f.read((uint8_t*)mg, 8);
+    if (gotH != 8 || memcmp(mg, "GRVPROJ1", 8)) {
+        Serial.printf("[PROJ] %s: no GRVPROJ1 header (read %d: %02x %02x %02x %02x %02x %02x %02x %02x, size %u)\n", path, gotH,
+                      (uint8_t)mg[0], (uint8_t)mg[1], (uint8_t)mg[2], (uint8_t)mg[3], (uint8_t)mg[4], (uint8_t)mg[5], (uint8_t)mg[6], (uint8_t)mg[7], (unsigned)f.size());
+        f.close(); return -2;
+    }
     memset(pjSmpPath, 0, sizeof pjSmpPath);
     pjMode = MODE_FELUCA; pjModeName[0] = 0;
     int known = 0, skipped = 0;
     for (;;) {
         uint8_t l; char nm[40]; uint32_t sz;
         if (f.read(&l, 1) != 1) break;
-        if (l >= sizeof nm || f.read((uint8_t*)nm, l) != l || f.read((uint8_t*)&sz, 4) != 4) { f.close(); return -3; }
+        if (l >= sizeof nm || f.read((uint8_t*)nm, l) != l || f.read((uint8_t*)&sz, 4) != 4) {
+            Serial.printf("[PROJ] %s: entry header unreadable at %u (name length %u)\n", path, (unsigned)f.position(), l);
+            f.close(); return -3;
+        }
         nm[l] = 0;
         const PjVar* v = nullptr;
         for (const PjVar& e : kPj) if (!strcmp(e.name, nm)) { v = &e; break; }
         void* d = v && v->size == sz ? v->ptr(true) : nullptr;
-        if (d) { if (f.read((uint8_t*)d, sz) != (int)sz) { f.close(); return -4; } known++; }
+        if (d) {
+            const int got = f.read((uint8_t*)d, sz);
+            if (got != (int)sz) { Serial.printf("[PROJ] %s: %s read %d of %u bytes at %u\n", path, nm, got, (unsigned)sz, (unsigned)f.position()); f.close(); return -4; }
+            known++;
+        }
         else { f.seek(f.position() + sz); skipped++; }
     }
     f.close();
@@ -270,6 +327,7 @@ static void pjCaptureFrame() {   // the display task, the frame complete (strip 
     s_pjShotReady = true;
 }
 static bool pjWriteShot() {
+    SdWriteGuard g_;
     char dir[32], p[48];
     if (!s_pjShot || !pjFolder(dir, sizeof dir)) return false;
     snprintf(p, sizeof p, "%s/ecran.bmp", dir);
@@ -309,6 +367,7 @@ static void pjRecDrain() {
     }
 }
 static void pjRecToggle() {
+    SdWriteGuard g_;
     if (s_pjRec) {
         pjRecDrain();
         audioRecStop();
@@ -363,6 +422,7 @@ static void pjOpen() {
 static void pjClose() { s_pjOpen = false; s_pjList = false; }
 static bool pjIsOpen() { return s_pjOpen; }
 static void pjButton(int i) {   // B1..B3 while the panel is open
+    SdWriteGuard g_;
     if (s_pjList) { if (i == 0) pjPushB(); else if (i == 2) s_pjList = false; return; }   // (the list: B1 loads, B3 back)
     if (i == 0) pjRecToggle();
     else if (i == 1) { s_pjErr = "CARTE: ECRITURE REFUSEE"; s_pjCfgDone = pjSaveConfig(); snprintf(s_pjMsg, sizeof s_pjMsg, "%s", s_pjCfgDone ? "CONFIG OK" : s_pjErr); }
@@ -373,6 +433,7 @@ static void pjButton(int i) {   // B1..B3 while the panel is open
     }
 }
 static void pjTick() {   // loop()
+    SdWriteGuard g_;
     pjRecDrain();
     static uint32_t s_joyNext = 0;   // the panel open: the joystick's Y = encoder B turned (the projects' list)
     if (s_pjOpen) { if (const int d = joyStepY(s_joyNext)) pjEnc(d); } else s_joyNext = 0;
