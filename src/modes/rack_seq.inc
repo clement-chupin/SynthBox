@@ -31,11 +31,6 @@ static bool rkEnsure() {
 }
 static uint8_t rkLen() { return rkSeq ? rkSeq->len[rkCur] : 16; }
 static uint8_t rkPos() { const uint32_t a = seqAbsStep(); return (uint8_t)((a >= rkOrg ? a - rkOrg : 0) % rkLen()); }
-static bool rkPatFilled(uint8_t p) {
-    if (!rkSeq) return false;
-    for (int s = 0; s < RK_STEPS; s++) for (int k = 0; k < RK_POLY; k++) if (rkSeq->st[p][s].note[k]) return true;
-    return false;
-}
 static void rkAllOff() {
     for (int i = 0; i < 16; i++) if (rkOnNote[i]) { audioRackNoteOff(rkOnNote[i]); rkOnNote[i] = 0; }
 }

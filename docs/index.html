@@ -67,6 +67,18 @@
   .legend b { display: block; font-size: 15.5px; }
   .legend span { color: var(--dim); font-size: 14px; }
 
+  /* technical drawings */
+  .plans-head { margin: 46px 0 18px; }
+  .plans-head h3 { font: 700 13px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--cyan); margin: 0 0 8px; }
+  .plans-head p { color: var(--dim); margin: 0; font-size: 15px; }
+  .plans { display: grid; grid-template-columns: 1.15fr .65fr .65fr; gap: 14px; align-items: stretch; }
+  .plans figure { margin: 0; background: #1b1e27; border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; }
+  .plans img { width: 100%; height: auto; display: block; margin: auto 0; }
+  .plans figcaption { margin-top: 10px; color: var(--dim); font-size: 13.5px; }
+  .plans figcaption b { color: var(--text); font: 700 12.5px/1 var(--mono); letter-spacing: .06em; margin-right: 6px; }
+  @media (max-width: 880px) { .plans { grid-template-columns: 1fr 1fr; } .plans figure:first-child { grid-column: 1 / -1; } }
+  @media (max-width: 520px) { .plans { grid-template-columns: minmax(0, 1fr); } }
+
   /* modes */
   .families { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 34px; }
   .family { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
@@ -170,6 +182,16 @@
       <div style="--c:var(--pink)"><b>Entrée micro / ligne</b><span>enregistrer, sampler, looper une guitare</span></div>
       <div style="--c:var(--yellow)"><b>Sorties et MIDI</b><span>casque, jack, haut-parleur, USB, prise MIDI</span></div>
     </div>
+    <div class="plans-head">
+      <h3>Sous le capot</h3>
+      <p>Les plans du boîtier : une façade, une carte qui porte les touches mécaniques, les potards, l'écran et le
+        joystick, et un fond qui loge la batterie. Tout s'imprime en 3D et se monte avec des composants courants.</p>
+    </div>
+    <div class="plans">
+      <figure><img src="site/plan_vue_face.png" alt="Plan de face du GRV-mini : seize touches, la rangée F1-F4, les potards, les encodeurs, l'écran, le joystick et les boutons" width="1200" height="1046" loading="lazy"><figcaption><b>FAÇADE</b>la vue de face</figcaption></figure>
+      <figure><img src="site/plan_eclate_avant.png" alt="Vue éclatée du GRV-mini, de face : façade, carte électronique avec touches, potards, écran et joystick, fond du boîtier avec la batterie" width="865" height="1326" loading="lazy"><figcaption><b>ÉCLATÉ</b>la façade, la carte, le fond</figcaption></figure>
+      <figure><img src="site/plan_eclate_arriere.png" alt="Vue éclatée du GRV-mini, de l'arrière : les prises sur la tranche, la carte de charge, la batterie" width="862" height="1324" loading="lazy"><figcaption><b>ÉCLATÉ</b>de l'arrière : prises, batterie</figcaption></figure>
+    </div>
   </div>
 </section>
 
@@ -182,15 +204,14 @@
         continuent de jouer en fond quand on change de mode.</p>
     </div>
     <div class="families">
-      <div class="family" style="--c:var(--red)"><h3>Rythmes</h3><p>DRUMS, METAL, MACHINE, TRIG, ALEA, EUCLI : pas, altérations, réglages par pas, motifs longs, conditions façon Elektron.</p></div>
-      <div class="family" style="--c:var(--yellow)"><h3>Synthés</h3><p>FM1 / FM2 (128 instruments), 303, RACK modulaire, SIREN dub : jeu en gamme, glide, automation des potards.</p></div>
+      <div class="family" style="--c:var(--red)"><h3>Rythmes</h3><p>DRUMS (seize voix : analogiques, métal, MACHINE, samples), POLY, EUCLI, BEAT : pas, altérations, réglages par pas, motifs longs, conditions façon Elektron.</p></div>
+      <div class="family" style="--c:var(--yellow)"><h3>Synthés</h3><p>FM1 / FM2 (128 instruments), 303, RACK modulaire avec son séquenceur, SIREN dub : jeu en gamme, glide, automation des potards.</p></div>
       <div class="family" style="--c:var(--green)"><h3>Sons du monde</h3><p>SAMPL, SLICER, GRANU, LOOP, BEAT, DUO, DJ : enregistrer l'entrée, découper, étirer, looper, mixer.</p></div>
-      <div class="family" style="--c:var(--violet)"><h3>Et le reste</h3><p>MASTER (mixeur), MOD, LIFE et les modes génératifs, des projets sauvés sur la carte SD, des thèmes de jeu vidéo pour le menu.</p></div>
+      <div class="family" style="--c:var(--violet)"><h3>Et le reste</h3><p>MASTER (mixeur), MOD, GEN et les modes génératifs, des projets sauvés sur la carte SD, des thèmes de jeu vidéo pour le menu.</p></div>
     </div>
     <div class="shots">
       <figure class="shot"><img src="livret/images/ecran_drums.png" alt="Écran du mode DRUMS" loading="lazy"><figcaption>DRUMS<span>boîte à rythmes</span></figcaption></figure>
       <figure class="shot"><img src="livret/images/ecran_fm1.png" alt="Écran du mode FM1" loading="lazy"><figcaption>FM1<span>synthé FM, 128 sons</span></figcaption></figure>
-      <figure class="shot"><img src="livret/images/ecran_metal.png" alt="Écran du mode METAL" loading="lazy"><figcaption>METAL<span>percussions métal</span></figcaption></figure>
       <figure class="shot"><img src="livret/images/ecran_303s.png" alt="Écran du mode 303" loading="lazy"><figcaption>303<span>ligne de basse acide</span></figcaption></figure>
       <figure class="shot"><img src="livret/images/ecran_siren.png" alt="Écran du mode SIREN" loading="lazy"><figcaption>SIREN<span>sirène dub</span></figcaption></figure>
       <figure class="shot"><img src="livret/images/ecran_micro.png" alt="Écran du mode SAMPL" loading="lazy"><figcaption>SAMPL<span>enregistrer, rejouer</span></figcaption></figure>
@@ -202,7 +223,6 @@
       <figure class="shot"><img src="livret/images/ecran_rack.png" alt="Écran du mode RACK" loading="lazy"><figcaption>RACK<span>synthé modulaire</span></figcaption></figure>
       <figure class="shot"><img src="livret/images/ecran_master.png" alt="Écran du mode MASTER" loading="lazy"><figcaption>MASTER<span>le mixeur</span></figcaption></figure>
       <figure class="shot"><img src="livret/images/ecran_fx.png" alt="La grille des effets" loading="lazy"><figcaption>FX<span>16 effets, FX punch</span></figcaption></figure>
-      <figure class="shot"><img src="livret/images/ecran_life.png" alt="Écran du mode LIFE" loading="lazy"><figcaption>LIFE<span>musique générative</span></figcaption></figure>
     </div>
   </div>
 </section>
@@ -247,7 +267,7 @@
     <div class="videos">
       <figure><video controls preload="none" poster="site/poster_fm1.jpg" src="videos/fm1.mp4"></video><figcaption><b>FM1</b> — synthé FM, motifs et instruments</figcaption></figure>
       <figure><video controls preload="none" poster="site/poster_303s.jpg" src="videos/303s.mp4"></video><figcaption><b>303</b> — une ligne acide</figcaption></figure>
-      <figure><video controls preload="none" poster="site/poster_metal.jpg" src="videos/metal.mp4"></video><figcaption><b>METAL</b> — percussions métalliques</figcaption></figure>
+      <figure><video controls preload="none" poster="site/poster_drums.jpg" src="videos/drums.mp4"></video><figcaption><b>DRUMS</b> — seize drums, patterns, rolls</figcaption></figure>
     </div>
     <h3 style="margin-top:44px">Les menus : neuf façons de naviguer</h3>
     <p style="color:var(--dim);margin:8px 0 18px">Le menu se choisit dans les paramètres, de la simple liste à la carte de jeu vidéo.</p>

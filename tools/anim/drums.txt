@@ -1,0 +1,132 @@
+# TITRE DRUMS — seize drums, une boîte à rythmes
+# La vidéo de présentation de DRUMS (tools/anim/grvanim.py video tools/anim/drums.txt -> docs/videos/drums.mp4).
+seq16
+bpm 108
+mode DRUMS
+wait 400
+outboost 6
+film @FILM @FPS
+film note 16 drums : analogiques, métal, MACHINE ou samples
+wait 400
+hwpad 2 0 press 120
+wait 220
+hwpad 2 1 press 120
+wait 220
+hwpad 2 2 press 120
+wait 220
+hwpad 2 3 press 120
+wait 220
+hwpad 3 0 press 120
+wait 220
+hwpad 3 1 press 120
+wait 220
+hwpad 3 2 press 120
+wait 220
+hwpad 3 3 press 120
+wait 500
+film note F4 : la deuxième banque de 8
+hwfn 4 press
+wait 400
+hwpad 2 0 press 120
+wait 220
+hwpad 2 1 press 120
+wait 220
+hwpad 2 2 press 120
+wait 220
+hwpad 2 3 press 120
+wait 220
+hwpad 3 0 press 120
+wait 220
+hwpad 3 1 press 120
+wait 220
+hwpad 3 2 press 120
+wait 220
+hwpad 3 3 press 120
+wait 500
+hwfn 4 press
+wait 300
+film note Encodeur B : un pattern d'usine, F1 : lecture
+enc B 1
+wait 600
+hwfn 1 press
+wait 3600
+film note Les deux rangées du haut : les pas du drum choisi
+hwpad 2 2 press 100
+wait 300
+hwpad 0 1 press 100
+wait 200
+hwpad 0 3 press 100
+wait 200
+hwpad 1 1 press 100
+wait 200
+hwpad 1 3 press 100
+wait 2400
+film note K4 : le modèle du drum (32 au choix)
+hwpad 2 1 press 100
+wait 300
+knob K4 0.20
+wait 200
+knob K4 0.26
+wait 200
+knob K4 0.30
+wait 700
+knob K4 0.34
+wait 700
+knob K4 0.38
+wait 700
+knob K4 0.42
+wait 900
+film note K1 à K3 : hauteur, durée, niveau
+knob K1 0.50
+wait 120
+knob K1 0.42
+wait 120
+knob K1 0.35
+wait 120
+knob K1 0.28
+wait 600
+knob K2 0.50
+wait 120
+knob K2 0.62
+wait 120
+knob K2 0.75
+wait 1200
+film note B2 : les altérations (50 %, aléatoire, double)
+hwbtn B2 press
+wait 300
+hwpad 2 0 press 100
+wait 900
+hwpad 2 0 press 100
+wait 900
+hwpad 2 0 press 100
+wait 900
+hwbtn B2 press
+wait 1200
+film note Le joystick : un roll, en vitesse et en hauteur
+joy 0 0.4
+wait 900
+joy 0.5 0.8
+wait 900
+joy -0.5 1
+wait 700
+joy 0 0
+wait 900
+film note R2 : la réverb, R3 : le delay
+knob R2 0.000
+wait 100
+knob R2 0.15
+wait 100
+knob R2 0.30
+wait 100
+knob R2 0.45
+wait 300
+knob R3 0.000
+wait 100
+knob R3 0.15
+wait 100
+knob R3 0.30
+wait 2200
+film note F1 : arrêt
+hwfn 1 press
+wait 1600
+film stop

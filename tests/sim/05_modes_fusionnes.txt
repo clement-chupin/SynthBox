@@ -16,21 +16,4 @@ pot 2 0.05
 wait 50
 expect mode == NOOB
 
-# --- OMNI : la boîte à rythme (B3) continue quand P2 change l'instrument de FM1 des accords (2026-11-13 : ses presets
-# sont ceux de FM1 ; OMNI2, l'ancienne bascule vers les presets ambient, n'est plus atteint) ---
-mode OMNI
-btn 1 press
-measure
-wait 3000
-expect rms > 100
-pot 2 0.99
-wait 50
-expect mode == OMNI
-measure
-wait 3000
-expect rms > 100
-pot 2 0.0
-wait 50
-expect mode == OMNI
-btn 1 press
 

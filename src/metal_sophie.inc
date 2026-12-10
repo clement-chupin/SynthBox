@@ -37,8 +37,8 @@ constexpr int kMetVoices = 6;              // GrvEP: 12 in the original
 constexpr int kMetDelayLen = 1536;         // ~34 ms at 44.1 kHz (SOPHIE_MAX_DELAY_SAMPLES)
 constexpr int kMetCtl = 8;                 // GrvEP: the control rate
 constexpr float kMetPi = 3.14159265358979323846f, kMetTau = 2.0f * kMetPi;
-constexpr int kMetSinN = 1024;      // (digisophie: 1024; 4 KB of internal RAM)
-float g_metSin[kMetSinN + 1];
+constexpr int kMetSinN = 1024;      // (digisophie: 1024)
+float *g_metSin = nullptr;          // GrvEP: kMetSinN + 1 floats in PSRAM (metalAlloc(); 4 KB of internal RAM before 2026-12-10)
 
 inline float metClamp(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
 // GrvEP: 1 / d (d >= 1) without a division (the S3's FPU has none: a software routine a call), a bit-trick guess + 3 Newton steps
@@ -96,7 +96,7 @@ struct MetVoice {
 };
 MetVoice g_met[kMetVoices];
 int16_t *g_metDelay = nullptr;             // kMetVoices x kMetDelayLen (PSRAM)
-MetalPatch g_metPads[METAL_ENGINE_PADS];   // the pads' patches (UI-written; Live tails follow them); GrvEP: 16..23 DRUMS2's
+MetalPatch *g_metPads = nullptr;           // GrvEP: METAL_ENGINE_PADS in PSRAM (metalAlloc()); the pads' patches (UI-written; Live tails follow them); GrvEP: 16..23 DRUMS2's
 float g_metControlSlew = 0, g_metFeedbackSlew = 0, g_metControlSlewH = 0, g_metFeedbackSlewH = 0;
 int g_metStealSamples = 1, g_metStealSamplesH = 1;
 float g_metStealInv = 1.0f, g_metStealInvH = 1.0f;
@@ -367,6 +367,7 @@ inline float metRenderVoice(MetVoice *v, int16_t *dly) {
 __attribute__((noinline)) IRAM_ATTR   // GrvEP: in IRAM, as applyMasterFx() (from the flash it shares the display's cache)
 #endif
 bool metalRender(q15 *L, q15 *R, int n) {
+    if (!g_metSin || !g_metPads) return false;   // (metalAlloc() not run)
     for (;;) {   // the hits posted since the last block
         MetHit &h = g_metHits[g_metHitR % kMetHitN];
         if (h.seq.load(std::memory_order_acquire) != g_metHitR + 1) break;
@@ -409,7 +410,17 @@ void metalRate() {
     g_metStealSamplesH = g_metStealSamples / 2 > 0 ? g_metStealSamples / 2 : 1;
     g_metStealInvH = 1.0f / (float)g_metStealSamplesH;
 }
-void metalAlloc() {   // audioInit(), before the arena: the voices' Ring delays (~18 KB) and the sine table
+static void *metPsram(size_t bytes) {   // PSRAM, else internal RAM; zeroed
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+    void *p = heap_caps_calloc(1, bytes, MALLOC_CAP_SPIRAM);
+    return p ? p : calloc(1, bytes);
+#else
+    return calloc(1, bytes);
+#endif
+}
+void metalAlloc() {   // audioInit(), before the arena: the voices' Ring delays (~18 KB), the sine table, the pads' patches
+    g_metSin = (float *)metPsram((kMetSinN + 1) * sizeof(float));
+    g_metPads = (MetalPatch *)metPsram(METAL_ENGINE_PADS * sizeof(MetalPatch));
     for (int i = 0; i <= kMetSinN; i++) g_metSin[i] = sinf(kMetTau * (float)i / (float)kMetSinN);
     metalRate();
     const size_t bytes = (size_t)kMetVoices * kMetDelayLen * sizeof(int16_t);
@@ -421,7 +432,7 @@ void metalAlloc() {   // audioInit(), before the arena: the voices' Ring delays 
     if (g_metDelay) memset(g_metDelay, 0, bytes);
     else Serial.println("metal: no memory for its Ring delays (Ring off)");
 }
-void audioMetalSetPad(uint8_t pad, const MetalPatch &p) { if (pad < METAL_ENGINE_PADS) g_metPads[pad] = p; }
+void audioMetalSetPad(uint8_t pad, const MetalPatch &p) { if (pad < METAL_ENGINE_PADS && g_metPads) g_metPads[pad] = p; }
 void audioMetalHit(uint8_t pad, float velocity, float tuneOfs, float decayMul) {
     if (pad >= METAL_ENGINE_PADS) return;
     const uint32_t t = g_metHitW.fetch_add(1, std::memory_order_relaxed);

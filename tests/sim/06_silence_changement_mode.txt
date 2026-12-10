@@ -7,16 +7,6 @@
 fx REVERB off
 fx CHORUS off
 
-# OMNI + boîte à rythme -> SYNTH
-mode OMNI
-btn 3 press
-wait 2000
-mode LPLY
-wait 500
-measure
-wait 500
-expect rms < 5
-
 # NOOB (génère des notes tout seul) -> SYNTH
 mode NOOB
 wait 3000

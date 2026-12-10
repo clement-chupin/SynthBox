@@ -1,6 +1,7 @@
 // The UI's French -> English dictionary (MODE_PARAM's LANGUE: EN), generated sorted (byte order) for grvTr()'s binary search; the
 // phrases are matched first, longest first. Uppercase; grvTr() keeps each word's own case style.
 static const char* const kTrPhrases[][2] = {
+    {"CARTE: ECRITURE PERDUE", "CARD: WRITE LOST"},
     {"A LA FIN DE LA MESURE", "AT THE BAR'S END"},
     {"AU DEBUT DE LA MESURE", "AT THE NEXT BAR"},
     {"ECRITURE IMPOSSIBLE", "CANNOT WRITE"},

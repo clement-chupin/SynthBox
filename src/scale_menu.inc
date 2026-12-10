@@ -14,7 +14,7 @@ static uint8_t s_smCur = 0;   // 0 GAMME, 1 TONIQUE
 static bool scaleNoteMode(AppMode m) {
     switch (m) {
         case MODE_FELUCA: return !fm1IsKit(fm1Inst);
-        case MODE_RACK: case MODE_I303: case MODE_SYSEQ: case MODE_303S: case MODE_303S2: case MODE_STONE: case MODE_LIGHTPLAY: return true;
+        case MODE_RACK: case MODE_SYSEQ: case MODE_303S: case MODE_303S2: case MODE_STONE: case MODE_LIGHTPLAY: return true;
         default: return false;
     }
 }

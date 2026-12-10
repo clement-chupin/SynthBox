@@ -1,0 +1,71 @@
+# RACK (le propriétaire, 2026-12-10) : « ajoute les motifs RACK dans les projets ». Deux notes au motif 2 de RACK, 32 pas ;
+# REC (B1 + B3, B2 la config) ; puis une note de plus, 16 pas, un autre motif ; LOAD rend le motif 2, ses notes et sa longueur.
+mode RACK
+wait 300
+enc B 1
+wait 100
+expect rkpat == 1
+hwfn 2 press
+wait 100
+hwpad 3 0 press
+wait 100
+hwpad 3 1 press
+wait 100
+hwfn 2 press
+wait 100
+hwfn 2 down
+wait 100
+joy 0 1
+wait 200
+joy 0 0
+wait 100
+hwfn 2 up
+wait 100
+expect rknotes == 4
+expect rklen == 32
+# REC : la config
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+expect pjopen == 1
+hwbtn B2 press
+wait 100
+expect pjcfg == 1
+hwpad 0 0 press
+wait 100
+expect pjopen == 0
+# tout changé : une note de plus, 16 pas, le motif 1, un autre mode
+hwfn 2 press
+wait 100
+hwpad 3 2 press
+wait 100
+hwfn 2 press
+wait 100
+expect rknotes == 5
+hwfn 2 down
+wait 100
+joy 0 -1
+wait 200
+joy 0 0
+wait 100
+hwfn 2 up
+wait 100
+expect rklen == 16
+enc B -1
+wait 100
+expect rkpat == 0
+mode DRUMS
+wait 300
+# LOAD : RACK rendu, son motif 2 avec ses notes et sa longueur
+mode LOAD
+wait 300
+encpush B
+wait 500
+expect mode == RACK
+expect rkpat == 1
+expect rknotes == 4
+expect rklen == 32
+expect rkrec == 0

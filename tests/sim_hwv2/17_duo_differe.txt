@@ -96,7 +96,7 @@ expect duogaps == 0
 # propriétaire : « si on fait un LOOP 1/8, je veux reprendre la lecture là où on en était »)
 hwfn 2 down
 wait 100
-expect overlay == 16
+expect overlay == 12
 hwpad 0 0 down
 wait 100
 expect duotsa == 1

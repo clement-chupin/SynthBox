@@ -34,10 +34,12 @@ extern "C" void pie_cordic(const PieCordicArgs *a);       // fft_s3.S
 
 // cordic_polar of bins 0..n-1 (n <= 260): fn(k, phase, mag) for each, the same values. On the S3 the iterations run on PIE,
 // 4 bins at a time (re / im 16-byte aligned, as the Stft frame is).
+inline int32_t *cordic_bins_scratch() { alignas(16) static int32_t s[2 * 260]; return s; }   // GrvEP-fusion (above)
 template <typename Fn>
 inline void cordic_polar_bins(const int16_t *re, const int16_t *im, int n, Fn &&fn) {
 #if SC_FFT_PIE
-    alignas(16) static int32_t xo[260], ao[260];             // the audio task only
+    // GrvEP-fusion: one scratch for every instantiation (each lambda type had its own pair: 3 x 2 KB of internal RAM, 2026-12-10)
+    int32_t *const xo = cordic_bins_scratch(), *const ao = xo + 260;   // the audio task only
     const PieCordicArgs a{re, im, xo, ao, kCordicAtan, (n + 3) & ~3, kCordicUse};
     pie_cordic(&a);
     for (int k = 0; k < n; k++) {

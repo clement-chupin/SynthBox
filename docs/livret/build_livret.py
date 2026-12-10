@@ -179,9 +179,9 @@ pages.append(("02 L'instrument", pg))
 # ---- 4. The modes ----
 p = 3; x = ox(p)
 pg = [rect(x, 0, W, H, WHITE), header(p, "03", "LES MODES", "Trente façons de jouer.")]
-shots = [("drums", "DRUMS", "boîte à rythmes"), ("fm1", "FM1", "synthé FM"), ("metal", "METAL", "percussions métal"),
+shots = [("drums", "DRUMS", "boîte à rythmes"), ("fm1", "FM1", "synthé FM"), ("rack", "RACK", "synthé modulaire"),
          ("siren", "SIREN", "sirène dub"), ("micro", "SAMPL", "enregistrer, rejouer"), ("slicer", "SLICER", "découper un son"),
-         ("dj", "DJ", "deux platines"), ("life", "LIFE", "musique générative")]
+         ("dj", "DJ", "deux platines"), ("menu", "MENU", "naviguer comme un jeu")]
 sw_, sh_ = 26.0, 32.5
 for i, (f, n, d) in enumerate(shots):
     sx = x + M + (i % 4) * (sw_ + 4)
@@ -190,11 +190,11 @@ for i, (f, n, d) in enumerate(shots):
     pg.append(image(sx, sy, sw_, sh_, f"ecran_{f}.png", slice_=False, label=f"écran {n}"))
     pg.append(text(sx, sy + sh_ + 5, n, 2.8, 700, INK, MONO, ls=0.4))
     pg.append(text(sx, sy + sh_ + 8.6, d, 2.4, 300, GREY))
-fam = [("Rythmes", "DRUMS, METAL, MACHINE, TRIG, ALEA, EUCLI", RED),
+fam = [("Rythmes", "DRUMS, POLY, EUCLI, BEAT", RED),
        ("Synthés", "FM1 / FM2, 303, RACK modulaire, SIREN", YEL),
        ("Sons du monde", "SAMPL, SLICER, STONE, GRANU, LOOP, DUO, DJ", GRN),
        ("Effets", "16 effets combinables, FX Punch, automations", BLU),
-       ("Génératif", "LIFE, SWARM, GEN…", VIO)]
+       ("Génératif", "GEN, MOD, NOOB…", VIO)]
 for i, (a, b, c) in enumerate(fam):
     fy = 152 + i * 8
     pg.append(rect(x + M, fy - 3, 1.2, 4.4, c))
@@ -244,10 +244,12 @@ for i, (n, a, b, c) in enumerate(steps):
     pg.append(text(sx + 5, 86.2, n, 5.5, 800, WHITE, SANS, "middle"))
     pg.append(text(sx, 96, a, 3.0, 700, INK))
     pg.append(flow(sx, 98, 27, 14, b, 2.5, 300, GREY, 1.3, label="étape"))
-pg.append(placeholder(x + M, 116, 58, 58, "l'instrument ouvert, en montage"))
-pg.append(rect(x + M + 62 - 0.8, 116 - 0.8, 46.4 + 1.6, 58 + 1.6, INK, rx=1.2))
-pg.append(image(x + M + 62, 116, 46.4, 58, "ecran_menu.png", slice_=False, label="écran du menu"))
-pg.append(flow(x + M, 178, W - 2 * M, 22,
+ew, eh = 39.0, 60.0                                   # the friend's exploded views (865 x 1326)
+for i, (f, cap) in enumerate([("eclate_avant", "façade, carte, fond"), ("eclate_arriere", "de l'arrière : prises, batterie")]):
+    ex = x + M + 14 + i * (ew + 14)
+    pg.append(image(ex, 113, ew, eh, f"{f}.png", slice_=False, label=f"vue éclatée ({cap})"))
+    pg.append(text(ex + ew / 2, 176.5, cap, 2.3, 400, GREY, SANS, "middle", italic=True))
+pg.append(flow(x + M, 182, W - 2 * M, 18,
                "Sans écrire une ligne de code : ses propres sons (WAV, MP3) sur la carte SD, ses thèmes graphiques et ses "
                "personnages dessinés en PNG, des menus à parcourir comme un jeu vidéo.", 3.0, 300, INK, 1.45, label="personnaliser"))
 pg.append(footer(p))

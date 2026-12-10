@@ -22,7 +22,7 @@ expect punchmode == 0
 
 btn 3 down
 wait 50
-expect overlay == 16
+expect overlay == 12
 key 2 7 down
 wait 50
 expect punchmode == 1

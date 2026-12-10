@@ -1,28 +1,5 @@
-# 62 — the modes moved into src/modes/ (proposition 05, first step): LIFE, LANIM, BATT and DIAG play and draw as before.
+# 62 — the modes moved into src/modes/ (proposition 05, first step): LANIM, BATT and DIAG draw as before (LIFE: removed 2026-12-10).
 # Their goldens were made with main.cpp before the move (2026-11-24), then checked against the moved code.
-mode LIFE
-expect mode == LIFE
-wait 300
-oled check golden/life_entry.pbm
-measure
-wait 3000
-expect rms > 50
-expect clip == 0
-show life_joue
-btn 1 press
-wait 300
-oled check golden/life_pause.pbm
-key 0 0 down
-wait 50
-key 0 0 up
-wait 100
-oled check golden/life_cellule.pbm
-pot 5 0.9
-wait 100
-oled check golden/life_regle.pbm
-btn 1 press
-wait 2000
-oled check golden/life_reprise.pbm
 mode LANIM
 expect mode == LANIM
 wait 200
@@ -41,9 +18,3 @@ mode BATT
 expect mode == BATT
 wait 100
 oled check golden/batt.pbm
-mode LIFE
-wait 500
-measure
-wait 500
-show life_retour
-expect clip == 0

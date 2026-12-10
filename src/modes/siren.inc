@@ -133,9 +133,6 @@ static void srPadLive(uint8_t pad) {              // its parameters moved: the s
     const int v = srVoiceOf(pad);
     if (v >= 0 && srMem) audioSirenSet((uint8_t)v, srMem->pad[pad].p, srKeyHeld[pad] || srSeqLeft[pad]);
 }
-static void srAllOff() {
-    for (int p = 0; p < SR_PADS; p++) { srKeyHeld[p] = false; srSeqLeft[p] = 0; srPadOff((uint8_t)p); }
-}
 
 // ==================== SIREN SEQUENCER ====================
 // From the shared step block (loop()), at each new drum2Step: the sequenced gates' countdown, the queued pattern at the
@@ -353,7 +350,6 @@ static void srDraw(char* buf, size_t bufN) {
     }
     // the picked pad and the page's four values
     const SrPad& P = srMem->pad[srSel];
-    const SirenParams& q = P.p;
     oled.setFont(u8g2_font_6x10_tf);
     snprintf(buf, bufN, "%d %s", srSel + 1, P.name);
     oled.drawStr(0, 76, buf);

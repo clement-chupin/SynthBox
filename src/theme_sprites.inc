@@ -46,7 +46,6 @@ static const ThSprHdr* thSprFind(const char* name) {
     }
     return nullptr;
 }
-static uint16_t thSprCount() { return s_thSprN; }
 // Drawn on the colour canvas, its top left at (x, y); flip: mirrored left / right. False: no such sprite (the caller draws its own).
 static bool thSpr(const char* name, int x, int y, bool flip = false) {
 #ifdef GRVEP_HWV2

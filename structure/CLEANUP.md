@@ -28,13 +28,24 @@ explicit exception to the rule above. METAL (`src/modes/metal.inc`), the old DRU
 their features; METAL / MACHINE's tables and editors moved to `src/modes/drum_voices.inc`, their engines stay in audio_engine.cpp.
 Entry 3a below (MODE_DRUM2, GEST's drums) still applies. `alAudioSeconds()` stays (DRUMS's SAMPLE walk, `sdprobe`).
 
+## 0b. Deleted outright on 2026-12-10 (the owner: "pour libérer de l'espace, supprime le code inutilisé, tu peux également supprimer les modes : OMNI I303 LIFE SWRN EXP2 EXP3")
+
+Removed with their `AppMode` / `MenuItem` values, menu entries, state, tests and goldens: OMNI and OMNI2 (with OMNI's FM1 strum
+and audio_engine.cpp's strum voices: entries 2.1 / 2.1b are done), I303 (its wave overlay, `MIR_I303`, `audioI303SetAmpEnv()` /
+`audioI303Init()`), LIFE (`src/modes/life.inc`), SWARM, EXP2, EXP3 (GEN keeps EXP2's scales as `kGenScales`). Also gone: the
+overlays OVERLAY_PKMN, OVERLAY_MOD2_ALGO, OVERLAY_FELU_ALGO, OVERLAY_PRESETS with their key handlers, drawings and apply functions
+(1.1-1.3: only their DATA is left, `kPokemon[]`, `kMod2Algos[]`, `kFeluAlgos[]`, `kPresets[]`), SERUM's mod* state, MOD2's
+slide*, `drawPkmnTypeIcon()` / `drawXBMScaled2x()`, `slNextFile()` (3a7), config.h's `btnLabels` / `modShapeNames` / `fxNames` /
+`mod2*Names`, and every function / variable the compiler reported unused (`-Wunused-*`). Firmware 2 193 898 -> 2 151 050 bytes,
+static RAM 143 876 -> 142 484.
+
 ## 1. Modes removed on 2026-11-13
 
 The owner removed these modes because their sounds are in FM1 (SYNTH, PRSET, PKMN), can be built in RACK (SERUM,
 MOD2, FELU, AMBNT), or already exist in DRUMS (X0X). Their `AppMode` / `MenuItem` values, menu entries and per-mode
 dispatch are already gone (CLAUDE.md, "Modes removed, merged"). What remains:
 
-### 1.1 PKMN (MODE_POKEMON): its overlay and data
+### 1.1 PKMN (MODE_POKEMON): its overlay and data — overlay deleted 2026-12-10 (0b), data left
 
 - **Where** (`src/main.cpp`):
   - `OVERLAY_PKMN`: the enum value, its key handler in `overlayKeyEvent()`, its box drawing, its 10 ms poll in `loop()`.
@@ -45,7 +56,7 @@ dispatch are already gone (CLAUDE.md, "Modes removed, merged"). What remains:
 - **Keep:** the sprites, `kPkmnSprites` in `src/sprites/pokemon_sprites.h`. The owner: "garde les sprites, on les
   utilisera plus tard". At the clean-up, keep the bitmaps even if `kPokemon[]`'s sound fields go.
 
-### 1.2 MOD2 (MODE_MOD2): its algorithm browser
+### 1.2 MOD2 (MODE_MOD2): its algorithm browser — overlay deleted 2026-12-10 (0b), data left
 
 - **Where** (`src/main.cpp`):
   - `OVERLAY_MOD2_ALGO`: the enum value, its key handler and its drawing.
@@ -56,7 +67,7 @@ dispatch are already gone (CLAUDE.md, "Modes removed, merged"). What remains:
   `mod2LfoModeNames`, `mod2PlayModeNames`, `Mod2PlayMode` / `MOD2_PLAY_COUNT`.
 - **Why dead:** only MODE_MOD2 opened its overlay.
 
-### 1.3 FELU (MODE_FELU) and PRSET (MODE_PRESETS): Felucca-inspired algos and their curated bank
+### 1.3 FELU (MODE_FELU) and PRSET (MODE_PRESETS): Felucca-inspired algos and their curated bank — overlay deleted 2026-12-10 (0b), data left
 
 - **Where** (`src/main.cpp`):
   - `OVERLAY_FELU_ALGO`: the enum value, its key handler, its drawing, its place in the `is4col` lists.
@@ -111,7 +122,7 @@ and `OVERLAY_INSTR` are all still used by SYNS, NOOB, I303, STONE and the others
 
 ## 2. Modes merged on 2026-11-13
 
-### 2.1 OMNI2 (MODE_OMNI2): OMNI on the ambient engine
+### 2.1 OMNI2 (MODE_OMNI2): OMNI on the ambient engine — **DONE 2026-12-10 (0b)**
 
 - **Why dead:** OMNI's P2 now picks an FM1 instrument (`omniFeInst`). It no longer sweeps past the shapes into the
   ambient presets, which was the only way to reach OMNI2. `MENU_OMNI2` is in no menu tab.
@@ -125,7 +136,7 @@ and `OVERLAY_INSTR` are all still used by SYNS, NOOB, I303, STONE and the others
   - **Why:** OMNI's P6 / P7 are now the FM1 instrument's knobs, so both stay at 0.
 - **Check:** tests `09_omni_strum`, `05_modes_fusionnes`.
 
-### 2.1b OMNI's own strum voices (2026-11-16: the strum plays OMNI's FM1 instrument, `omniStrumHit()`)
+### 2.1b OMNI's own strum voices (2026-11-16: the strum plays OMNI's FM1 instrument, `omniStrumHit()`) — **DONE 2026-12-10 (0b)**
 
 - **Where** (`src/audio_engine.cpp`): the hand-written strum voices, `audioStrumPluck()`, `strumTick()`, the
   `STRUM_*` waves and their mix into `audioEngineRenderBlock()`.
@@ -289,7 +300,7 @@ Unreachable on HWV2 (still built, still HWV1's): MODE_SAMPLE's browser / key han
 reachable only with the runner's `mode SAMPL` (tests 35, 81). A theme's `ONGLET=` listing both SAMPL and MICRO shows two tiles that open
 the same mode (docs/themes/chateau).
 
-## 3a7. SLICER's B3 "next file" (2026-12-07)
+## 3a7. SLICER's B3 "next file" (2026-12-07) — **DONE 2026-12-10 (0b)**
 
 B3 became the run (`slRun`, the owner: "je veux supprimer la possibilité de switch de samples via B3"): `slNextFile()` in
 `src/modes/slicer.inc` is no longer called. Its global pitch / level / length / shift (`slSemis`, `slLen`, `slShiftMs`, `slNudge`) were

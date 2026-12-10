@@ -19,9 +19,11 @@ constexpr uint8_t kMadctl = 0x00;               // upright as mounted, RGB order
 // RGB565 colours (the controller reads the high byte first: swapped when sent)
 
 uint8_t frameBuf[kW * kTilesY];                 // u8g2's frame (vertical bytes, a tile row = 128 bytes)
-uint8_t shown[kW * kTilesY];                    // what the panel shows
-uint32_t shownAttr[kTilesY][kTilesX];           // ...and in which colours (a checksum of its strips, include/grv_color.h)
-uint32_t shownBg[kTilesY][kTilesX];             // ...and its canvas (a checksum a tile; 0: no canvas)
+// (in PSRAM since 2026-12-10: the internal RAM fell to ~11 KB, files on the card could no longer open; the display task only compares them)
+uint8_t* shown = nullptr;                       // what the panel shows
+uint32_t (*shownAttr)[kTilesX] = nullptr;       // ...and in which colours (a checksum of its strips, include/grv_color.h)
+uint32_t (*shownBg)[kTilesX] = nullptr;         // ...and its canvas (a checksum a tile; 0: no canvas)
+void* psCalloc(size_t n) { void* p = heap_caps_calloc(1, n, MALLOC_CAP_SPIRAM); return p ? p : calloc(1, n); }
 uint32_t bgSum(int tx, int ty) {
     const uint8_t* src = g_colBgOn ? g_colBg : g_colThemeBg;
     if (!src) return 0;
@@ -104,7 +106,7 @@ static void panelSetup(bool reset) {
     command(0x13);                              // NORON
     memset(frameBuf, 0, sizeof frameBuf);
     for (int ty = 0; ty < kTilesY; ty++) sendTiles(frameBuf, 0, ty, kTilesX);   // the panel's memory at power-on is noise
-    memcpy(shown, frameBuf, sizeof shown);
+    memcpy(shown, frameBuf, (size_t)kW * kTilesY);
     shownValid = false;                         // the next frame is sent whole
     command(0x29);                              // DISPON
 }
@@ -115,6 +117,11 @@ static void panelSetup(bool reset) {
 void hwv2DisplaySetupAgain() { if (lcd) panelSetup(false); }
 
 void hwv2DisplayInit() {
+    if (!shown) {
+        shown = (uint8_t*)psCalloc((size_t)kW * kTilesY);
+        shownAttr = (uint32_t (*)[kTilesX])psCalloc(sizeof(uint32_t) * kTilesY * kTilesX);
+        shownBg = (uint32_t (*)[kTilesX])psCalloc(sizeof(uint32_t) * kTilesY * kTilesX);
+    }
     delay(100);                                 // the panel's supply left to settle before the first clock edge (the friend's kStartDelayMs)
     pinMode(LCD_DC, OUTPUT);
     digitalWrite(LCD_DC, HIGH);
@@ -167,7 +174,7 @@ void hwv2DisplaySend(const uint8_t* frame) {
             tx = end;
         }
     }
-    memcpy(shown, frame, sizeof shown);
+    memcpy(shown, frame, (size_t)kW * kTilesY);
     for (int ty = 0; ty < kTilesY; ty++) for (int tx = 0; tx < kTilesX; tx++) { shownBg[ty][tx] = bgSum(tx, ty); shownAttr[ty][tx] = colTileSum(tx, ty); }
     shownValid = true;
 }

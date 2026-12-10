@@ -11,7 +11,7 @@ wait 100
 # B3 tenu : la grille de punch (16), même longtemps ; le menu ne s'ouvre pas
 btn 3 down
 wait 900
-expect overlay == 16
+expect overlay == 12
 expect menu == 0
 btn 3 up
 wait 50

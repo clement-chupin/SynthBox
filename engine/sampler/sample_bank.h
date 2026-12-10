@@ -57,6 +57,7 @@ struct SampleSlot {
     uint32_t want_lo[kSmpMaxSlices] = {}, want_cnt[kSmpMaxSlices] = {};   // the set asked (blocks), held or not
     int n_mark_want = -1;
     uint32_t epoch = 0;             // GrvEP-fusion: which load this is (a Stream keeps its blocks across notes of one load)
+    bool mapped = false;            // GrvEP-fusion: head[0] is the caller's memory (load_mapped(): the flash), never freed here
 };
 
 struct Zone {
@@ -87,6 +88,9 @@ public:
 
     // --- control time ---
     int load(const char *name, int head_ms = 150, uint32_t spare = 0, uint32_t whole_max = 0);   // slot id or -1; the heads arrive through pump()
+    // GrvEP-fusion: a whole .smp the caller keeps in memory for the bank's life (GrvEP's cooked drums, mapped from the flash's
+    // pcmcache partition): ready at once, resident, no file, nothing of the heap taken. Slot id or -1.
+    int load_mapped(const uint8_t *smp, uint32_t bytes);
     // (GrvEP-fusion: spare = more of the heap its heads leave free, for samples loaded later: ALEA's pads keep theirs
     // whatever the 32 sample keys took first; whole_max: a sample up to that size is held whole when the heap keeps
     // kHeadReserve + kWholeSpare free besides (the next samples' start heads first): ALEA's one-shots, hit by the sequencer, never read the card)

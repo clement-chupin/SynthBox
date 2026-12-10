@@ -25,8 +25,8 @@ wait 100
 expect menu == 1
 expect overlay == 0
 
-# Onglet SYNTH (SYNTH, OMNI, I303, RACK, FM1) : B4 puis B3 sur la barre reviennent au même onglet,
-# B2 entre, B3 depuis le 1er élément boucle sur le dernier (FM1), B4 x3 -> I303, B2 l'ouvre.
+# Onglet SYNTH (FM1, FM2, RACK depuis le 2026-12-10) : B4 puis B3 sur la barre reviennent au même onglet,
+# B2 entre, B3 depuis le 1er élément boucle sur le dernier (RACK), B4 x3 -> FM1, FM2 puis RACK, B2 l'ouvre.
 menu tab 1
 btn 4 press
 wait 50
@@ -46,11 +46,11 @@ wait 50
 btn 2 press
 wait 300
 expect menu == 0
-expect mode == I303
+expect mode == RACK
 expect overlay == 0
 
-# Les onglets s'arrêtent aux bords comme au joystick : B3 sur le 1er (RECNT, qui contient maintenant I303)
-# n'y change rien, B2 entre et ouvre I303 ; B4 x8 depuis SYNTH s'arrête sur AUTRE (son 1er mode = LIGHT).
+# Les onglets s'arrêtent aux bords comme au joystick : B3 sur le 1er (RECNT, qui contient maintenant RACK)
+# n'y change rien, B2 entre et ouvre RACK ; B4 x8 depuis SYNTH s'arrête sur AUTRE (son 1er mode = LIGHT).
 menu tab 0
 btn 3 press
 wait 50
@@ -58,7 +58,7 @@ btn 2 press
 wait 50
 btn 2 press
 wait 300
-expect mode == I303
+expect mode == RACK
 menu tab 1
 btn 4 press
 btn 4 press

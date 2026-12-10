@@ -2,10 +2,6 @@
 # et un mode qu'on vient d'ouvrir sans rien toucher est silencieux.
 # (USB / IMPORT / PURGE / MEDIA exclus : ils agissent sur la carte SD ou l'USB.)
 
-mode OMNI
-expect mode == OMNI
-mode I303
-expect mode == I303
 mode RACK
 expect mode == RACK
 mode FM1
@@ -22,18 +18,10 @@ mode BREAK
 expect mode == BREAK
 mode NOOB
 expect mode == NOOB
-mode LIFE
-expect mode == LIFE
-mode SWARM
-expect mode == SWARM
 mode GEN
 expect mode == GEN
 mode EXP
 expect mode == EXP
-mode EXP2
-expect mode == EXP2
-mode EXP3
-expect mode == EXP3
 mode DRUM2
 expect mode == DRUM2
 mode GEST2

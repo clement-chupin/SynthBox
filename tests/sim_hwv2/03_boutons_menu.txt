@@ -17,8 +17,8 @@ expect playing == 0
 encpush A
 wait 100
 expect menu == 1
-# encodeur A : deux onglets plus loin que RECNT, SAMPL ; un en arrière, SYNTH (FM1, OMNI, I303, RACK) ; encodeur B : un cran
-# quitte la barre d'onglets sur FM1 (comme P3 sur la première carte), deux de plus : I303
+# encodeur A : deux onglets plus loin que RECNT, SAMPL ; un en arrière, SYNTH (FM1, FM2, RACK) ; encodeur B : un cran
+# quitte la barre d'onglets sur FM1 (comme P3 sur la première carte), deux de plus : RACK
 menu tab 0
 enc A 2
 wait 100
@@ -29,4 +29,4 @@ wait 100
 encpush B
 wait 200
 expect menu == 0
-expect mode == I303
+expect mode == RACK

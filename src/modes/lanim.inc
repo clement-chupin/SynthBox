@@ -51,7 +51,6 @@ static void lanimDraw(char* buf, size_t bufN) {
 }
 
 static void lanimLeds() {
-    static const char* kLanimNames[] = {"FLASH","RBOW","CHSE","NOIS","ORGA"};
     uint8_t ai = lanimIdx % 5;
     uint32_t nowL = millis();
     // P2/P4/P5/P6 (pots[1]/[3]/[4]/[5]) — see drawScreen's own MODE_LANIM
