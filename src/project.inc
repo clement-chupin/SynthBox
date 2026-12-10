@@ -11,7 +11,7 @@
 // load reads the entries it knows whose size has not changed and skips the others (a later firmware reads an older file, a struct
 // that grew is left at its value). After the load, the engines are told (FX chain, mixer, FM instruments and knobs, METAL / MACHINE /
 // SIREN pads, the sequencers' live patterns, ALEA / SAMPS / SAMPL's files) and the saved mode is entered.
-// Not saved: what lives on the card (MICRO's /REC/MICKEYS.TXT already is), DJ / STONE / GRANU / SLICER's files and windows, EUCLI /
+// Not saved: what lives on the card (MICRO's /REC/MICKEYS.TXT already is), DJ's files and windows (SLICER's are, 2026-12-10), EUCLI /
 // GROOVE / DR2 / I303's own state, the settings (PARAM: flash).
 
 #define PJ_DIR "/PROJETS"
@@ -51,6 +51,9 @@ PSRAM_TABLE(pjSmpPath, char[KBD_NOTE_ROWS][KBD_COLS][96]);   // (3 KB: PSRAM, as
 static uint8_t pjMode = 0;
 static bool    s_pjMicGot = false;   // the project held SAMPL's keys (a project saved before 2026-12-10 did not: the keys left as they are)
 static char    pjModeName[12];
+PSRAM_TABLE(pjSlicer, SlSaved);   // SLICER's file and settings (2026-12-10; 0.9 KB: PSRAM)
+#define pjSlicer PSRAM_TAB(pjSlicer)
+static bool    s_pjSlGot = false;
 struct PjVar { const char* name; void* (*ptr)(bool load); uint32_t size; };
 #define PJV(x)          {#x, [](bool) -> void* { return (void*)&(x); }, (uint32_t)sizeof(x)}
 #define PJM(nm, get, n) {nm, [](bool ld) -> void* { get }, (uint32_t)(n)}
@@ -77,6 +80,7 @@ static const PjVar kPj[] = {
     PJM("pyMem", if (ld) pyEnsure(); return pyMem;, sizeof(PyMem)),   // POLY (2026-12-09)
     PJV(pyCur),
     PJM("btMem", if (ld) btEnsure(); return btMem;, sizeof(BtMem)),   // BEAT (2026-12-08)
+    PJM("slicer", if (ld) s_pjSlGot = true; return (void*)&pjSlicer;, sizeof(SlSaved)),   // SLICER (2026-12-10)
     PJV(grFile), PJV(grPos), PJV(grSize), PJV(grDens), PJV(grPitch), PJV(grSpray), PJV(grSpread), PJV(grDetune), PJV(grShape), PJV(grRev), PJV(grSpeed),   // GRANU (2026-12-08)
     // the FX (their settings and the chain's order), the LFOs on them (FX > LFO, MOD), the mixer, the automation lanes, RACK
     PJV(pjFxAct), PJV(pjFxPar), PJV(fxOrderList), PJV(fxOrderCount), PJV(gModSlots),
@@ -98,6 +102,7 @@ static void pjGather() {   // the values kept elsewhere into the table's variabl
     for (int i = 0; i < FX_COUNT; i++) { pjFxAct[i] = fxList[i].active; memcpy(pjFxPar[i], fxList[i].params, sizeof pjFxPar[i]); }
     for (int t = 0; t < FM_TRACKS; t++) for (int k = 0; k < 4; k++) pjFeKnob[t][k] = audioFeKnobValue(k, t);
     for (int r = 0; r < KBD_NOTE_ROWS; r++) for (int c = 0; c < KBD_COLS; c++) snprintf(pjSmpPath[r][c], sizeof pjSmpPath[r][c], "%s", sampleMap[r][c].c_str());
+    slPjGather(pjSlicer);
     pjMode = (uint8_t)currentMode;
     snprintf(pjModeName, sizeof pjModeName, "%s", currentMode == MODE_FELUCA ? (fmEd ? "FM2" : "FM1") : kModes[currentMode].name);
 }
@@ -276,6 +281,7 @@ static void pjApply() {
         }
         micMapSave();   // (in SAMPL already: switchMode() leaves it and enters it again, which loads the keys)
     }
+    if (s_pjSlGot) slPjApply(pjSlicer);   // SLICER's file reloaded, its settings applied once it is ready
     // The mode by its name (the enum's numbers moved when the drum modes merged, 2026-12-09; DRUMS2 is DRUMS now, the old
     // DRUMS / METAL / TRIG / ALEA / MACHN open it), else by its number from a project saved before names were kept.
     AppMode m = MODE_COUNT;
@@ -305,7 +311,7 @@ static int pjLoadFile(const char* path) {
     }
     memset(pjSmpPath, 0, sizeof pjSmpPath);
     pjMode = MODE_FELUCA; pjModeName[0] = 0;
-    s_pjMicGot = false;
+    s_pjMicGot = false; s_pjSlGot = false;
     int known = 0, skipped = 0;
     for (;;) {
         uint8_t l; char nm[40]; uint32_t sz;

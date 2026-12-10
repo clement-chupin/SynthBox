@@ -81,6 +81,7 @@ static bool     slPpSlice = false;  // F4 PITCH: the window (false) or the slice
 static float    slTransp = 0.0f;    // PITCH PLAY over a run: the last key held's semitones
 static uint32_t slF4At = 0;         // F4's last tap (a second one within 350 ms, nothing between: PITCH PLAY)
 static uint8_t  slPpId[20]; static int8_t slPpSemis[20]; static uint8_t slPpN = 0;   // PITCH PLAY's keys held (last on top)
+static bool     slPjPending = false; // a project loaded its file: its cuts / windows applied once loaded (no detection)
 #ifdef GRVEP_HWV2
 int hwv2NotesStride();                      // (src/hwv2/hwv2_map.cpp: a row of the NOTES layout, in notes)
 #endif
@@ -145,7 +146,7 @@ static void slLoad(const char* path, const char* name) {
     snprintf(slFile, sizeof slFile, "%s", path);
     snprintf(slName, sizeof slName, "%s", name);
     audioLoadGranular2Source(path, SL_IDX);
-    slState = 1; slLenMs = 0; slSel = 0; slRunOn = false;
+    slState = 1; slLenMs = 0; slSel = 0; slRunOn = false; slPjPending = false;
     slW0 = 0.0f; slW1 = 1.0f; slWinAt = 0;
     memset(slSpd, 0, sizeof slSpd); memset(slPit, 0, sizeof slPit);
     memset(slWave, 0, sizeof slWave);
@@ -854,7 +855,8 @@ static void slTick() {
             audioGranular2SetBoost(SL_IDX, slBoost);
             slLenMs = audioGranular2SampleLenMs(SL_IDX);
             slState = 3;
-            slRecut();
+            if (slPjPending) { slPjPending = false; slApply(); }   // (a project's cuts and windows: kept as saved)
+            else slRecut();
         }
     } else if (slState == 2) {
         float c[17];
@@ -890,6 +892,53 @@ static void slTick() {
         if (fabsf(jy) < 0.4f) next = 0;
         else if (!next || (int32_t)(millis() - next) >= 0) { slBrowseMove(jy > 0 ? 1 : -1); next = millis() + (next ? 90 : 350); }
     }
+}
+// ---- in projects (2026-12-10, the owner: "ajoute les réglages de SLICER dans les projets"): the file, its window, cuts, each slice's
+// settings, the algorithm and every option; a load reloads the file and applies them once it is ready (slPjPending: no detection) ----
+struct SlSaved {
+    char    file[128], name[40];
+    float   boost, w0, w1, cut[17], a[16], b[16], spd[16], pit[16], level;
+    uint8_t n, mode, run, div, pRev, pRep, pSil, algo, keys, auto_, choke, ppSlice, brkSync, brkLoop, glong, sel;
+    uint32_t brkSeed;
+    float   brk[4], g[11];   // BREAK's K1-K4; GRANU's size dens pitch spray spread detune shape rev speed atk rel
+};
+static void slPjGather(SlSaved& o) {
+    memset(&o, 0, sizeof o);
+    if (slState == 0 || slState == 4 || slRec) return;   // (no file: an empty name, the load leaves SLICER as it is)
+    snprintf(o.file, sizeof o.file, "%s", slFile); snprintf(o.name, sizeof o.name, "%s", slName);
+    o.boost = slBoost; o.w0 = slW0; o.w1 = slW1; o.level = slLevel;
+    memcpy(o.cut, slCut, sizeof o.cut); memcpy(o.a, slA, sizeof o.a); memcpy(o.b, slB, sizeof o.b);
+    memcpy(o.spd, slSpd, sizeof o.spd); memcpy(o.pit, slPit, sizeof o.pit);
+    o.n = slN; o.mode = slMode; o.run = slRun; o.div = slDiv; o.pRev = slPRev; o.pRep = slPRep; o.pSil = slPSil; o.algo = slAlgo;
+    o.keys = slKeysMode; o.auto_ = slAuto; o.choke = slChoke; o.ppSlice = slPpSlice; o.brkSync = slBrkSync; o.brkLoop = slBrkLoop;
+    o.glong = audioGrainIsLong(); o.sel = (uint8_t)slSel; o.brkSeed = slBrkSeed;
+    o.brk[0] = slBrkCx; o.brk[1] = slBrkAnc; o.brk[2] = slBrkRoll; o.brk[3] = slBrkRet;
+    const float g[11] = {slgSize, slgDens, slgPitch, slgSpray, slgSpread, slgDetune, slgShape, slgRev, slgSpeed, slgAtk, slgRel};
+    memcpy(o.g, g, sizeof g);
+}
+static void slPjApply(SlSaved& o) {
+    o.file[127] = 0; o.name[39] = 0;
+    if (!o.file[0] || !SD.exists(o.file)) return;   // (none, or gone from the card: SLICER left as it is)
+    if (currentMode == MODE_SLICER) { slRunOn = false; slOpt = false; }
+    slLoad(o.file, o.name);
+    slBrowsing = false;
+    slN = o.n == 16 ? 16 : 8;
+    slBoost = o.boost > 0.0f && o.boost < 100.0f ? o.boost : 1.0f;
+    slW0 = grvClamp(o.w0, 0.0f, 1.0f); slW1 = grvClamp(o.w1, slW0, 1.0f);
+    memcpy(slCut, o.cut, sizeof slCut); memcpy(slA, o.a, sizeof slA); memcpy(slB, o.b, sizeof slB);
+    memcpy(slSpd, o.spd, sizeof slSpd); memcpy(slPit, o.pit, sizeof slPit);
+    slLevel = grvClamp(o.level, 0.0f, 1.0f);
+    slMode = o.mode % 3; slRun = o.run % 5; slDiv = o.div & 3; slPRev = std::min<uint8_t>(o.pRev, 100); slPRep = std::min<uint8_t>(o.pRep, 100);
+    slPSil = std::min<uint8_t>(o.pSil, 100); slAlgo = o.algo % 3; slKeysMode = o.keys & 1; slAuto = o.auto_; slChoke = o.choke;
+    slPpSlice = o.ppSlice; slBrkSync = o.brkSync; slBrkLoop = o.brkLoop <= 4 ? o.brkLoop : 0;
+    if (audioGrainIsLong() != (bool)o.glong) audioGrainLong(o.glong);
+    slSel = (int8_t)(o.sel < slN ? o.sel : 0);
+    slBrkSeed = slBrkRng = o.brkSeed ? o.brkSeed : 0x1234567u;
+    slBrkCx = o.brk[0]; slBrkAnc = o.brk[1]; slBrkRoll = o.brk[2]; slBrkRet = o.brk[3];
+    float* g[11] = {&slgSize, &slgDens, &slgPitch, &slgSpray, &slgSpread, &slgDetune, &slgShape, &slgRev, &slgSpeed, &slgAtk, &slgRel};
+    for (int i = 0; i < 11; i++) *g[i] = o.g[i];
+    slgFile[0] = 0;
+    slPjPending = true;
 }
 static void slDrawBrowser(char* buf, size_t bufN) {
     oled.setFont(u8g2_font_5x7_tf);
