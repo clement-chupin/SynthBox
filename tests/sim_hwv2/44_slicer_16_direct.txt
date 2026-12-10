@@ -12,8 +12,8 @@ expect slstate == 3
 expect sln == 8
 # B2 : 16 portions égales (F4 > COUPES : égales), sur les 16 touches à l'endroit
 hwfn 4 press
-wait 50
-enc B 5
+wait 400
+enc B 3
 wait 50
 slicerpush
 wait 100
@@ -91,7 +91,7 @@ hwfn 4 press
 wait 50
 enc B -12
 wait 50
-enc B 5
+enc B 3
 wait 50
 slicerpush
 wait 100

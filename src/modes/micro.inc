@@ -140,8 +140,7 @@ static void micMapLoad() {   // once: the keys' map, the next take's number
     memset(s_micPath, 0, MIC_SLOTS * 96);
     s_micMapLoaded = true;
     char p[24];
-    s_micNext = 0;
-    while (s_micNext < 999) { micTakePath(s_micNext, p, sizeof p); if (!SD.exists(p)) break; s_micNext++; }
+    s_micNext = recHighest("MIC");   // (the number after the highest: a gap is never reused)
     File f = SD.open("/REC/MICKEYS.TXT", FILE_READ);
     if (!f) return;
     char l[160];
@@ -1013,6 +1012,7 @@ int simtMicro(int k) {
         case 29: return s_micSlot[s_micSel].take == MIC_FILE;
         case 30: return s_micOpt;
         case 31: return s_micOptCur;
+        case 33: return s_micNext + 1;                   // the next take's number (MICnnn: after the highest on the card)
         case 21: return (int)lroundf(audioInputNoise(false) * 10.0f);   // the input's noise RMS x 10 (samples), before / after the gate
         case 22: return (int)lroundf(audioInputNoise(true) * 10.0f);
         case 32: return (int)lroundf(audioInputNoiseFloor() * 10.0f);   // the gate's noise estimate (g_nf) x 10

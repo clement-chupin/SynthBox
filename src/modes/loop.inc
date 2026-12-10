@@ -94,7 +94,7 @@ static void lpRecBegin(uint8_t state, uint32_t target) {
     if (!sdReady) { msgShow("LOOP", "PAS DE CARTE SD"); return; }
     SD.mkdir("/REC");
     char p[24];
-    if (lpNext < 0) { lpNext = 0; for (;;) { lpPath(lpNext, p, sizeof p); if (!SD.exists(p)) break; lpNext++; } }
+    if (lpNext < 0) lpNext = recHighest("LOOP");
     lpPath(lpNext, p, sizeof p);
     lpFile = SD.open(p, FILE_WRITE);
     if (!lpFile) { msgShow("LOOP", "ECRITURE IMPOSSIBLE"); lpRecState = LPR_IDLE; return; }

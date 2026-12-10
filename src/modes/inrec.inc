@@ -46,7 +46,7 @@ bool irStart(uint8_t deck) {
     if (!sdReady) { msgShow("ENTREE", "PAS DE CARTE SD"); return false; }
     SD.mkdir("/REC");
     char p[28];
-    if (s_irNext < 0) { s_irNext = 0; for (;;) { irPath(s_irNext, p, sizeof p); if (!SD.exists(p)) break; s_irNext++; } }
+    if (s_irNext < 0) s_irNext = recHighest("IN");
     irPath(s_irNext, p, sizeof p);
     s_irF = SD.open(p, FILE_WRITE);
     if (!s_irF) { msgShow("ENTREE", "ECRITURE IMPOSSIBLE"); return false; }

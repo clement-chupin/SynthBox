@@ -49,6 +49,7 @@ static int     pjFeKnob[FM_TRACKS][4];
 PSRAM_TABLE(pjSmpPath, char[KBD_NOTE_ROWS][KBD_COLS][96]);   // (3 KB: PSRAM, as the other tables of the UI)
 #define pjSmpPath PSRAM_TAB(pjSmpPath)
 static uint8_t pjMode = 0;
+static bool    s_pjMicGot = false;   // the project held SAMPL's keys (a project saved before 2026-12-10 did not: the keys left as they are)
 static char    pjModeName[12];
 struct PjVar { const char* name; void* (*ptr)(bool load); uint32_t size; };
 #define PJV(x)          {#x, [](bool) -> void* { return (void*)&(x); }, (uint32_t)sizeof(x)}
@@ -63,6 +64,10 @@ static const PjVar kPj[] = {
     PJV(t303Cutoff), PJV(t303Reso), PJV(t303EnvMod), PJV(t303Decay), PJV(t303Wave), PJV(t303Oct), PJV(t303Patch),
     PJV(t303SustainOn), PJV(t303SlideOn), PJV(t303Duration), PJV(t303ToneIdx),
     PJV(pjSmpPath),
+    // SAMPL's keys on HWV2 (MODE_MICRO: its takes / files and their windows; 2026-12-10, the owner: "le chargement d'une config de SAMPLE
+    // ne remap pas les samples aux boutons correctement": only /REC/MICKEYS.TXT kept them, the last state, whatever the project)
+    PJM("micSlot", micMapLoad(); if (ld) s_pjMicGot = true; return (void*)s_micSlot;, sizeof(s_micSlot)),
+    PJM("micPath", micMapLoad(); (void)ld; return (void*)s_micPath;, MIC_SLOTS * 96),
     // SIREN, DRUMS (DRUMS2's code), POLY: their memory (made at the load if the mode was never entered); a project saved before the
     // drum modes merged (2026-12-09) keeps TRIBE / TRIG / ALEA / METAL / MACHINE's entries, skipped (unknown names)
     PJM("srMem", if (ld) srEnsure(); return srMem;, sizeof(SrMem)),
@@ -257,6 +262,20 @@ static void pjApply() {
             if (pjSmpPath[r][c][0]) audioLoadKey(pjSmpPath[r][c], (uint8_t)(r * KBD_COLS + c));
         }
     }
+    // SAMPL's keys (HWV2): a take or a file gone from the card leaves its key empty; the map written back (MICKEYS.TXT); the mode's entry
+    // loads them
+    if (s_pjMicGot && s_micPath) {
+        char p[24];
+        for (int k = 0; k < MIC_SLOTS; k++) {
+            MicSlot& m = s_micSlot[k];
+            s_micPath[k][95] = 0;
+            if (m.take == MIC_FILE) { if (!s_micPath[k][0] || !SD.exists(s_micPath[k])) m.take = -1; }
+            else if (m.take >= 0) { micTakePath(m.take, p, sizeof p); if (!SD.exists(p)) m.take = -1; }
+            else m.take = -1;
+            if (m.take != MIC_FILE) s_micPath[k][0] = 0;
+        }
+        micMapSave();   // (in SAMPL already: switchMode() leaves it and enters it again, which loads the keys)
+    }
     // The mode by its name (the enum's numbers moved when the drum modes merged, 2026-12-09; DRUMS2 is DRUMS now, the old
     // DRUMS / METAL / TRIG / ALEA / MACHN open it), else by its number from a project saved before names were kept.
     AppMode m = MODE_COUNT;
@@ -286,6 +305,7 @@ static int pjLoadFile(const char* path) {
     }
     memset(pjSmpPath, 0, sizeof pjSmpPath);
     pjMode = MODE_FELUCA; pjModeName[0] = 0;
+    s_pjMicGot = false;
     int known = 0, skipped = 0;
     for (;;) {
         uint8_t l; char nm[40]; uint32_t sz;

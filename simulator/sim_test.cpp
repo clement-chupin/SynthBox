@@ -1117,6 +1117,7 @@ bool run(const Line& L) {
         else if (what == "micqueue") v = simtMicro(27);
         else if (what == "micqhead") v = simtMicro(28);
         else if (what == "micisfile") v = simtMicro(29);
+        else if (what == "micnext") v = simtMicro(33);   // the next take's number (MICnnn)
         else if (what == "micopt") v = simtMicro(30);      // F4's options open, their line
         else if (what == "micoptcur") v = simtMicro(31);
         else if (what == "inrec") v = simtInRec(0);         // RECORD INPUT from a browser: on, its length (1/100 s), the takes made
@@ -1236,6 +1237,14 @@ bool run(const Line& L) {
         else if (what == "slbrkcx") v = simtSlicer(38);          // COMPLEXITE (%)
         else if (what == "slbrkcur") v = simtSlicer(39);         // the slice the generator holds
         else if (what == "slstepms") v = simtSlicer(40);         // the run's step (ms)
+        else if (what == "slalgo") v = simtSlicer(41);           // B3: 0 PORTIONS 1 BREAK 2 GRANU
+        else if (what == "slpitch") v = simtSlicer(42);          // PITCH PLAY (F4 twice)
+        else if (what == "slw0") v = simtSlicer(43);             // the window's start / end (ms)
+        else if (what == "slw1") v = simtSlicer(44);
+        else if (what == "slkeys") v = simtSlicer(45);           // F4 CLAVIER: 0 AU PAS 1 IMMEDIAT
+        else if (what == "sltransp") v = simtSlicer(46);         // PITCH PLAY over a run: the transposition
+        else if (what == "slgstate") v = simtSlicer(47);         // GRANU's buffer: -1 closed, else audioGrainState()
+        else if (what == "sloptid") v = simtSlicer(48);          // F4: the line's option (SO_*)
         else if (what.rfind("slstart", 0) == 0) v = simtSlicer(100 + atoi(what.c_str() + 7) - 1);   // slstartN: slice N's start (ms)
         else if (what == "slrec")    v = simtSlicer(17);   // recording the input / the browser on "ENREGISTRER" / the take's boost x 100
         else if (what == "slrecline") v = simtSlicer(18);

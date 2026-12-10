@@ -490,7 +490,7 @@ static const AmbientPresetDef kAmbientPresets[] = {
 #define GRAN2_MAX_SAMPLES    4
 #define GRAN2_SLICER_IDX     4   // MODE_SLICER's own slot on GRANU's engine (2026-12-04: GRANU keeps its 4)
 #define GRAN2_ENGINE_SAMPLES 5
-#define GRAN2_MAX_SLICES     16   // (16 since 2026-12-08: SLICER's 16 slices; GRANU keeps 4 / 8)
+#define GRAN2_MAX_SLICES     17   // (16 since 2026-12-08: SLICER's 16 slices; 17 since 2026-12-10: the 17th = SLICER's whole window, its PITCH PLAY)
 #define GRAN2_SOURCE_BASE  273   // AMY presets 273-276 (4 source buffers, 16-bit PSRAM)
 #define GRAN2_FWD_BASE     277   // AMY presets 277-308 (4 samples × 8 slices, fwd)
 #define GRAN2_REV_BASE     309   // AMY presets 309-340 (4 samples × 8 slices, rev)

@@ -3174,6 +3174,7 @@ static GrvSettings g_set = {1, QUAL_NORMAL, UI_CLASSIC, 100, 100, 100, 0, 100, 1
 static const GrvSettings kSetFactory = {1, QUAL_NORMAL, UI_CLASSIC, 100, 100, 100, 0, 100, 100, {0, 0}, "", 0, 0};
 // GAMME, the keyboard's scale (src/scale_menu.inc, included at the end)
 static bool scaleNoteMode(AppMode m);
+bool slPitchOn();   // src/modes/slicer.inc: PITCH PLAY (the keys in fourths, the GAMME)
 static bool smIsOpen();
 static void smOpen();
 static void smClose();
@@ -3829,7 +3830,7 @@ static const MenuItem kMenuCatSynth[] = {
 };
 static const MenuItem kMenuCatSampl[] = {
 #ifdef GRVEP_HWV2   // (MICRO is SAMPL's: 2026-12-06)
-    MENU_SAMPLE, MENU_STONE, MENU_GRANULAR2, MENU_DJ, MENU_BREAK, MENU_SLICER, MENU_BEAT, MENU_LOOP, MENU_DUO
+    MENU_SAMPLE, MENU_DJ, MENU_SLICER, MENU_BEAT, MENU_LOOP, MENU_DUO   // (STONE, GRANU and BREAK: SLICER's since 2026-12-10, structure/CLEANUP.md)
 #else
     MENU_SAMPLE, MENU_STONE, MENU_GRANULAR2, MENU_DJ, MENU_SLICER, MENU_BEAT, MENU_MICRO, MENU_LOOP, MENU_DUO   // (BREAK: in SLICER's B3 since 2026-12-08)
 #endif
@@ -9794,7 +9795,7 @@ static void hwv2PotsToAccum() {
     if (currentMode == MODE_LOOP && s_overlay == OVERLAY_NONE) { if (ea || eb) lpEnc(ea, eb); return; }     // LOOP: the window's start / end
     if (currentMode == MODE_DJ && s_overlay == OVERLAY_NONE) { if (ea || eb) djEnc(ea, eb); return; }       // DJ: decks A / B, or its browser
     if (currentMode == MODE_STONE && s_overlay == OVERLAY_NONE && !stoneList) { if (ea || eb) stoneEnc(ea, eb); return; }   // STONE: position / zoom
-    if (currentMode == MODE_SLICER && s_overlay == OVERLAY_NONE && (ea || eb)) { if (slEnc(ea, eb)) ea = 0; eb = 0; }   // SLICER: B its files / the slice's start / F4's lines (A their values)
+    if (currentMode == MODE_SLICER && s_overlay == OVERLAY_NONE && (ea || eb)) { if (slEnc(ea, eb)) ea = 0; eb = 0; }   // SLICER: A / B the window's start / end; its files / F4's lines (A their values)
     if (currentMode == MODE_GRAIN && s_overlay == OVERLAY_NONE) { if (ea || eb) grEnc(ea, eb); return; }   // GRANU: A the position, B the scan's speed (the files / options: their lines)
     if (currentMode == MODE_BEAT && s_overlay == OVERLAY_NONE && (ea || eb)) { if (btEnc(ea, eb)) ea = 0; eb = 0; }   // BEAT: B the sequence / F4's lines (A their values)
     if (currentMode == MODE_LOAD && s_overlay == OVERLAY_NONE && (ea || eb)) { if (ldEnc(ea, eb)) ea = 0; eb = 0; }
@@ -9842,6 +9843,7 @@ int hwv2LayoutFor(AppMode m) {
     case MODE_DRUM2: case MODE_SS2: case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR: return HWV2_LAYOUT_FOLD;
     case MODE_FELUCA: return fm1IsKit(fm1Inst) ? HWV2_LAYOUT_COLS : HWV2_LAYOUT_NOTES;   // (a kit: its 32 sample keys, two pages)
     case MODE_LIGHTPLAY: case MODE_RACK: case MODE_SYSEQ: return HWV2_LAYOUT_NOTES;   // (MICRO: COLS, its 16 samples)
+    case MODE_SLICER: return slPitchOn() ? HWV2_LAYOUT_NOTES : HWV2_LAYOUT_COLS;     // (PITCH PLAY: F4 twice, 2026-12-10)
     default: return HWV2_LAYOUT_COLS;
     }
 }
@@ -19437,6 +19439,23 @@ static int16_t g_ioScratch[1024];
 #include "modes/param.inc"
 #include "modes/input.inc"
 #include "modes/noise.inc"
+// The highest number of /REC/<PREFIX>nnn.wav on the card (0: none). A new take takes the number after it: the first free number was
+// taken before (2026-12-10, the owner: "des audios qui s'enregistrent mais qui ne se lisent pas"): MIC001-015 deleted, MIC016-025 on
+// keys, the next takes went to MIC001.. and the 16th one wrote over MIC016, still on a key (its file and .smp cache rewritten under it).
+static int recHighest(const char* prefix) {
+    int hi = 0;
+    const size_t pl = strlen(prefix);
+    File dir = SD.open("/REC"); bool isDir = false;
+    for (String full = dir && dir.isDirectory() ? dir.getNextFileName(&isDir) : String(); full.length(); full = dir.getNextFileName(&isDir)) {
+        if (isDir) continue;
+        const char* nm = strrchr(full.c_str(), '/'); nm = nm ? nm + 1 : full.c_str();
+        if (strncasecmp(nm, prefix, pl) || !isdigit((unsigned char)nm[pl])) continue;
+        const int n = atoi(nm + pl);
+        if (n > hi) hi = n;
+    }
+    if (dir) dir.close();
+    return hi;
+}
 #include "modes/browser.inc"   // (the file browser: MICRO, DJ, SLICER)
 #include "modes/micro.inc"
 #include "modes/drum_voices.inc"   // METAL / MACHINE's patches (the modes merged into DRUMS, 2026-12-09)

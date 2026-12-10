@@ -38,19 +38,15 @@ wait 200
 expect rms > 300
 expect slsel == 7
 expect clip == 0
-# l'encodeur B déplace le début de la dernière tranche jouée (1 ms par cran, 8 tourné vite)
-wait 100
-slicerenc 1
-expect slcut8 > 3599
-expect slcut8 < 3602
-# F4 : les options ; leur 6e ligne (après DEROULE, les 3 de BREAK et CHOKE), les coupes : égales, puis détectées à nouveau (poussoir B)
+# F4 : les options ; leur 4e ligne (PORTIONS : DEROULE, CLAVIER, CHOKE, COUPES ; 2026-12-10), les coupes : égales, puis détectées à
+# nouveau (poussoir B)
 hwfn 4 press
-wait 100
+wait 400
 expect slopt == 1
 expect sloptcur == 0
-enc B 5
+enc B 3
 wait 50
-expect sloptcur == 5
+expect sloptcur == 3
 slicerpush
 wait 100
 expect slauto == 0

@@ -96,8 +96,8 @@ static void grSaveStart() {
     if (grSaving) return;
     if (!sdReady || audioGrainLen() < 1000) { msgShow("SAUVER", sdReady ? "BUFFER VIDE" : "PAS DE CARTE SD"); return; }
     SD.mkdir("/REC");
-    char p[28]; int n = 0;
-    for (; n < 999; n++) { snprintf(p, sizeof p, "/REC/GRAIN%03d.wav", n + 1); if (!SD.exists(p)) break; }
+    char p[28]; const int n = recHighest("GRAIN");
+    snprintf(p, sizeof p, "/REC/GRAIN%03d.wav", n + 1);
     grSaveF = SD.open(p, FILE_WRITE);
     if (!grSaveF) { msgShow("SAUVER", "ECRITURE IMPOSSIBLE"); return; }
     grSaveN = audioGrainLen(); grSaveAt = 0; grSaving = true;
