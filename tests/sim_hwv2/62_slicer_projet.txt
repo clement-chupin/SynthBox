@@ -1,0 +1,81 @@
+# SLICER dans les projets (le propriétaire, 2026-12-10 : « ajoute les réglages de SLICER dans les projets ») : le fichier, sa fenêtre, ses
+# coupes, l'algorithme et les options gardés ; LOAD recharge le fichier et rend tout, sans refaire la détection.
+sdbeat sl/k8.wav 4 120 100
+sdbeat sl/k6.wav 3 90 0
+sleep 2000
+realtime on
+bpm 120
+mode SLICER
+wait 200
+slicer /sl/k8.wav
+wait 3000
+expect slstate == 3
+# la fenêtre (début ~2 s), 16 portions (B2), BREAK (B3), CLAVIER IMMEDIAT
+enc A 8
+wait 1500
+hwbtn B2 press
+wait 1500
+hwbtn B3 press
+wait 300
+expect sln == 16
+expect slalgo == 1
+expect slstate == 3
+show avant
+expect slstart2 == 2118
+expect slstart9 == 3099
+expect slw0 > 1950
+expect slw0 < 2050
+# la config (B1 + B3, B2)
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+expect pjopen == 1
+hwbtn B2 press
+wait 200
+expect pjcfg == 1
+hwpad 0 0 press
+wait 100
+expect pjopen == 0
+# tout changé : un autre fichier, 8 portions, PORTIONS
+slicer /sl/k6.wav
+wait 3000
+expect slstate == 3
+expect slw0 == 0
+hwbtn B3 press
+wait 100
+hwbtn B3 press
+wait 100
+expect slalgo == 0
+hwbtn B2 press
+wait 1500
+expect sln == 8
+# LOAD : SLICER rendu tel quel
+mode DRUMS
+wait 300
+mode LOAD
+wait 300
+encpush B
+wait 3000
+expect mode == SLICER
+expect slstate == 3
+expect slalgo == 1
+expect sln == 16
+expect slw0 > 1950
+expect slw0 < 2050
+expect slw1 > 3990
+show apres
+# les coupes telles qu'enregistrées
+expect slstart2 == 2118
+expect slstart9 == 3099
+# et elles jouent
+hwfn 1 press
+wait 300
+measure
+wait 1500
+expect rms > 300
+expect clip == 0
+hwfn 1 press
+wait 300

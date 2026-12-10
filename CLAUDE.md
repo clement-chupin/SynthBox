@@ -721,8 +721,8 @@ key or A's push close it. One folder per panel: `/PROJETS/Pnnn/` (`projet.grv`, 
 ALEA / SIREN / METAL / MACHINE's, the automation lanes, RACK's `rack_t`): a load reads the known names whose size still matches, skips the
 rest (a struct that changed keeps its value). `pjGather()` before a save (the live patterns stored, FX, FM knobs from the host, SAMPL's
 paths), `pjApply()` after a load (FX chain, mixer, FM instruments then their knobs after the mode's entry, pads, ALEA / SAMPL files) then
-the saved mode. **Adding a mode's state to projects = a line in `kPj[]`.** Not saved yet: DJ / STONE / GRANU / SLICER / LOOP's files and
-windows, EUCLI / GROOVE / DR2 / I303's own state. MODE_LOAD (AUTRE tab, after PARAM): the projects newest first, B turned / the keys pick,
+the saved mode. **Adding a mode's state to projects = a line in `kPj[]`.** Not saved yet: DJ / LOOP's files and
+windows (SLICER's are: below), EUCLI / GROOVE / DR2 / I303's own state. MODE_LOAD (AUTRE tab, after PARAM): the projects newest first, B turned / the keys pick,
 B pushed / B1 load, the saved screen shown at a third. Runner metrics `pjopen`, `pjcount`, `pjnum`, `pjcfg`, `pjshot`, `pjrec`, `pjaudio`,
 `pjknob1`; test `sim_hwv2/28_rec_load`. HWV1: LOAD only (no chord). On the owner's failing card (2026-12-04) the writes fail: the panel says "CARTE: ECRITURE REFUSEE" (`s_pjErr`; it said "PAS DE CARTE SD" for any failure). **The panel's 4th choice** (2026-12-05, the owner: "une 4ème option de load config"): encoder B turned / pushed or F4 shows the projects in the panel (`s_pjList`, LOAD's list), B turned picks, B pushed or B1 loads, B3 / F4 back (`pjEnc()`, `pjPushB()`, `pjFnKey()`).
 **LOAD = the presets' manager (2026-12-08**, the owner: "un mode de gestion des preset enregistré, permettant de les charger / supprimer /
@@ -893,6 +893,9 @@ gives NOTES, `scaleNoteMode()` the GAMME): `slSemisOf()` = the note - C4 - the r
 own pitch); stopped: each key the window (F4 PITCH: or the slice picked) at its pitch, B1's mode; a run going: the last key held
 transposes it (`slTransp`); GRANU: a grain voice a key. Runner `slalgo`, `slpitch`, `slw0`, `slw1`, `slkeys`, `sltransp`, `slgstate`,
 `sloptid`; test `sim_hwv2/61_slicer_fusion` (window, cuts in it, pitch 200 / 267 Hz, AU PAS, IMMEDIAT, transposition, GRANU).
+**SLICER in projects** (2026-12-10): `kPj[]`'s "slicer" = `SlSaved` (PSRAM `pjSlicer`: the file, window, cuts, each slice's window /
+speed / pitch, the algorithm, every option, BREAK's and GRANU's values); `slPjApply()` reloads the file and applies them once it is ready
+(`slPjPending`: no detection again); no file / a file gone: SLICER left as it is. Test `sim_hwv2/62_slicer_projet`.
 **The input instead of a file** (2026-12-05, the owner): the browser's first line "ENREGISTRER L'ENTREE" records MICRO's input setup (`micApply()`, no monitor) to `/REC/SLICEnnn.wav` + live .smp, 60 s at most; a key / F1 / F2 / B pushed / B1-B3 stops it and loads it as a file, raised to -1 dBFS (`audioGranular2SetBoost()`, `GranSample::boost`). Runner `slrec`, `slrecline`, `slboost`; test `sim_hwv2/32_slicer_entree`.
 
 ## MODE_BEAT — the MPC Sample's ideas (2026-12-08, `src/modes/beat.inc`)
