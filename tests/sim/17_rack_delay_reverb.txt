@@ -1,3 +1,4 @@
+#@HWV1 (RACK: the first board's B1-B4 / P2; HWV2: tests/sim_hwv2/53_rack_ergonomie)
 # RACK : un delay puis une reverb insérés en ligne M (le propriétaire, 2026-11-01 : « rack: load failed »
 # en insérant un delay). Le tas du rack (184 Ko, la taille obtenue sur la carte) déborde dans celui des FX
 # généraux, comme le tas rapide du projet de l'ami déborde dans son grand tas. Les deux tiennent, sonnent,

@@ -1,0 +1,43 @@
+# DRUMS (le propriétaire, 2026-12-10) : « un appui prolongé sur F4 [...] reset tous les paramètres des drums [...] revenir aux drums
+# originales ». F4 tenu 1 s : « KIT D'USINE ? », F4 encore : les 16 sons d'usine, les motifs gardés ; autre chose annule.
+mode DRUMS
+wait 200
+expect dxsel == 1
+expect dxmod == 14
+hwpad 0 0 press
+wait 50
+expect dxsteps == 1
+# le son du drum 1 changé : K4 (son modèle) et K1
+knob K4 0.0
+wait 100
+knob K4 0.9
+wait 300
+knob K4 0.95
+wait 300
+expect dxmod != 14
+# F4 tenu 1,2 s puis relâché : demandé, la banque ne change pas
+hwfn 4 down
+wait 1200
+hwfn 4 up
+wait 50
+expect dxbank == 0
+# une touche annule (et ne fait rien d'autre)
+hwpad 0 1 press
+wait 50
+expect dxsteps == 1
+hwfn 4 press
+wait 50
+expect dxbank == 1
+hwfn 4 press
+wait 50
+expect dxbank == 0
+# demandé encore, F4 confirme
+hwfn 4 down
+wait 1200
+hwfn 4 up
+wait 50
+hwfn 4 press
+wait 50
+expect dxbank == 0
+expect dxmod == 14
+expect dxsteps == 1

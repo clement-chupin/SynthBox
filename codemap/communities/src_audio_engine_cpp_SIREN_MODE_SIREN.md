@@ -1,6 +1,6 @@
 # src/audio_engine.cpp § SIREN (MODE_SIREN)
 
-src/audio_engine.cpp, lines 2948-3176, 13 functions.
+src/audio_engine.cpp, lines 2949-3177, 13 functions.
 
 > A dub siren (2026-11-27, the owner: "un SIREN, qui serait comme un drums, mais avec des FX avec delay et reverb [...] une siren de dub"), after the DIY / open-source ones' common design (a 555 or a microcontroller oscillator, its pitch swept by a slow LFO, a held trigger, a tape / bucket-brigade delay pushed to self-oscillation, a spring reverb), written here: kSirenVoices voices (an oscillator, its pitch = base + LFO x depth + a rise while held, a fall over the release, a linear attack and an exponential release), then the bus's own feedback delay (half rate, its time slewed: turned while it echoes, the echoes bend like a tape's) and a small reverb (Freeverb's comb + all-pass structure, 4 + 2 a side). Its own mixer bus (MIX_SIREN), before the master FX like the other voices. The UI posts a voice's parameters and its gate (audioSirenSet()); the audio thread picks them up at a block's ...
 
@@ -10,16 +10,16 @@ Called from: [src/modes/siren.inc](./src_modes_siren_inc.md) (10), [src/audio_en
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 2948 | `sirOsc(uint8_t wave, float t, float dt)` |  | polyBlep |
-| 2959 | `sirExp2(float x)` | 2^x without libm (the voices' control step, from the flash: expf / exp2f / cosf cost more than the oscillator), 0.4 cent at most |  |
-| 2968 | `sirLfo(SirenVoice &v)` | 0..1 |  |
-| 2981 | `sirControl(SirenVoice &v)` | One control step of a voice: its pitch (inc) and level targets for the next kSirenCtl samples. | load, sirExp2, sirLfo |
-| 3003 | `sirSync()` |  | load |
-| 3019 | `sirClamp(float x)` | (fminf / fmaxf: libm calls here) |  |
-| 3024 | `sirenRender(q15 *L, q15 *R, int n)` | The siren's bus into L / R (q15): the voices, the delay, the reverb. | load, sirClamp, sirControl, sirOsc, sirSync |
-| 3107 | `sirenAlloc()` | audioInit(), before the arena: the delay line and the reverb's | heap_caps_malloc |
-| 3124 | `audioSirenSet(uint8_t voice, const SirenParams &p, bool gate, bool trigger)` |  |  |
-| 3132 | `audioSirenJoy(float bendSemis, float lfoMul)` |  |  |
-| 3136 | `audioSirenFx(float delayMs, float feedback, float tone, float reverb)` |  |  |
-| 3142 | `audioSetQuality(uint8_t q)` |  | metalSetHalfRate, metalSetVoices |
-| 3143 | `audioSirenSounding()` |  | load |
+| 2949 | `sirOsc(uint8_t wave, float t, float dt)` |  | polyBlep |
+| 2960 | `sirExp2(float x)` | 2^x without libm (the voices' control step, from the flash: expf / exp2f / cosf cost more than the oscillator), 0.4 cent at most |  |
+| 2969 | `sirLfo(SirenVoice &v)` | 0..1 |  |
+| 2982 | `sirControl(SirenVoice &v)` | One control step of a voice: its pitch (inc) and level targets for the next kSirenCtl samples. | load, sirExp2, sirLfo |
+| 3004 | `sirSync()` |  | load |
+| 3020 | `sirClamp(float x)` | (fminf / fmaxf: libm calls here) |  |
+| 3025 | `sirenRender(q15 *L, q15 *R, int n)` | The siren's bus into L / R (q15): the voices, the delay, the reverb. | load, sirClamp, sirControl, sirOsc, sirSync |
+| 3108 | `sirenAlloc()` | audioInit(), before the arena: the delay line and the reverb's | heap_caps_malloc |
+| 3125 | `audioSirenSet(uint8_t voice, const SirenParams &p, bool gate, bool trigger)` |  |  |
+| 3133 | `audioSirenJoy(float bendSemis, float lfoMul)` |  |  |
+| 3137 | `audioSirenFx(float delayMs, float feedback, float tone, float reverb)` |  |  |
+| 3143 | `audioSetQuality(uint8_t q)` |  | metalSetHalfRate, metalSetVoices |
+| 3144 | `audioSirenSounding()` |  | load |

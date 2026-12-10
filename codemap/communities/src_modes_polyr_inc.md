@@ -1,6 +1,6 @@
 # src/modes/polyr.inc
 
-src/modes/polyr.inc, lines 61-581, 53 functions.
+src/modes/polyr.inc, lines 61-584, 53 functions.
 
 > MODE_POLYR ("POLY"): DRUMS2 with a length and a time base per drum (2026-12-09, the owner: "un système de drums multi tempo, que le kick soit sur 8 temps, le clap sur 7, un hihat sur 11 [...] un mode dédié, dérivé de DRUMS2, mais avec la possibilité d'avoir un nombre de tempo différents pour chaque éléments"). DRUMS's 16 drums as DRUMS2 had them (0-7 METAL's first eight on the METAL engine's pads 24..31, their own patches; 8-15 DRUMS's), its keys, alterations, steps' own settings, banks (F4), patterns (encoder B), REC. What is new: each drum of a pattern has - its LENGTH, 1..16 steps: it loops on it alone (polymeter: 8 against 7 against 11 meet again after 616 steps); - its BASE, a step's note value: 1/32 1/16 1/8 1/4 1/2, or 1 / 2 / 4 bars a step (the owner simplified the list on 2026-12-09);
 
@@ -54,12 +54,12 @@ Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (13), [src/ma
 | 267 | `pyButton(uint8_t btn, bool pressed)` | the logical buttons (btnMap kB2Fx): 1 FX, 2 REC, 3 the bank | msgShow, pyBankFlip |
 | 277 | `pyModeBtn(int i, char* lbl, size_t n, bool act)` | HWV2's B1..B3: the steps' page (hidden at 8 steps or less), the drums' 2nd function (the alterations), RYTHME / the sound's pages | hwv2Page, hwv2SetPage, pyPageNext, pyPages, pySndLabel, pySndNext |
 | 290 | `pyKey(uint8_t row, uint8_t col, bool pressed)` |  | bigPopupShow, bpmF, grvClamp, millis, pyAlt, pyAltPopup, pyEnsure, pyFirstHeld +10 |
-| 348 | `pyFmt(int k, char* o, size_t n, float* norm)` |  | mtFmtP, pyIsMetal, pyRyFmt |
-| 359 | `pyLkFmt(int k, const int8_t* l, char* o, size_t n, float* norm)` |  | pyLkVal |
-| 365 | `pyPotLive(int i, char* out, size_t n, float* norm)` |  | pyFirstHeld, pyFmt, pyLkFmt |
-| 376 | `pyPots()` | K1-K4's values are on the screen: no pop-up for them | applyFxPots, grvClamp, mtEditP, potAcc, pyEnsure, pyIsMetal, pyLen, pyLkVal +2 |
-| 418 | `pyTick()` |  | fm1ClearAskOpen, joyUnderHold, pyPatStep |
-| 435 | `pyDraw(char* buf, size_t bufN)` |  | colRect, drawBtnRow, max, millis, min, pyEnsure, pyEucCount, pyFirstHeld +7 |
-| 520 | `pyPadUsed(uint8_t pad)` |  | pyLenOf, pyOn |
-| 524 | `pyLeds()` |  | crdToIdx, millis, pyAlt, pyHasLock, pyLen, pyOn, pyPadUsed |
-| 562 | `simtPoly(int k)` | The runner's metrics: 0 the pattern (1-based), 1 the picked drum (1-based), 2 its steps on, 3 its length, 4 its base (kPyRate's index), 5 its DECALAGE, 6 the... | pyEnsure, pyEucCount, pyLen |
+| 351 | `pyFmt(int k, char* o, size_t n, float* norm)` |  | mtFmtP, pyIsMetal, pyRyFmt |
+| 362 | `pyLkFmt(int k, const int8_t* l, char* o, size_t n, float* norm)` |  | pyLkVal |
+| 368 | `pyPotLive(int i, char* out, size_t n, float* norm)` |  | pyFirstHeld, pyFmt, pyLkFmt |
+| 379 | `pyPots()` | K1-K4's values are on the screen: no pop-up for them | applyFxPots, grvClamp, mtEditP, potAcc, pyEnsure, pyIsMetal, pyLen, pyLkVal +2 |
+| 421 | `pyTick()` |  | fm1ClearAskOpen, joyUnderHold, pyPatStep |
+| 438 | `pyDraw(char* buf, size_t bufN)` |  | colRect, drawBtnRow, max, millis, min, pyEnsure, pyEucCount, pyFirstHeld +7 |
+| 523 | `pyPadUsed(uint8_t pad)` |  | pyLenOf, pyOn |
+| 527 | `pyLeds()` |  | crdToIdx, millis, pyAlt, pyHasLock, pyLen, pyOn, pyPadUsed |
+| 565 | `simtPoly(int k)` | The runner's metrics: 0 the pattern (1-based), 1 the picked drum (1-based), 2 its steps on, 3 its length, 4 its base (kPyRate's index), 5 its DECALAGE, 6 the... | pyEnsure, pyEucCount, pyLen |

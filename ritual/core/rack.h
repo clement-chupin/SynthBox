@@ -63,7 +63,8 @@ typedef enum {
 #define MOD_PARAM_MAX 20    // editable parameters per module (floats; enums store their index)
 
 // Parameter indexes (slot.v[i]) per module type. See the descriptor tables in rack.c.
-enum { MP_OC_WAVE, MP_OC_PW, MP_OC_LEVEL, MP_OC_COARSE, MP_OC_FINE, MP_OC_MUTE, MP_OC_DEPTH, MP_OC_MORPH, MP_OC_QUAL, MP_OC_HARM };
+enum { MP_OC_WAVE, MP_OC_PW, MP_OC_LEVEL, MP_OC_COARSE, MP_OC_FINE, MP_OC_MUTE, MP_OC_DEPTH, MP_OC_MORPH, MP_OC_QUAL, MP_OC_HARM,
+       MP_OC_COMB };   // GrvEP-fusion: MP_OC_COMB, how it joins the sources before it in its row: 0 Add (summed), 1 Mul (multiplied: ring)
 #define OC_FIRST_MI 27         // generator numbers 27.. are the Mutable Instruments models (engine MiOsc, ADR-039; their order is MiModel in mi_osc.h)
 #define OC_WAVE_COUNT 74       // 6 classic waves + 21 engines + 47 models; MP_OC_HARM: the models' third control (Plaits' harmonics)
 #define OC_FIRST_ENGINE 6      // generator numbers 0..5 are the classic waves, 6.. the engines (Karp Modal FM2 Fold SSaw Vowel Add Dust Strng Gendy Rossl CA Pulsar Tonew FOF Terra Scan Wind Foley Byte SubH); PW becomes Timbre, Mrph = morph

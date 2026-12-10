@@ -6,7 +6,7 @@ ritual/core/synth_config.h, lines 63-76, 3 functions (vendored: keep changes min
 
 Calls into: [ritual/core/synth_config.c](./ritual_core_synth_config_c.md) (4)
 
-Called from: [ritual/platform/engine/rack_graph.cpp](./ritual_platform_engine_rack_graph_cpp.md) (7), [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (6), [ritual/core/synth_config.c](./ritual_core_synth_config_c.md) (4), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (3), [ritual/core/rack.c](./ritual_core_rack_c.md) (3), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (1), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (1)
+Called from: [ritual/platform/engine/rack_graph.cpp](./ritual_platform_engine_rack_graph_cpp.md) (7), [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (6), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (4), [ritual/core/synth_config.c](./ritual_core_synth_config_c.md) (4), [ritual/core/rack.c](./ritual_core_rack_c.md) (3), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

@@ -87,9 +87,21 @@ public:
             const int32_t m = mv >> 8;
             mv += ms;
 #if ENGINE_FX_MONO
-            const q15 yl = l_.read_hermite(dq), yr = yl;
-            lpl_ = lp(lpl_, yl);
-            l_.write(sat16(((inl + inr) >> 1) + mul15(to15(lpl_), fb_)));
+            q15 yl, yr;
+            if (pingpong_) {
+                // GrvEP-fusion: the ping-pong on the one line: L reads it at T (the odd echoes), R at 2T times the feedback (the
+                // even ones), fed back from 2T at feedback^2: L 1, R fb, L fb^2, R fb^3... (2T past the line: held at its end)
+                const int64_t e = d * 2 > hi ? hi : d * 2;
+                yl = l_.read_hermite(dq);
+                const q15 y2 = l_.read_hermite(static_cast<uint32_t>(e));
+                lpr_ = lp(lpr_, y2);
+                l_.write(sat16(((inl + inr) >> 1) + mul15(to15(lpr_), mul15(fb_, fb_))));
+                yr = mul15(y2, fb_);
+            } else {
+                yl = yr = l_.read_hermite(dq);
+                lpl_ = lp(lpl_, yl);
+                l_.write(sat16(((inl + inr) >> 1) + mul15(to15(lpl_), fb_)));
+            }
 #else
             const q15 yl = l_.read_hermite(dq), yr = r_.read_hermite(dq);
             SEC_MARK(9);                                                                  // 2 Hermite reads

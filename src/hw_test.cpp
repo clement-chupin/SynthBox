@@ -103,6 +103,7 @@ uint32_t    simtAuto(int what);
 void        simtSeq16();
 int         simtSeqLen();
 uint32_t    simtFxLfoParam();
+uint32_t    simtDelayType();
 uint32_t    simtSiren(int k);
 uint32_t    simtDrums2(int k);
 void        simtDrums2Model(int m);
@@ -112,6 +113,11 @@ int         simtDuo(int k);
 float       simtAudioSeconds(const char* path);
 int         simtRackNodes();
 int         simtRackEdges();
+int         simtRackTgt();
+int         simtRackSel();
+int         simtRackPage();
+uint32_t    simtRackSeq(int what);
+int         simtOctave();
 uint32_t    simtKeyLed(uint8_t r, uint8_t c);
 uint32_t    audioSmpUnderruns();
 uint32_t    audioSmpReads();
@@ -338,6 +344,7 @@ bool metric(const char* w, double& v) {
         {"autonorm1", [] { return (double)simtAuto(4); }}, {"autonorm2", [] { return (double)simtAuto(5); }},
         {"autonorm3", [] { return (double)simtAuto(6); }}, {"autonorm4", [] { return (double)simtAuto(7); }},
         {"fxlfoparam", [] { return (double)simtFxLfoParam(); }},
+        {"dlytyp", [] { return (double)simtDelayType(); }},
         {"noisesize", [] { return (double)simtNoise(0); }},
         {"noisepal", [] { return (double)simtNoise(1); }},
         {"noiseshape", [] { return (double)simtNoise(2); }},
@@ -346,6 +353,16 @@ bool metric(const char* w, double& v) {
         {"noisehash", [] { return (double)simtNoise(6); }},
         {"racknodes",  [] { return (double)simtRackNodes(); }},
         {"rackedges",  [] { return (double)simtRackEdges(); }},
+        {"racktgt",    [] { return (double)simtRackTgt(); }},
+        {"rkpat",      [] { return (double)simtRackSeq(0); }},
+        {"rklen",      [] { return (double)simtRackSeq(1); }},
+        {"rknotes",    [] { return (double)simtRackSeq(2); }},
+        {"rkrec",      [] { return (double)simtRackSeq(3); }},
+        {"rkcursor",   [] { return (double)simtRackSeq(4); }},
+        {"rksounding", [] { return (double)simtRackSeq(6); }},
+        {"racksel",    [] { return (double)simtRackSel(); }},
+        {"rackpage",   [] { return (double)simtRackPage(); }},
+        {"octave",     [] { return (double)simtOctave(); }},
         {"underruns",  [] { return (double)(audioSmpUnderruns() - g_urBase); }},
         {"smprdus",    [] { uint32_t n, us, mx; audioSmpReadCost(&n, &us, &mx, false); return n > g_rcN ? (double)(us - g_rcUs) / (n - g_rcN) : 0.0; }},   // a card read's average us since measure
         {"smprdmax",   [] { uint32_t n, us, mx; audioSmpReadCost(&n, &us, &mx, false); return (double)mx; }},

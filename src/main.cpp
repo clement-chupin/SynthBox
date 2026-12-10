@@ -2945,6 +2945,16 @@ static void srLenChange(bool twice);
 static int  seqCurLen();             // the current mode's pattern length, -1: not one of these sequencers
 static bool seqLenJoy();             // F2 held + JY: x2 / /2 (true while F2 is held: the joystick is that, not the sound)
 static void seqLenPopup(const char* mode, int len, bool twice, bool back);
+static uint8_t rkLen();                 // RACK's sequencer (src/modes/rack_seq.inc, 2026-12-10)
+static void rkLenChange(bool twice);
+static void rkStepPlay();
+static void rkSeqPoll();
+static bool rkEnsure();
+static void rkPatStep(int d);
+static void rkRecToggle();
+static void rkRecordPress(uint8_t row, uint8_t col, uint8_t note, uint8_t vel);
+static void rkRecordRelease(uint8_t row, uint8_t col);
+static void rkHeader(char* o, size_t n);
 static void seqLenLimit(const char* mode, bool twice);
 static void lpStepTick();
 static void dxPatClear();      // DRUMS's (fm1ClearSi 10, src/modes/drums2.inc)
@@ -3935,13 +3945,131 @@ static void rackClampCursor(const rack_t *r) {
     if (rackCol > rackScroll + 3) rackScroll = (int8_t)(rackCol - 3);
 }
 static int rackMenuFams(const rack_t *) { return kRackFamCount + 1; }   // + PRESET
+// The menu's tabs in their order on screen: HWV2 has PRESET first (2026-12-10, B1 = the presets, then the modules), HWV1 last.
+static uint8_t rackFamAt(int pos) {
+#ifdef GRVEP_HWV2
+    return (uint8_t)(pos == 0 ? kRackFamCount : pos - 1);
+#else
+    return (uint8_t)pos;
+#endif
+}
+static int rackFamPos(int fam) {
+#ifdef GRVEP_HWV2
+    return fam == kRackFamCount ? 0 : fam + 1;
+#else
+    return fam;
+#endif
+}
 static int rackMenuItems(const rack_t *, int fam) {
     return fam < kRackFamCount ? kRackFamilies[fam].n : (fam == kRackFamCount ? kRackPresetCount + 2 : 0);   // + FM, STRINGS
+}
+// K4 = a modulator's target on HWV2 (2026-12-10, the owner: "je ne veux pas du menu B2 lier pour LFO, je veux que ça puisse se faire
+// via le K4"): a value of its own in its page list (RACK_P_TGT, at K4 of the first page), the list of every reachable parameter.
+#define RACK_P_TGT 0xF0
+static bool rackK4Target(const rack_t *r, int sl) {
+#ifdef GRVEP_HWV2
+    const module_type_t t = (module_type_t)r->slot[sl].type;
+    return rack_is_modulator(t) && t != MOD_MSEQ;
+#else
+    (void)r; (void)sl; return false;
+#endif
+}
+// A source (OSC, sampler) before slot `sl` in its row: an OSC there may multiply it (MP_OC_COMB).
+static bool rackSourceBefore(const rack_t *r, int sl) {
+    for (int j = 0; j < sl; j++)
+        if (r->slot[j].row == r->slot[sl].row && (r->slot[j].type == MOD_OSC || r->slot[j].type == MOD_SAMPLER)) return true;
+    return false;
+}
+// The values a module's pages show (K1-K4, four a page), in order (2026-12-09, the owner: "un système modulaire ergonomique"):
+// an OSC's most used first, and what does nothing with its current setting left out (Morph without an engine, Harm without a
+// model, Q on a model, Depth / Out without a target, Op on the row's first source). Other modules: all of them, in their order.
+static int rackParamList(const rack_t *r, int sl, uint8_t *out) {
+    const rack_slot_t *s = &r->slot[sl];
+    const module_type_t t = (module_type_t)s->type;
+    int n = 0;
+    if (t == MOD_OSC) {
+        const int wid = rack_wave_id((int)s->v[MP_OC_WAVE]);
+        const bool mi = wid >= OC_FIRST_MI, eng = !mi && wid >= OC_FIRST_ENGINE, tgt = rack_mod_targets(r, sl) > 0;
+        static const uint8_t kOrd[] = {MP_OC_WAVE, MP_OC_PW, MP_OC_LEVEL, MP_OC_COARSE, MP_OC_COMB, MP_OC_FINE, MP_OC_MORPH, MP_OC_HARM,
+                                       MP_OC_QUAL, MP_OC_DEPTH, MP_OC_MUTE};
+        for (uint8_t i : kOrd) {
+            if ((i == MP_OC_MORPH && !mi && !eng) || (i == MP_OC_HARM && !mi) || (i == MP_OC_QUAL && (mi || eng))) continue;
+            if ((i == MP_OC_DEPTH || i == MP_OC_MUTE) && !tgt) continue;
+            if (i == MP_OC_COMB && (tgt || !rackSourceBefore(r, sl))) continue;
+            out[n++] = i;
+        }
+        return n;
+    }
+    const int np = rack_mparam_count(t);
+    const bool tg = rackK4Target(r, sl);
+    for (int i = 0; i < np && n < MOD_PARAM_MAX; i++) {
+        if (tg && n == 3) out[n++] = RACK_P_TGT;
+        out[n++] = (uint8_t)i;
+    }
+    if (tg && n < 4) out[n++] = RACK_P_TGT;   // (fewer than 3 values: K4 still)
+    return n;
+}
+// Value K1+p of the current page: its index in slot.v[], -1 none.
+static int rackPageParam(const rack_t *r, int sl, int p) {
+    uint8_t li[MOD_PARAM_MAX + 1]; const int n = rackParamList(r, sl, li);
+    const int k = rackPage * 4 + p;
+    return k < n ? li[k] : -1;
+}
+// An enumeration's number of values (they are stored as their index, from 0).
+static int rackEnumCount(const rack_slot_t *s, int i) {
+    rack_slot_t c = *s;
+    c.v[i] = 0.0f;
+    int n = 1;
+    while (n < 256 && rack_mparam_adjust(&c, i, 1)) n++;
+    return n;
+}
+static float rackParamNorm(const rack_slot_t *s, int i) {
+    if (rack_mparam_is_continuous((module_type_t)s->type, i)) return rack_mparam_norm(s, i);
+    const int n = rackEnumCount(s, i);
+    return n > 1 ? constrain(s->v[i] / (float)(n - 1), 0.0f, 1.0f) : 0.0f;
+}
+// ---- LIER (B2, 2026-12-09, the owner: "Je n'aime pas le mapping d'un LFO via l'encodeur B"): a modulator's targets are made on the
+// target itself. B2 on a modulator (or an OSC) starts it: the joystick goes to a module, K1-K4 show its parameters a modulation can
+// reach (encoder B their page), turning one links it (the first turn) then sets that link's depth; B3 removes the link last touched,
+// B2 ends. On another module B2 = MODULER: a new LFO, linked the same way (gone again if nothing was linked).
+static bool    rackLinking = false;
+static uint8_t rackLinkSrc = 0;          // the modulator's id
+static bool    rackLinkTemp = false;     // made by MODULER: removed if it ends with no target
+static int8_t  rackLinkLast = -1;        // the target parameter last turned (its index in the target's list)
+static uint8_t rackLinkLastTgt = 0;      // ... of that module (id)
+static int8_t  rackLastK = -1;           // K1-K4 last turned (its cell lit a moment), and when
+static uint32_t rackLastKMs = 0;
+static bool    rackDelAsk = false;       // B3 pressed once: "SUPPRIMER ?", B3 again deletes
+static int rackLinkTargets(const rack_t *r, int tsl, uint8_t *out) {   // the target's parameters a modulation can reach
+    const module_type_t t = (module_type_t)r->slot[tsl].type;
+    int n = 0;
+    for (int p = 0; p < rack_param_count(t) && n < 16; p++) if (rack_depth_unit(t, p)) out[n++] = (uint8_t)p;
+    return n;
+}
+// The link from modulator `src` to (tsl, param): -1 its first target, k >= 0 cable k, -2 none.
+static int rackLinkFind(const rack_t *r, int src, int tsl, int param) {
+    const rack_slot_t *s = &r->slot[src];
+    const uint8_t tid = r->slot[tsl].id;
+    if (s->tgt_id == tid && s->tgt_param == param) return -1;
+    for (int k = 0; k < r->n_cables; k++)
+        if (r->cable[k].kind == CABLE_MOD && r->cable[k].from == s->id && r->cable[k].to == tid && r->cable[k].param == param) return k;
+    return -2;
+}
+static void rackLinkFormat(const rack_t *r, int src, int lk, char *out, int n) {
+    if (lk == -1) rack_depth_format(r, src, out, n);
+    else if (lk >= 0) rack_cable_format(r, lk, out, n);
+    else snprintf(out, (size_t)n, "--");
 }
 static int rackPageCount(const rack_t *r) {
     if (rackSynthSel(r)) return rackSynthPages(r);
     int sl = rackSelSlot(r);
-    int n = sl == RACK_NONE ? 0 : rack_mparam_count((module_type_t)r->slot[sl].type);
+    if (rackLinking) {
+        uint8_t li[16];
+        const int n = sl == RACK_NONE || r->slot[sl].id == rackLinkSrc ? 0 : rackLinkTargets(r, sl, li);
+        return n > 0 ? (n + 3) / 4 : 1;
+    }
+    uint8_t li[MOD_PARAM_MAX + 1];
+    int n = sl == RACK_NONE ? 0 : rackParamList(r, sl, li);
     return n > 0 ? (n + 3) / 4 : 1;
 }
 // What P2 sweeps for a modulator: every modulation target of every other module.
@@ -3953,6 +4081,44 @@ static int rackTargets(const rack_t *r, int self, uint8_t *ids, uint8_t *params,
         for (int p = 0; p < rack_param_count(t) && n < max; p++) { ids[n] = r->slot[i].id; params[n] = (uint8_t)p; n++; }
     }
     return n;
+}
+// K4's target list (RACK_P_TGT): 0 none, then every parameter of another module a modulation reaches (rack_mod_can, a unit of depth).
+static int rackTgtList(const rack_t *r, int sl, uint8_t *ids, uint8_t *prm, int max) {
+    int n = 0;
+    for (int i = 0; i < r->count && n < max; i++) {
+        if (i == sl) continue;
+        char why[8];
+        if (!rack_mod_can(r, sl, i, why, sizeof why)) continue;
+        const module_type_t t = (module_type_t)r->slot[i].type;
+        for (int p = 0; p < rack_param_count(t) && n < max; p++) if (rack_depth_unit(t, p)) { ids[n] = r->slot[i].id; prm[n] = (uint8_t)p; n++; }
+    }
+    return n;
+}
+static int rackTgtCur(const rack_t *r, int sl, const uint8_t *ids, const uint8_t *prm, int n) {
+    const rack_slot_t *s = &r->slot[sl];
+    if (!s->tgt_id) return 0;
+    for (int j = 0; j < n; j++) if (ids[j] == s->tgt_id && prm[j] == s->tgt_param) return j + 1;
+    return 0;
+}
+static int rackTgtFormat(const rack_t *r, int sl, char *out, size_t no, float *norm) {   // returns the list's size (with none)
+    uint8_t ids[64], prm[64];
+    const int n = rackTgtList(r, sl, ids, prm, 64), k = rackTgtCur(r, sl, ids, prm, n);
+    if (!k) snprintf(out, no, "AUCUNE");
+    else {
+        const int ts = rack_find(r, ids[k - 1]);
+        const module_type_t tt = (module_type_t)r->slot[ts].type;
+        snprintf(out, no, "%s%d %s", rack_type_code(tt), rack_instance(r, ts), rack_param_name(tt, prm[k - 1]));
+    }
+    if (norm) *norm = n ? k / (float)n : 0.0f;
+    return n + 1;
+}
+static bool rackTgtStep(rack_t *r, int sl, int d) {
+    uint8_t ids[64], prm[64];
+    const int n = rackTgtList(r, sl, ids, prm, 64), k0 = rackTgtCur(r, sl, ids, prm, n);
+    const int k = grvClamp(k0 + d, 0, n);
+    if (k == k0) return false;
+    if (!k) { r->slot[sl].tgt_id = 0; r->slot[sl].tgt_param = 0; return true; }
+    return rack_set_target(r, sl, rack_find(r, ids[k - 1]), prm[k - 1]);
 }
 // ==================== MIDI STATE ====================
 static uint8_t midiLedVel[KBD_ROWS][KBD_COLS] = {};  // velocity 0=off, >0=on color
@@ -4632,11 +4798,11 @@ FxEffect fxList[] = {
      {"Lvl","Rate","Dep","FB"},
      {0.0f, 0.05f, 0.1f, -0.9f},
      {1.0f, 10.0f, 1.0f,  0.9f}},
-    // 5 DELAY, tempo-synced: Div = kDelaySubdiv[], Typ 0 CLEAN, 1 TAPE (dark, wobbling), 2 RESO (RESECHO's)
+    // 5 DELAY, tempo-synced: Div = kDelaySubdiv[], Typ 0 CLEAN, 1 TAPE (dark, wobbling), 2 RESO (RESECHO's), 3 PING PONG
     {"DELAY",    false, {0.6f, 4.0f, 0.45f, 0.0f},
      {"Lvl","Div","FB","Typ"},
      {0.0f,  0.0f, 0.0f, 0.0f},
-     {1.0f,  6.0f, 0.95f, 2.0f}},
+     {1.0f,  6.0f, 0.95f, 3.0f}},   // (Typ 3 PING PONG, 2026-12-09)
     // 6 EQ: 1.0 = flat (+-15 dB at the ends), MidF the mid band's frequency
     {"EQ",       false, {1.5f, 1.0f, 0.8f, 1000.0f},
      {"Low","Mid","Hi","MidF"},
@@ -4721,7 +4887,7 @@ static const char* kSlicerDivName[]  = { "1/32", "1/16", "1/8", "1/4" };
 static const char* kSlicerPatName[]  = { "PLAIN", "OFFBEAT", "3+1", "CLAVE", "SKIP", "BREAK", "TRIPLE", "HALF" };
 static const float kDuckDivSteps[]   = { 2.0f, 4.0f, 8.0f };
 static const char* kDuckDivName[]    = { "1/8", "1/4", "1/2" };
-static const char* kDelayTypN[]      = { "CLEAN", "TAPE", "RESO" };
+static const char* kDelayTypN[]      = { "CLEAN", "TAPE", "RESO", "PING PONG" };
 static const char* kChorusModeN[]    = { "I", "II", "I+II" };
 static const char* kTremShapeN[]     = { "SIN", "TRI", "SQR" };
 static const char* kTremModeN[]      = { "TREM", "PAN" };
@@ -4735,7 +4901,7 @@ static const char* fxEnumName(uint8_t fx, uint8_t p) {
         case 0:  return p == 3 ? kFiltTypN[fxIdx(e, 3, 4)] : nullptr;
         case 1:  return p == 3 ? kDriveTypN[fxIdx(e, 3, 4)] : nullptr;
         case 3:  return p == 1 ? kChorusModeN[fxIdx(e, 1, 3)] : nullptr;
-        case 5:  return p == 1 ? kDelaySubdivName[fxIdx(e, 1, DELAY_SUBDIV_COUNT)] : p == 3 ? kDelayTypN[fxIdx(e, 3, 3)] : nullptr;
+        case 5:  return p == 1 ? kDelaySubdivName[fxIdx(e, 1, DELAY_SUBDIV_COUNT)] : p == 3 ? kDelayTypN[fxIdx(e, 3, 4)] : nullptr;
         case 10: return p == 0 ? kSyncDivName[fxIdx(e, 0, 8)] : p == 2 ? kTremShapeN[fxIdx(e, 2, 3)] : p == 3 ? kTremModeN[fxIdx(e, 3, 2)] : nullptr;
         case 11: return p == 3 ? kRingModeN[fxIdx(e, 3, 3)] : nullptr;
         case 13: return p == 0 ? kSlicerDivName[fxIdx(e, 0, 4)] : p == 1 ? kSlicerPatName[fxIdx(e, 1, 8)] : nullptr;
@@ -4750,7 +4916,7 @@ static const char* fxEnumName(uint8_t fx, uint8_t p) {
 static const char* fxCellName(uint8_t fx) {
     if (fx == 0) return fxFiltTypName();
     if (fx == 1) return fxDriveTypName();
-    if (fx == 5 && fxIdx(fxList[5], 3, 3) > 0) return fxIdx(fxList[5], 3, 3) == 1 ? "TAPEDLY" : "RESODLY";
+    if (fx == 5 && fxIdx(fxList[5], 3, 4) > 0) { static const char* const kN[] = {"", "TAPEDLY", "RESODLY", "PINGDLY"}; return kN[fxIdx(fxList[5], 3, 4)]; }
     return fxList[fx].name;
 }
 
@@ -5102,7 +5268,7 @@ void applyFxEffect(uint8_t fx, bool silent = false) {
             uint8_t si = (uint8_t)fxIdx(e, 1, DELAY_SUBDIV_COUNT);
             float dms  = 60000.0f / bpmF() * kDelaySubdiv[si];
             dms = constrain(dms, 30.0f, 700.0f);
-            const uint8_t ty = (uint8_t)fxIdx(e, 3, 3);
+            const uint8_t ty = (uint8_t)fxIdx(e, 3, 4);
             if (!silent) Serial.printf("FX5 DLY %s lvl=%.2f div=%s %.0fms typ=%s\n", on?"ON":"off", on?e.params[0]:0.0f, kDelaySubdivName[si], dms, kDelayTypN[ty]);
             audioSetDelayType(e.params[0], dms, e.params[2], ty, on);
             break;
@@ -5532,7 +5698,7 @@ static bool fxPotDeltaApply(uint8_t fx, uint8_t p) {
     // Same popup every other pot touch in the app uses (see potPopupShow()) — FX params
     // used to only show in the always-on OVERLAY_FX param grid, a different-looking
     // display than literally every other pot in the app, per the user's own report.
-    char vbuf[8];
+    char vbuf[16];
     if (const char* en = fxEnumName(fx, p)) { strncpy(vbuf, en, sizeof(vbuf)-1); vbuf[sizeof(vbuf)-1]='\0'; }
     else fmtFloat(vbuf, sizeof(vbuf), e.params[p]);
     potPopupShow(e.paramNames[p], vbuf);
@@ -5703,6 +5869,7 @@ static void dr2LenChange(bool twice) {   // DRUM2: x2 / /2 (8 <-> 16), as the ot
 static int seqCurLen() {
     switch (currentMode) {
         case MODE_DRUMS2: return dxLen();
+        case MODE_RACK: return rkLen();
         case MODE_SIREN: return srLen();
         case MODE_SS2: return ss2SeqView ? ss2PatLen : -1;
         case MODE_DRUM2: return drum2PatLen;
@@ -5712,6 +5879,7 @@ static int seqCurLen() {
 static void seqLenChange(bool twice) {
     switch (currentMode) {
         case MODE_DRUMS2: dxLenChange(twice); break;
+        case MODE_RACK: rkLenChange(twice); break;
         case MODE_SIREN: srLenChange(twice); break;
         case MODE_SS2: ss2LenChange(twice); break;
         case MODE_DRUM2: dr2LenChange(twice); break;
@@ -6277,27 +6445,57 @@ static bool anyFxActive() {
     return false;
 }
 
-// MODE_RACK's lower half: the selected module's picture, drawn by the friend's ui_graphs.c (his dispatch,
-// ui_draw.c's page graph), and its modulation.
-static void rackDrawModule(const rack_t *r, int sel) {
+// MODE_RACK's screen (redone 2026-12-09, the owner: "améliorer l'ergonomie de RACK [...] limiter le pop up de paramètres vu qu'ils sont
+// déjà affichés"; "afficher plus d'infos sur les modulateurs, les formes d'ondes"): the three rows of cells in their family's colour,
+// the selected module's name, K1-K4's four values with their gauges (no pop-up), its picture (the friend's ui_graphs.c) and its links.
+static uint8_t rackFamCol(module_type_t t) {
+    static const uint8_t kCol[] = {GC_GREEN, GC_VIOLET, GC_ORANGE, GC_CYAN};
+    for (int f = 0; f < kRackFamCount; f++)
+        for (int k = 0; k < kRackFamilies[f].n; k++) if (kRackFamilies[f].types[k] == t) return kCol[f];
+    return GC_WHITE;
+}
+static void rackCellName(const rack_t *r, int sl, char *out, size_t n) {
+    snprintf(out, n, "%s%d", rack_type_code((module_type_t)r->slot[sl].type), rack_instance(r, sl));
+}
+// The modulator's picture: its wave at its depth, a dot at its phase (its rate, free running), the rate written.
+static float rackLfoAt(int shape, float ph) {
+    switch (shape & 3) {
+        case 0:  return sinf(6.2831853f * ph);
+        case 1:  return ph < 0.25f ? 4.0f * ph : (ph < 0.75f ? 2.0f - 4.0f * ph : 4.0f * ph - 4.0f);
+        case 2:  return 1.0f - 2.0f * ph;
+        default: return ph < 0.5f ? 1.0f : -1.0f;
+    }
+}
+static void rackDrawModulePic(const rack_t *r, int sel, gui_rect_t box) {
     u8g2_t *g = oled.getU8g2();
     const rack_slot_t *ms = &r->slot[sel];
-    gui_rect_t box = gui_rect(0, 67, 128, 48);
     u8g2_DrawFrame(g, box.x, box.y, box.w, box.h);
     switch (ms->type) {
         case MOD_LFO: {
             static const int kLfoWave[4] = {WAVE_SINE, WAVE_TRIANGLE, WAVE_SAW_DOWN, WAVE_PULSE};
-            draw_wave(g, box, kLfoWave[(int)ms->v[MP_LF_SHAPE] & 3], 0.5f, 2.0f);
+            const float dn = rack_mod_targets(r, sel) > 0 ? rack_depth_norm(r, sel) : ms->v[MP_LF_DEPTH] / 2.0f;
+            const int h = (int)(4 + (box.h - 6) * constrain(dn, 0.1f, 1.0f));
+            gui_rect_t in = gui_rect(box.x + 1, box.y + (box.h - h) / 2, box.w - 2, h);
+            draw_wave(g, in, kLfoWave[(int)ms->v[MP_LF_SHAPE] & 3], 0.5f, 2.0f);
+            const float ph = fmodf(millis() / 1000.0f * ms->v[MP_LF_RATE], 1.0f);
+            const int x = in.x + (int)(ph * 0.5f * in.w), y = in.y + in.h / 2 - (int)(rackLfoAt((int)ms->v[MP_LF_SHAPE], ph) * (in.h / 2 - 1));
+            u8g2_DrawDisc(g, x, y, 2, U8G2_DRAW_ALL);
+            colRect(x - 3, y - 3, 7, 7, GC_YELLOW);
+            char t[12]; rack_mparam_format(ms, MP_LF_RATE, t, sizeof t);
+            oled.drawStr(box.x + 2, box.y + 7, t);
             break;
         }
-        case MOD_OSC:
-            if (ms->v[MP_OC_WAVE] >= OC_FIRST_MI) {
+        case MOD_OSC: {
+            const int wid = rack_wave_id((int)ms->v[MP_OC_WAVE]);   // (the generator's number: the position in the list is not)
+            if (wid >= OC_FIRST_MI) {
                 char nm[16]; rack_mparam_format(ms, MP_OC_WAVE, nm, sizeof(nm));
-                draw_mi_preview(g, box, (int)ms->v[MP_OC_WAVE] - OC_FIRST_MI, ms->v[MP_OC_PW], ms->v[MP_OC_MORPH], ms->v[MP_OC_HARM], 2.0f, nm);
-            } else if (ms->v[MP_OC_WAVE] >= OC_FIRST_ENGINE) {
-                draw_engine_preview(g, box, (int)ms->v[MP_OC_WAVE] - OC_FIRST_ENGINE, ms->v[MP_OC_PW], ms->v[MP_OC_MORPH], 2.0f);
-            } else draw_wave(g, box, (int)ms->v[MP_OC_WAVE], ms->v[MP_OC_PW], 2.0f);
+                draw_mi_preview(g, box, wid - OC_FIRST_MI, ms->v[MP_OC_PW], ms->v[MP_OC_MORPH], ms->v[MP_OC_HARM], 2.0f, nm);
+            } else if (wid >= OC_FIRST_ENGINE) {
+                draw_engine_preview(g, box, wid - OC_FIRST_ENGINE, ms->v[MP_OC_PW], ms->v[MP_OC_MORPH], 2.0f);
+            } else draw_wave(g, box, wid, ms->v[MP_OC_PW], 2.0f);
+            if (ms->v[MP_OC_COMB] > 0.5f && rackSourceBefore(r, sel) && !rack_mod_targets(r, sel)) oled.drawStr(box.x + 2, box.y + 7, "x LIGNE");
             break;
+        }
         case MOD_FILTER: draw_filter(g, box, (int)ms->v[MP_FL_TYPE], ms->v[MP_FL_CUT], ms->v[MP_FL_RES]); break;
         case MOD_ENV: {
             env_params_t e = {ms->v[MP_EN_A], ms->v[MP_EN_D], ms->v[MP_EN_S], ms->v[MP_EN_R], ms->v[MP_EN_HOLD],
@@ -6312,57 +6510,81 @@ static void rackDrawModule(const rack_t *r, int sel) {
         default:        if (rack_is_fx((module_type_t)ms->type)) draw_fx_module(g, box, ms); break;
     }
     u8g2_SetDrawColor(g, 1);
-    // Modulation: where this one goes (a modulator, or an OSC with a target), else what reaches it.
-    char line[40] = "";
-    if (rack_slot_is_mod(r, sel) && ms->tgt_id) {
-        int ts = rack_find(r, ms->tgt_id);
+    colRect(box.x, box.y, box.w, box.h, rackFamCol((module_type_t)ms->type));
+}
+// Its links, two lines: a modulator's targets with their depth, else the modulators reaching it.
+static void rackDrawLinks(const rack_t *r, int sel, int y) {
+    const rack_slot_t *ms = &r->slot[sel];
+    char line[2][44] = {"", ""}, nm[8], v[16];
+    int nl = 0, more = 0;
+    auto put = [&](const char *s) { if (nl < 2) snprintf(line[nl++], sizeof line[0], "%s", s); else more++; };
+    if (rack_mod_targets(r, sel) > 0) {
+        char t[44];
+        const int ts = ms->tgt_id ? rack_find(r, ms->tgt_id) : RACK_NONE;
         if (ts != RACK_NONE) {
-            module_type_t tt = (module_type_t)r->slot[ts].type;
-            snprintf(line, sizeof(line), "-> %s%d %s", rack_type_code(tt), rack_instance(r, ts), rack_param_long(tt, ms->tgt_param));
+            rackCellName(r, ts, nm, sizeof nm); rack_depth_format(r, sel, v, sizeof v);
+            snprintf(t, sizeof t, "-> %s %s  %s", nm, rack_param_long((module_type_t)r->slot[ts].type, ms->tgt_param), v); put(t);
+        }
+        for (int k = 0; k < r->n_cables; k++) {
+            const rack_cable_t &c = r->cable[k];
+            if (c.kind != CABLE_MOD || c.from != ms->id) continue;
+            const int cs = rack_find(r, c.to);
+            if (cs == RACK_NONE) continue;
+            rackCellName(r, cs, nm, sizeof nm); rack_cable_format(r, k, v, sizeof v);
+            snprintf(t, sizeof t, "-> %s %s  %s", nm, rack_param_long((module_type_t)r->slot[cs].type, c.param), v); put(t);
         }
     } else {
-        int n = snprintf(line, sizeof(line), "<-");
-        for (int i = 0; i < r->count && n < (int)sizeof(line) - 12; i++) {
-            if (i == sel || r->slot[i].tgt_id != ms->id || !rack_slot_is_mod(r, i)) continue;
-            n += snprintf(line + n, sizeof(line) - n, " %s%d:%s", rack_type_code((module_type_t)r->slot[i].type), rack_instance(r, i),
-                          rack_param_name((module_type_t)ms->type, r->slot[i].tgt_param));
+        int n = snprintf(line[0], sizeof line[0], "<-");
+        auto add = [&](int from, int param) {
+            rackCellName(r, from, nm, sizeof nm);
+            char t[24]; snprintf(t, sizeof t, " %s:%s", nm, rack_param_name((module_type_t)ms->type, param));
+            if (n + (int)strlen(t) < (int)sizeof line[0]) n += snprintf(line[0] + n, sizeof line[0] - n, "%s", t); else more++;
+        };
+        for (int i = 0; i < r->count; i++) if (i != sel && r->slot[i].tgt_id == ms->id && rack_can_target((module_type_t)r->slot[i].type)) add(i, r->slot[i].tgt_param);
+        for (int k = 0; k < r->n_cables; k++) {
+            const rack_cable_t &c = r->cable[k];
+            if (c.kind == CABLE_MOD && c.to == ms->id) { const int f = rack_find(r, c.from); if (f != RACK_NONE) add(f, c.param); }
         }
-        if (n <= 2) line[0] = 0;
+        nl = n > 2 ? 1 : 0;
+        if (!nl) line[0][0] = 0;
     }
-    if (line[0]) oled.drawStr(0, 124, line);
+    if (more) { char t[8]; snprintf(t, sizeof t, " +%d", more); strncat(line[nl > 0 ? nl - 1 : 0], t, sizeof line[0] - strlen(line[0]) - 1); }
+    for (int i = 0; i < nl; i++) { oled.drawStr(0, y + i * 6, line[i]); colRect(0, y + i * 6 - 6, 128, 7, GC_ORANGE); }
 }
 
-// The module menu (B3): the families as tabs (JX), the chosen family's modules as a list (JY).
 // The lower half on the FM / STRINGS cell: the DX7 algorithm's diagram (his ui_graphs.c), the Strings' amp envelope.
 extern "C" void draw_algo(u8g2_t *g, gui_rect_t box, const dx7_patch_t *p, int sel_op);
-static void rackDrawSynth(const rack_t *r) {
+static void rackDrawSynth(const rack_t *r, gui_rect_t box) {
     u8g2_t *g = oled.getU8g2();
-    gui_rect_t box = gui_rect(0, 67, 128, 48);
     u8g2_DrawFrame(g, box.x, box.y, box.w, box.h);
     if (synth_type_is_fm(r->cfg.type)) {
         draw_algo(g, box, &r->cfg.fm, -1);
         char a[12]; snprintf(a, sizeof(a), "ALG %d", r->cfg.fm.algorithm);
-        oled.drawStr(2, 74, a);
+        oled.drawStr(box.x + 2, box.y + 7, a);
     } else if (const synth_params_t *sp = audioRackParams()) {
         draw_env(g, box, &sp->amp_env);
     }
 }
-static void rackDrawMenu(const rack_t *r) {
+// The module menu (AJOUT): the families as tabs (JX), the chosen family's modules as a list (JY / encoder B), from y.
+static void rackDrawMenu(const rack_t *r, int y) {
     const int nf = rackMenuFams(r);
     const int tw = 128 / nf;
-    for (int f = 0; f < nf; f++) {
+    static const uint8_t kCol[] = {GC_GREEN, GC_VIOLET, GC_ORANGE, GC_CYAN, GC_YELLOW};
+    for (int fp = 0; fp < nf; fp++) {
+        const int f = rackFamAt(fp);
         const char *nm = f < kRackFamCount ? kRackFamilies[f].name : kRackPresetFam;
-        int x = f * tw;
-        if (f == rackPickFam) { oled.drawBox(x, 50, tw - 1, 8); oled.setDrawColor(0); }
-        oled.drawStr(x + (tw - 1 - oled.getStrWidth(nm)) / 2, 56, nm);
+        int x = fp * tw;
+        if (f == rackPickFam) { oled.drawBox(x, y, tw - 1, 8); oled.setDrawColor(0); }
+        oled.drawStr(x + (tw - 1 - oled.getStrWidth(nm)) / 2, y + 6, nm);
         oled.setDrawColor(1);
+        colRect(x, y, tw - 1, 8, kCol[f < 5 ? f : 4]);
     }
-    oled.drawHLine(0, 59, 128);
+    oled.drawHLine(0, y + 9, 128);
     const int ni = rackMenuItems(r, rackPickFam);
-    const int vis = 7, top = rackPickItem >= vis ? rackPickItem - vis + 1 : 0;
+    const int vis = (127 - (y + 11)) / 9, top = rackPickItem >= vis ? rackPickItem - vis + 1 : 0;
     char item[40];
     for (int k = 0; k < vis && top + k < ni; k++) {
-        int i = top + k, y = 61 + k * 9;
+        int i = top + k, yy = y + 11 + k * 9;
         if (rackPickFam < kRackFamCount) {
             module_type_t t = kRackFamilies[rackPickFam].types[i];
             snprintf(item, sizeof(item), "%s  %s", rack_type_code(t), rack_type_name(t));
@@ -6371,9 +6593,172 @@ static void rackDrawMenu(const rack_t *r) {
         } else {
             snprintf(item, sizeof(item), "%2d  %s", i - 1, kRackPresets[i - 2].name);
         }
-        if (i == rackPickItem) { oled.drawBox(0, y, 128, 9); oled.setDrawColor(0); }
-        oled.drawStr(3, y + 7, item);
+        if (i == rackPickItem) { oled.drawBox(0, yy, 128, 9); oled.setDrawColor(0); colRect(0, yy, 128, 9, kCol[rackPickFam < 5 ? rackPickFam : 4]); }
+        oled.drawStr(3, yy + 7, item);
         oled.setDrawColor(1);
+    }
+}
+// One of K1-K4's cells: its label in the knob's colour, the value, a gauge; lit when just turned; `mod`: a modulation reaches it.
+static void rackKnobCell(int p, int y, const char *lab, const char *val, float norm, bool mod) {
+    const int x = p * 32;
+    const bool lit = rackLastK == p && millis() - rackLastKMs < 1200;
+    if (lit) { oled.drawBox(x, y, 31, 7); oled.setDrawColor(0); }
+    oled.drawStr(x + 1, y + 6, lab);
+    oled.setDrawColor(1);
+    if (mod) oled.drawStr(x + 26, y + 6, "~");
+    oled.drawStr(x + 1, y + 14, val);
+    if (norm >= 0.0f) { oled.drawFrame(x + 1, y + 17, 29, 3); oled.drawHLine(x + 1, y + 18, (int)(29 * constrain(norm, 0.0f, 1.0f))); }
+    colRect(x, y, 31, 21, GC_POT(p));
+    if (mod) colRect(x + 25, y, 6, 7, GC_ORANGE);
+}
+static bool rackParamModulated(const rack_t *r, int sl, int i) {   // a modulation on value i (matched by its short name)
+    const module_type_t t = (module_type_t)r->slot[sl].type;
+    const char *lab = rack_mparam_label(t, i);
+    int param = -1;
+    for (int p = 0; p < rack_param_count(t); p++) if (!strcmp(rack_param_name(t, p), lab)) { param = p; break; }
+    if (param < 0) return false;
+    const uint8_t id = r->slot[sl].id;
+    for (int j = 0; j < r->count; j++) if (j != sl && r->slot[j].tgt_id == id && r->slot[j].tgt_param == param && rack_can_target((module_type_t)r->slot[j].type)) return true;
+    for (int k = 0; k < r->n_cables; k++) if (r->cable[k].kind == CABLE_MOD && r->cable[k].to == id && r->cable[k].param == param) return true;
+    return false;
+}
+static void drawBtnRow(AppMode m, int y);
+static void rackDrawScreen() {
+    char buf[48];
+    oled.setFont(u8g2_font_4x6_tf);
+#ifdef GRVEP_HWV2
+    rkHeader(buf, sizeof buf);
+    oled.drawStr(0, 6, buf);
+    if (strstr(buf, " REC")) colRect(0, 0, oled.getStrWidth(buf) + 1, 8, GC_RED);
+#else
+    oled.drawStr(0, 6, "RACK");
+#endif
+    rack_t *r = audioRack();
+    if (!r) { oled.drawStr(0, 30, "RACK: moteur absent (PSRAM)"); return; }
+    snprintf(buf, sizeof(buf), "%dV  OCT %+d", synth_config_voices(&r->cfg), noteMap.getOctave());
+    oled.drawStr(127 - oled.getStrWidth(buf), 6, buf);
+    oled.drawHLine(0, 9, 128);
+#ifdef GRVEP_HWV2
+    const int y0 = 12;
+#else
+    drawBtnRow(MODE_RACK, 17);
+    const int y0 = 20;
+#endif
+    const int src = rackLinking ? rack_find(r, rackLinkSrc) : RACK_NONE;
+    static const char *kRackRowName[RACK_ROWS] = {"1", "2", "M"};
+    if (!rackModular(r)) {   // FM / STRINGS: rows 1-2 are the synth, one cell
+        if (synth_type_is_fm(r->cfg.type)) snprintf(buf, sizeof(buf), "FM %03d %.10s", r->cfg.fm_patch + 1, r->cfg.fm.name);
+        else snprintf(buf, sizeof(buf), "STRINGS  %d voix", synth_config_voices(&r->cfg));
+        if (rackRow < RACK_BRANCHES) { oled.drawBox(7, y0, 119, 23); oled.setDrawColor(0); }
+        else oled.drawFrame(7, y0, 119, 23);
+        oled.drawStr(11, y0 + 14, buf);
+        oled.setDrawColor(1);
+        colRect(7, y0, 119, 23, GC_GREEN);
+    }
+    for (int row = rackModular(r) ? 0 : RACK_BRANCHES; row < RACK_ROWS; row++) {
+        int sl[RACK_MAX]; int n = rackRowSlots(r, row, sl);
+        const int y = y0 + row * 12;
+        oled.drawStr(0, y + 8, kRackRowName[row]);
+        const int scroll = (row == rackRow) ? rackScroll : 0;
+        for (int c = 0; c < 4; c++) {
+            const int idx = scroll + c;
+            if (idx > n) break;
+            const int x = 7 + c * 30;
+            char cell[12];
+            uint8_t col = GC_GREY;
+            bool linked = false;
+            if (idx == n) snprintf(cell, sizeof(cell), "+");
+            else {
+                const int i = sl[idx];
+                const module_type_t t = (module_type_t)r->slot[i].type;
+                const bool mul = t == MOD_OSC && r->slot[i].v[MP_OC_COMB] > 0.5f && rackSourceBefore(r, i) && !rack_mod_targets(r, i);
+                snprintf(cell, sizeof(cell), "%s%s%d%s", mul ? "x" : "", rack_type_code(t), rack_instance(r, i), rack_slot_is_mod(r, i) ? "~" : "");
+                col = rackFamCol(t);
+                if (src != RACK_NONE && i != src)
+                    for (int p = 0; p < rack_param_count(t) && !linked; p++) linked = rackLinkFind(r, src, i, p) != -2;
+            }
+            const bool sel = (row == rackRow && idx == rackCol);
+            if (sel) { oled.drawBox(x, y, 29, 11); oled.setDrawColor(0); }
+            else oled.drawFrame(x, y, 29, 11);
+            oled.drawStr(x + 3, y + 8, cell);
+            oled.setDrawColor(1);
+            colRect(x, y, 29, 11, col);
+            if (idx < n && sl[idx] == src) { oled.drawFrame(x - 1, y - 1, 31, 13); colRect(x - 1, y - 1, 31, 13, GC_ORANGE); }   // the modulator being linked
+            if (linked) { oled.setDrawColor(sel ? 0 : 1); oled.drawBox(x + 24, y + 2, 3, 3); oled.setDrawColor(1); colRect(x + 23, y + 1, 5, 5, GC_YELLOW); }
+        }
+        if (n + 1 > scroll + 4) { oled.drawStr(124, y + 8, ">"); }
+    }
+    oled.drawHLine(0, y0 + 36, 128);
+    if (rackPicking) { rackDrawMenu(r, y0 + 38); return; }
+    const int sel = rackSelSlot(r);
+    const int yT = y0 + 44, yK = y0 + 47;
+    gui_rect_t box = gui_rect(0, y0 + 70, 128, 115 - (y0 + 70));
+    if (rackDelAsk && sel != RACK_NONE) {
+        char nm[8]; rackCellName(r, sel, nm, sizeof nm);
+        snprintf(buf, sizeof buf, "B3: SUPPRIMER %s ?  (autre: non)", nm);
+        oled.drawStr(0, yT, buf); colRect(0, yT - 6, 128, 7, GC_RED);
+    }
+    if (rackSynthSel(r)) {
+        if (!rackDelAsk) { snprintf(buf, sizeof(buf), "%s", rackSynthName(r)); oled.drawStr(0, yT, buf); colRect(0, yT - 6, 128, 7, GC_GREEN); }
+        for (int p = 0; p < 4; p++) {
+            RackSynItem it = rackSynthItem(r, rackPage, p);
+            if (it.kind == RKS_NONE) continue;
+            char v[12]; rackSynthFormat(r, it, v, sizeof(v));
+            rackKnobCell(p, yK, rackSynthLabel(it), v, rackSynthNorm(r, it), false);
+        }
+        rackDrawSynth(r, box);
+    } else if (sel == RACK_NONE) {
+#ifdef GRVEP_HWV2
+        oled.drawStr(0, yT, "B1: PRESETS ET MODULES");
+        oled.drawStr(0, yT + 10, "(JX: L'ONGLET, B: LA LIGNE)");
+#else
+        oled.drawStr(0, yT, "B1: AJOUTER UN MODULE ICI");
+        oled.drawStr(0, yT + 10, "B PRESSE / F4: LES PRESETS");
+#endif
+        colRect(0, yT - 6, 128, 17, GC_GREY);
+    } else if (rackLinking && src != RACK_NONE) {
+        char sn[8], tn[8];
+        rackCellName(r, src, sn, sizeof sn);
+        if (sel == src) snprintf(buf, sizeof buf, "LIER %s: VA SUR UNE CIBLE", sn);
+        else { rackCellName(r, sel, tn, sizeof tn); snprintf(buf, sizeof buf, "LIER %s -> %s", sn, tn); }
+        if (!rackDelAsk) { oled.drawStr(0, yT, buf); colRect(0, yT - 6, 128, 7, GC_ORANGE); }
+        if (sel != src) {
+            uint8_t li[16]; const int n = rackLinkTargets(r, sel, li);
+            if (rackPageCount(r) > 1) { snprintf(buf, sizeof buf, "%d/%d", rackPage + 1, rackPageCount(r)); oled.drawStr(127 - oled.getStrWidth(buf), yT, buf); }
+            const module_type_t tt = (module_type_t)r->slot[sel].type;
+            for (int p = 0; p < 4; p++) {
+                const int k = rackPage * 4 + p;
+                if (k >= n) break;
+                const int lk = rackLinkFind(r, src, sel, li[k]);
+                char v[16]; rackLinkFormat(r, src, lk, v, sizeof v);
+                rackKnobCell(p, yK, rack_param_name(tt, li[k]), v, lk == -2 ? -1.0f : (lk == -1 ? rack_depth_norm(r, src) : 0.5f), lk != -2);
+            }
+            if (!n) oled.drawStr(0, yK + 10, "rien a moduler ici");
+            rackDrawModulePic(r, sel, box);
+        } else {
+            oled.drawStr(0, yK + 8, "JOYSTICK: LA CIBLE, PUIS TOURNE");
+            oled.drawStr(0, yK + 16, "LE K DU PARAMETRE A MODULER");
+            rackDrawModulePic(r, sel, box);
+        }
+        rackDrawLinks(r, src, 121);
+    } else {
+        const module_type_t t = (module_type_t)r->slot[sel].type;
+        if (!rackDelAsk) {
+            char nm[8]; rackCellName(r, sel, nm, sizeof nm);
+            snprintf(buf, sizeof(buf), "%s  %s", nm, rack_type_name(t));
+            oled.drawStr(0, yT, buf);
+            colRect(0, yT - 6, 128, 7, rackFamCol(t));
+            if (rackPageCount(r) > 1) { snprintf(buf, sizeof buf, "%d/%d", rackPage + 1, rackPageCount(r)); oled.drawStr(127 - oled.getStrWidth(buf), yT, buf); }
+        }
+        for (int p = 0; p < 4; p++) {
+            const int i = rackPageParam(r, sel, p);
+            if (i < 0) break;
+            if (i == RACK_P_TGT) { char v[16]; float nm; rackTgtFormat(r, sel, v, sizeof v, &nm); rackKnobCell(p, yK, "Dest", v, nm, false); continue; }
+            char v[12]; rack_mparam_format(&r->slot[sel], i, v, sizeof(v));
+            rackKnobCell(p, yK, rack_slot_mparam_label(&r->slot[sel], i), v, rackParamNorm(&r->slot[sel], i), rackParamModulated(r, sel, i));
+        }
+        rackDrawModulePic(r, sel, box);
+        rackDrawLinks(r, sel, 121);
     }
 }
 
@@ -6439,6 +6824,8 @@ static void rackInsertPicked() {
     if (rackPickFam >= kRackFamCount) return;
     module_type_t t = kRackFamilies[rackPickFam].types[rackPickItem];
     if (!rack_insert_row(r, pos, rackRow, t)) { msgShow("RACK", "REFUSE"); return; }
+    if (t == MOD_OSC && rackSourceBefore(r, pos)) r->slot[pos].v[MP_OC_COMB] = 1.0f;   // (2026-12-09, the owner: two OSCs in a row
+                                                                                       // multiplied rather than added; Op on its page)
     if (rack_is_modulator(t)) {   // a new LFO/ENV/... starts on the first target, not on nothing (an OSC stays a plain source)
         uint8_t ids[8], prm[8];
         if (rackTargets(r, pos, ids, prm, 8) > 0) { r->slot[pos].tgt_id = ids[0]; r->slot[pos].tgt_param = prm[0]; }
@@ -6452,6 +6839,196 @@ static void rackInsertPicked() {
         msgShow("RACK", "PLEIN");
     }
     rackPotsPickup();
+}
+static void potEnum(int n);
+#ifdef GRVEP_HWV2
+static void hwv2Banner(const char* lab, const char* val, float bar);
+#endif
+// The cursor on slot sl (its row, its place there).
+static void rackCursorTo(const rack_t *r, int sl) {
+    if (sl < 0 || sl >= r->count) return;
+    int rs[RACK_MAX]; const int n = rackRowSlots(r, r->slot[sl].row, rs);
+    rackRow = (int8_t)r->slot[sl].row;
+    for (int k = 0; k < n; k++) if (rs[k] == sl) rackCol = (int8_t)k;
+    rackScroll = 0;
+    rackClampCursor(r);
+}
+static void rackLinkStart(rack_t *r, int sl) {
+    if (sl == RACK_NONE) return;
+    rackLinkTemp = false;
+    if (!rack_can_target((module_type_t)r->slot[sl].type)) {   // MODULER: a new LFO at the end of this row
+        int rs[RACK_MAX]; const int n = rackRowSlots(r, rackRow, rs);
+        int pos = n > 0 ? rs[n - 1] + 1 : r->count;
+        if (!rack_insert_row(r, pos, rackRow, MOD_LFO)) { pos = r->count; if (!rack_insert_row(r, pos, ROW_M, MOD_LFO)) { msgShow("RACK", "PLEIN"); return; } }
+        rackLinkTemp = true;
+        rackLinkSrc = r->slot[pos].id;
+        rackNormalizeParaEnv(r);
+        audioRackApply();
+    } else rackLinkSrc = r->slot[sl].id;
+    rackLinking = true;
+    rackLinkLast = -1;
+    rackPage = 0;
+    rackPotsPickup();
+}
+static void rackLinkEnd(rack_t *r) {
+    if (!rackLinking) return;
+    rackLinking = false;
+    const int src = rack_find(r, rackLinkSrc);
+    if (src != RACK_NONE && rackLinkTemp && rack_mod_targets(r, src) == 0) {   // MODULER with nothing linked: the LFO goes again
+        rack_delete(r, src); rackNormalizeParaEnv(r); audioRackApply(); rackClampCursor(r);
+    } else if (src != RACK_NONE) rackCursorTo(r, src);
+    rackLinkTemp = false;
+    rackPage = 0;
+    rackPotsPickup();
+}
+static void rackLinkRemove(rack_t *r, int src, int lk) {
+    if (lk == -1) rack_target_remove(r, src);
+    else if (lk >= 0) rack_cable_remove(r, lk);
+}
+// K1-K4 in LIER on target tsl: a first step links the parameter (its default depth), the next ones set the depth.
+static void rackLinkPots(rack_t *r, int tsl) {
+    const int src = rack_find(r, rackLinkSrc);
+    if (src == RACK_NONE) { rackLinking = false; return; }
+    if (tsl == src) return;
+    uint8_t li[16]; const int n = rackLinkTargets(r, tsl, li);
+    for (int p = 0; p < 4; p++) {
+        const int k = rackPage * 4 + p;
+        if (k >= n) break;
+        const float d = pots[3 + p].rawDelta;
+        if (fabsf(d) < 0.0001f) continue;
+        const int param = li[k];
+        int st = rackVpSteps(1 + p, 5000 + r->slot[tsl].id * 32 + param, d, 0.015f);
+        if (!st) continue;
+        int lk = rackLinkFind(r, src, tsl, param);
+        rackLinkLast = (int8_t)k; rackLinkLastTgt = r->slot[tsl].id; rackLastK = (int8_t)p; rackLastKMs = millis();
+        if (lk == -2) {
+            char why[40] = "";
+            if (!rack_mod_can(r, src, tsl, why, sizeof why) || !rack_mod_connect(r, src, tsl, param)) { msgShow("LIER", why[0] ? why : "REFUSE"); continue; }
+            lk = rackLinkFind(r, src, tsl, param);
+            if (!audioRackApply()) { rackLinkRemove(r, src, lk); audioRackApply(); msgShow("RACK", "PLEIN"); }
+            continue;   // (the first step links, at the default depth)
+        }
+        bool ch = false;
+        for (; st; st += st > 0 ? -1 : 1) ch |= lk == -1 ? rack_depth_adjust(r, src, st > 0 ? 1 : -1) : rack_cable_adjust(r, lk, st > 0 ? 1 : -1);
+        if (ch) audioRackApply();
+    }
+}
+// B3 in LIER: the link last turned removed.
+static void rackUnlinkLast(rack_t *r) {
+    const int src = rack_find(r, rackLinkSrc), tsl = rack_find(r, rackLinkLastTgt);
+    if (src == RACK_NONE || tsl == RACK_NONE || rackLinkLast < 0) { msgShow("DELIER", "TOURNE UN K"); return; }
+    uint8_t li[16]; const int n = rackLinkTargets(r, tsl, li);
+    const int lk = rackLinkLast < n ? rackLinkFind(r, src, tsl, li[rackLinkLast]) : -2;
+    if (lk == -2) { msgShow("DELIER", "PAS DE LIEN"); return; }
+    rackLinkRemove(r, src, lk);
+    audioRackApply();
+    rackLinkLast = -1;
+}
+static void rackOpenMenu(const rack_t *r, bool presets) {
+    rackPicking = true; rackDelAsk = false;
+    rackPickFam = presets || rackSynthSel(r) ? (uint8_t)kRackFamCount : 0;
+    rackPickItem = 0;
+}
+// HWV2's B1-B3 in RACK (2026-12-09): B1 AJOUT (the menu; in it, add), B2 LIER / MODULER (in it: FIN), B3 SUPPR (twice; in the menu
+// ANNULER, in LIER: DELIER).
+static bool rackModeBtn(int i, char *lbl, size_t n, bool act) {
+    rack_t *r = audioRack();
+    if (!r) return false;
+    const int sl = rackSelSlot(r);
+    if (i == 0) {   // (2026-12-10) B1 = the menu, presets first: in it, load / add
+        if (rackLinking) return false;
+        snprintf(lbl, n, rackPicking ? (rackPickFam == kRackFamCount ? "CHARGER" : "AJOUTER") : "PRESET");
+        if (act) { if (rackPicking) { rackPicking = false; rackInsertPicked(); } else rackOpenMenu(r, true); }
+        return true;
+    }
+    if (i == 1) {
+        if (rackPicking) return false;
+        if (rackLinking) { snprintf(lbl, n, "FIN"); if (act) rackLinkEnd(r); return true; }
+        if (sl == RACK_NONE) return false;
+        if (rackK4Target(r, sl)) return false;   // an LFO / ENV...: its target is K4 (2026-12-10, the owner: no LIER for an LFO)
+        snprintf(lbl, n, rack_can_target((module_type_t)r->slot[sl].type) ? "LIER" : "MODULER");
+        if (act) { rackDelAsk = false; rackLinkStart(r, sl); }
+        return true;
+    }
+    if (rackPicking) { snprintf(lbl, n, "ANNULER"); if (act) rackPicking = false; return true; }
+    if (rackLinking) { snprintf(lbl, n, "DELIER"); if (act) rackUnlinkLast(r); return true; }
+    if (sl == RACK_NONE) { rackDelAsk = false; return false; }
+    snprintf(lbl, n, rackDelAsk ? "OUI" : "SUPPR");
+    if (act) {
+        if (!rackDelAsk) rackDelAsk = true;
+        else {
+            rackDelAsk = false;
+            if (rack_delete(r, sl)) { rackClampCursor(r); rackPage = 0; rackNormalizeParaEnv(r); audioRackApply(); rackPotsPickup(); }
+        }
+    }
+    return true;
+}
+// Encoder B in RACK: the sequence's pattern (2026-12-10; the menu: its items; HWV1's P2 page: rackEnc() unused there).
+static void rackEnc(int eb) {
+    rack_t *r = audioRack();
+    if (!r || !eb) return;
+    rackDelAsk = false;
+    if (rackPicking) {
+        const int ni = rackMenuItems(r, rackPickFam);
+        if (ni > 0) rackPickItem = (uint8_t)grvClamp((int)rackPickItem + eb, 0, ni - 1);
+        return;
+    }
+    for (int k = 0; k < abs(eb); k++) rkPatStep(eb > 0 ? 1 : -1);
+}
+// Encoder B pushed: the next page of K1-K4 (wrapping); in the menu, the item picked (loaded / added).
+static void rackPushB() {
+    rack_t *r = audioRack();
+    if (!r) return;
+    rackDelAsk = false;
+    if (rackPicking) { rackPicking = false; rackInsertPicked(); return; }
+    const int np = rackPageCount(r);
+    if (np <= 1) return;
+    rackPage = (uint8_t)((rackPage + 1) % np);
+    rackPotsPickup(); potPopupReset();
+    char pb[8]; snprintf(pb, sizeof pb, "%d/%d", rackPage + 1, np);
+#ifdef GRVEP_HWV2
+    hwv2Banner("PAGE", pb, -1.0f);
+#endif
+}
+static void rackOctave(int d) {
+    noteMap.setOctave((int8_t)(noteMap.getOctave() + d));
+    char ob[8]; snprintf(ob, sizeof(ob), "%+d", noteMap.getOctave());
+#ifdef GRVEP_HWV2
+    hwv2Banner("OCTAVE", ob, -1.0f);
+#else
+    potPopupShow("OCTAVE", ob);
+#endif
+}
+// K1-K4's places for HWV2's catch: the page's values.
+static bool rackPotLive(int i, char *out, size_t n, float *norm) {
+    rack_t *r = audioRack();
+    if (!r || rackPicking || s_overlay != OVERLAY_NONE) return false;
+#ifdef GRVEP_HWV2
+    if (rackLinking) {   // LIER: no catch (a first turn links, then the depth moves from its own value): the knob is where it sits
+        static float prev[4] = {-1, -1, -1, -1};   // (its place at the pass before: the turn since then counts whole)
+        const float pos = hwv2KnobPos(1 + i);
+        snprintf(out, n, "-");
+        *norm = prev[i] < 0.0f ? pos : prev[i];
+        prev[i] = pos;
+        return true;
+    }
+#endif
+    if (rackSynthSel(r)) {
+        RackSynItem it = rackSynthItem(r, rackPage, i);
+        if (it.kind == RKS_NONE) return false;
+        rackSynthFormat(r, it, out, n);
+        *norm = rackSynthNorm(r, it);
+        return true;
+    }
+    const int sl = rackSelSlot(r);
+    const int idx = sl == RACK_NONE ? -1 : rackPageParam(r, sl, i);
+    if (idx < 0) return false;
+    if (idx == RACK_P_TGT) { potEnum(rackTgtFormat(r, sl, out, n, norm)); return true; }
+    const rack_slot_t *s = &r->slot[sl];
+    rack_mparam_format(s, idx, out, (int)n);
+    *norm = rackParamNorm(s, idx);
+    if (!rack_mparam_is_continuous((module_type_t)s->type, idx)) potEnum(rackEnumCount(s, idx));
+    return true;
 }
 
 static CtrlLabels ctrlLabelsForLogical(AppMode m);
@@ -6581,16 +7158,29 @@ static CtrlLabels ctrlLabelsForLogical(AppMode m) {
             int sl = r ? rackSelSlot(r) : RACK_NONE;
             if (r && rackSynthSel(r)) {   // the FM / STRINGS cell: its values, page by page
                 for (int p = 0; p < 4; p++) { RackSynItem it = rackSynthItem(r, rackPage, p); if (it.kind != RKS_NONE) pl[p] = rackSynthLabel(it); }
+#ifdef GRVEP_HWV2
+                return {"PAGE", pl[0], pl[1], pl[2], pl[3], "FX", "PLAY", "OCT", "REC"};
+#else
                 if (rackPicking) return {p2, pl[0], pl[1], pl[2], pl[3], "FX", "-", "AJOUT", "ANNUL"};
                 return {p2, pl[0], pl[1], pl[2], pl[3], "FX", "PAGE", "SYNTH", "-"};
+#endif
             }
+#ifdef GRVEP_HWV2   // (F1 PLAY, F2 REC, F3 FX, F4 OCT; encoder B the pattern, pushed the page)
+            if (sl != RACK_NONE && rackLinking && r->slot[sl].id != rackLinkSrc) {
+                uint8_t li[16]; const int n = rackLinkTargets(r, sl, li);
+                for (int p = 0; p < 4; p++) if (rackPage * 4 + p < n) pl[p] = rack_param_name((module_type_t)r->slot[sl].type, li[rackPage * 4 + p]);
+            } else if (sl != RACK_NONE && !rackLinking)
+                for (int p = 0; p < 4; p++) { const int i = rackPageParam(r, sl, p); if (i >= 0) pl[p] = i == RACK_P_TGT ? "DEST" : rack_slot_mparam_label(&r->slot[sl], i); }
+            return {"PAGE", pl[0], pl[1], pl[2], pl[3], "FX", "PLAY", "OCT", "REC"};
+#else
             if (sl != RACK_NONE) {
                 module_type_t t = (module_type_t)r->slot[sl].type;
-                for (int p = 0; p < 4; p++) if (rackPage * 4 + p < rack_mparam_count(t)) pl[p] = rack_mparam_label(t, rackPage * 4 + p);
+                for (int p = 0; p < 4; p++) { const int i = rackPageParam(r, sl, p); if (i >= 0) pl[p] = rack_slot_mparam_label(&r->slot[sl], i); }
                 if (rack_can_target(t)) p2 = "TARGET";
             }
             if (rackPicking) return {p2, pl[0], pl[1], pl[2], pl[3], "FX", "-", "AJOUT", "ANNUL"};
             return {p2, pl[0], pl[1], pl[2], pl[3], "FX", "PAGE", "MODULE", "SUPPR"};
+#endif
         }
         case MODE_EXP:
             return {"SHAPE", "CUTOFF", "RESO", "FOLD", "REVERB", "RESET", "-", "OCT-", "OCT+"};
@@ -7343,7 +7933,7 @@ void switchMode(AppMode newMode) {
     if (currentMode==MODE_NOOB2) {
         noo2AllNotesOff(); // also covered by the shared gModSlots leave-hook's audioModularAllNotesOff() below, but this clears noo2Voices[] bookkeeping too
     }
-    if (currentMode==MODE_RACK) { audioRackExit(); rackPicking = false; }
+    if (currentMode==MODE_RACK) { if (audioRack()) rackLinkEnd(audioRack()); audioRackExit(); rackPicking = false; rackDelAsk = false; }
     if (currentMode == MODE_FELUCA && newMode != MODE_FELUCA) { fm1Rec = false; fm1Browsing = false; fmT[fmEd].oct = noteMap.getOctave(); }
     fm1ClearAsk = false;   // the clear popup belongs to the mode left
     // FM1's SD kit keeps the sample keys while its pattern may play in the background; SAMPL / SAMPS take them back
@@ -8638,7 +9228,7 @@ static int seqIsPlaying() {
         case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR: case MODE_MOD:
             return drum2Playing ? 1 : 0;
         case MODE_DR2:    return dr2Playing ? 1 : 0;
-        case MODE_FELUCA: return fm1Playing ? 1 : 0;
+        case MODE_FELUCA: case MODE_RACK: return fm1Playing ? 1 : 0;
         case MODE_GROOVE: case MODE_EUCLI: return grvPlaying ? 1 : 0;
         case MODE_BREAK:  return breakBrowsing ? -1 : (breakPlaying ? 1 : 0);
         default:          return -1;
@@ -8649,6 +9239,7 @@ static void midiClockOutRestart();
 static void seqTransportToggle(bool local) {
     switch (currentMode) {
         case MODE_FELUCA:   // the shared clock, as DRUMS
+        case MODE_RACK:     // (its sequencer, 2026-12-10)
         case MODE_DRUM2:
             // ANIM view (SD browse) removed along with drum2View — B1 is now
             // unconditionally play/stop, same as DRUMS2/DRUMS3.
@@ -9538,6 +10129,14 @@ static void handleButtonLogical(uint8_t btn, bool pressed) {
         case MODE_RACK: {
             rack_t *r = audioRack();
             if (!r) break;
+#ifdef GRVEP_HWV2   // (2026-12-10, the owner: "comme pour FM1") F1 PLAY, F2 REC (held + JY: the length), F3 FX, F4 the octave;
+                    // B1-B3: rackModeBtn()
+            rackDelAsk = false;
+            if (btn==1) seqTransportToggle(true);
+            if (btn==3) rkRecToggle();
+            if (btn==2) { noteMap.nextOctave(); rackOctave(0); }
+            break;
+#endif
             if (btn==1 && !rackPicking) { rackPage = (uint8_t)((rackPage + 1) % rackPageCount(r)); rackPotsPickup(); }
             if (btn==2) {
                 // opens on SOURCE; on the FM / STRINGS cell, on PRESET (the types first: rows 1-2 take no module then)
@@ -9734,7 +10333,7 @@ static void handleButtonLogical(uint8_t btn, bool pressed) {
 
 // ==================== ENCODER READING ====================
 static uint8_t s_potEnumN = 0;   // (potEnum(): HWV2's catch, below; set on both boards by the modes' potLive())
-static inline void potEnum(int n) { s_potEnumN = (uint8_t)(n > 1 && n < 256 ? n : 0); }
+static void potEnum(int n) { s_potEnumN = (uint8_t)(n > 1 && n < 256 ? n : 0); }
 static bool btPotLive(int i, char* out, size_t n, float* norm);   // BEAT / GRANU (both boards)
 static void btEncPush();
 static bool grPotLive(int i, char* out, size_t n, float* norm);
@@ -9953,10 +10552,20 @@ static void hwv2PotsToAccum() {
             tLast[k] = t;
             s_hwLedVal[k] = t;
         }
+        const bool wasDriving = enDriving[k];
         enDriving[k] = false;
-        if (en && s_hwCaught[k]) {   // an enumeration caught: small steps until the mode's value is the one the knob points at
+        if (en && s_hwCaught[k] && (wasDriving || now - lastMs[k] < kIdleMs)) {   // (only a knob being turned: a list that took its place,
+                                                                                // a step held, is not moved by a knob left alone)   // an enumeration caught: small steps until the mode's value is the one the knob points at
+            // (2026-12-09, the owner: "on n'arrive pas à correctement atteindre le 0 et 100% des types", FX > DELAY > K4): the knob's value
+            // is the nearest one (kept until the knob is 0.6 of a value away from it: no flicker at a border), and the steps go on until
+            // the mode's value is that one (within 0.12: it stopped at 0.65 before, so a value stored as a float, the FX's, could stay
+            // one short of the ends: TAPE for RESO)
+            static int wantIdx[HWV2_KNOBS] = {};
             const float want = last[k] * (en - 1), cur = t * (en - 1);
-            if (fabsf(want - cur) > 0.65f) { pots[2 + k].accum += want > cur ? 4.0f : -4.0f; enDriving[k] = true; }   // (meanwhile: kept caught; 0.04 a pass: under a step for the modes' scales, 24 steps a turn at most)
+            if (fabsf(want - wantIdx[k]) > 0.6f) wantIdx[k] = (int)lroundf(want);
+            wantIdx[k] = grvClamp(wantIdx[k], 0, en - 1);
+            const float tol = fminf(0.45f, fmaxf(0.12f, 0.025f * (en - 1)));   // (over half a pass's step: no back and forth; under half a value)
+            if (fabsf(wantIdx[k] - cur) > tol) { pots[2 + k].accum += wantIdx[k] > cur ? 4.0f : -4.0f; enDriving[k] = true; }   // (meanwhile: kept caught; 0.04 a pass: under a step for the modes' scales, 24 steps a turn at most)
         }
         const float d = pos - last[k];
         if (d == 0.0f) continue;
@@ -10001,7 +10610,8 @@ static void hwv2PotsToAccum() {
     if (currentMode == MODE_SLICER && s_overlay == OVERLAY_NONE && (ea || eb)) { if (slEnc(ea, eb)) ea = 0; eb = 0; }   // SLICER: B its files / the slice's start / F4's lines (A their values)
     if (currentMode == MODE_GRAIN && s_overlay == OVERLAY_NONE) { if (ea || eb) grEnc(ea, eb); return; }   // GRANU: A the position, B the scan's speed (the files / options: their lines)
     if (currentMode == MODE_BEAT && s_overlay == OVERLAY_NONE && (ea || eb)) { if (btEnc(ea, eb)) ea = 0; eb = 0; }   // BEAT: B the sequence / F4's lines (A their values)
-    if (currentMode == MODE_LOAD && s_overlay == OVERLAY_NONE && (ea || eb)) { if (ldEnc(ea, eb)) ea = 0; eb = 0; }   // LOAD: B the list; naming: A / B the two words
+    if (currentMode == MODE_LOAD && s_overlay == OVERLAY_NONE && (ea || eb)) { if (ldEnc(ea, eb)) ea = 0; eb = 0; }
+    if (currentMode == MODE_RACK && s_overlay == OVERLAY_NONE && eb && !hwv2EncPushHeld(1)) { rackEnc(eb); eb = 0; }   // RACK: the pattern / the menu's item   // RACK: B the page / the menu's item   // LOAD: B the list; naming: A / B the two words
     if (eb) { const int vl = hwv2SdBrowserLines(); if (vl) { hwv2SdCursorMove(eb, vl); eb = 0; } }             // a file browser: B its cursor
     if (ea) {
         // 1 BPM a detent, always (2026-12-04, the owner: "je veux pouvoir regler les bpm à 1": a step of 5 when two detents came
@@ -10091,6 +10701,7 @@ static bool hwv2ModeBtn(int i, char* lbl, size_t n, bool act) {
     if (currentMode == MODE_LOAD && s_overlay == OVERLAY_NONE) return ldModeBtn(i, lbl, n, act);
     if (currentMode == MODE_DRUMS2 && s_overlay == OVERLAY_NONE) return dxModeBtn(i, lbl, n, act);
     if (currentMode == MODE_POLYR && s_overlay == OVERLAY_NONE) return pyModeBtn(i, lbl, n, act);
+    if (currentMode == MODE_RACK && s_overlay == OVERLAY_NONE) return rackModeBtn(i, lbl, n, act);
     if (hwv2Fm1Inst()) {   // FM1 / FM2: the patterns
         const bool ask = fm1ClearAsk && fm1ClearByEnc;
         if (i == 0) { if (act) { if (ask) fm1ClearAskClose(false); else hwv2PatStep(-1); } snprintf(lbl, n, "<PAT"); return true; }
@@ -10642,6 +11253,7 @@ static bool potLive(int i, char* out, size_t n, float* norm) {
         case MODE_SIREN: return srPotLive(i, out, n, norm);
         case MODE_DRUMS2: return dxPotLive(i, out, n, norm);
         case MODE_POLYR: return pyPotLive(i, out, n, norm);
+        case MODE_RACK:  return rackPotLive(i, out, n, norm);
         case MODE_LOOP:  return lpPotLive(i, out, n, norm);
         case MODE_MICRO: return micPotLive(i, out, n, norm);
         case MODE_DUO:   return duoPotLive(i, out, n, norm);
@@ -12995,72 +13607,7 @@ void drawScreen(bool blockWait) {
             // AMY's internal PCM wavetable bytes, which this UI layer has no cheap access
             // to) — enough to see how the morph pot visibly deforms the wave, which is the
             // actual goal (understanding the *shape* of the interaction, not exact samples).
-            case MODE_RACK: {
-                oled.setFont(u8g2_font_4x6_tf);
-                oled.drawStr(0,6,"RACK");
-                rack_t *r = audioRack();
-                if (!r) { oled.drawStr(0,30,"RACK: moteur absent (PSRAM)"); break; }
-                snprintf(buf,sizeof(buf),"%dv Oct:%+d",synth_config_voices(&r->cfg),noteMap.getOctave());
-                oled.drawStr(84,6,buf);
-                oled.drawHLine(0,9,128);
-                drawBtnRow(MODE_RACK, 17);
-                static const char* kRackRowName[RACK_ROWS] = {"1","2","M"};
-                if (!rackModular(r)) {   // FM / STRINGS: rows 1-2 are the synth, one cell
-                    if (synth_type_is_fm(r->cfg.type)) snprintf(buf, sizeof(buf), "FM %03d %.10s", r->cfg.fm_patch + 1, r->cfg.fm.name);
-                    else snprintf(buf, sizeof(buf), "STRINGS  %d voix", synth_config_voices(&r->cfg));
-                    const bool ssel = rackRow < RACK_BRANCHES;
-                    if (ssel) { oled.drawBox(6, 20, 118, 19); oled.setDrawColor(0); }
-                    else oled.drawFrame(6, 20, 118, 19);
-                    oled.drawStr(10, 32, buf);
-                    oled.setDrawColor(1);
-                }
-                for (int row = rackModular(r) ? 0 : RACK_BRANCHES; row < RACK_ROWS; row++) {
-                    int sl[RACK_MAX]; int n = rackRowSlots(r, row, sl);
-                    int y = 20 + row * 10;
-                    oled.drawStr(0, y + 7, kRackRowName[row]);
-                    int scroll = (row == rackRow) ? rackScroll : 0;
-                    for (int c = 0; c < 4; c++) {
-                        int idx = scroll + c;
-                        if (idx > n) break;
-                        int x = 6 + c * 30;
-                        char cell[12];
-                        if (idx == n) snprintf(cell, sizeof(cell), "+");
-                        else snprintf(cell, sizeof(cell), "%s%d%s", rack_type_code((module_type_t)r->slot[sl[idx]].type),
-                                      rack_instance(r, sl[idx]), rack_slot_is_mod(r, sl[idx]) ? "~" : "");
-                        bool sel = (row == rackRow && idx == rackCol);
-                        if (sel) { oled.drawBox(x, y, 28, 9); oled.setDrawColor(0); }
-                        else oled.drawFrame(x, y, 28, 9);
-                        oled.drawStr(x + 2, y + 7, cell);
-                        oled.setDrawColor(1);
-                    }
-                }
-                int sel = rackSelSlot(r);
-                if (rackPicking) {
-                    rackDrawMenu(r);
-                } else if (rackSynthSel(r)) {
-                    snprintf(buf, sizeof(buf), "%s  p%d/%d", rackSynthName(r), rackPage + 1, rackPageCount(r));
-                    oled.drawStr(0, 56, buf);
-                    for (int p = 0; p < 4; p++) {
-                        RackSynItem it = rackSynthItem(r, rackPage, p);
-                        if (it.kind == RKS_NONE) continue;
-                        char v[12]; rackSynthFormat(r, it, v, sizeof(v));
-                        oled.drawStr(p * 32, 63, v);
-                    }
-                    rackDrawSynth(r);
-                } else if (sel != RACK_NONE) {
-                    module_type_t t = (module_type_t)r->slot[sel].type;
-                    snprintf(buf, sizeof(buf), "%s %d  p%d/%d", rack_type_name(t), rack_instance(r, sel), rackPage + 1, rackPageCount(r));
-                    oled.drawStr(0, 56, buf);
-                    for (int p = 0; p < 4; p++) {
-                        int i = rackPage * 4 + p;
-                        if (i >= rack_mparam_count(t)) break;
-                        char v[12]; rack_mparam_format(&r->slot[sel], i, v, sizeof(v));
-                        oled.drawStr(p * 32, 63, v);
-                    }
-                    rackDrawModule(r, sel);
-                } else oled.drawStr(0, 56, "B3:module  Clic:presets");
-                break;
-            }
+            case MODE_RACK: rackDrawScreen(); break;
             // ---- AMBIENT — drone/pad synth, Slide-Synth-Lab-inspired ----
             // Reuses MODE_MODULAR's exact visual language (same curve styles/layout,
             // see its own case above) — one more tab (Detune) since the joystick is the
@@ -16157,8 +16704,13 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
         }
         case MODE_RACK: {
             uint8_t note = noteMap.getMidiNote(row, col);
-            if (pressed) { activeNotes[row][col] = note; audioRackNoteOn(note, 0.85f); }
-            else if (activeNotes[row][col]) { audioRackNoteOff(activeNotes[row][col]); activeNotes[row][col] = 0; }
+            if (pressed) {
+                activeNotes[row][col] = note; audioRackNoteOn(note, 0.85f);
+                rkRecordPress(row, col, (uint8_t)grvClamp((int)note - 12 * noteMap.getOctave(), 1, 127), 108);   // (REC: without the octave)
+            } else {
+                if (activeNotes[row][col]) { audioRackNoteOff(activeNotes[row][col]); activeNotes[row][col] = 0; }
+                rkRecordRelease(row, col);
+            }
             break;
         }
         case MODE_GRANULAR2: {
@@ -17734,6 +18286,7 @@ static void modePotsDispatch() {
                 break;
             }
             case MODE_RACK: {
+                rkEnsure();   // (its sequence's memory, src/modes/rack_seq.inc)
                 if (s_overlay == OVERLAY_FX) {
                     if (fxList[fxSelected].active) applyFxPots(fxSelected);
                     rackPotsPickup();
@@ -17742,15 +18295,10 @@ static void modePotsDispatch() {
                 rack_t *r = audioRack();
                 if (r && rackSynthSel(r)) {   // the FM / STRINGS cell
                     bool chg = false;
-                    char vb[24];
                     for (int p = 0; p < 4; p++) {
                         RackSynItem it = rackSynthItem(r, rackPage, p);
                         if (it.kind == RKS_NONE) { rackLp[1 + p] = pots[3 + p].value; continue; }
-                        if (rackSynthPot(r, it, p, pots[3 + p].rawDelta)) {
-                            chg = true; rackSynthFormat(r, it, vb, sizeof(vb));
-                            if (it.kind == RKS_CFG && it.id == CFGP_PATCH) { char nm[28]; snprintf(nm, sizeof(nm), "%s %.12s", vb, r->cfg.fm.name); potPopupShow("PATCH", nm); }
-                            else potPopupShow(rackSynthLabel(it), vb);
-                        }
+                        if (rackSynthPot(r, it, p, pots[3 + p].rawDelta)) { chg = true; rackLastK = (int8_t)p; rackLastKMs = millis(); }   // (on the screen)
                     }
                     rackLp[0] = pots[1].value;
                     if (chg) audioRackApply();
@@ -17758,9 +18306,11 @@ static void modePotsDispatch() {
                 }
                 int sl = r ? rackSelSlot(r) : RACK_NONE;
                 if (sl == RACK_NONE) { rackPotsPickup(); break; }
+                if (rackLinking) { rackLinkPots(r, sl); rackLp[0] = pots[1].value; break; }   // LIER: K1-K4 link and set depths
                 rack_slot_t *rs = &r->slot[sl];
                 module_type_t t = (module_type_t)rs->type;
                 bool changed = false;
+#ifndef GRVEP_HWV2   // (the first board: P2 = a modulator's target; HWV2 links with B2, its encoder B turns the pages)
                 char vb[24];
                 if (rack_can_target(t) && fabsf(pots[1].rawDelta) > 0.0001f) {
                     uint8_t ids[96], prm[96];
@@ -17779,22 +18329,25 @@ static void modePotsDispatch() {
                     }
                     rackLp[0] = pots[1].value;
                 }
-                int np = rack_mparam_count(t);
+#endif
+                // K1-K4: the page's values, no pop-up (they are on the screen; the cell turned is lit)
                 for (int p = 0; p < 4; p++) {
-                    int i = rackPage * 4 + p;
-                    if (i >= np) break;
+                    const int i = rackPageParam(r, sl, p);
+                    if (i < 0) break;
                     const float d = pots[3 + p].rawDelta;
                     bool moved = false;
                     if (fabsf(d) < 0.0001f) continue;
-                    const int key = 3000 + sl * 64 + i;   // relative, from the module's own value (rackVpPos())
-                    if (rack_mparam_is_continuous(t, i)) {
+                    const int key = 3000 + sl * 64 + (i & 63);   // relative, from the module's own value (rackVpPos())
+                    if (i == RACK_P_TGT) {   // K4 = the target (HWV2): one step per 6 % of a turn
+                        for (int st = rackVpSteps(1 + p, key, d, 0.06f); st; st += st > 0 ? -1 : 1) moved |= rackTgtStep(r, sl, st > 0 ? 1 : -1);
+                    } else if (rack_mparam_is_continuous(t, i)) {
                         moved = rack_mparam_set_norm(rs, i, rackVpPos(1 + p, key, rack_mparam_norm(rs, i), d));
                         rackVp[1 + p].seen = rack_mparam_norm(rs, i);
                     } else {   // a list (wave, type...): one step per 6% of a turn
                         for (int st = rackVpSteps(1 + p, key, d, 0.06f); st; st += st > 0 ? -1 : 1)
                             moved |= rack_mparam_adjust(rs, i, st > 0 ? 1 : -1);
                     }
-                    if (moved) { changed = true; rack_mparam_format(rs, i, vb, sizeof(vb)); potPopupShow(rack_mparam_label(t, i), vb); }
+                    if (moved) { changed = true; rackLastK = (int8_t)p; rackLastKMs = millis(); }
                 }
                 if (changed) audioRackApply();
                 break;
@@ -18420,6 +18973,10 @@ void loop() {
             duoPush(1);
             joyLongFired = true;
         }
+        else if (hwv2EncPushHeld(1) && !hwv2JoyPushHeld() && currentMode == MODE_RACK && s_overlay == OVERLAY_NONE) {   // RACK: the page (the menu: picked)
+            rackPushB();
+            joyLongFired = true;
+        }
         else if (hwv2EncPushHeld(1) && !hwv2JoyPushHeld() && currentMode == MODE_MICRO && s_overlay == OVERLAY_NONE) {   // MICRO: the page
             micPageToggle();
             joyLongFired = true;
@@ -18940,6 +19497,7 @@ void loop() {
                 }
             }
             for (uint8_t t = 0; t < FM_TRACKS; t++) fmStepPlay(t);   // FM1 (the 3rd track, in place of SYNS) and FM2
+            rkStepPlay();   // RACK's sequence (src/modes/rack_seq.inc)
             audioFxStepSync(drum2Step);   // the synced FX (SLICER, DUCK, TREMOLO) on the shared clock's steps
             // ---- 303S notes at same shared step (always, regardless of current view) ----
             {
@@ -19950,6 +20508,7 @@ void loop() {
         // running in the background) — simpler and avoids a surprising "still playing after
         // I left the mode" behavior for a mode this performance-oriented.
         if (currentMode==MODE_RACK) { audioRackTick(); if (audioRackTakeFull()) msgShow("RACK", "PLEIN"); }
+        rkSeqPoll();
         { static bool fm1Was = false; if (fm1Was && !drum2Playing) for (uint8_t t = 0; t < FM_TRACKS; t++) fmPatternRelease(t); fm1Was = drum2Playing; }
         if (currentMode == MODE_OMNI) omniStrumTick(false);   // FM1's notes end at the shared stop
 
@@ -20630,14 +21189,16 @@ void loop() {
                     potPopupShow("OCTAVE", ob);
                     rackNavMs = millis();
                 }
+            } else if (r && seqLenJoy()) {   // F2 held + JY: the sequence's length x2 / /2
+                rackNavMs = millis();
             } else if (r && (joyUnderHold(3), true) && millis() - rackNavMs >= 220) {
                 // The joystick alone moves the cursor (2026-11-24, the owner: no B4 to hold; it was under B4 held since
                 // 2026-11-18). B4 held + the joystick still works: joyUnderHold() marks the hold used (no action at release).
                 // cachedJoyY is negative when the stick is pushed up (the same reading the sim's "joy 0 1" gives)
                 if (rackPicking) {                                   // JX = family, JY = module (both wrap)
-                    const int nf = rackMenuFams(r);
-                    if (nx < -0.5f)      { rackPickFam = (uint8_t)((rackPickFam + nf - 1) % nf); rackPickItem = 0; rackNavMs = millis(); }
-                    else if (nx > 0.5f)  { rackPickFam = (uint8_t)((rackPickFam + 1) % nf); rackPickItem = 0; rackNavMs = millis(); }
+                    const int nf = rackMenuFams(r), fp = rackFamPos(rackPickFam);
+                    if (nx < -0.5f)      { rackPickFam = rackFamAt((fp + nf - 1) % nf); rackPickItem = 0; rackNavMs = millis(); }
+                    else if (nx > 0.5f)  { rackPickFam = rackFamAt((fp + 1) % nf); rackPickItem = 0; rackNavMs = millis(); }
                     else {
                         const int ni = rackMenuItems(r, rackPickFam);
                         if (ni > 0 && ny < -0.5f)     { rackPickItem = (uint8_t)((rackPickItem + ni - 1) % ni); rackNavMs = millis(); }
@@ -20651,6 +21212,7 @@ void loop() {
                     else if (ny > 0.5f && rackRow < RACK_ROWS - 1) rackRow = (int8_t)(rackModular(r) ? rackRow + 1 : RACK_ROWS - 1);   // synth <-> M
                     if (rackCol != oc || rackRow != orow) {
                         rackNavMs = millis();
+                        rackDelAsk = false;
                         if (rackRow != orow) rackScroll = 0;
                         rackClampCursor(r); rackPage = 0; rackPotsPickup();
                     }
@@ -20976,6 +21538,7 @@ bool simtFx(const char* name, bool on) {
 }
 // The runner's "fxlfo NAME": the FX's LFO editor open (FX > LFO, as a long press on its cell), and the parameter it modulates (1-based)
 bool simtFxLfo(const char* name) { const int i = simtFxIndex(name); if (i < 0) return false; overlayFxEnterAutomation((uint8_t)i); return true; }
+uint32_t simtDelayType() { return (uint32_t)fxIdx(fxList[5], 3, 4); }   // the runner's "dlytyp": DELAY's type (0 CLEAN .. 3 PING PONG)
 uint32_t simtFxLfoParam() { return s_overlay == OVERLAY_FX_MOD ? s_fxModEditParam + 1u : 0u; }
 bool simtFxParam(const char* name, int p, float v) {
     int i = simtFxIndex(name);
@@ -21193,6 +21756,13 @@ bool     simtFm1Inst(int i) {
 }
 int      simtRackNodes() { int n, e; audioRackGraphStats(&n, &e); return n; }
 int      simtRackEdges() { int n, e; audioRackGraphStats(&n, &e); return e; }
+int      simtRackTgt() {   // the selected module's first target: its id x 100 + its parameter, 0 none
+    rack_t *r = audioRack(); if (!r) return 0;
+    const int sl = rackSelSlot(r); if (sl == RACK_NONE || !r->slot[sl].tgt_id) return 0;
+    return r->slot[sl].tgt_id * 100 + r->slot[sl].tgt_param;
+}
+int      simtRackSel() { rack_t *r = audioRack(); if (!r) return -1; const int sl = rackSelSlot(r); return sl == RACK_NONE ? -1 : (int)r->slot[sl].type; }
+int      simtRackPage() { return rackPage; }
 void simtRedraw() {   // the test runner draws before each OLED capture (no display task pacing it)
     drawScreen(true);
     // ...and waits for the display task to have sent it (HWV2: it draws the status strip then)
@@ -21227,6 +21797,7 @@ static int16_t g_ioScratch[1024];
 #include "modes/mod.inc"
 #include "modes/beat.inc"   // (after micro.inc: SAMPL's kit)
 #include "modes/grain.inc"  // (after browser.inc / micro.inc: the files, the input's settings)
+#include "modes/rack_seq.inc"   // RACK's sequencer (2026-12-10)
 #include "theme_sprites.inc"   // a theme's sprites (sprites.bin), before the menus that draw them
 #include "menu_game.inc"
 #include "skin_indus.inc"

@@ -1,6 +1,6 @@
 # src/hw_test.cpp
 
-src/hw_test.cpp, lines 145-788, 6 functions.
+src/hw_test.cpp, lines 151-801, 6 functions.
 
 > The USB test bridge (GRVEP_HW_TEST, the owner 2026-11-22: "fais en sorte de pouvoir tester par toi-même via l'usb le clavier ... un peu comme tester avec le simulateur, mais directement sur la plateforme hardware"). tools/hw_test.py plays a tests/sim script on the board: it sends one command a line on the serial port, "T> VERB ARGS", and reads one answer, "T< ok [VALUE]" or "T< err WHY" ("T> #N ..." is answered "T< #N ...": an answer is matched to its command; the rest of the port's output, the [AUDIO] lines..., is left alone). The verbs call the simulator runner's own entry points (main.cpp's simt*: the real code paths; a key goes through the keyboard task, kbdInject()), on loop()'s task where the physical inputs are handled. Timing (wait, tap, a slow turn) stays on the computer's side.
 
@@ -10,9 +10,9 @@ Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (4), [engine/
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 145 | `reply(const char* fmt, ...)` |  |  |
-| 151 | `endSession()` |  | audioTestMute, hwv2InEncPush, hwv2InFn, hwv2InPad, hwv2TestKnob, simtUiKeep |
-| 169 | `metric(const char* w, double& v)` | A metric by the runner's name; | audioDualCore, audioFeVoiceCap, audioKeysWhole, audioKeysWithHeads, audioLoad, audioPadsHeapFree, audioPunchLoopFrames, audioPunchMode +28 |
-| 377 | `split(char* s, char** a, int max)` |  |  |
-| 382 | `run(char* line)` |  | audioDualCoreSet, audioFeSplitTake, audioProfTake, audioSSCloseFiles, audioSmpReadCost, audioSmpReads, audioSmpUnderruns, audioTestMeasure +41 |
-| 764 | `hwTestPoll()` | Each loop() pass: the port's pending characters, one command a line (only the lines starting with "T> "). | endSession, millis, run |
+| 151 | `reply(const char* fmt, ...)` |  |  |
+| 157 | `endSession()` |  | audioTestMute, hwv2InEncPush, hwv2InFn, hwv2InPad, hwv2TestKnob, simtUiKeep |
+| 175 | `metric(const char* w, double& v)` | A metric by the runner's name; | audioDualCore, audioFeVoiceCap, audioKeysWhole, audioKeysWithHeads, audioLoad, audioPadsHeapFree, audioPunchLoopFrames, audioPunchMode +29 |
+| 389 | `split(char* s, char** a, int max)` |  |  |
+| 394 | `run(char* line)` |  | audioDualCoreSet, audioFeSplitTake, audioProfTake, audioSSCloseFiles, audioSmpReadCost, audioSmpReads, audioSmpUnderruns, audioTestMeasure +41 |
+| 777 | `hwTestPoll()` | Each loop() pass: the port's pending characters, one command a line (only the lines starting with "T> "). | endSession, millis, run |

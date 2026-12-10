@@ -484,7 +484,8 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
             bool fed = false;                                        // (a branch fed only by cables from the other one is built too)
             for (int i = 0; i < rack.count; i++) {
                 if (rack.slot[i].row != br) continue;
-                if (rack.slot[i].type == MOD_OSC || rack.slot[i].type == MOD_SAMPLER) n_sources++;
+                // GrvEP-fusion: an OSC on Mul after a source multiplies the sum (it adds no level of its own)
+                if ((rack.slot[i].type == MOD_OSC && !(n_sources && rack.slot[i].v[MP_OC_COMB] > 0.5f)) || rack.slot[i].type == MOD_SAMPLER) n_sources++;
                 else if (rack_slot_is_audio(&rack, i) && cable_in(i)) fed = true;
             }
             if (n_sources == 0 && !fed) continue;
@@ -602,7 +603,15 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
                     tgt[i] = Target{id, mi ? static_cast<int>(MI_PITCH) : (eng ? static_cast<int>(OSCX_PITCH) : static_cast<int>(OSC_PITCH)), true};
                     const bool modulating = rack_mod_targets(&rack, i) > 0;
                     outp[i] = Out{true, false, false, false, id, 0, id, 0, 0};
-                    if (!modulating && !cable_out(i) && !s.cut) {
+                    if (!modulating && !cable_out(i) && !s.cut && n_run > 0 && s.v[MP_OC_COMB] > 0.5f) {
+                        // GrvEP-fusion: Mul: the running signal (the sources before it) times this oscillator, at its level (a ring
+                        // modulator; the product goes on down the row as one source)
+                        o->param[lvl_idx] = q(s.v[MP_OC_MUTE] > 0.5f ? 0.0 : s.v[MP_OC_LEVEL]);
+                        if (!b.add(aux, T_MULT_V)) break;
+                        feed(aux, 0);
+                        b.cable(id, 0, aux, Dst::In, 1);
+                        set_run(aux);
+                    } else if (!modulating && !cable_out(i) && !s.cut) {
                         o->param[lvl_idx] = q(s.v[MP_OC_LEVEL] * lvl_scale);
                         if (!add_source(id, kUnity, aux)) break;
                     } else {

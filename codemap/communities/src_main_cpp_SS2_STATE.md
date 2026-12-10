@@ -6,7 +6,7 @@ src/main.cpp, lines 1312-1427, 12 functions.
 
 Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (5), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (3), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (2), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (2)
 
-Called from: [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (20), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (7), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (5), [src/main.cpp § LED UPDATE TASK](./src_main_cpp_LED_UPDATE_TASK.md) (2), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (2), [src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)](./src_main_cpp_THE_SEQUENCERS_PATTERNS_DRUMS_303S_SYNS_SAMPS_GEST.md) (1), [src/project.inc](./src_project_inc.md) (1)
+Called from: [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (20), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (7), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (5), [src/modes/rack_seq.inc](./src_modes_rack_seq_inc.md) (3), [src/main.cpp § LED UPDATE TASK](./src_main_cpp_LED_UPDATE_TASK.md) (2), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (2), [src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)](./src_main_cpp_THE_SEQUENCERS_PATTERNS_DRUMS_303S_SYNS_SAMPS_GEST.md) (1), [src/project.inc](./src_project_inc.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

@@ -1,0 +1,38 @@
+# DELAY (2026-12-09, le propriétaire : "rajouter un type ping pong pour le delay" ; "le mécanisme de réglage des types via les potards
+# bug un peu, on n'arrive pas à correctement atteindre le 0 et 100 % des types (par exemple, pour FX > DELAY > K4)") : K4 en butée
+# haute = le 4e type, PING PONG ; en bas CLEAN ; aux deux tiers RESO. Le PING PONG sonne, sans saturer, et ses échos continuent
+# après la note.
+mode FM1
+wait 200
+fx DELAY on
+wait 100
+knob K4 0.0
+wait 100
+knob K4 0.5
+wait 300
+knob K4 1.0
+wait 500
+expect dlytyp == 3
+knob K4 0.0
+wait 500
+expect dlytyp == 0
+knob K4 0.68
+wait 500
+expect dlytyp == 2
+knob K4 0.35
+wait 500
+expect dlytyp == 1
+knob K4 1.0
+wait 500
+expect dlytyp == 3
+measure
+key 1 0 down
+wait 150
+key 1 0 up
+wait 400
+show pingpong
+expect clip == 0
+measure
+wait 600
+show echos
+expect rms > 30

@@ -1,6 +1,6 @@
 # src/main.cpp § LANGUAGE
 
-src/main.cpp, lines 3475-3602, 15 functions.
+src/main.cpp, lines 3485-3612, 15 functions.
 
 > The UI in English (2026-12-01, the owner: "un paramètre de langue, avec actuellement uniquement FR et EN"): include/oled.h's GrvTrDisplay hands every string drawn / measured to grvTr() while g_grvLang is 1: the phrases of src/lang_en.inc first (whole words, case-insensitive), then each word through its dictionary (a binary search), in the word's own case style (UPPER, Capitalized, lower); "L'" / "D'" before an unknown word are dropped. Unknown words (names, English already) pass as they are. 8 buffers in turn: the display task (the strip) and loop() may both translate.
 
@@ -10,18 +10,18 @@ Called from: [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (7), [src/main.c
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 3475 | `trUp(char c)` |  |  |
-| 3476 | `trWordCh(char c)` |  |  |
-| 3477 | `trCmpN(const char* a, const char* key, int n)` | a (n chars, any case) against an uppercase key | trUp |
-| 3485 | `trWord(const char* w, int n)` |  | trCmpN |
-| 3494 | `grvTr(const char* s)` |  | put, scaleApplySettings, scaleNoteMode, smClose, smDraw, smEnc, smIsOpen, smOpen +5 |
-| 3560 | `uiGame()` |  |  |
-| 3561 | `uiIndus()` |  |  |
-| 3562 | `uiGameAny()` | a game: the hero, the iris |  |
-| 3563 | `uiRowNav()` | one row |  |
-| 3567 | `qFxLoadMax()` | The quality profile: what each one changes (the screen of MODE_PARAM says it too). |  |
-| 3568 | `qRackFmMax()` |  |  |
-| 3569 | `qRackStrMax()` |  |  |
-| 3570 | `qSampleRate()` |  |  |
-| 3572 | `bpmToPot(int b)` | P3's value for a BPM (loop() maps it back: 40 + v^2 x 560), so the first pass keeps the BPM set at boot / by PARAM. |  |
-| 3577 | `grvSettingsApplyQuality()` |  | audioSampleRate, audioSetQuality, audioSetSampleRate, menuLayDefault, menuLayParse, menuTabCount, millis, qSampleRate +1 |
+| 3485 | `trUp(char c)` |  |  |
+| 3486 | `trWordCh(char c)` |  |  |
+| 3487 | `trCmpN(const char* a, const char* key, int n)` | a (n chars, any case) against an uppercase key | trUp |
+| 3495 | `trWord(const char* w, int n)` |  | trCmpN |
+| 3504 | `grvTr(const char* s)` |  | put, scaleApplySettings, scaleNoteMode, smClose, smDraw, smEnc, smIsOpen, smOpen +5 |
+| 3570 | `uiGame()` |  |  |
+| 3571 | `uiIndus()` |  |  |
+| 3572 | `uiGameAny()` | a game: the hero, the iris |  |
+| 3573 | `uiRowNav()` | one row |  |
+| 3577 | `qFxLoadMax()` | The quality profile: what each one changes (the screen of MODE_PARAM says it too). |  |
+| 3578 | `qRackFmMax()` |  |  |
+| 3579 | `qRackStrMax()` |  |  |
+| 3580 | `qSampleRate()` |  |  |
+| 3582 | `bpmToPot(int b)` | P3's value for a BPM (loop() maps it back: 40 + v^2 x 560), so the first pass keeps the BPM set at boot / by PARAM. |  |
+| 3587 | `grvSettingsApplyQuality()` |  | audioSampleRate, audioSetQuality, audioSetSampleRate, menuLayDefault, menuLayParse, menuTabCount, millis, qSampleRate +1 |

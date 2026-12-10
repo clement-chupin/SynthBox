@@ -15,7 +15,9 @@ with `-Iritual`), the same way `engine/` holds its `framework/engine/`:
   `core/ui_graphs_glue.c` are NOT his files: GrvEP-fusion shims with the few things those pictures need from his
   UI toolkit and audio layer (`audio_osc_preview()` is in `src/audio_engine.cpp`).
 
-One GrvEP-fusion change in his files: `platform/engine/rack_graph.cpp` realises a modulator aimed at another
+GrvEP-fusion changes in his files. (2) Since 2026-12-09 an OSC has a parameter `MP_OC_COMB` ("Op", `core/rack.h` / `rack.c`):
+Mul makes `rack_graph.cpp` multiply the row's sources before it by that OSC (a `T_MULT_V` on its aux node) instead of adding it.
+(1) `platform/engine/rack_graph.cpp` realises a modulator aimed at another
 modulator (an LFO's Rate or Depth, an ENV / EG's Depth), which his compiler skips. Since the 2026-12-09 merge (his
 modulators have several targets: the first and the mod cables) it is a layer on his code: `depth_target()` knows the
 three modulators, `chain_mod` / `mod_reaches` (a loop of modulators is refused), a pre-pass makes the modulators aimed

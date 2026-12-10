@@ -1,0 +1,65 @@
+# RACK, l'ergonomie (2026-12-09, le propriétaire : "améliorer l'ergonomie de RACK, notamment avec B1-3 [...] Je n'aime pas le mapping
+# d'un LFO via l'encodeur B. Je n'aime pas que l'alignement de 2 osc les additionne, je préfère une multiplication") :
+# B2 MODULER sur le filtre = un LFO neuf, K1 tourné = le lien (sur sa coupure), B3 DELIER, B2 FIN (le LFO sans lien repart) ;
+# B1 (le menu, PRESET puis SOURCE) : un OSC après l'OSC de la rangée = multiplié (un nœud de plus que l'addition), il sonne sans saturer ;
+# B3 deux fois = supprimé.
+mode RACK
+expect mode == RACK
+wait 300
+expect racknodes == 11
+expect rackedges == 12
+# le curseur sur FL1
+joy 1 0
+wait 260
+joy 0 0
+wait 100
+hwbtn B2 press
+wait 200
+knob K1 0.05
+wait 100
+knob K1 0.5
+wait 300
+expect rackedges == 13
+hwbtn B3 press
+wait 200
+hwbtn B2 press
+wait 300
+expect racknodes == 11
+# un OSC après OC1 : sur le "+" de la rangée 1, B1 AJOUT, SOURCE / OSC, B1 AJOUTER
+joy 1 0
+wait 260
+joy 0 0
+wait 100
+joy 1 0
+wait 260
+joy 0 0
+wait 100
+joy 1 0
+wait 260
+joy 0 0
+wait 100
+hwbtn B1 press
+wait 200
+# (2026-12-10 : le menu de B1 s'ouvre sur PRESET, JX à droite : SOURCE)
+joy 1 0
+wait 260
+joy 0 0
+wait 100
+hwbtn B1 press
+wait 400
+show nodes_mul racknodes
+expect racknodes == 13
+measure
+key 1 0 down
+wait 600
+show rms_mul
+expect rms > 100
+expect clip == 0
+key 1 0 up
+wait 300
+# B3, B3 : supprimé
+hwbtn B3 press
+wait 200
+hwbtn B3 press
+wait 400
+expect racknodes == 11

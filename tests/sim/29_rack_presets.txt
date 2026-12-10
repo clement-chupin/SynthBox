@@ -616,12 +616,8 @@ measure
 wait 300
 expect rms < 80
 
-# Le menu B3 : la famille PRESET (dernier onglet, JX à gauche depuis SOURCE) et sa liste
-btn 4 press
-wait 50
-joy -1 0
-wait 30
-joy 0 0
+# Le menu : la famille PRESET et sa liste, ouverte par le clic du joystick (les deux cartes ; HWV2 : B1 aussi, 2026-12-10)
+click
 wait 100
 oled check golden/rack_menu_preset.pbm
 btn 2 press

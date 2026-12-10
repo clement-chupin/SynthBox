@@ -1,4 +1,5 @@
 # 64 — RACK : le joystick seul déplace le curseur dans les modules (2026-11-24 ; avant, il fallait tenir B4).
+#@HWV1 (HWV2: B4 is F4, the octave since 2026-12-10; its joystick: sim_hwv2/53, 57)
 # B4 tenu + le joystick marche toujours, et son relâchement ne fait rien (le menu Module ne s'ouvre pas).
 
 mode RACK
