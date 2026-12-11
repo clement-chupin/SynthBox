@@ -143,7 +143,9 @@ was taken, so after deleted takes the new ones wrote over a take still on a key.
 **A key whose load failed is asked again** (2026-12-11, the owner: "les premiers samples enregistrés ne se chargent pas" after chained
 takes): `micRetryTick()` every 700 ms (8 tries outside a recording), `[MICRO] key N: load failed (err E), asked again` on the serial port;
 `audioKeySourced()`, the runner's `loadfail N` (the next N bank loads fail), metrics `micretries`, `micplayable`; test
-`sim_hwv2/63_sampl_prises_relance`. The failure's cause on the board is not yet seen (likely the internal RAM short during the next take).
+`sim_hwv2/63_sampl_prises_relance`. Seen on the board: a chained take's .smp and WAV, right on the card, read
+back with a wrong first block while the next take records (`smp: ... refused: ...`, then `unreadable (err 2)`); they load at the
+first try after the recording stops (`s_micRetryAt = 0` in `micRecStop()`). The reason of the wrong read is not found.
 **RECORD INPUT in every sample browser** (same day, "dans BREAK, STONE, GRANU..."): `src/modes/inrec.inc`. `sdListDir()` puts
 `kSdRecLine` ("* ENREGISTRER L'ENTREE", a "folder": the loops over files skip it) right after ".." in STONE, GRANU, BREAK, SAMPS
 (`irBrowserMode()`, HWV2); DJ's browser has it above its first entry (`djBrMove()`, `s_djRecLine`, into the deck pushed). The click chain
