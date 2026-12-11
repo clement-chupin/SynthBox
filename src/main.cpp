@@ -3826,7 +3826,7 @@ bool    menuOnTabBar   = true;  // true=cursor on tab bar, false=cursor in item 
 // navigation (g_set.ui). Tab 0 is always the recents.
 static const char* const kMenuCatNamesDef[] = { "RECNT", "SYNTH", "SAMPL", "GENER", "SEQNC", "AUTRE" };
 static const MenuItem kMenuCatSynth[] = {
-    MENU_FELUCA, MENU_FM2, MENU_RACK   // (FM2 here too since 2026-12-10, the owner: "je veux dans synth FM1, FM2 et RACK")
+    MENU_FELUCA, MENU_FM2, MENU_RACK   // (2026-12-10, the owner: "je veux dans synth FM1, FM2 et RACK"; 2026-12-11: "dans synth uniquement")
 };
 static const MenuItem kMenuCatSampl[] = {
 #ifdef GRVEP_HWV2   // (MICRO is SAMPL's: 2026-12-06)
@@ -3839,8 +3839,8 @@ static const MenuItem kMenuCatGener[] = {
     MENU_NOOB, MENU_GEN, MENU_EXP, MENU_MOD
 };
 static const MenuItem kMenuCatSeq[] = {
-    MENU_DRUMS2, MENU_DR2, MENU_303S2, MENU_FELUCA, MENU_FM2, MENU_SS2, MENU_SIREN, MENU_POLYR, MENU_GEST, MENU_EUCLI, MENU_MASTER
-};
+    MENU_DRUMS2, MENU_DR2, MENU_303S2, MENU_SS2, MENU_SIREN, MENU_POLYR, MENU_GEST, MENU_EUCLI, MENU_MASTER   // (FM1 / FM2: SYNTH only since
+};                                                                                                           //  2026-12-11, the owner)
 static const MenuItem kMenuCatAut[] = {
     MENU_PARAM, MENU_LOAD, MENU_INPUT, MENU_NOISE, MENU_LIGHT, MENU_LIGHTPLAY, MENU_ABOUT, MENU_SD, MENU_ANIM, MENU_VID, MENU_LANIM, MENU_PCMCLEAN, MENU_USB, MENU_IMPORT, MENU_MIDI
 };
