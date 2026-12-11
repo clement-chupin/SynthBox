@@ -108,9 +108,14 @@ bool smpCacheValid(const char* src, const char* cache, uint8_t* wave, uint32_t* 
     bool ok = read && smp_parse_header(hdr, kSmpBlockBytes, h) && size >= h.file_bytes()
               && memcmp(t, "GRV1", 4) == 0 && get32(t + 4) == kConverterVersion
               && h.sample_rate <= kMaxStoredRate;                         // a 96 kHz cache from before: converted again
+    if (!ok)   // (a cache there but refused: why, 2026-12-11: the board converted every SAMPL take again)
+        Serial.printf("smp: %s refused: read %d, header %d, size %u / %u, tag %d, version %u, rate %u\n", cache, (int)read,
+                      (int)smp_parse_header(hdr, kSmpBlockBytes, h), (unsigned)size, (unsigned)h.file_bytes(), (int)(memcmp(t, "GRV1", 4) == 0),
+                      (unsigned)get32(t + 4), (unsigned)h.sample_rate);
     if (ok) {
         const uint32_t srcSize = sourceSize(src);
         ok = srcSize != 0 && get32(t + 8) == srcSize;
+        if (!ok) Serial.printf("smp: %s refused: source %s is %u bytes, the cache was made for %u\n", cache, src, (unsigned)srcSize, (unsigned)get32(t + 8));
     }
     if (ok) {
         if (wave) memcpy(wave, t + 12, SMP_WAVE_BINS);

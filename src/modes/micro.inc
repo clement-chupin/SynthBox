@@ -214,7 +214,9 @@ static void micDrain() {   // what the audio task recorded since the last pass, 
 // A key whose load failed is asked again (2026-12-11, the owner: "suite à l'enregistrement successif de plusieurs cases, les premiers
 // samples enregistrés ne se chargent pas"): a take's load runs while the next one records, the card's writes and the internal RAM then
 // short (a file the loader cannot open: KEY_ERR_ALLOC / IO), and a failed key stayed empty until SAMPL was entered again. Every 700 ms,
-// 8 tries per key outside a recording (unlimited during one: it ends, the RAM comes back).
+// 8 tries per key outside a recording (unlimited during one), and at once when a take ends. Seen on the board (2026-12-11): a chained
+// take's .smp and WAV, closed whole and right on the card, read back with a wrong first block while the next take records (the cache
+// "refused", the conversion "unreadable (err 2)"); they load once the recording stops.
 static uint8_t  s_micRetry[MIC_SLOTS] = {};
 static uint32_t s_micRetryAt = 0, s_micRetries = 0;
 static void micRetryTick() {
@@ -257,6 +259,7 @@ static void micRecStop() {
     // -1 dBFS, 2026-11-30); K1 (the gain) sets both. A take recorded before keeps the boost saved in MICKEYS.TXT.
     const float boost = 1.0f;
     micTakeReady(s_micRecSlot, take, boost);
+    s_micRetryAt = 0;   // (the keys that failed during the take: asked again at once)
 }
 
 // ---- the files: the browser (an empty key, F4) ----
