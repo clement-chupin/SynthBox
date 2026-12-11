@@ -134,7 +134,8 @@ noise under a sound. HWV2 simulator: the input is always fed (+-1 LSB dither whe
 metric `micnf` (also on the bridge, with `micpeak`). Tests `sim_hwv2/31_micro_bruit` (spikes, padding, loud noise), `36_micro_volume`.
 **B1-B3 held** (2026-12-07, main.cpp's `hwv2QuickTick()`): in SAMPL and SLICER the mode buttons act at their release, held 0.5 s they
 call the mode's hold (`micBtnHold()` / `slBtnHold()`), the release then does nothing. SAMPL: B3 held = "RETIRER TOUT ?" (`s_micDelAsk`
-2), B3 confirms (`micClearAll()`: every key emptied, no file removed), anything else cancels; test `sim_hwv2/39_sampl_retirer_tout`.
+2), B3 confirms (`micClearAll()`: every key emptied, no file removed), anything else cancels; also F4's last line VIDER LA GRILLE (`MO_CLEAR`, B pushed: the same question,
+2026-12-11); test `sim_hwv2/39_sampl_retirer_tout`.
 **SAMPL in projects / the takes' numbers (2026-12-10**, the owner: "des audios qui s'enregistrent mais qui ne se lisent pas, le chargement
 d'une config de SAMPLE ne remap pas les samples aux boutons"): a project holds SAMPL's keys (`kPj[]`'s "micSlot" / "micPath"; `pjApply()`
 empties a key whose file is gone, writes MICKEYS.TXT, the mode's entry loads them; an older project leaves the keys as they are). Every
@@ -903,6 +904,17 @@ transposes it (`slTransp`); GRANU: a grain voice a key. Runner `slalgo`, `slpitc
 **SLICER in projects** (2026-12-10): `kPj[]`'s "slicer" = `SlSaved` (PSRAM `pjSlicer`: the file, window, cuts, each slice's window /
 speed / pitch, the algorithm, every option, BREAK's and GRANU's values); `slPjApply()` reloads the file and applies them once it is ready
 (`slPjPending`: no detection again); no file / a file gone: SLICER left as it is. Test `sim_hwv2/62_slicer_projet`.
+**2026-12-11** (the owner: "en SLICER > BREAK, quand j'appuie sur une touche, ça force l'algorithme à lire la portion", "pour SLICER > GRANU,
+je n'ai pas l'impression que la case sélectionnée impacte le son"): a key TAPPED takes the next step too (`slBrkTap`, `slKeyForced()`:
+held keys first; before, a tap released before the step was lost; BREAK and DEROULE, AU PAS). GRANU: its buffer holds ~2.6 s (5.3 LONG)
+from the window's start, so every key past it played the buffer's end: in GRANU the window is kept within the buffer (`slgClampWin()`,
+"FENETRE x S MAX"), and the grain engine's SPRAY no longer wraps from a sample's start to its end (`grnRender`: clamped; the scan still
+loops). Runner `slforced`, `slforcedlast`; test `sim_hwv2/64_slicer_granu_cases_break_tape`.
+**PITCH PLAY = F1 at 16 pitches** (same day, the owner: "disponible pour Portion, Break et Granu [...] comme si on faisait un F1 mais dans 16
+notes différentes"): a key held = F1 at its pitch (`slPitchKey()`): PORTIONS the window looped (whatever B1 says; F4 PITCH: the slice
+picked), a voice a key, stopped at the release; DEROULE / BREAK: the first key starts the run (`slPpRunByKeys`), the last one held transposes
+it, none held stops it (a run F1 started goes on at its pitch); GRANU the drone's grains at POSITION, a voice a key. Test
+`sim_hwv2/65_slicer_pitch_play_algos`.
 **The input instead of a file** (2026-12-05, the owner): the browser's first line "ENREGISTRER L'ENTREE" records MICRO's input setup (`micApply()`, no monitor) to `/REC/SLICEnnn.wav` + live .smp, 60 s at most; a key / F1 / F2 / B pushed / B1-B3 stops it and loads it as a file, raised to -1 dBFS (`audioGranular2SetBoost()`, `GranSample::boost`). Runner `slrec`, `slrecline`, `slboost`; test `sim_hwv2/32_slicer_entree`.
 
 ## MODE_BEAT — the MPC Sample's ideas (2026-12-08, `src/modes/beat.inc`)

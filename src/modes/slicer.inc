@@ -102,6 +102,20 @@ static uint32_t slBrkSubAt = 0, slBrkSubStep = 0, slBrkSubHits = 0;
 static uint8_t  slBrkSubLeft = 0, slBrkSubSlice = 0;
 static bool     slBrkSubRev = false;
 static int8_t   slBrkHeld[8]; static bool slBrkHeldRev[8]; static uint8_t slBrkHeldN = 0;   // the keys held (last on top)
+// A key tapped and released before the next step still takes it (2026-12-11, the owner: "en SLICER > BREAK, quand j'appuie sur une touche,
+// ça force l'algorithme à lire la portion en question": a tap shorter than the step was lost); -1 none
+static volatile int8_t slBrkTap = -1; static volatile bool slBrkTapRev = false;
+static uint32_t slForcedN = 0; static int8_t slForcedLast = -1;   // (the test runner: steps the keyboard took, the last one's slice)
+static bool slKeyForced(int& sl, bool& rev) {      // the step's slice from the keyboard: a key held (last on top), else the last tap (once)
+    if (slBrkHeldN) { sl = slBrkHeld[slBrkHeldN - 1]; rev = slBrkHeldRev[slBrkHeldN - 1]; slBrkTap = -1; }
+    else {
+        const int t = slBrkTap;
+        if (t < 0 || t >= slN) return false;
+        sl = t; rev = slBrkTapRev; slBrkTap = -1;
+    }
+    slForcedN++; slForcedLast = (int8_t)sl;
+    return true;
+}
 static int      slRunPos = 0, slRunDir = 1, slRunLast = -1;
 static bool     slOpt = false;      // F4: the options
 static uint8_t  slOptCur = 0;
@@ -320,7 +334,8 @@ static void slBrkStep(uint32_t at) {
     slBrkCount++;
     slRunSteps++;
     int s; bool rev;
-    if (slBrkHeldN) { s = slBrkHeld[slBrkHeldN - 1]; rev = slBrkHeldRev[slBrkHeldN - 1]; slBrkRand(); }
+    const bool forced = slKeyForced(s, rev);
+    if (forced) slBrkRand();
     else { s = slBrkSelect(beat); rev = slBrkRand() * 100.0f < slPRev; }
     slBrkCur = (uint8_t)s;
     const uint32_t st = slStepMsNow();
@@ -330,7 +345,7 @@ static void slBrkStep(uint32_t at) {
         const uint8_t r = kRates[(int)(slBrkRand() * 4.0f) & 3];
         slBrkSubLeft = r - 1; slBrkSubStep = st / r; slBrkSubAt = at + slBrkSubStep; slBrkSubSlice = (uint8_t)s; slBrkSubRev = rev;
     }
-    if (!slBrkHeldN && slBrkRand() * 100.0f < slPSil) { audioStopGranular2(SL_RUN_OSC, at); slBrkSubLeft = 0; return; }   // a rest
+    if (!forced && slBrkRand() * 100.0f < slPSil) { audioStopGranular2(SL_RUN_OSC, at); slBrkSubLeft = 0; return; }   // a rest
     const int key = slKeyOf(s, rev);
     slPlay(s, rev, key, at, SL_RUN_OSC);
     if (slHitDur[key] > st) slHitDur[key] = st;
@@ -368,8 +383,8 @@ static void slRunStep(uint32_t at) {
         if (slRun != 4) slRunFrom(s);
     }
     slRunSteps++;
-    if (slBrkHeldN) {                             // CLAVIER AU PAS: a key held takes the step (the run goes on under it)
-        const int h = slBrkHeld[slBrkHeldN - 1]; const bool hr = slBrkHeldRev[slBrkHeldN - 1];
+    int h; bool hr;
+    if (slKeyForced(h, hr)) {                     // CLAVIER AU PAS: a key held (or tapped) takes the step (the run goes on under it)
         const int osc = slChoke ? SL_RUN_OSC : SL_OSC + h;
         const int key = slKeyOf(h, hr);
         slPlay(h, hr, key, at, osc);
@@ -420,10 +435,34 @@ static void slgAllOff() {
     for (auto& k : slgVoKey) k = -1;
     slgDrone = false;
 }
+// GRANU's buffer holds ~2.6 s (5.3 s LONG; the board's arena) from the window's start: a wider window put every key past it on the
+// buffer's end, all alike (2026-12-11, the owner: "je n'ai pas l'impression que la case sélectionnée impacte le son"). In GRANU the window
+// is kept within it (its end moved in), so the keys' slices are all in the sound.
+static float slgCapFrac() {                       // the buffer's length, as a fraction of the file (0: not known yet)
+    const uint32_t cap = audioGrainCap();
+    if (!cap || !slLenMs) return 0.0f;
+    uint32_t rate = audioGrainRate();
+    if (!rate) rate = (uint32_t)audioSampleRate() / (audioGrainIsLong() ? 2u : 1u);
+    return (float)cap / (float)rate * 1000.0f / (float)slLenMs;
+}
+static void slWinMoved();
+static bool slgClampWin() {                       // true: the window's end moved in
+    if (slAlgo != 2 || slState < 2) return false;
+    const float c = slgCapFrac();
+    if (c <= 0.0f || slW1 - slW0 <= c) return false;   // (moved to 0.99: a margin, or float rounding moved it again each pass)
+    slW1 = fminf(1.0f, slW0 + c * 0.99f);
+    return true;
+}
 static void slgSync() {                           // the buffer: opened in GRANU, the window loaded (again: moved), freed outside
     const bool want = slAlgo == 2 && slState >= 2 && currentMode == MODE_SLICER;
     if (!want) { if (slgOpen) { slgAllOff(); audioGrainOpen(false); slgOpen = false; slgFile[0] = 0; } return; }
     if (!slgOpen) { audioGrainOpen(true); slgOpen = true; slgFile[0] = 0; }
+    if (slgClampWin()) {                          // (a window wider than the buffer: its end moved in, the cuts done again in it)
+        slWinMoved();
+        char v[24]; snprintf(v, sizeof v, "FENETRE %.1f S MAX", slgCapFrac() * slLenMs / 1000.0f);
+        msgShow("GRANU", v);
+        return;
+    }
     if (strcmp(slgFile, slFile) || ((slgW0 != slW0 || slgW1 != slW1) && !slWinAt)) {
         snprintf(slgFile, sizeof slgFile, "%s", slFile); slgW0 = slW0; slgW1 = slW1;
         audioGrainLoad(slFile, slW0, slW1);
@@ -472,13 +511,13 @@ static CtrlLabels slLabels() {
 static void slEnter(uint8_t prev) {
     (void)prev;
     memset(slVoSlice, -1, sizeof slVoSlice); memset(slVoSemis, 0, sizeof slVoSemis); slLiveMask = 0; slBend = 0.0f;
-    slTransp = 0.0f; slPpN = 0; slBrkHeldN = 0;
+    slTransp = 0.0f; slPpN = 0; slBrkHeldN = 0; slBrkTap = -1;
     audioGranular2SetBus(3);                      // the slices through the pitch shifter (straight through at 0)
     audioKeyPitchShift(0.0f);
     if (slState == 0) slBrowseOpen();
 }
 static void slExit(uint8_t next) {
-    (void)next; slRecStop(); slRunOn = false; slStopAll(); slOpt = false; slHelp = -1; slBrkHeldN = 0; slBrkSubLeft = 0; slPpN = 0; slTransp = 0.0f;
+    (void)next; slRecStop(); slRunOn = false; slStopAll(); slOpt = false; slHelp = -1; slBrkHeldN = 0; slBrkTap = -1; slBrkSubLeft = 0; slPpN = 0; slTransp = 0.0f;
     if (slgOpen) { audioGrainOpen(false); slgOpen = false; slgFile[0] = 0; }
     audioGranular2SetBus(0);
     audioKeyPitchShift(0.0f);
@@ -555,7 +594,7 @@ static void slOptChange(int d) {
         case SO_REP: slPRep = (uint8_t)grvClamp((int)slPRep + 10 * d, 0, 100); break;
         case SO_SIL: slPSil = (uint8_t)grvClamp((int)slPSil + 10 * d, 0, 100); break;
         case SO_LVL: slLevel = grvClamp(slLevel + 0.05f * d, 0.05f, 1.0f); break;
-        case SO_KEYS: slKeysMode ^= 1; slBrkHeldN = 0; break;
+        case SO_KEYS: slKeysMode ^= 1; slBrkHeldN = 0; slBrkTap = -1; break;
         case SO_PP: slPpSlice = !slPpSlice; break;
         case SO_GSPEED: slgSpeed = grvClamp(roundf((slgSpeed + 0.05f * d) * 20.0f) / 20.0f, -2.0f, 2.0f); if (slgSpeed != 0.0f) slgSpeedKept = slgSpeed; break;
         case SO_GSPREAD: slgSpread = grvClamp(slgSpread + 0.05f * d, 0.0f, 1.0f); break;
@@ -601,9 +640,11 @@ static void slOptValue(int i, char* o, size_t n) {
 bool slPitchOn() { return slPitch && currentMode == MODE_SLICER; }
 static int slSemisOf(int note) { return note - 60 - noteMap.getRoot() - 12 * noteMap.getOctave(); }   // (the tonic of C4 = the sample's own pitch; the
                                                                                                     //  octave other modes left: none here)
+static bool slPpRunByKeys = false;                // PITCH PLAY: the run its keys started (stopped with the last key)
 static void slPitchSet(bool on) {
+    if (slPpRunByKeys) slRunStart(false);
     slStopAll();
-    slPitch = on; slPpN = 0; slTransp = 0.0f; slBrkHeldN = 0;
+    slPitch = on; slPpN = 0; slTransp = 0.0f; slBrkHeldN = 0; slBrkTap = -1; slPpRunByKeys = false;
     msgShow("PITCH PLAY", on ? "ON" : "OFF");
 }
 static void slButton(uint8_t btn, bool pressed) {   // the logical buttons: 1 the files, 3 the options (2 is the FX)
@@ -625,14 +666,23 @@ static void slPpHeldSet(uint8_t id, int semis, bool on) {   // PITCH PLAY's keys
     const uint32_t now = millis();                // (the voices sounding take it)
     for (int o = 0; o < 24; o++) if (slVoSlice[o] >= 0 && (int32_t)(slVoUntil[o] - now) > 0) slLiveMask |= 1u << o;
 }
+// PITCH PLAY: a key = F1 at its pitch, while held (2026-12-11, the owner: "le pitch play disponible pour Portion, Break et Granu, [...] comme
+// si on faisait un F1 mais dans 16 notes différentes"): PORTIONS the window looped (F4 PITCH: the slice picked), a voice a key; a run
+// (DEROULE, BREAK) started by the first key, transposed by the last one held, stopped when none is held (a run F1 started goes on, at its
+// pitch again); GRANU the drone's grains (at POSITION), a voice a key (6).
 static void slPitchKey(uint8_t row, uint8_t col, bool pressed) {
     const uint8_t id = (uint8_t)((KBD_COLS - 1 - col) * KBD_NOTE_ROWS + row);   // (NoteMap's index: 0 the bottom-left key)
     const int semis = slSemisOf(noteMap.getMidiNote(row, col));
     if (slAlgo == 2) { slgKey(100 + id, semis, -1.0f, pressed); return; }
-    if (slRunOn) { slPpHeldSet(id, semis, pressed); return; }
+    if (slRunOn || slRun || slBrk) {               // a run: the keys transpose it, the first one starts it
+        if (pressed && !slRunOn) { slRunStart(true); slPpRunByKeys = slRunOn; slPpN = 0; }
+        slPpHeldSet(id, semis, pressed);
+        if (!slPpN && slPpRunByKeys) { slPpRunByKeys = false; slRunStart(false); }
+        return;
+    }
     const int o = SL_OSC + (id < 16 ? id : 17 + (id - 16) % 3);   // (ids 16..18: voices 57..59)
-    if (pressed) slPlay(slPpSlice ? slSel : SL_WIN, false, -1, UINT32_MAX, o, semis);
-    else if (slMode) { audioStopGranular2((uint8_t)o); slVoUntil[o - SL_OSC] = millis(); }
+    if (pressed) { const uint8_t m = slMode; slMode = 2; slPlay(slPpSlice ? slSel : SL_WIN, false, -1, UINT32_MAX, o, semis); slMode = m; }   // (looped, as F1)
+    else { audioStopGranular2((uint8_t)o); slVoUntil[o - SL_OSC] = millis(); }
 }
 static void slKey(uint8_t row, uint8_t col, bool pressed) {
     slF4At = 0;
@@ -653,6 +703,7 @@ static void slKey(uint8_t row, uint8_t col, bool pressed) {
     }
     if (slRunOn && slKeysMode == 0) {             // AU PAS: the key held takes the next steps (BREAK's grid, DEROULE too)
         slBrkHeldSet(slice, rev, pressed);
+        if (pressed) { slBrkTap = (int8_t)slice; slBrkTapRev = rev; }
         if (pressed) { slSel = (int8_t)slice; slHitMs[key] = millis(); slHitDur[key] = slStepMsNow(); }
         return;
     }
@@ -766,6 +817,7 @@ static bool slEnc(int ea, int eb) {               // true: A taken (the window's
     const float px = (v1 - v0) / 128.0f, minW = 10.0f / (float)slLenMs;
     if (ea) slW0 = grvClamp(slW0 + ea * k * px, 0.0f, slW1 - minW);
     if (eb) slW1 = grvClamp(slW1 + eb * k * px, slW0 + minW, 1.0f);
+    slgClampWin();                                // (GRANU: within its buffer)
     slWinMoved();
     char v[28]; snprintf(v, sizeof v, "%.3f - %.3f s", slW0 * slLenMs / 1000.0f, slW1 * slLenMs / 1000.0f);
     msgShow(ea ? "DEBUT" : "FIN", v);
@@ -801,7 +853,7 @@ static bool slModeBtn(int i, char* lbl, size_t n, bool act) {   // HWV2's B1..B3
         if (act) {
             slRunStart(false); slStopAll();
             slAlgo = (uint8_t)((slAlgo + 1) % 3);
-            slBrkHeldN = 0; slBrkSubLeft = 0; slPpN = 0; slTransp = 0.0f;
+            slBrkHeldN = 0; slBrkTap = -1; slBrkSubLeft = 0; slPpN = 0; slTransp = 0.0f;
             slOptCur = 0;
             msgShow("LECTURE", slAlgo == 1 ? "BREAK - F1: LANCER" : slAlgo == 2 ? "GRANU - F1: DRONE" : "PORTIONS");
         }
@@ -1174,6 +1226,8 @@ int32_t simtSlicer(int k) {
         case 46: return (int32_t)lroundf(slTransp);
         case 47: return slgOpen ? (int32_t)audioGrainState() : -1;
         case 48: return slOptId();
+        case 49: return (int32_t)slForcedN;
+        case 50: return slForcedLast;
     }
     return 0;
 }
