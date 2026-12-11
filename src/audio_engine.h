@@ -237,6 +237,8 @@ float audioSampleLevel();                    // a sample key's gain before the m
 float audioMasterVolume();                   // the master volume (g_masterVolume)
 bool audioKeyLoaded(uint8_t keyIdx);
 uint8_t audioKeyError(uint8_t keyIdx);
+bool audioKeySourced(uint8_t keyIdx);
+void audioTestLoadFail(int n);   // tests: the next N sample loads fail   // a file asked on the key (false: none, or the sources' table was full)
 void audioPlayKeyWin(uint8_t keyIdx, float vel, float f0, float f1, bool loop, bool rev, float semis, float boost = 1.0f);   // MICRO: its window, loop, direction; boost: x1..x64 (a quiet take)
 void audioKeyWin(uint8_t keyIdx, float vel, float f0, float f1, float from, bool loop, bool rev, float semis, float boost, bool trig, bool liveWindow = false);   // liveWindow (trig false): the window applies to the sounding key too
 void audioKeysSetBus(uint8_t first, uint8_t n, uint8_t bus);   // the Pads bus those keys play on through audioKeyWin(): 0 dry, 3 the pitch shifter (MICRO)

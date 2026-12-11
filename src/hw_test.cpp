@@ -203,6 +203,9 @@ bool metric(const char* w, double& v) {
         {"micplaymode",[] { return (double)simtMicro(26); }},
         {"micisfile",  [] { return (double)simtMicro(29); }},
         {"micnext",    [] { return (double)simtMicro(33); }},
+        {"micretries", [] { return (double)simtMicro(34); }},
+        {"micplayable", [] { return (double)simtMicro(35); }},
+        {"micmask",    [] { return (double)simtMicro(36); }},
 #endif
         {"playing",    [] { return (double)simtPlaying(); }},
         {"steps",      [] { return (double)simtSeqSteps(); }},
