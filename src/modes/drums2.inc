@@ -1024,7 +1024,7 @@ static void dxDraw(char* buf, size_t bufN) {
         if (p == sp) { oled.drawBox(cx, 49, 15, 9); oled.setDrawColor(0); }
         else oled.drawFrame(cx, 49, 15, 9);
         const char* pn = dxPadName(p);
-        char nm[4] = {pn[0], pn[0] ? pn[1] : 0, pn[0] && pn[1] ? pn[2] : 0, 0};
+        char nm[4] = {pn[0], pn[0] ? pn[1] : (char)0, pn[0] && pn[1] ? pn[2] : (char)0, 0};   // (char: clang, the web build)
         oled.drawStr(cx + 2, 56, nm);
         if (dxMem->mute[p]) oled.drawLine(cx + 1, 57, cx + 13, 50);
         if (now - dxFlashMs[p] < 120) oled.drawHLine(cx + 2, 57, 11);

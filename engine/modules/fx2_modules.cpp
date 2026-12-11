@@ -869,7 +869,8 @@ private:
         const int64_t len = static_cast<int64_t>(units[div_]) * 60 * kSampleRate / (48 * static_cast<int64_t>(bpm_));
         return static_cast<int>(len < 4 * fade_len() ? 4 * fade_len() : (len > size_ ? size_ : len));
     }
-    static constexpr int fade_len() { return kSampleRate / 750 > 8 ? kSampleRate / 750 : 8; }   // (64 samples at 48 kHz: 1.3 ms)
+    static int fade_len() {   // GrvEP-fusion: not constexpr (kSampleRate is a run-time variable here)
+    return kSampleRate / 750 > 8 ? kSampleRate / 750 : 8; }   // (64 samples at 48 kHz: 1.3 ms)
     void clear() {
         for (q15 *b : buf_) if (b) std::memset(b, 0, sizeof(q15) * static_cast<size_t>(size_));
         w_ = 0; active_ = false; xf_ = 0; k_ = 0; ml_ = ModLine{};
