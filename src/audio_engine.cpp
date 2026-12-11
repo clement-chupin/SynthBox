@@ -3330,6 +3330,9 @@ constexpr float kRackTypeGain[SYNTH_TYPE_COUNT] = {1.0f, 3.4f, 3.25f};
 std::atomic<float> g_rackTypeGain{1.0f};      // the loaded graph's type (set after its load, read by the audio thread)
 RackState *g_rk = nullptr;
 Engine *g_rackEng = nullptr;
+// The machine clock's tempo sent to RACK's engine (2026-12-11, the owner: "Glitch [...] ne marche pas correctement": it was never sent,
+// the engine stayed at 120 BPM, Glitch's Div and the synced modulators off the device's tempo); 0 = to send (after a load, a rate change)
+static int g_rackTrBpm = 0;
 std::mutex g_rackCtl;                         // the engine has one control thread; loop() and audioHandlerTask both post
 std::atomic<bool> g_rackReady{false};
 std::atomic<int> g_rackHeld{0};
@@ -3392,6 +3395,7 @@ bool rackLoad() {
                         return false; }
     al.unlock();
     g_rackFlushed = false;
+    g_rackTrBpm = 0;   // (the tempo again)
     g_rackTypeGain.store(kRackTypeGain[g_rk->rack.cfg.type < SYNTH_TYPE_COUNT ? g_rk->rack.cfg.type : 0], std::memory_order_relaxed);
     rackSendVoiceMode();
     const RackGraph &c = g_rk->cur;
@@ -4745,7 +4749,11 @@ void audioSetDrive(float drive, float tone, float level, uint8_t type, bool on) 
 
 // ---- The 4x4 grid's new FX (2026-11-16, see "Master FX chain, part 3") ----
 float g_fxClockBpm = 120.0f;   // (audioRateCoeffs() sets the step rate again from it)
-void audioFxClock(float bpm) { g_fxClockBpm = constrain(bpm, 20.0f, 300.0f); g_fxStepRate = g_fxClockBpm / 15.0f / (float)kSampleRate; }
+void audioFxClock(float bpm) {
+    g_fxClockBpm = constrain(bpm, 20.0f, 300.0f); g_fxStepRate = g_fxClockBpm / 15.0f / (float)kSampleRate;
+    const int b = (int)lroundf(g_fxClockBpm);   // (loop(): the same thread as RACK's other posts)
+    if (g_rackEng && b != g_rackTrBpm && g_rackEng->set_transport(b, true, false)) g_rackTrBpm = b;
+}
 void audioFxStepSync(int step) { g_fxSyncReq.store(step & 15, std::memory_order_release); }
 
 // DELAY's types: 0 CLEAN (bright), 1 TAPE (dark, its time wobbling), 2 RESO (feedback pushed near self-oscillation,
@@ -7808,7 +7816,7 @@ bool audioSetSampleRate(int sr) {
         for (int i = 0; i < (int)(sizeof fx / sizeof fx[0]); i++) { *fx[i] = fxCreate(fxType[i], mem); rateOk(ok, *fx[i] != nullptr, "fx"); }
     }
     if (g_rackEng && g_rackReady.load()) {
-        { std::unique_lock<ArenaLock> lk(g_arenaMtx); rateOk(ok, rateRestart(*g_rackEng, SYNTH_MAX_VOICES), "rack init"); }
+        { std::unique_lock<ArenaLock> lk(g_arenaMtx); rateOk(ok, rateRestart(*g_rackEng, SYNTH_MAX_VOICES), "rack init"); g_rackTrBpm = 0; }
         g_rk->haveLast = false;
         std::lock_guard<std::mutex> lk(g_rackCtl);
         rateOk(ok, rackLoad(), "rack");

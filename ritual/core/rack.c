@@ -129,6 +129,7 @@ static const char *const ch_modes[]   = {"Off", "I", "II", "I+II"};
 static const char *const sp_modes[]   = {"Thru", "Freeze", "Gate", "Robot", "Whisp", "Pitch"};
 static const char *const cb_names[]   = {"1x12", "4x12", "Bright", "Dark", "Acoust", "Violin", "Drum", "Phone"};
 static const char *const gl_modes[]   = {"Rept", "Rev", "Stop"};
+static const char *const er_modes[]   = {"Sine", "Noise", "Wide"};      // GrvEP-fusion: Erosion
 static const char *const gl_divs[]    = {"1/2", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64"};   // (engine GLITCH_DIVS)
 
 static const mp_t tr_mp[] = {
@@ -230,6 +231,13 @@ static const mp_t gl_mp[] = {
     [MP_GL_MIX]  = {"Mix", 0, 1, 1, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
     [MP_GL_DEC]  = {"Dec", 0, 1, 0, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
 };
+static const mp_t er_mp[] = {                                            // GrvEP-fusion: Erosion
+    [MP_ER_MODE]  = {"Mode", 0, 2, 1, "", PARAM_ENUM, er_modes, 1, 0, PARAM_TEXT_FIXED},
+    [MP_ER_FREQ]  = {"Freq", 30, 18000, 2000, "Hz", PARAM_LOG, NULL, 1.12f, 0, PARAM_TEXT_FIXED},
+    [MP_ER_WIDTH] = {"Wdth", 0, 1, 0.5f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+    [MP_ER_AMT]   = {"Amt", 0, 1, 0.5f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+    [MP_ER_MIX]   = {"Mix", 0, 1, 1, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+};
 static const mp_t vel_mp[] = {
     [MP_VL_DEPTH] = {"Dpth", 0, 2, 1, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
 };
@@ -277,6 +285,7 @@ static const type_info_t info[MOD_TYPE_COUNT] = {
     [MOD_GAIN]     = {"GN", "Gain",        true, false, 1, {"Lvl"},         {"Level"}, gn_mp, NMP(gn_mp)},
     // Repeat / Reverse / Stop on the last second (engine Glitch, 192 KB of buffer at 48 kHz): always shared, Act its switch
     [MOD_GLITCH]   = {"GL", "Glitch",      true, false, 2, {"Act", "Mix"},  {"Act", "Mix"}, gl_mp, NMP(gl_mp)},
+    [MOD_EROSION]  = {"ER", "Erosion",     true, false, 2, {"Amt", "Mix"},  {"Amount", "Mix"}, er_mp, NMP(er_mp)},   // GrvEP-fusion
 };
 
 static void depth_reset(rack_t *r, int slot);
@@ -316,7 +325,7 @@ int rack_fx_load_pct(const rack_t *fx) {
         [MOD_FLANGER] = 15900, [MOD_COMP] = 8700, [MOD_DELAY] = 8800, [MOD_REVERB] = 26000, [MOD_CHORUS] = 12900, [MOD_SPECTRAL] = 19300,
         [MOD_CAB] = 15600, [MOD_ENSEMBLE] = 17800,
         [MOD_HADAMARD] = 6000,                                   // (an estimate from its instruction count: not measured on the board yet)
-        [MOD_GAIN] = 700, [MOD_GLITCH] = 2500,                   // (estimates, not measured on the board yet)
+        [MOD_GAIN] = 700, [MOD_GLITCH] = 2500, [MOD_EROSION] = 4000,                   // (estimates, not measured on the board yet)
     };
     uint32_t sum = 45000 + 1400;
     for (int i = 0; i < fx->count; i++) sum += cost[fx->slot[i].type < MOD_TYPE_COUNT ? fx->slot[i].type : 0];
@@ -434,8 +443,8 @@ int rack_audio_next(const rack_t *r, int slot) {
 /* ---------------- rows and Para (ADR-041) ---------------- */
 
 static bool is_source(module_type_t t)        { return t == MOD_OSC || t == MOD_SAMPLER; }
-bool rack_is_fx(module_type_t t)              { return (t >= MOD_TREM && t <= MOD_ENSEMBLE) || t == MOD_HADAMARD || t == MOD_GAIN || t == MOD_GLITCH; }
-bool rack_type_shared_only(module_type_t t)   { return (t >= MOD_DELAY && t <= MOD_ENSEMBLE) || t == MOD_HADAMARD || t == MOD_GLITCH; }
+bool rack_is_fx(module_type_t t)              { return (t >= MOD_TREM && t <= MOD_ENSEMBLE) || t == MOD_HADAMARD || t == MOD_GAIN || t == MOD_GLITCH || t == MOD_EROSION; }
+bool rack_type_shared_only(module_type_t t)   { return (t >= MOD_DELAY && t <= MOD_ENSEMBLE) || t == MOD_HADAMARD || t == MOD_GLITCH || t == MOD_EROSION; }
 bool rack_type_voice_only(module_type_t t)    { return is_source(t) || t == MOD_COMB; }
 bool rack_is_processor(module_type_t t)       { return t < MOD_TYPE_COUNT && info[t].audio && !is_source(t); }
 bool rack_takes_audio(module_type_t t)        { return rack_is_processor(t) || t == MOD_FOLLOW; }
@@ -666,7 +675,7 @@ static const depth_unit_t du_plain = {"",     -2, 2, 0.05f, 1,  2};      // a ta
 
 int rack_mix_param(module_type_t t) {
     switch (t) {
-        case MOD_SAT: case MOD_RING: case MOD_GLITCH: return 1;
+        case MOD_SAT: case MOD_RING: case MOD_GLITCH: case MOD_EROSION: return 1;
         case MOD_COMB: case MOD_PHASER: case MOD_FLANGER: case MOD_DELAY: case MOD_REVERB: case MOD_CHORUS:
         case MOD_SPECTRAL: case MOD_CAB: case MOD_ENSEMBLE: case MOD_HADAMARD: return 0;
         default: return -1;
@@ -682,6 +691,7 @@ const depth_unit_t *rack_depth_unit(module_type_t t, int param) {
         case MOD_SAT:     return param == 0 ? &du_drive : NULL;
         case MOD_GAIN:    return param == 0 ? &du_pct : NULL;         // Lvl: % of 0 .. 1
         case MOD_GLITCH:  return param == 0 ? &du_pct : NULL;         // Act: on while the value and the cable reach 50 %
+        case MOD_EROSION: return param == 0 ? &du_pct : NULL;         // GrvEP-fusion: Amt
         default:          return NULL;
     }
 }
@@ -977,6 +987,7 @@ bool rack_ms_target_ok(module_type_t t, int param) {
         case MOD_SAT:    return param <= 1;
         case MOD_GAIN:   return param == 0;
         case MOD_GLITCH: return param <= 1;
+        case MOD_EROSION: return param <= 1;   // GrvEP-fusion
         default:         return param == rack_mix_param(t);
     }
 }

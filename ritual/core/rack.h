@@ -57,6 +57,7 @@ typedef enum {
     MOD_FOLLOW,                                                                               // a modulator fed by audio cables: an envelope follower (2026-11-29)
     MOD_GAIN,                                                                                 // FX, cheap: a level a modulator moves (a VCA) and a trim (2026-11-29)
     MOD_GLITCH,                                                                               // FX, always shared: Repeat / Reverse / Stop while Act is on (2026-11-29)
+    MOD_EROSION,                                                                              // GrvEP-fusion: FX, always shared: a short delay modulated by a sine / noise (2026-12-11)
     MOD_TYPE_COUNT
 } module_type_t;
 
@@ -100,6 +101,9 @@ enum { MP_GN_LVL, MP_GN_GAIN };
 // GL (glitch): Mode Repeat / Reverse / Stop, Act 0 / 1 (on from one half: a macro, a key, any modulator), Div a note length at the
 // tempo (1/2 .. 1/64, triplets), Mix; Dec behind the cog (each repeat quieter).
 enum { MP_GL_MODE, MP_GL_ACT, MP_GL_DIV, MP_GL_MIX, MP_GL_DEC };
+// ER (erosion, GrvEP-fusion): Mode Sine / Noise / Wide (noise L and R apart), Freq the sine's or the noise band's centre, Width the band,
+// Amt the depth (what a modulator moves), Mix.
+enum { MP_ER_MODE, MP_ER_FREQ, MP_ER_WIDTH, MP_ER_AMT, MP_ER_MIX };
 // SM (sampler): File = catalog index + 1 (0 = none), Slc 0 = whole sample / n = slice n, Out values are indexes of the enums in rack.c
 enum { MP_SM_FILE, MP_SM_LEVEL, MP_SM_COARSE, MP_SM_FINE, MP_SM_LOOP, MP_SM_REV, MP_SM_START, MP_SM_TRACK, MP_SM_SLICE, MP_SM_SMODE };    // MS: index into rack_t.ms (not editable)
 

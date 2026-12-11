@@ -78,6 +78,15 @@ enum { GLTM_REPEAT, GLTM_REVERSE, GLTM_STOP };
 constexpr int GLITCH_DIVS = 10;     // 1/2 1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32 1/32T 1/64 (of a whole note; 1/4 = a beat)
 constexpr int kGlitchMaxMs = 1000;
 
+// GrvEP-fusion (2026-12-11): Erosion (stereo, global), after the idea of Ableton's (none of its code): a delay of about a millisecond whose
+// time is modulated by a sine or by band-passed noise, at audio rates: the sidebands / grit of a worn digital signal. The dry path is
+// delayed alike (no comb at Mix < 100 %).
+//   mode EROM_*     freq: the FX rate unit (12 kSemi per octave of Hz, as T_SHIFTER)     width q15 (the noise's band: narrow .. wide)
+//   amount q15 (a cable adds to it)     mix q15
+constexpr int T_EROSION = 87;
+enum { ERO_MODE, ERO_FREQ, ERO_WIDTH, ERO_AMOUNT, ERO_MIX, ERO_N };
+enum { EROM_SINE, EROM_NOISE, EROM_WIDE };
+
 void register_fx2_modules(Registry &reg);
 
 }  // namespace sc

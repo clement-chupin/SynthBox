@@ -82,6 +82,7 @@ int mix_dst(int type) {                                                       //
         case MOD_REVERB: return RVB_MIX;    case MOD_CHORUS: return CHR_MIX;    case MOD_SPECTRAL: return SPX_MIX;
         case MOD_CAB: return CNV_MIX;       case MOD_ENSEMBLE: return ENS_MIX;  case MOD_HADAMARD: return HDM_MIX;
         case MOD_GLITCH: return GLT_MIX;
+        case MOD_EROSION: return ERO_MIX;   // GrvEP-fusion
         default: return -1;
     }
 }
@@ -114,6 +115,7 @@ bool depth_target(const rack_slot_t &t, int param, bool supported, DepthTarget &
         case MOD_ENV: case MOD_EG: out = DepthTarget{VCA_LEVEL, 1.0}; return param == 0;
         case MOD_GAIN:    out = DepthTarget{GAIN_LEVEL, 100.0}; return param == 0;
         case MOD_GLITCH:  out = DepthTarget{GLT_ACT, 100.0}; return param == 0;
+        case MOD_EROSION: out = DepthTarget{ERO_AMOUNT, 100.0}; return param == 0;   // GrvEP-fusion
         default:          return false;
     }
 }
@@ -163,6 +165,7 @@ int fx_type(int mod, bool voice) {
         case MOD_HADAMARD: return voice ? -1 : T_HADAMARD;
         case MOD_GAIN:     return voice ? T_GAIN_V : T_GAIN;
         case MOD_GLITCH:   return voice ? -1 : T_GLITCH;
+        case MOD_EROSION:  return voice ? -1 : T_EROSION;   // GrvEP-fusion
         default:           return -1;
     }
 }
@@ -223,6 +226,10 @@ void fx_params(NodeDesc *n, const rack_slot_t &s) {
         case MOD_GLITCH:
             n->param[GLT_MODE] = static_cast<int32_t>(v[MP_GL_MODE]); n->param[GLT_ACT] = q(v[MP_GL_ACT]);
             n->param[GLT_DIV] = static_cast<int32_t>(v[MP_GL_DIV]); n->param[GLT_MIX] = q(v[MP_GL_MIX]); n->param[GLT_DECAY] = q(v[MP_GL_DEC]);
+            break;
+        case MOD_EROSION:                                                    // GrvEP-fusion
+            n->param[ERO_MODE] = static_cast<int32_t>(v[MP_ER_MODE]); n->param[ERO_FREQ] = fx_rate(v[MP_ER_FREQ]);
+            n->param[ERO_WIDTH] = q(v[MP_ER_WIDTH]); n->param[ERO_AMOUNT] = q(v[MP_ER_AMT]); n->param[ERO_MIX] = q(v[MP_ER_MIX]);
             break;
         case MOD_ENSEMBLE:
             n->param[ENS_RATE] = static_cast<int32_t>(std::lround(v[MP_ES_RATE] * 100.0));   // hundredths of Hz

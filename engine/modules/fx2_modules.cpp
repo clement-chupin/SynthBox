@@ -924,6 +924,96 @@ private:
     ModLine ml_;
 };
 
+/* ------------------------------------------------------------------ Erosion (GrvEP-fusion) */
+
+class Erosion : public Module {
+public:
+    const ModuleInfo &info() const override {
+        static const ModuleInfo i = {"Erosion", Scope::Global, 2, 2, ERO_N, false, {"L", "R"}, {"L", "R"},
+            {{"mode", EROM_NOISE, 0, EROM_WIDE}, {"freq", 12 * kSemi * 11, 12 * kSemi * 4, 12 * kSemi * 15}, {"width", kUnity / 2, 0, kUnity},
+             {"amount", kUnity / 4, 0, kUnity}, {"mix", kUnity, 0, kUnity}}};
+        return i;
+    }
+    bool init(Memory &) override { reset(); return true; }
+    void reset() override {
+        std::memset(line_, 0, sizeof line_);
+        w_ = 0; ph_ = 0; ic_[0][0] = ic_[0][1] = ic_[1][0] = ic_[1][1] = 0.0f; ml_ = ModLine{};
+    }
+    void set_param(int idx, int32_t v) override {
+        switch (idx) {
+            case ERO_MODE: mode_ = clampi(v, 0, EROM_WIDE); break;
+            case ERO_FREQ: freq_ = v; break;
+            case ERO_WIDTH: width_ = clampi(v, 0, kUnity); break;
+            case ERO_AMOUNT: amt_ = clampi(v, 0, kUnity); break;
+            case ERO_MIX: mix_ = clampi(v, 0, kUnity); break;
+        }
+    }
+    SC_HOT_X void process(const ProcessCtx &ctx, const Ports &p) override {
+        const int n = ctx.frames;
+        const float sr = static_cast<float>(kSampleRate);
+        // the block's values: the frequency (Hz), the amount (its cable added at the block's end), the deviation in samples
+        const float hz = std::fmin(std::exp2(static_cast<float>(freq_) / (12.0f * kSemi)), 0.45f * sr);
+        const q15 *ma = p.mod[ERO_AMOUNT];
+        const int32_t a = clampi(amt_ + (ma ? ma[n - 1] : 0), 0, kUnity);
+        const float af = static_cast<float>(a) / kUnity;
+        const float tgt = af * af * kMaxDev * sr / 44100.0f;                 // (squared: the first half of the knob stays subtle)
+        const float dstep = (tgt - dev_) / static_cast<float>(n);
+        // the noise's band-pass (a TPT state-variable filter): narrow (Q 12) .. wide (Q 0.4), its output scaled to about unit level
+        const float wq = static_cast<float>(width_) / kUnity;
+        const float q = 12.0f * std::exp2(-wq * 4.9f);
+        const float g = std::tan(3.14159265f * hz / sr), k = 1.0f / q;
+        const float a1 = 1.0f / (1.0f + g * (g + k)), a2 = g * a1, a3 = g * a2;
+        const float norm = std::fmin(6.0f, std::sqrt(q * sr / (3.14159265f * hz)) * 0.6f);
+        const uint32_t inc = static_cast<uint32_t>(hz * 4294967296.0f / sr);
+        int32_t mv, ms;
+        ml_.begin(p.mod[ERO_MIX], mix_, n, &mv, &ms);
+        for (int i = 0; i < n; i++) {
+            float m0, m1;
+            if (mode_ == EROM_SINE) {
+                ph_ += inc;
+                m0 = m1 = static_cast<float>(sine(ph_)) * (1.0f / 32768.0f);
+            } else {
+                m0 = band(0, white(), a1, a2, a3, k) * norm;
+                m1 = mode_ == EROM_WIDE ? band(1, white(), a1, a2, a3, k) * norm : m0;
+                m0 = m0 > 1.0f ? 1.0f : (m0 < -1.0f ? -1.0f : m0);
+                m1 = m1 > 1.0f ? 1.0f : (m1 < -1.0f ? -1.0f : m1);
+            }
+            dev_ += dstep;
+            line_[0][w_] = p.in[0][i]; line_[1][w_] = p.in[1][i];
+            const int32_t mx = mv >> 8;
+            mv += ms;
+            const float md[2] = {m0, m1};
+            for (int ch = 0; ch < 2; ch++) {
+                const float d = kBase + dev_ * md[ch];                       // kBase - kMaxDev .. kBase + kMaxDev: always > 1 sample
+                const int di = static_cast<int>(d);
+                const float f = d - static_cast<float>(di);
+                const int32_t x0 = line_[ch][(w_ - di) & kMask], x1 = line_[ch][(w_ - di - 1) & kMask];
+                const int32_t wet = x0 + static_cast<int32_t>(static_cast<float>(x1 - x0) * f);
+                const int32_t dry = line_[ch][(w_ - kBase) & kMask];
+                p.out[ch][i] = sat16(dry + (((wet - dry) * mx) >> 15));
+            }
+            w_ = (w_ + 1) & kMask;
+        }
+        dev_ = tgt;
+    }
+private:
+    static constexpr int kLen = 128, kMask = kLen - 1, kBase = 48;          // the line; the centre tap (~1.1 ms at 44.1 kHz)
+    static constexpr float kMaxDev = 40.0f;                                  // the deepest deviation, samples at 44.1 kHz (~0.9 ms)
+    float white() { rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5; return static_cast<float>(static_cast<int32_t>(rng_)) * (1.0f / 2147483648.0f); }
+    float band(int c, float x, float a1, float a2, float a3, float k) {
+        float &s1 = ic_[c][0], &s2 = ic_[c][1];
+        const float v3 = x - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+        s1 = 2.0f * v1 - s1; s2 = 2.0f * v2 - s2;
+        return v1 * k;                                                       // (k x the band: unit gain at the centre)
+    }
+    int16_t line_[2][kLen] = {};
+    int w_ = 0;
+    uint32_t ph_ = 0, rng_ = 0x9e3779b9u;
+    float ic_[2][2] = {}, dev_ = 0.0f;
+    int32_t mode_ = EROM_NOISE, freq_ = 12 * kSemi * 11, width_ = kUnity / 2, amt_ = kUnity / 4, mix_ = kUnity;
+    ModLine ml_;
+};
+
 }  // namespace
 
 void conv_builtin_ir(int which, int len, int16_t *out) { ir_q15(clampi(which, 0, CNVIR_CUSTOM - 1), clampi(len, 16, kConvMaxTaps), out); }
@@ -960,6 +1050,7 @@ void register_fx2_modules(Registry &r) {
     r.add(T_GAIN, type_of<Gain<2>>());
     r.add(T_GAIN_V, type_of<Gain<1>>());
     r.add(T_GLITCH, type_of<Glitch>());
+    r.add(T_EROSION, type_of<Erosion>());   // GrvEP-fusion
 }
 
 }  // namespace sc

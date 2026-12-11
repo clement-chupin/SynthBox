@@ -87,6 +87,7 @@ bool        simtRackType(int t);
 bool        simtRackVoices(int n);
 bool        simtRackWave(int w);
 bool        simtRackAdd(int row, const char *code);
+bool        simtRackVal(const char *code, int idx, float val);
 int         simtFiltType();
 uint32_t    simtSeqLong(int k);
 int         simtScale(int what);   // src/scale_menu.inc
@@ -526,6 +527,11 @@ bool run(const Line& L) {
     if (c == "rackadd") {   // RACK: rackadd ROW CODE: a module (HD, GL, GN, FL...) at the end of row 0, 1 or 2 (M)
         if (!need(3)) return false;
         if (!simtRackAdd(atoi(a[1].c_str()), a[2].c_str())) { printf("  !!   l.%d: rackadd %s %s refused\n", L.no, a[1].c_str(), a[2].c_str()); return false; }
+        return true;
+    }
+    if (c == "rackval") {   // RACK: rackval CODE IDX VALUE: the last module of that type's value IDX (rack.c's MP_ order)
+        if (!need(4)) return false;
+        if (!simtRackVal(a[1].c_str(), atoi(a[2].c_str()), (float)atof(a[3].c_str()))) { printf("  !!   l.%d: rackval refused\n", L.no); return false; }
         return true;
     }
     if (c == "rackvoices") {   // RACK: the current type's voice count (Strings: str_voices)

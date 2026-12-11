@@ -2828,7 +2828,7 @@ static const module_type_t kRackFamSrc[]  = {MOD_OSC};
 static const module_type_t kRackFamProc[] = {MOD_FILTER, MOD_SAT, MOD_COMB, MOD_EQ, MOD_RING, MOD_COMP, MOD_GAIN};
 static const module_type_t kRackFamMod[]  = {MOD_LFO, MOD_ENV, MOD_EG, MOD_VEL};
 static const module_type_t kRackFamFx[]   = {MOD_TREM, MOD_PHASER, MOD_FLANGER, MOD_CHORUS, MOD_ENSEMBLE, MOD_DELAY, MOD_REVERB,
-                                             MOD_SPECTRAL, MOD_CAB, MOD_HADAMARD, MOD_GLITCH};
+                                             MOD_SPECTRAL, MOD_CAB, MOD_HADAMARD, MOD_GLITCH, MOD_EROSION};
 #define RACK_FAM(name, a) {name, a, (uint8_t)(sizeof(a) / sizeof(a[0]))}
 static const RackFamily kRackFamilies[] = {
     RACK_FAM("SOURCE", kRackFamSrc), RACK_FAM("FILTRE", kRackFamProc), RACK_FAM("MODUL", kRackFamMod), RACK_FAM("EFFET", kRackFamFx)};
@@ -19389,6 +19389,18 @@ bool     simtRackAdd(int row, const char *code) {
     rackNormalizeParaEnv(r);
     if (!audioRackApply()) { rack_delete(r, pos); rackNormalizeParaEnv(r); audioRackApply(); return false; }
     return true;
+}
+// RACK: value `idx` (rack.c's MP_ index) of the last module of type `code` set to `val` (clamped by the rack), posted as a knob would.
+bool     simtRackVal(const char *code, int idx, float val) {
+    rack_t *r = audioRack();
+    if (currentMode != MODE_RACK || !r) return false;
+    for (int s = r->count - 1; s >= 0; s--) {
+        if (strcmp(rack_type_code((module_type_t)r->slot[s].type), code)) continue;
+        if (idx < 0 || idx >= rack_mparam_count((module_type_t)r->slot[s].type)) return false;
+        r->slot[s].v[idx] = val;
+        return audioRackApply();
+    }
+    return false;
 }
 // RACK's voice count for the current type (Modular / FM: cfg.voices, Strings: cfg.str_voices); false when refused (no room).
 bool     simtRackVoices(int n) {

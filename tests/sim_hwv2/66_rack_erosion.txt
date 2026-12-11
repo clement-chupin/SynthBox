@@ -1,0 +1,51 @@
+# RACK : le module ER (Erosion, 2026-12-11, d'après l'idée de celui d'Ableton) dans la famille EFFET : un délai d'environ 1 ms
+# modulé par un sinus (Sine), un bruit filtré en bande (Noise) ou deux bruits indépendants G / D (Wide). Il ajoute du grain (la
+# brillance monte) sans changer le niveau ni saturer ; Amt 0 ou Mix 0 rendent le son d'origine. `rackval CODE IDX V` : la valeur
+# IDX (ordre MP_ de rack.c : Mode Freq Wdth Amt Mix) du dernier module de ce type.
+mode RACK
+wait 300
+expect racknodes == 11
+rackadd 2 ER
+wait 300
+expect racknodes == 12
+rackval ER 3 0
+key 1 0 down
+wait 400
+measure
+wait 500
+show amt0
+expect rms > 2000
+expect bright < 0.2
+rackval ER 0 0
+rackval ER 1 3000
+rackval ER 3 1
+wait 100
+measure
+wait 500
+show sine
+expect bright > 0.5
+expect rms > 2000
+expect clip == 0
+rackval ER 0 1
+wait 100
+measure
+wait 500
+show noise
+expect bright > 0.35
+expect clip == 0
+rackval ER 0 2
+rackval ER 2 1
+wait 100
+measure
+wait 500
+show wide
+expect bright > 0.4
+expect clip == 0
+rackval ER 4 0
+wait 100
+measure
+wait 500
+show mix0
+expect bright < 0.2
+key 1 0 up
+wait 300
