@@ -157,7 +157,7 @@ joy 0 0
 wait 250
 expect menuitem == 0
 expect menutab == 4
-# entrer, la 7e maison (SIREN : 1re de la 3e rangée depuis la fusion des DRUMS, 2026-12-09), l'ouvrir
+# entrer, la 7e maison (GEST : 1re de la 3e rangée depuis FM1 / FM2 retirés de SEQNC, 2026-12-11), l'ouvrir
 click
 wait 300
 joy 0 -1
@@ -171,7 +171,7 @@ wait 250
 expect menuitem == 7
 click
 wait 300
-expect mode == SIREN
+expect mode == GEST
 expect menu == 0
 # l'interface classique revient (pas enregistrée)
 ui classic
