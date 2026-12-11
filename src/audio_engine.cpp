@@ -6316,8 +6316,12 @@ bool grnRender(q15* L, q15* R, int n) {
                 const float w = (float)g_grnW.load(std::memory_order_relaxed);
                 st = w - span - fminf(1.0f, p.pos + p.spray * grnRand()) * ((float)len - 3.0f * span);   // (never across the head)
                 if (back) st += span - 4.0f;
-            } else {
-                st = ((vpos >= 0.0f ? vpos : p.pos) + p.scrub) * (float)len + g_grnScan + p.spray * (grnRand() * 2.0f - 1.0f) * 0.5f * (float)len;
+            } else {                                        // the place (POSITION / the key's, the scan: looping), then SPRAY around it
+                st = ((vpos >= 0.0f ? vpos : p.pos) + p.scrub) * (float)len + g_grnScan;
+                while (st < 0.0f) st += (float)len;
+                while (st >= (float)len) st -= (float)len;
+                // (kept within the sample: around its start, the spray wrapped to its end, another sound: SLICER's first key, 2026-12-11)
+                st = fminf(fmaxf(st + p.spray * (grnRand() * 2.0f - 1.0f) * 0.5f * (float)len, 0.0f), (float)len - 1.0f);
             }
             while (st < 0.0f) st += (float)len;
             while (st >= (float)len) st -= (float)len;

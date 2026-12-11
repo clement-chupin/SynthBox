@@ -1,0 +1,95 @@
+# SLICER : le PITCH PLAY dans les trois algorithmes, une touche = F1 à sa hauteur, tant qu'elle est tenue (le propriétaire, 2026-12-11 :
+# « le pitch play disponible pour Portion, Break et Granu, et qu'il transforme le clavier actuel en différents pitch, comme si on faisait
+# un F1 mais dans 16 notes différentes »). Un son de 200 Hz ; la tonique (rangée 2 depuis le bas, 3e colonne) 200 Hz, en haut à la 3e
+# colonne (+5) 267 Hz.
+sdgen sl/ton.wav 4
+sleep 1500
+realtime on
+bpm 120
+mode SLICER
+wait 200
+slicer /sl/ton.wav
+wait 3000
+expect slstate == 3
+hwfn 4 press
+wait 100
+hwfn 4 press
+wait 100
+expect slpitch == 1
+# PORTIONS : la fenêtre en boucle à la hauteur de la touche (quel que soit B1), arrêtée au relâché
+hwpad 0 2 down
+wait 200
+measure
+wait 500
+show portions_quarte
+expect hz > 255
+expect hz < 280
+expect slrunon == 0
+hwpad 0 2 up
+wait 300
+measure
+wait 300
+expect rms < 20
+# BREAK : la 1re touche lance le générateur, transposé ; relâchée, il s'arrête
+hwbtn B3 press
+wait 700
+expect slalgo == 1
+expect slpitch == 1
+hwpad 0 2 down
+wait 300
+expect slrunon == 1
+expect sltransp == 5
+measure
+wait 800
+show break_quarte
+# (la hauteur : la note de PORTIONS, mesurée plus haut ; un son coupé à chaque pas se mesure mal)
+expect rms > 300
+expect clip == 0
+hwpad 1 2 down
+wait 100
+expect sltransp == 0
+hwpad 1 2 up
+wait 100
+expect sltransp == 5
+hwpad 0 2 up
+wait 300
+expect slrunon == 0
+# lancé par F1, il continue au relâché (à sa hauteur)
+hwfn 1 press
+wait 300
+expect slrunon == 1
+hwpad 0 2 down
+wait 300
+expect sltransp == 5
+hwpad 0 2 up
+wait 300
+expect slrunon == 1
+expect sltransp == 0
+hwfn 1 press
+wait 300
+expect slrunon == 0
+# GRANU : les grains du drone à la hauteur de la touche
+hwbtn B3 press
+wait 2500
+expect slalgo == 2
+expect slgstate == 3
+expect slpitch == 1
+hwpad 0 2 down
+wait 300
+measure
+wait 600
+show granu_quarte
+expect rms > 100
+expect hz > 255
+expect hz < 280
+hwpad 0 2 up
+wait 1500
+hwpad 1 2 down
+wait 300
+measure
+wait 600
+show granu_tonique
+expect hz > 190
+expect hz < 210
+hwpad 1 2 up
+wait 500

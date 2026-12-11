@@ -422,7 +422,8 @@ static void micPlaySlot(int k) {
 // ---- F4: the options (2026-12-06, the owner: "F4 qui sert à sélectionner les options : [...] l'entrée 1 ou 2, le gain des micros, le mode
 // de lecture (à la file, ou en solo [...]) [...] on pourra changer la globalité des modes de lecture via le menu de F4") ----
 // B turned / the joystick's Y: the line; A turned / the joystick's X: its value; B pushed: the next value (the last line: the files)
-enum { MO_IN, MO_CHAN, MO_GAIN, MO_NR, MO_PLAY, MO_LOOPALL, MO_REVALL, MO_FILE, MO_N };
+enum { MO_IN, MO_CHAN, MO_GAIN, MO_NR, MO_PLAY, MO_LOOPALL, MO_REVALL, MO_FILE, MO_CLEAR, MO_N };
+static bool micOptPush(int i) { return i == MO_FILE || i == MO_CLEAR; }   // (an action: B pushed only, not a turn)
 static int micAllBits(uint8_t bit) {               // the full keys: 1 all have the bit, 0 none, -1 mixed (or none full)
     int on = 0, n = 0;
     for (int k = 0; k < MIC_SLOTS; k++) if (micHas(k)) { n++; on += (s_micSlot[k].mode & bit) ? 1 : 0; }
@@ -443,6 +444,12 @@ static void micOptChange(int d) {
             break;
         }
         case MO_FILE: s_micOpt = false; micBrowseOpen(s_micSel); break;   // the selected key's file replaced
+        case MO_CLEAR: {   // VIDER LA GRILLE (2026-12-11, the owner: "ajoute-le aussi dans le menu F4"): B3 held's "RETIRER TOUT ?", B3 confirms
+            if (s_micRec) break;
+            bool any = false; for (int k = 0; k < MIC_SLOTS; k++) any |= micHas(k);
+            if (any) { s_micDelAsk = 2; s_micBrowse = false; s_micOpt = false; } else msgShow("SAMPLE", "AUCUN SAMPLE");
+            break;
+        }
     }
 }
 static void micOptValue(int i, char* o, size_t n) {
@@ -456,10 +463,11 @@ static void micOptValue(int i, char* o, size_t n) {
         case MO_PLAY: snprintf(o, n, "%s", kPl[s_micPlay % 3]); break;
         case MO_LOOPALL: { const int a = micAllBits(2); snprintf(o, n, "%s", a == 1 ? "LOOP" : a == 0 ? "1 FOIS" : "MIXTE"); break; }
         case MO_REVALL: { const int a = micAllBits(1); snprintf(o, n, "%s", a == 1 ? "REVERSE" : a == 0 ? "NORMAL" : "MIXTE"); break; }
+        case MO_CLEAR: { int c = 0; for (int k = 0; k < MIC_SLOTS; k++) c += micHas(k); snprintf(o, n, "(%d)", c); break; }   // (the keys holding a sound)
         default: snprintf(o, n, "> %d", s_micSel + 1); break;
     }
 }
-static const char* const kMicOptName[MO_N] = {"ENTREE", "CANAL", "GAIN", "ANTI-BRUIT", "JEU", "TOUTES:", "TOUTES:", "FICHIER TOUCHE"};
+static const char* const kMicOptName[MO_N] = {"ENTREE", "CANAL", "GAIN", "ANTI-BRUIT", "JEU", "TOUTES:", "TOUTES:", "FICHIER TOUCHE", "VIDER LA GRILLE"};
 
 static uint8_t s_micZoom = 0, s_micEdge = 0;
 static void micView(const MicSlot& m, float* v0, float* v1) {
@@ -482,7 +490,7 @@ static void micEnc(int ea, int eb) {   // A: the start, B: the end, a pixel of t
     if (s_micBrowse) { micBrMove(eb + ea * 6); return; }   // the files: B a line, A six
     if (s_micOpt) {                                         // the options: B the line, A the value
         if (eb) s_micOptCur = (uint8_t)grvClamp((int)s_micOptCur + eb, 0, MO_N - 1);
-        if (ea && s_micOptCur != MO_FILE) for (int i = 0; i < (ea > 0 ? ea : -ea) && i < 12; i++) micOptChange(ea > 0 ? 1 : -1);   // (a fast turn: several steps)
+        if (ea && !micOptPush(s_micOptCur)) for (int i = 0; i < (ea > 0 ? ea : -ea) && i < 12; i++) micOptChange(ea > 0 ? 1 : -1);   // (a fast turn: several steps)
         return;
     }
     MicSlot& m = s_micSlot[s_micSel];
@@ -723,7 +731,7 @@ static void micTick() {
         const int dy = jy > 0.6f ? 1 : jy < -0.6f ? -1 : 0, dx = jx > 0.6f ? 1 : jx < -0.6f ? -1 : 0;
         const uint32_t now = millis();
         if (!dy) nY = 0; else if (!nY || (int32_t)(now - nY) >= 0) { s_micOptCur = (uint8_t)grvClamp((int)s_micOptCur + dy, 0, MO_N - 1); nY = now + (nY ? 150 : 350); }
-        if (!dx) nX = 0; else if (!nX || (int32_t)(now - nX) >= 0) { if (s_micOptCur != MO_FILE) micOptChange(dx); nX = now + (nX ? 150 : 350); }
+        if (!dx) nX = 0; else if (!nX || (int32_t)(now - nX) >= 0) { if (!micOptPush(s_micOptCur)) micOptChange(dx); nX = now + (nX ? 150 : 350); }
         const float pk = audioInputPeak() / 32767.0f;
         s_micPeak = pk > s_micPeak ? pk : s_micPeak * 0.9f;
         return;
@@ -840,7 +848,7 @@ static void micDraw(char* buf, size_t bufN) {
         oled.setFont(u8g2_font_5x7_tf);
         char v[20];
         for (int i = 0; i < MO_N; i++) {
-            const int y = 18 + i * 11;
+            const int y = 16 + i * 10;   // (9 lines above the F row)
             micOptValue(i, v, sizeof v);
             if (i == MO_LOOPALL) snprintf(buf, bufN, "%s BOUCLE", kMicOptName[i]);
             else if (i == MO_REVALL) snprintf(buf, bufN, "%s SENS", kMicOptName[i]);
@@ -849,7 +857,7 @@ static void micDraw(char* buf, size_t bufN) {
             oled.drawStr(2, y + 7, buf);
             oled.drawStr(126 - oled.getStrWidth(v), y + 7, v);
             oled.setDrawColor(1);
-            colRect(0, y - 1, 128, 10, i <= MO_NR ? GC_LIME : i == MO_FILE ? GC_CYAN : GC_YELLOW);
+            colRect(0, y - 1, 128, 10, i <= MO_NR ? GC_LIME : i == MO_FILE ? GC_CYAN : i == MO_CLEAR ? GC_RED : GC_YELLOW);
         }
         const char* fTxt[4] = {"ECOU", "REC", "FX", "FERM"};
         const bool fOn[4] = {s_micMon, s_micArm, s_overlay == OVERLAY_FX, true};

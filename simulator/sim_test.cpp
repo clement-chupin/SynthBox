@@ -1249,6 +1249,8 @@ bool run(const Line& L) {
         else if (what == "sltransp") v = simtSlicer(46);         // PITCH PLAY over a run: the transposition
         else if (what == "slgstate") v = simtSlicer(47);         // GRANU's buffer: -1 closed, else audioGrainState()
         else if (what == "sloptid") v = simtSlicer(48);          // F4: the line's option (SO_*)
+        else if (what == "slforced") v = simtSlicer(49);         // DEROULE / BREAK: the steps the keyboard took
+        else if (what == "slforcedlast") v = simtSlicer(50);     // the last one's slice
         else if (what.rfind("slstart", 0) == 0) v = simtSlicer(100 + atoi(what.c_str() + 7) - 1);   // slstartN: slice N's start (ms)
         else if (what == "slrec")    v = simtSlicer(17);   // recording the input / the browser on "ENREGISTRER" / the take's boost x 100
         else if (what == "slrecline") v = simtSlicer(18);

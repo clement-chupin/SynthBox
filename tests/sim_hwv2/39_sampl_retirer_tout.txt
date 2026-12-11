@@ -44,3 +44,34 @@ hwbtn B3 press
 wait 300
 expect micdelask == 0
 expect micfilled == 0
+# aussi par F4 (2026-12-11, le propriétaire : « ajoute-le aussi dans le menu F4 ») : la dernière ligne VIDER LA GRILLE, B poussé, puis B3
+micin 440 0.1
+hwfn 2 press
+wait 50
+hwpad 0 0 press 600
+wait 200
+hwpad 0 1 press 600
+wait 300
+micin 440 0
+hwfn 2 press
+wait 500
+expect micfilled == 2
+hwfn 4 press
+wait 100
+expect micopt == 1
+enc B 20
+wait 100
+expect micoptcur == 8
+# tourner A ne vide rien (une action : B poussé seulement)
+enc A 3
+wait 100
+expect micdelask == 0
+show options
+encpush B
+wait 100
+expect micopt == 0
+expect micdelask == 2
+hwbtn B3 press
+wait 300
+expect micdelask == 0
+expect micfilled == 0
