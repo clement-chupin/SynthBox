@@ -544,6 +544,14 @@ void run(char* line) {
     // Writing the card (2026-12-01, the owner: "c'est à toi de te débrouiller pour accéder à la carte SD et bien configurer les fichiers"):
     // tools/sd_push.py sends a folder. Only these verbs write; no test script uses them (a test never writes the owner's card).
     if (!strcmp(c, "sdmkdir")) { if (!need(2)) return; SD.mkdir(a[1]); reply(SD.exists(a[1]) ? "ok" : "err mkdir %s", a[1]); return; }
+    if (!strcmp(c, "sdrm")) {   // sdrm PATH: one file removed (never a folder)
+        if (!need(2)) return;
+        File f = SD.open(a[1], FILE_READ);
+        if (!f) { reply("err no %s", a[1]); return; }
+        const bool dir = f.isDirectory(); f.close();
+        if (dir) { reply("err %s is a folder", a[1]); return; }
+        reply(SD.remove(a[1]) && !SD.exists(a[1]) ? "ok" : "err remove %s", a[1]); return;
+    }
     if (!strcmp(c, "sdsize"))  { if (!need(2)) return; File f = SD.open(a[1], FILE_READ); if (!f) { reply("ok -1"); return; } const long z = (long)f.size(); f.close(); reply("ok %ld", z); return; }
     if (!strcmp(c, "sdput")) {   // sdput PATH OFFSET HEX: OFFSET 0 (re)creates the file, else appends where it ends (OFFSET = its size)
         if (!need(4)) return;
