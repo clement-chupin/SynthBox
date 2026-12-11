@@ -211,6 +211,26 @@ static void micDrain() {   // what the audio task recorded since the last pass, 
         for (int i = 0; i < n; i++) { const int32_t a = buf[i] < 0 ? -(int32_t)buf[i] : buf[i]; if (a > s_micTakePk) s_micTakePk = a; }
     }
 }
+// A key whose load failed is asked again (2026-12-11, the owner: "suite à l'enregistrement successif de plusieurs cases, les premiers
+// samples enregistrés ne se chargent pas"): a take's load runs while the next one records, the card's writes and the internal RAM then
+// short (a file the loader cannot open: KEY_ERR_ALLOC / IO), and a failed key stayed empty until SAMPL was entered again. Every 700 ms,
+// 8 tries per key outside a recording (unlimited during one: it ends, the RAM comes back).
+static uint8_t  s_micRetry[MIC_SLOTS] = {};
+static uint32_t s_micRetryAt = 0, s_micRetries = 0;
+static void micRetryTick() {
+    if (millis() - s_micRetryAt < 700) return;
+    s_micRetryAt = millis();
+    for (int k = 0; k < MIC_SLOTS; k++) {
+        if (!micHas(k) || audioKeyLoaded((uint8_t)k)) { s_micRetry[k] = 0; continue; }
+        const uint8_t err = audioKeyError((uint8_t)k);
+        if (!err && audioKeySourced((uint8_t)k)) continue;   // (loading)
+        if (s_micRetry[k] >= 8) continue;
+        if (!s_micRec) s_micRetry[k]++;
+        s_micRetries++;
+        Serial.printf("[MICRO] key %d: load failed (err %u), asked again\n", k + 1, (unsigned)err);
+        micLoadSlot(k);
+    }
+}
 static void micTakeReady(uint8_t slot, int16_t take, float boost) {
     MicSlot& m = s_micSlot[slot];
     m = MicSlot{};
@@ -690,6 +710,7 @@ static void micTick() {
     }
     if (s_micReqBrowse >= 0) { const int k = s_micReqBrowse; s_micReqBrowse = -1; s_micOpt = false; micBrowseOpen(k); }
     micDrain();
+    micRetryTick();
     micLiveSend();
     micVolFollow();
     micQTick();
@@ -1013,6 +1034,9 @@ int simtMicro(int k) {
         case 30: return s_micOpt;
         case 31: return s_micOptCur;
         case 33: return s_micNext + 1;                   // the next take's number (MICnnn: after the highest on the card)
+        case 34: return (int)s_micRetries;                 // loads asked again (a key whose load failed)
+        case 36: { int m = 0; for (int i = 0; i < MIC_SLOTS; i++) if (micHas(i)) m |= 1 << i; return m; }   // the keys holding a sound (bit k)
+        case 35: { int n = 0; for (int i = 0; i < MIC_SLOTS; i++) n += micHas(i) && audioKeyLoaded((uint8_t)i); return n; }   // keys playable
         case 21: return (int)lroundf(audioInputNoise(false) * 10.0f);   // the input's noise RMS x 10 (samples), before / after the gate
         case 22: return (int)lroundf(audioInputNoise(true) * 10.0f);
         case 32: return (int)lroundf(audioInputNoiseFloor() * 10.0f);   // the gate's noise estimate (g_nf) x 10

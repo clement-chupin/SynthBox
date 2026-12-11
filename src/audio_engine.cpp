@@ -5542,8 +5542,9 @@ bool srcCacheValid(SmpSource &s) {
     return ok;
 }
 
+volatile int g_testLoadFail = 0;   // tests: the next N bank loads fail (as an open refused with the internal RAM short)
 void startBankLoad(SmpSource &s) {
-    const int slot = g_sampleBank.load(s.cache, s.headMs, s.spare, s.wholeMax);
+    const int slot = g_testLoadFail > 0 ? (g_testLoadFail--, -1) : g_sampleBank.load(s.cache, s.headMs, s.spare, s.wholeMax);
     if (slot < 0) {                                                       // no free bank slot (or the file vanished)
         s.err = KEY_ERR_ALLOC; s.state = SRC_FAILED;
         Serial.printf("smp: %s: no bank slot (pads heap %u/%uKB used)\n", s.path,
@@ -7398,6 +7399,9 @@ float audioBusPeak(int bus) {
 }
 
 bool audioKeyLoaded(uint8_t keyIdx) { return keyIdx < SAMPLE_KEY_TOTAL && srcReady(g_keySrc1[keyIdx]); }
+
+void audioTestLoadFail(int n) { g_testLoadFail = n; }
+bool audioKeySourced(uint8_t keyIdx) { return keyIdx < SAMPLE_KEY_TOTAL && g_keySrc1[keyIdx] != 0; }
 
 uint8_t audioKeyError(uint8_t keyIdx) {
     SmpSource *s = keyIdx < SAMPLE_KEY_TOTAL ? src1(g_keySrc1[keyIdx]) : nullptr;

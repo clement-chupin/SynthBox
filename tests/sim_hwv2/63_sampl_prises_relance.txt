@@ -1,0 +1,36 @@
+# SAMPL : une prise dont le chargement échoue est redemandée (le propriétaire, 2026-12-11 : « suite à l'enregistrement successif de
+# plusieurs cases, les premiers samples enregistrés ne se chargent pas » : le chargement d'une prise tourne pendant l'enregistrement de la
+# suivante, la RAM interne et la carte alors chargées ; une touche en échec restait vide jusqu'à la sortie du mode). Quatre prises
+# enchaînées, les deux premiers chargements forcés en échec : toutes jouent à la fin.
+realtime on
+mode MICRO
+wait 300
+micnr 0
+micin 440 0.2
+loadfail 2
+hwfn 2 press
+wait 50
+hwpad 3 0 press 60
+wait 600
+hwpad 3 1 press 60
+wait 600
+hwpad 3 2 press 60
+wait 600
+hwpad 3 3 press 60
+wait 600
+hwpad 3 3 press 60
+wait 300
+hwfn 2 press
+micin 0 0
+wait 2500
+expect micfilled == 4
+expect micretries >= 2
+expect micplayable == 4
+hwpad 3 0 down
+wait 200
+measure
+wait 400
+expect hz > 420
+expect hz < 460
+hwpad 3 0 up
+wait 300

@@ -140,6 +140,10 @@ d'une config de SAMPLE ne remap pas les samples aux boutons"): a project holds S
 empties a key whose file is gone, writes MICKEYS.TXT, the mode's entry loads them; an older project leaves the keys as they are). Every
 take counter (MIC, IN, LOOP, SLICE, MIX, GRAIN) starts after the highest number in /REC (`recHighest()`, main.cpp): the first free number
 was taken, so after deleted takes the new ones wrote over a take still on a key. Runner `micnext`; test `sim_hwv2/60_sampl_projet_touches`.
+**A key whose load failed is asked again** (2026-12-11, the owner: "les premiers samples enregistrés ne se chargent pas" after chained
+takes): `micRetryTick()` every 700 ms (8 tries outside a recording), `[MICRO] key N: load failed (err E), asked again` on the serial port;
+`audioKeySourced()`, the runner's `loadfail N` (the next N bank loads fail), metrics `micretries`, `micplayable`; test
+`sim_hwv2/63_sampl_prises_relance`. The failure's cause on the board is not yet seen (likely the internal RAM short during the next take).
 **RECORD INPUT in every sample browser** (same day, "dans BREAK, STONE, GRANU..."): `src/modes/inrec.inc`. `sdListDir()` puts
 `kSdRecLine` ("* ENREGISTRER L'ENTREE", a "folder": the loops over files skip it) right after ".." in STONE, GRANU, BREAK, SAMPS
 (`irBrowserMode()`, HWV2); DJ's browser has it above its first entry (`djBrMove()`, `s_djRecLine`, into the deck pushed). The click chain
@@ -293,7 +297,8 @@ shared browser, SAMPLER, its recording, the granular engine): `structure/SAMPLER
 **Deleted on 2026-12-10** (the owner: "supprime le code inutilisé [...] les modes : OMNI I303 LIFE SWRN EXP2 EXP3"): those modes
 (OMNI2 too), the PKMN / MOD2 / FELU / PRESETS overlays and the unused code the compiler found; what is left: `structure/CLEANUP.md` 0b.
 The mentions of OMNI / I303 / LIFE / SWARM below are history.
-The SYNTH tab is FM1, FM2, RACK (`kMenuCatSynth`; FM2 also in SEQNC, the owner: "je veux dans synth FM1, FM2 et RACK").
+The SYNTH tab is FM1, FM2, RACK (`kMenuCatSynth`, the owner: "je veux dans synth FM1, FM2 et RACK"; since 2026-12-11 FM1 / FM2 are
+no longer in SEQNC: "dans synth uniquement").
 
 SYNTH, PRSET, PKMN (their sounds: FM1; the Pokémon sprites stay in `src/sprites/`), SERUM (MODE_MODULAR), MOD2, FELU,
 AMBNT (all buildable in RACK) and X0X (DRUMS2/DRUMS3) are gone from the menu, the `AppMode` / `MenuItem` enums and

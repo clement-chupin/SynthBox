@@ -181,6 +181,7 @@ uint32_t simtDelayType();
 uint32_t simtNoise(int k);
 extern float g_testBattV;   // main.cpp: the tests' battery (V; 0 the real reading)
 extern "C" const char* fe_inst_name(int i);   // felucca_host.c (an FM1 bank instrument's name; "" past the bank)
+void audioTestLoadFail(int n);   // (audio_engine.cpp: the next N sample loads fail)
 namespace {
 
 constexpr int kFrames = 128;      // per rendered block (the period the output asks for)
@@ -787,6 +788,7 @@ bool run(const Line& L) {
     if (c == "batt")    { if (!need(2)) return false; g_testBattV = (float)atof(a[1].c_str()); return true; }   // batt V: the battery's voltage (0: the real reading)
     if (c == "micin")   { if (!need(3)) return false; g_micHz = atof(a[1].c_str()); g_micAmp = atof(a[2].c_str()); g_micUsed = true; return true; }   // micin FREQ AMP (0: off)
     if (c == "wait")    { if (!need(2)) return false; waitMs(atof(a[1].c_str())); return true; }
+    if (c == "loadfail") { if (!need(2)) return false; audioTestLoadFail(atoi(a[1].c_str())); return true; }   // loadfail N: the next N sample loads fail
     if (c == "sdlatency") { if (!need(2)) return false; g_simSdReadUs = (uint32_t)atoi(a[1].c_str()); return true; }
     if (c == "measure") { g_win = Stats{}; g_urBase = audioSmpUnderruns(); g_rdBase = audioSmpReads(); g_clkOutBase = g_simMidiClockOut; g_notesOutBase = g_simMidiNotesOut; return true; }
 #ifdef GRVEP_HWV2
@@ -1118,6 +1120,8 @@ bool run(const Line& L) {
         else if (what == "micqhead") v = simtMicro(28);
         else if (what == "micisfile") v = simtMicro(29);
         else if (what == "micnext") v = simtMicro(33);   // the next take's number (MICnnn)
+        else if (what == "micretries") v = simtMicro(34);   // SAMPL: loads asked again after a failure
+        else if (what == "micplayable") v = simtMicro(35);  // SAMPL: keys with a sound, loaded
         else if (what == "micopt") v = simtMicro(30);      // F4's options open, their line
         else if (what == "micoptcur") v = simtMicro(31);
         else if (what == "inrec") v = simtInRec(0);         // RECORD INPUT from a browser: on, its length (1/100 s), the takes made
