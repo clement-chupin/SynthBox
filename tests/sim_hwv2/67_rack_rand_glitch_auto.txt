@@ -1,0 +1,47 @@
+# RACK, 2026-12-11 (le propriétaire : "le glitch doit être réglé avec act sur 0 ou 1 manuellement [...] très peu pratique" ; "un module
+# Rand, qui comme le lfo, modifie un paramètre, mais de manière aléatoire").
+# 1) GL (Repeat) : depuis le 2026-12-12 (le propriétaire : "à la place de Act le paramètre de Prob, renommé en density") il tire à chaque
+#    temps de l'horloge de RACK (le BPM, recalée sur les mesures de l'horloge commune) si le glitch joue ce temps, avec la chance Dens
+#    (index 1 ; Dec s'appelle Fade). En mode Stop (le son ralentit puis se tait), le niveau baisse avec Dens.
+# 2) RD (Random, famille MODUL) : une valeur au hasard Rate fois par seconde, en paliers ou glissée (Smth), vers sa cible (K4 DEST).
+#    Ici sur la Dens du Repeat (0) : bipolaire, ajoutée à Dens au tirage de chaque temps : le niveau baisse un peu.
+mode RACK
+wait 300
+rackadd 2 GL
+wait 300
+rackval GL 0 2
+rackval GL 1 0
+rackval GL 2 5
+key 1 0 down
+wait 300
+measure
+wait 1000
+show off
+expect rms > 2400
+rackval GL 1 1
+wait 100
+measure
+wait 2000
+show auto_p1
+expect rms < 1700
+expect clip == 0
+rackval GL 1 0
+wait 700
+measure
+wait 2000
+show auto_p0
+expect rms > 2400
+rackadd 0 RD
+wait 300
+rackval RD 0 6
+racklink RD GL 0
+rackval RD 2 100
+wait 300
+measure
+wait 3000
+show rand_act
+expect rms < 2640
+expect rms > 2000
+expect clip == 0
+key 1 0 up
+wait 300

@@ -59,6 +59,8 @@ struct B {
     void cable(int src, int sp, int dst, Dst kind, int dp, q15 depth = kUnity, bool delayed = false) { if (!g.connect(src, sp, dst, kind, dp, depth, delayed)) ok = false; }
 };
 
+constexpr int kGrvExtIn = 121;   // GrvEP-fusion: GrvEP's ExtIn module (src/grv_ext_in.h's T_GRV_EXTIN), registered by audio_engine.cpp
+
 int node_of(int rack_id) { return RN_MODULES + 2 * (rack_id % 100); }
 
 int osc_wave(int w) {
@@ -83,6 +85,7 @@ int mix_dst(int type) {                                                       //
         case MOD_CAB: return CNV_MIX;       case MOD_ENSEMBLE: return ENS_MIX;  case MOD_HADAMARD: return HDM_MIX;
         case MOD_GLITCH: return GLT_MIX;
         case MOD_EROSION: return ERO_MIX;   // GrvEP-fusion
+        case MOD_DGLITCH: return DGL_MIX;   // GrvEP-fusion
         default: return -1;
     }
 }
@@ -111,11 +114,12 @@ bool depth_target(const rack_slot_t &t, int param, bool supported, DepthTarget &
         case MOD_SAT:     out = DepthTarget{SHP_DRIVE, 4.0}; return param == 0;
         // GrvEP-fusion: modulators as targets (see the modulator passes in rack_graph_build). Rate in octaves (the
         // LFO node's LFO_RATE_MOD is set to 8 octaves), Depth as a fraction of the modulator's own (its VCA's level).
-        case MOD_LFO:     out = param == 0 ? DepthTarget{LFO_RATE, 8.0} : DepthTarget{VCA_LEVEL, 1.0}; return param < 2;
+        case MOD_LFO: case MOD_RAND: out = param == 0 ? DepthTarget{LFO_RATE, 8.0} : DepthTarget{VCA_LEVEL, 1.0}; return param < 2;   // (RAND: GrvEP-fusion)
         case MOD_ENV: case MOD_EG: out = DepthTarget{VCA_LEVEL, 1.0}; return param == 0;
         case MOD_GAIN:    out = DepthTarget{GAIN_LEVEL, 100.0}; return param == 0;
         case MOD_GLITCH:  out = DepthTarget{GLT_ACT, 100.0}; return param == 0;
         case MOD_EROSION: out = DepthTarget{ERO_AMOUNT, 100.0}; return param == 0;   // GrvEP-fusion
+        case MOD_DGLITCH: out = DepthTarget{DGL_DESTROY, 100.0}; return param == 0;  // GrvEP-fusion
         default:          return false;
     }
 }
@@ -166,6 +170,7 @@ int fx_type(int mod, bool voice) {
         case MOD_GAIN:     return voice ? T_GAIN_V : T_GAIN;
         case MOD_GLITCH:   return voice ? -1 : T_GLITCH;
         case MOD_EROSION:  return voice ? -1 : T_EROSION;   // GrvEP-fusion
+        case MOD_DGLITCH:  return voice ? -1 : T_DGLITCH;   // GrvEP-fusion
         default:           return -1;
     }
 }
@@ -224,8 +229,14 @@ void fx_params(NodeDesc *n, const rack_slot_t &s) {
             n->param[GAIN_LEVEL] = q(v[MP_GN_LVL]); n->param[GAIN_TRIM] = static_cast<int32_t>(std::lround(v[MP_GN_GAIN] * 10.0));
             break;
         case MOD_GLITCH:
-            n->param[GLT_MODE] = static_cast<int32_t>(v[MP_GL_MODE]); n->param[GLT_ACT] = q(v[MP_GL_ACT]);
-            n->param[GLT_DIV] = static_cast<int32_t>(v[MP_GL_DIV]); n->param[GLT_MIX] = q(v[MP_GL_MIX]); n->param[GLT_DECAY] = q(v[MP_GL_DEC]);
+            n->param[GLT_MODE] = static_cast<int32_t>(v[MP_GL_MODE]);
+            n->param[GLT_ACT] = 0;   // GrvEP-fusion: always Auto, Dens its chance a beat (a modulation on Dens adds to it)
+            n->param[GLT_AUTO] = 1; n->param[GLT_PROB] = q(v[MP_GL_DENS] < 1.0f ? v[MP_GL_DENS] : 1.0f);   // (an older rack's Act On / Auto: every beat)
+            n->param[GLT_DIV] = static_cast<int32_t>(v[MP_GL_DIV]); n->param[GLT_MIX] = q(v[MP_GL_MIX]); n->param[GLT_DECAY] = q(v[MP_GL_FADE]);
+            break;
+        case MOD_DGLITCH:                                                    // GrvEP-fusion
+            n->param[DGL_TYPE] = static_cast<int32_t>(v[MP_GX_TYPE]); n->param[DGL_DENSITY] = q(v[MP_GX_DENS]);
+            n->param[DGL_DESTROY] = q(v[MP_GX_DEST]); n->param[DGL_MIX] = q(v[MP_GX_MIX]);
             break;
         case MOD_EROSION:                                                    // GrvEP-fusion
             n->param[ERO_MODE] = static_cast<int32_t>(v[MP_ER_MODE]); n->param[ERO_FREQ] = fx_rate(v[MP_ER_FREQ]);
@@ -257,6 +268,7 @@ bool pads_graph_build(const rack_t &fx, const synth_config_t &cfg, const Registr
     out.g = GraphDesc{};
     out.fm = false;
     out.ms_count = 0;
+    out.dx_count = 0;   // GrvEP-fusion (DX modules)
     out.conv_count = 0;
     B b{out.g, reg};
     if (!b.add(RP_PADS, T_PADS)) return false;
@@ -333,6 +345,7 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
     out.g = GraphDesc{};
     out.fm = synth_type_is_fm(rack.cfg.type);
     out.ms_count = 0;
+    out.dx_count = 0;   // GrvEP-fusion (DX modules)
     out.conv_count = 0;
     out.str = false;
     out.copies = StrCopies{};
@@ -376,6 +389,23 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
     auto shared = [&](int i, Run2 &r, int gport) {
         const rack_slot_t &s = rack.slot[i];
         const int id = node_of(s.id);
+        if (s.type == MOD_FM1SRC) {                                  // GrvEP-fusion: FM1 (the host's block, GrvEP's ExtIn) added to the running signal
+            if (s.cut) return;
+            NodeDesc *x = b.add(id, kGrvExtIn);
+            if (!x) return;
+            x->param[0] = q(s.v[MP_F1_LVL]);
+            outp[i] = Out{true, true, false, true, id, 0, id, 1, 0};
+            if (r.n == 0) { r.set_stereo(id, 0, id, 1); return; }
+            NodeDesc *sum = b.add(id + 1, T_GAIN);                   // the running signal + FM1 in one stereo node (the branch's end takes one)
+            if (!sum) return;
+            sum->param[GAIN_LEVEL] = kUnity; sum->param[GAIN_TRIM] = 0;
+            take(r.L, r.n, id + 1, 0);
+            take(r.mono ? r.L : r.R, r.n, id + 1, 1);
+            b.cable(id, 0, id + 1, Dst::In, 0);
+            b.cable(id, 1, id + 1, Dst::In, 1);
+            r.set_stereo(id + 1, 0, id + 1, 1);
+            return;
+        }
         if (r.n == 0 && !cable_in(i)) return;
         tgt_global[i] = true;
         gate_of[i] = gport;
@@ -488,14 +518,25 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
                          kParaAmpVcaR[2] = {RN_PARA_AMP_VCA_R, RN_PARA_AMP_VCA2_R};
         for (int br = 0; br < RACK_BRANCHES; br++) {
             int n_sources = 0;
+            bool own_env = true;                                     // GrvEP-fusion: only DX / ST sources: no AMP ENV after them
+            int own_tail = 0;                                        //   (the voice's tail: their release)
             bool fed = false;                                        // (a branch fed only by cables from the other one is built too)
             for (int i = 0; i < rack.count; i++) {
                 if (rack.slot[i].row != br) continue;
                 // GrvEP-fusion: an OSC on Mul after a source multiplies the sum (it adds no level of its own)
-                if ((rack.slot[i].type == MOD_OSC && !(n_sources && rack.slot[i].v[MP_OC_COMB] > 0.5f)) || rack.slot[i].type == MOD_SAMPLER) n_sources++;
+                if ((rack.slot[i].type == MOD_OSC && !(n_sources && rack.slot[i].v[MP_OC_COMB] > 0.5f)) || rack.slot[i].type == MOD_SAMPLER) { n_sources++; own_env = false; }
+                else if (rack.slot[i].type == MOD_DX7 || rack.slot[i].type == MOD_STRSRC) n_sources++;   // GrvEP-fusion: their own envelopes
+                else if (rack.slot[i].type == MOD_FM1SRC) fed = true;   // GrvEP-fusion: FM1 alone builds the branch (its shared part)
                 else if (rack_slot_is_audio(&rack, i) && cable_in(i)) fed = true;
             }
-            if (n_sources == 0 && !fed) continue;
+            if (n_sources == 0) own_env = false;
+            // GrvEP-fusion (2026-12-12): a row of processors without a source plays too: GrvEP's exciter (src/grv_exciter.h, a burst of
+            // noise at each key, then a steady noise while it is held) at its head; its filter follows the key (a pinged / self-resonant filter plays notes)
+            bool excite = false;
+            if (n_sources == 0 && !fed)
+                for (int i = 0; i < rack.count && !excite; i++)
+                    if (rack.slot[i].row == br && rack_slot_is_audio(&rack, i)) excite = true;
+            if (n_sources == 0 && !fed && !excite) continue;
             const double lvl_scale = n_sources > 1 ? 1.0 / std::sqrt(static_cast<double>(n_sources)) : 1.0;
             // The per-voice running signal: the sum of these nodes' output 0, each through a cable of the given depth (none yet = empty). The
             // next module gets one cable per entry; the plan sums them in one MIX step (one pass, one saturation) instead of mixer nodes.
@@ -558,6 +599,13 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
                 global = true;
             };
 
+            if (excite) {                                            // GrvEP-fusion: the exciter as the row's source
+                constexpr int kGrvExciter = 122;                     // (grv::T_GRV_EXCITER, registered by audio_engine.cpp)
+                const int xid = br ? RN_EXCITE2 : RN_EXCITE;
+                if (!b.add(xid, kGrvExciter)) continue;              // (its default params: a 12 ms burst, then noise at an OSC's level)
+                b.cable(RN_NOTE, 1, xid, Dst::In, 0);
+                set_run(xid);
+            }
             int restore = -1;                                        // a loose module (outside the chain): the running signal put back after it
             for (int i = 0; i < rack.count; i++) {
                 if (restore >= 0) { n_run = restore; restore = -1; }
@@ -629,6 +677,47 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
                         if (!s.cut && !add_source(id, g, aux)) break;
                         mod_osc[i] = modulating;
                     }
+                } else if (s.type == MOD_DX7) {                              // GrvEP-fusion: FM DX7 as a source (its patch by set_blob)
+                    if (out.dx_count >= RackGraph::kMaxDx) continue;
+                    const int pi = std::max(0, std::min(127, static_cast<int>(std::lround(s.v[MP_DX_PATCH])) - 1));
+                    NodeDesc *d = b.add(id, T_DX7);
+                    if (!d) break;
+                    d->param[DX7_GAIN] = static_cast<int32_t>(std::lround(fm_patch_gain[pi] * 8192.0 * 3.4 * s.v[MP_DX_LVL] * lvl_scale));   // x3.4: the FM type's make-up
+                    dx7_patch_t p = dx7_factory[pi];
+                    p.algorithm = static_cast<uint8_t>(std::max(1, std::min(32, static_cast<int>(std::lround(s.v[MP_DX_ALGO])))));
+                    p.feedback = std::max(0.0f, std::min(1.0f, s.v[MP_DX_FB]));
+                    out.dx_node[out.dx_count] = id;
+                    out.dx_patch[out.dx_count] = dx7_convert(p);
+                    own_tail = std::max<int>(own_tail, static_cast<int>(out.dx_patch[out.dx_count].release_ms) + 500);
+                    out.dx_count++;
+                    b.cable(RN_NOTE, 0, id, Dst::In, 0);
+                    b.cable(RN_NOTE, 1, id, Dst::In, 1);
+                    outp[i] = Out{true, false, false, false, id, 0, id, 0, 0};
+                    if (!s.cut && !add_source(id, kUnity, aux)) break;
+                } else if (s.type == MOD_STRSRC) {                           // GrvEP-fusion: a Strings voice as a source
+                    NodeDesc *st = b.add(id, T_STRINGS);
+                    if (!st) break;
+                    st->param[STR_WAVE] = static_cast<int32_t>(s.v[MP_SS_WAVE]);
+                    st->param[STR_OSC] = static_cast<int32_t>(s.v[MP_SS_OSC]);
+                    st->param[STR_DETUNE] = static_cast<int32_t>(std::lround(s.v[MP_SS_DET] * kSemi / 100.0));
+                    st->param[STR_MIX] = q(s.v[MP_SS_MIX]);
+                    st->param[STR_PW] = std::max<int32_t>(1638, std::min<int32_t>(31130, q(s.v[MP_SS_PW])));
+                    st->param[STR_ATTACK] = ms_i(s.v[MP_SS_A]); st->param[STR_DECAY] = ms_i(s.v[MP_SS_D]);
+                    st->param[STR_SUSTAIN] = q(s.v[MP_SS_S]); st->param[STR_RELEASE] = ms_i(s.v[MP_SS_R]);
+                    st->param[STR_LP_ON] = s.v[MP_SS_LP] > 0.5f ? 1 : 0;
+                    st->param[STR_LP_CUT] = std::max<int32_t>(24 * kSemi, std::min<int32_t>(135 * kSemi, hz_pitch(s.v[MP_SS_LPCUT])));
+                    st->param[STR_LP_ENV] = static_cast<int32_t>(std::lround(s.v[MP_SS_LPENV] * 12.0 * kSemi));
+                    st->param[STR_LP_KEY] = q(s.v[MP_SS_LPKEY]);
+                    st->param[STR_LEVEL] = q(s.v[MP_SS_LVL] * lvl_scale);
+                    own_tail = std::max<int>(own_tail, ms_i(s.v[MP_SS_R]) + 400);
+                    b.cable(RN_NOTE, 0, id, Dst::In, 0);
+                    b.cable(RN_NOTE, 1, id, Dst::In, 1);
+                    NodeDesc *mk = b.add(aux, T_GAIN_V);                    // the STRINGS type's make-up (x3.25, +10.2 dB) after it: its
+                    if (!mk) break;                                         // own level is q15 and multiplied without saturation
+                    mk->param[GAIN_LEVEL] = kUnity; mk->param[GAIN_TRIM] = 102;
+                    b.cable(id, 0, aux, Dst::In, 0);
+                    outp[i] = Out{true, false, false, false, aux, 0, aux, 0, 0};
+                    if (!s.cut && !add_source(aux, kUnity, RN_EXTRA + i)) break;   // (aux is its gain)
                 } else if (s.type == MOD_SAMPLER) {
                     // a sample player: a source like an oscillator. No file (or a file the bank could not take) = not in the chain.
                     const int f = static_cast<int>(s.v[MP_SM_FILE]) - 1;
@@ -662,6 +751,7 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
                     f->param[FLT_FM_Q] = filter_fmq(s);
                     feed_into(i, id);
                     tgt[i] = Target{id, FLT_CUTOFF, true};
+                    if (excite) b.cable(RN_NOTE, 0, id, Dst::Param, FLT_CUTOFF, qd(72.0 / 96.0));   // GrvEP-fusion: the key (CV 1.0 = 72 semitones, the cutoff's mod 96)
                     // The filter's own envelope (an ENV module aimed at the cutoff replaces it). Always present (amount 0 = a cable with gain 0):
                     // creating it only above 0 made the amount knob change the graph's shape at 0.00, a full rebuild (a stall of 100+ ms).
                     if (!env_replaced(s.id)) {
@@ -732,6 +822,15 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
                         o = BrOut{true, kParaAmpVca[br], 0, kParaAmpVcaR[br], 0};
                     }
                 }
+            } else if (own_env) {                                    // GrvEP-fusion: DX / ST alone: their own envelopes, no AMP ENV
+                NodeDesc *av = b.add(kAmpVca[br], T_VCA_V);
+                if (!av) continue;
+                av->param[VCA_LEVEL] = qd(1.0);
+                feed(kAmpVca[br], 0);
+                to_voice_out(kAmpVca[br]);
+                vo->param[VO_TAIL_MS] = std::max(vo->param[VO_TAIL_MS], static_cast<int32_t>(own_tail));
+                bus_in();
+                o = BrOut{true, kBus[br], 0, kBus[br], 1};
             } else {
                 NodeDesc *av = b.add(kAmpVca[br], T_VCA_V);
                 if (!voice_amp_env() || !av) continue;
@@ -792,7 +891,7 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
     // can be aimed at; mod_reaches(a, b): b is among the modulators a aims at, directly or down their own targets.
     auto chain_mod = [&](int i) {
         const int t = rack.slot[i].type;
-        return (t == MOD_LFO || t == MOD_ENV || t == MOD_EG) && rack_slot_is_mod(&rack, i);
+        return (t == MOD_LFO || t == MOD_RAND || t == MOD_ENV || t == MOD_EG) && rack_slot_is_mod(&rack, i);   // (RAND: GrvEP-fusion)
     };
     auto mod_reaches = [&](int a, int bslot) {
         bool seen[RACK_MAX] = {};
@@ -969,7 +1068,7 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
             bool per_voice = !to_global;                             // the node runs per voice: no shared target
             if (s.type == MOD_VEL) { mbuilt[i] = true; continue; }   // no node of its own: its cables in pass 1
             bool reach = false;                                      // (a node only when some target can be reached from it)
-            for (int k = 0; k < nt; k++) reach |= !tgt_global[tg[k].ti] || (s.type == MOD_LFO || s.type == MOD_ENV || s.type == MOD_FOLLOW);
+            for (int k = 0; k < nt; k++) reach |= !tgt_global[tg[k].ti] || (s.type == MOD_LFO || s.type == MOD_RAND || s.type == MOD_ENV || s.type == MOD_FOLLOW);
             if (!reach) continue;
             if (s.type == MOD_LFO) {
                 NodeDesc *l = b.add(id, to_global ? T_LFO_G : T_LFO_V);
@@ -977,6 +1076,13 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
                 l->param[LFO_SHAPE] = lfo_shape(static_cast<int>(s.v[MP_LF_SHAPE]));
                 l->param[LFO_RATE] = static_cast<int32_t>(std::lround(12.0 * kSemi * std::log2(s.v[MP_LF_RATE])));
                 l->param[LFO_RATE_MOD] = 8 * 12 * kSemi;             // GrvEP-fusion: what a modulator aimed at its Rate spans
+            } else if (s.type == MOD_RAND) {                         // GrvEP-fusion: the LFO's S&H, smoothed
+                NodeDesc *l = b.add(id, to_global ? T_LFO_G : T_LFO_V);
+                if (!l) break;
+                l->param[LFO_SHAPE] = LFOS_SH;
+                l->param[LFO_RATE] = static_cast<int32_t>(std::lround(12.0 * kSemi * std::log2(s.v[MP_RD_RATE])));
+                l->param[LFO_RATE_MOD] = 8 * 12 * kSemi;
+                l->param[LFO_SMOOTH] = q(s.v[MP_RD_SMOOTH]);
             } else if (s.type == MOD_OSC) {
                 per_voice = true;                                    // the node already exists: it is the chain's oscillator (a voice cannot reach the shared chain)
             } else if (s.type == MOD_ENV) {

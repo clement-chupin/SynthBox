@@ -1,0 +1,84 @@
+# RACK, 2026-12-11 (le propriétaire : « rajouter le preset FM1 dans RACK », « en preset de RACK, je veux FM1 en plus de FM et STR » ; choisi :
+# une source commune) : FM (le module FM1) = les instruments de FM1 (l'hôte Felucca, sa 2e partie, libre depuis que FM2 joue le DX7) dans le graphe du rack
+# (le module ExtIn de GrvEP, un bloc en retard) ; ce qui le suit sur la rangée agit sur tout son son. Les touches du rack le jouent, son
+# niveau celui de FM1, son instrument et ses quatre réglages sont les valeurs du module.
+mode FM1
+wait 300
+measure
+key 1 0 down
+wait 700
+show fm1_mode
+key 1 0 up
+wait 1500
+mode RACK
+wait 300
+racksrc FM
+wait 500
+expect rackkind == 0
+expect rackbr == 1
+measure
+key 1 0 down
+wait 700
+show f1_seul
+expect rms > 1000
+expect clip == 0
+key 1 0 up
+wait 300
+measure
+wait 3000
+show f1_fin
+expect rms < 5
+# un filtre après lui, coupure 200 Hz : plus sombre
+rackadd 0 FL
+wait 400
+rackval FL 1 200
+wait 300
+measure
+key 1 0 down
+wait 700
+show f1_filtre
+expect bright < 0.08
+key 1 0 up
+wait 2500
+# un autre instrument (le 30) : il sonne
+rackval FM 0 30
+wait 300
+measure
+key 1 0 down
+wait 700
+show f1_inst30
+expect rms > 50
+key 1 0 up
+wait 2500
+# un accord : pas de saturation
+rackval FM 0 6
+wait 300
+measure
+key 1 0 down
+key 1 1 down
+key 1 2 down
+wait 700
+show f1_accord
+expect clip == 0
+key 1 0 up
+key 1 1 up
+key 1 2 up
+wait 2000
+# par le menu : B1 (PRESET), B tourné deux fois (FM, STR, FM1), B1 CHARGER : FM1 seul sur la rangée 1
+racksrc DX
+wait 300
+hwbtn B1 press
+wait 200
+enc B 2
+wait 100
+hwbtn B1 press
+wait 500
+expect rackkind == 0
+expect rackbr == 1
+measure
+key 1 0 down
+wait 700
+show f1_menu
+expect rms > 1000
+key 1 0 up
+wait 1500

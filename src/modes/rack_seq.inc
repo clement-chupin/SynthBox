@@ -3,7 +3,8 @@
 // FM1's model: 4 patterns of 16..128 steps (x2 / /2 with F2 held + JY), up to 4 notes a step, each its length in steps; F1 plays the
 // shared clock (every sequencer's active pattern with it), F2 = REC: while playing a key lands on the nearest step (its length from its
 // release), stopped = step entry at the cursor (a key the cursor's step holds is taken off). Encoder B turned = the pattern (queued at
-// the bar's end while playing), pushed = the page of K1-K4 (rackPushB()). The notes are stored without the octave: F4's octave
+// the bar's end while playing), pushed = clear it ("SUPPRIMER PAT", pushed again: cleared; 2026-12-11), turned while pushed = the
+// page of K1-K4 (rackPageStep()). The notes are stored without the octave: F4's octave
 // transposes the pattern too. It plays in the background as FM1's does (rkStepPlay() from the shared tick).
 #define RK_PATS  4
 #define RK_STEPS 128
@@ -29,10 +30,20 @@ static bool rkEnsure() {
     memset(rkSeq->len, 16, sizeof rkSeq->len);
     return true;
 }
+static uint8_t rkCurPat() { return rkCur; }
 static uint8_t rkLen() { return rkSeq ? rkSeq->len[rkCur] : 16; }
 static uint8_t rkPos() { const uint32_t a = seqAbsStep(); return (uint8_t)((a >= rkOrg ? a - rkOrg : 0) % rkLen()); }
 static void rkAllOff() {
     for (int i = 0; i < 16; i++) if (rkOnNote[i]) { audioRackNoteOff(rkOnNote[i]); rkOnNote[i] = 0; }
+}
+// The shown pattern emptied (its length back to 16), confirmed by encoder B's popup (fm1ClearAskClose(), fm1ClearSi 12).
+static void rkPatClear() {
+    if (!rkEnsure()) return;
+    rkAllOff();
+    memset(rkSeq->st[rkCur], 0, sizeof rkSeq->st[rkCur]);
+    rkSeq->len[rkCur] = 16;
+    rkCursor = 0;
+    msgShow("PATTERN", "EFFACE");
 }
 // From the shared tick, at each new step: the notes whose length ran out end, the step's own start.
 static void rkStepPlay() {

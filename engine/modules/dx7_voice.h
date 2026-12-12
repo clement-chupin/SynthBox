@@ -34,9 +34,11 @@ struct Dx7Patch {
 static_assert(sizeof(Dx7Patch) <= kCmdBlobMax, "a patch must fit in one command");
 
 // Dx7: in 0 pitch CV, in 1 gate, out 0.   gain (Q13: 8192 = 1.0, up to 4.0) is the per-patch loudness trim.
-enum { DX7_GAIN, DX7_N };
+enum { DX7_GAIN, DX7_TUNE, DX7_N };   // GrvEP-fusion: DX7_TUNE, a pitch offset in pitch units (256 a semitone; the DX7 mode's bend)
 
 void register_dx7_module(Registry &reg);
+// GrvEP-fusion: the carriers of algorithm 1..32 (bit k = operator k + 1 goes to the output), from the module's own wiring table.
+int dx7_carrier_mask(int algorithm);
 constexpr int T_DX7 = 57;
 
 }  // namespace sc

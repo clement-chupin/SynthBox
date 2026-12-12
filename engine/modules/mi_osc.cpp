@@ -206,10 +206,11 @@ SC_HOT_X void MiOsc::process(const ProcessCtx &ctx, const Ports &p) {
             ep.morph = q15_to_float(morph);
             ep.harmonics = q15_to_float(harm);
             ep.accent = ctx.voice ? 0.5f + 0.5f * q15_to_float(ctx.voice->velocity) : 0.8f;
-            float o[kChunk], aux[kChunk];
+            float o[kChunk];
             bool enveloped = d.perc;
             if (d.aux) plaits_engine()->Render(ep, nullptr, o, static_cast<size_t>(len), &enveloped);
-            else plaits_engine()->Render(ep, o, d.perc ? nullptr : aux, static_cast<size_t>(len), &enveloped);   // a drum skips its other model
+            else plaits_engine()->Render(ep, o, nullptr, static_cast<size_t>(len), &enveloped);   // a drum skips its other model; GrvEP-fusion
+            // (2026-12-12): every model now, its AUX is never heard (the engines skip it when null: up to half of PhDist / VA / PNoise)
             const float g = (d.gain < 0 ? -d.gain : d.gain) * q15_to_float(level_);
             if (ml) {
                 const float g1 = d.gain < 0 ? -d.gain : d.gain;

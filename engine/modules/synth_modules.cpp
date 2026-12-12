@@ -343,7 +343,7 @@ public:
     const ModuleInfo &info() const override {
         static const ModuleInfo i = {"Lfo", S, 0, 1, LFO_N, false, {}, {"out"},
             {{"shape", LFOS_SINE, 0, 5}, {"rate", 2 * 12 * kSemi, -6 * 12 * kSemi, 8 * 12 * kSemi}, {"level", kUnity, 0, kUnity},
-             {"unipolar", 0, 0, 1}, {"rate_mod", 2 * 12 * kSemi, 0, 8 * 12 * kSemi}}, Rate::Dynamic};
+             {"unipolar", 0, 0, 1}, {"rate_mod", 2 * 12 * kSemi, 0, 8 * 12 * kSemi}, {"smooth", 0, 0, kUnity}}, Rate::Dynamic};   // GrvEP-fusion: smooth
         return i;
     }
     bool init(Memory &) override { one_hz_ = hz_to_inc(1.0f); return true; }
@@ -355,6 +355,7 @@ public:
             case LFO_LEVEL: level_ = static_cast<q15>(v); break;
             case LFO_UNIPOLAR: uni_ = v != 0; break;
             case LFO_RATE_MOD: rmod_ = v; break;
+            case LFO_SMOOTH: smooth_ = clamp_i32(v, 0, kUnity); break;   // GrvEP-fusion
         }
     }
     // ADR-050: its output is fast (what it modulates is read per sample) above 100 Hz, or when a fast source moves its rate
@@ -365,6 +366,12 @@ public:
         const int32_t r = mr && !per_sample ? rate_ + scaled(mr[ctx.frames - 1], rmod_) : rate_;    // (slow: one rate a block)
         uint32_t inc = rate_inc(r);
         fast_ = per_sample || r > kFastRate;
+        // GrvEP-fusion: S&H smoothed: a one-pole toward the held value, its time constant smooth x a quarter of a step
+        int32_t sa = 32768;
+        if (shape_ == LFOS_SH && smooth_ > 0) {
+            const float frac = static_cast<float>(inc) * (1.0f / 4294967296.0f), tau = static_cast<float>(smooth_) / kUnity * 0.25f;
+            sa = frac >= tau ? 32768 : static_cast<int32_t>(32768.0f * frac / tau) + 1;
+        }
         for (int i = 0; i < ctx.frames; i++) {
             if (per_sample) inc = rate_inc(rate_ + scaled(mr[i], rmod_));
             int32_t s;
@@ -376,6 +383,7 @@ public:
                 case LFOS_SQUARE: s = ph_ < 0x80000000u ? 32767 : -32768; break;
                 default: s = held_; break;
             }
+            if (sa < 32768) { sm_ += ((held_ - sm_) * sa) >> 15; s = sm_; }   // GrvEP-fusion
             uint32_t prev = ph_;
             ph_ += inc;
             if (shape_ == LFOS_SH && ph_ < prev) held_ = static_cast<q15>(noise_.next());
@@ -389,6 +397,7 @@ private:
     bool fast_ = true;
     int32_t shape_ = LFOS_SINE, rate_ = 2 * 12 * kSemi, rmod_ = 2 * 12 * kSemi;
     q15 level_ = kUnity, held_ = 0;
+    int32_t smooth_ = 0, sm_ = 0;                                            // GrvEP-fusion
     bool uni_ = false;
     uint32_t ph_ = 0, one_hz_ = 0;
     Noise noise_{0xBEEF1u};
@@ -544,7 +553,7 @@ public:
         // an 8-voice block against a 725.6us budget, over 2x over, purely from this.
         const bool moving = (mc && mc[0] != mc[frames - 1]) || prev != cut_s_;
         if (!moving) {
-            coefs(c, pitch_to_inc(cut_s_, a4_));
+            coefs(c, pitch_to_inc(cut_s_ + (mc ? scaled(mc[0], cmod_) : 0), a4_));   // GrvEP-fusion (2026-12-12): a steady modulation counts (it was dropped: a sustained envelope, a key track)
         } else {
 #if !ENGINE_FILTER_EXACT
             const int32_t p0 = prev + (mc ? scaled(mc[0], cmod_) : 0), pe = cut_s_ + (mc ? scaled(mc[frames - 1], cmod_) : 0);

@@ -88,9 +88,15 @@ bool        simtRackVoices(int n);
 bool        simtRackWave(int w);
 bool        simtRackAdd(int row, const char *code);
 bool        simtRackVal(const char *code, int idx, float val);
+int         simtRackInfo(int k);
+int         simtBeatMenu(int what);   // src/beat_menu.inc
+bool        simtRackSource(const char *code);
+bool        simtRackClear();
+bool        simtRackLink(const char *from, const char *to, int param);
 int         simtFiltType();
 uint32_t    simtSeqLong(int k);
 int         simtScale(int what);   // src/scale_menu.inc
+int         simtChord(int what, int r, int c);   // src/scale_menu.inc: GAMME's chords
 int         simtPadNote(int r, int c);
 uint32_t    simtSiren(int k);
 uint32_t    simtDrums2(int k);
@@ -201,6 +207,7 @@ struct Stats {
 
 uint32_t g_urBase = 0;       // the sampler's underruns at "measure"
 static double g_probeSec = -1.0;   // sdprobe's last length (s), the metric probesec
+double   g_simLoad = 0.0;     // the render's cost on this PC, a share of the block (the `load` metric)
 double   g_renderNs = 0;      // real time spent rendering + running loop()
 bool     g_realtime = false;  // "realtime on": pace rendering to the wall clock (SD streaming tests)
 std::chrono::steady_clock::time_point g_rtStart;
@@ -310,7 +317,13 @@ void step() {
         if (g_micDrop > 0 && ++blk % g_micDrop == 0) memset(in, 0, sizeof in);
         audioInputBlock(in, kFrames);
     }
-    audioEngineRenderBlock(buf, kFrames);
+    {   // the render's cost on this PC, a share of the block's duration (smoothed over ~1 s): the runner's `load` (the board's is its
+        // audio task's): a relative figure for RACK's prices (2026-12-12)
+        const auto r0 = std::chrono::steady_clock::now();
+        audioEngineRenderBlock(buf, kFrames);
+        const double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - r0).count();
+        g_simLoad += (dt * kSampleRate / kFrames - g_simLoad) * 0.015;
+    }
     g_simVirtualUs += (uint64_t)kFrames * 1000000ULL / kSampleRate;
     loop();
 #ifdef GRVEP_HWV2
@@ -534,6 +547,19 @@ bool run(const Line& L) {
         if (!simtRackVal(a[1].c_str(), atoi(a[2].c_str()), (float)atof(a[3].c_str()))) { printf("  !!   l.%d: rackval refused\n", L.no); return false; }
         return true;
     }
+    if (c == "rackclear") {   // RACK: an empty rack
+        if (!simtRackClear()) { printf("  !!   l.%d: rackclear refused\n", L.no); return false; }
+        return true;
+    }
+    if (c == "racksrc") {   // RACK: racksrc DX|ST: PRESET's FM / STRINGS (a modular rack, that source alone on row 1)
+        if (!need(2) || !simtRackSource(a[1].c_str())) { printf("  !!   l.%d: racksrc refused\n", L.no); return false; }
+        return true;
+    }
+    if (c == "racklink") {   // RACK: racklink FROM TO P: the last FROM (a modulator: LF, RD...) aimed at target P of the last TO
+        if (!need(4)) return false;
+        if (!simtRackLink(a[1].c_str(), a[2].c_str(), atoi(a[3].c_str()))) { printf("  !!   l.%d: racklink refused\n", L.no); return false; }
+        return true;
+    }
     if (c == "rackvoices") {   // RACK: the current type's voice count (Strings: str_voices)
         if (!need(2)) return false;
         if (!simtRackVoices(atoi(a[1].c_str()))) { printf("  !!   l.%d: rackvoices %s refused\n", L.no, a[1].c_str()); return false; }
@@ -609,6 +635,7 @@ bool run(const Line& L) {
             return true;
         }
         if (c == "enc")     { if (!need(3)) return false; hwv2InEncDetents(a[1] == "B" ? 1 : 0, atoi(a[2].c_str())); waitMs(20); return true; }
+        if (c == "encpushturn") { if (!need(3)) return false; const int e = a[1] == "B" ? 1 : 0; hwv2InEncPush(e, true); waitMs(80); hwv2InEncDetents(e, atoi(a[2].c_str())); waitMs(80); hwv2InEncPush(e, false); waitMs(80); return true; }   // turned while pushed
         if (c == "encpush") { if (!need(2)) return false; const int e = a[1] == "B" ? 1 : 0; hwv2InEncPush(e, true); waitMs(80); hwv2InEncPush(e, false); waitMs(80); return true; }
     }
 #endif
@@ -1037,6 +1064,7 @@ bool run(const Line& L) {
         else if (what == "fm1page") v = simtSeqLong(2);
         else if (what == "fm1pat") v = simtSeqLong(3);
         else if (what == "fm1notes") v = simtSeqLong(4);
+        else if (what == "fm1allnotes") v = simtSeqLong(6);
         else if (what == "fm1view") v = simtSeqLong(5);
         else if (what == "seqlen")    v = simtSeqLen();
         else if (what == "autolanes") v = simtAuto(0);   // the automation (PLAY held + a knob): its lanes, recording, the newest's bars / kind
@@ -1065,6 +1093,10 @@ bool run(const Line& L) {
         else if (what == "scaleroot") v = simtScale(1);
         else if (what == "scaleopen") v = simtScale(2);
         else if (what == "scaleline") v = simtScale(3);
+        else if (what == "chord") v = simtChord(0, 0, 0);     // GAMME's chord type, the strum, key RC's notes sounding (chordsndRC), its chord's size (chordnRC)
+        else if (what == "strum") v = simtChord(1, 0, 0);
+        else if (what.compare(0, 8, "chordsnd") == 0 && what.size() == 10) v = simtChord(2, what[8] - '0', what[9] - '0');
+        else if (what.compare(0, 6, "chordn") == 0 && what.size() == 8) v = simtChord(3, what[6] - '0', what[7] - '0');
         else if (what.compare(0, 7, "padnote") == 0 && what.size() == 9) v = simtPadNote(what[7] - '0', what[8] - '0');   // padnoteRC
         else if (what == "pjopen") v = simtProj(0);     // REC (src/project.inc): the panel open
         else if (what == "pjcount") v = simtProj(1);    // the projects on the card (LOAD's list, read again)
@@ -1088,6 +1120,21 @@ bool run(const Line& L) {
         else if (what == "notesout") v = g_simMidiNotesOut - g_notesOutBase;
         else if (what == "mmc")      v = g_simMidiMMC;
         else if (what == "racknodes") v = simtRackNodes();
+        else if (what == "rackkind") v = simtRackInfo(0);    // 0 modular, 1 FM, 2 STRINGS
+        else if (what == "rackbr") v = simtRackInfo(1);      // the modules in rows 1-2
+        else if (what == "rackrowm") v = simtRackInfo(2);    // the modules in row M
+        else if (what == "load")     v = g_simLoad;          // the render's cost on this PC, a share of the block (the board: its audio task's)
+        else if (what == "bmopen")    v = simtBeatMenu(0);   // BEAT (src/beat_menu.inc): the panel open, its line, groove, swing %, human %,
+        else if (what == "bmline")    v = simtBeatMenu(1);   // the mode's pattern length, F2's tap waiting
+        else if (what == "bmgroove")   v = simtBeatMenu(2);
+        else if (what == "bmswing")   v = simtBeatMenu(3);
+        else if (what == "bmhuman")   v = simtBeatMenu(4);
+        else if (what == "bmlen")     v = simtBeatMenu(5);
+        else if (what == "f2wait")    v = simtBeatMenu(6);
+        else if (what == "bmfactor")  v = simtBeatMenu(7);   // x 1000: the bar's 1st 16th's length (BEAT's groove)
+        else if (what == "rackprice") v = simtRackInfo(4);   // the rack's price in $ (100 = the CPU; RACK's prices)
+        else if (what == "rackselprice") v = simtRackInfo(5);   // the selected module's
+        else if (what == "racknv")   v = simtRackInfo(3);    // the rack's voices (cfg.voices; capped with DX sources)
         else if (what == "rackedges") v = simtRackEdges();
         else if (what == "racktgt") v = simtRackTgt();
         else if (what == "racksel") v = simtRackSel();
@@ -1294,7 +1341,7 @@ bool run(const Line& L) {
         else if (what == "octave")  v = simtOctave();
 #endif
         else { printf("  !!   l.%d: unknown expect '%s'\n", L.no, what.c_str()); return false; }
-        if (what != "overlay" && what != "menu" && what != "clearask" && what != "sdpathlen" && what.compare(0, 5, "stone") != 0 && what.compare(0, 2, "dj") != 0 && what != "winstart" && what != "winlen" && what != "keysloaded" && what != "keysempty" && what != "bpm" && what != "playing" && what != "steps" && what != "drumpat" && what != "alealoaded" && what != "aleamaxms" && what != "aleahist" && what != "aleadirs" && what != "aleadup" && what != "aleastreams" && what != "aleawhole" && what != "aleasteps" && what.compare(0, 8, "alealock") != 0 && what.compare(0, 4, "drum") != 0 && what != "tribepat" && what.compare(0, 5, "tribe") != 0 && what.compare(0, 3, "fm1") != 0 && what.compare(0, 5, "fecap") != 0 && what.compare(0, 5, "scale") != 0 && what.compare(0, 7, "padnote") != 0 && what.compare(0, 5, "siren") != 0 && what.compare(0, 5, "metal") != 0 && what.compare(0, 3, "mac") != 0 && what.compare(0, 3, "mod") != 0 && what.compare(0, 4, "loop") != 0 && what.compare(0, 3, "duo") != 0 && what.compare(0, 5, "noise") != 0 && what != "fxlfoparam" && what != "dlytyp" && what != "seqlen" && what.compare(0, 4, "auto") != 0 && what.compare(0, 3, "par") != 0 && what.compare(0, 4, "menu") != 0 && what.compare(0, 5, "theme") != 0 && what.compare(0, 2, "pj") != 0 && what.compare(0, 5, "punch") != 0 && what != "filttype" && what != "tribelast" && what != "tribesteps" && what != "tribemot" && what != "probesec" && what.compare(0, 4, "rack") != 0 && what.compare(0, 2, "rk") != 0 && what != "mmc" && what.compare(0, 3, "pot") != 0 && what != "held" && what != "page" && what.compare(0, 3, "mic") != 0 && what.compare(0, 6, "caught") != 0 && what != "filtcut" && what != "filttyp" && what != "revlvl" && what != "dlylvl" && what != "gvol" && what != "octave" && g_win.count == 0) { report(false, L.no, what + ": empty measure window (wait after measure)"); return true; }
+        if (what != "overlay" && what != "menu" && what != "clearask" && what != "sdpathlen" && what.compare(0, 5, "stone") != 0 && what.compare(0, 2, "dj") != 0 && what != "winstart" && what != "winlen" && what != "keysloaded" && what != "keysempty" && what != "bpm" && what != "playing" && what != "steps" && what != "drumpat" && what != "alealoaded" && what != "aleamaxms" && what != "aleahist" && what != "aleadirs" && what != "aleadup" && what != "aleastreams" && what != "aleawhole" && what != "aleasteps" && what.compare(0, 8, "alealock") != 0 && what.compare(0, 4, "drum") != 0 && what != "tribepat" && what.compare(0, 5, "tribe") != 0 && what.compare(0, 3, "fm1") != 0 && what.compare(0, 5, "fecap") != 0 && what.compare(0, 5, "scale") != 0 && what.compare(0, 5, "chord") != 0 && what != "strum" && what.compare(0, 7, "padnote") != 0 && what.compare(0, 5, "siren") != 0 && what.compare(0, 5, "metal") != 0 && what.compare(0, 3, "mac") != 0 && what.compare(0, 3, "mod") != 0 && what.compare(0, 4, "loop") != 0 && what.compare(0, 3, "duo") != 0 && what.compare(0, 5, "noise") != 0 && what != "fxlfoparam" && what != "dlytyp" && what != "seqlen" && what.compare(0, 4, "auto") != 0 && what.compare(0, 3, "par") != 0 && what.compare(0, 4, "menu") != 0 && what.compare(0, 5, "theme") != 0 && what.compare(0, 2, "pj") != 0 && what.compare(0, 5, "punch") != 0 && what != "filttype" && what != "tribelast" && what != "tribesteps" && what != "tribemot" && what != "probesec" && what.compare(0, 4, "rack") != 0 && what.compare(0, 2, "rk") != 0 && what != "mmc" && what.compare(0, 3, "pot") != 0 && what != "held" && what != "page" && what.compare(0, 3, "mic") != 0 && what.compare(0, 6, "caught") != 0 && what != "filtcut" && what != "filttyp" && what != "revlvl" && what != "dlylvl" && what != "gvol" && what != "octave" && g_win.count == 0) { report(false, L.no, what + ": empty measure window (wait after measure)"); return true; }
         snprintf(buf, sizeof(buf), "%s %s %s  (is %.4g)", what.c_str(), op.c_str(), a[3].c_str(), v);
         report(compare(v, op, ref), L.no, buf);
         return true;

@@ -31,9 +31,14 @@
 #include "engine/modules/motion_seq.h"
 #include "engine/modules/mi_osc.h"
 #include "core/rack.h"
+#include "grv_ext_in.h"        // GrvEP's ExtIn: FM1 into RACK's graph (2026-12-11)
+#include "grv_exciter.h"       // GrvEP's exciter: the source of a RACK row without one (2026-12-12)
 #include "grv_pitch_shift.h"   // GrvEP's pitch shifter: the Pads' bus C (MICRO's keys, 2026-12-05)
 #include "core/synth_params.h"
 #include "platform/engine/rack_graph.h"
+#include "platform/engine/dx7_convert.h"
+#include "platform/engine/fm_patch_gain.h"
+#include "core/dx7.h"
 #include "smp_import.h"
 #include "felucca_host.h"
 // FM1 / FM2 at the rate set at run time (ECO = 32 kHz): src/felucca_host_32k.c is the same host built with Felucca's 32 kHz
@@ -2646,6 +2651,7 @@ void metalAlloc();
 void recAlloc();
 
 void audioRateCoeffs();
+bool dxEngineInit();   // (FM2's DX7, below)
 void audioInit() {
     psramMark("boot");
     // the rate (ECO 32 kHz or 44.1 kHz: main.cpp set it from the saved quality, audioSetSampleRate() before audioReady)
@@ -2699,6 +2705,8 @@ void audioInit() {
         bootErr("T303: init");
     if (!initRoleEngine(g_modRole, 0, kModVoices, buildModularGraph, register_osc_engines))
         bootErr("Modular: init");
+    if (!dxEngineInit())
+        bootErr("DX7: init");
     lk.unlock();
     rackInit();
     // FM1's host: its state in PSRAM and its envelope tables (128 pow / exp). It used to be made at the first entry into
@@ -3191,6 +3199,7 @@ bool g_feInit = false;                      // set by audioInit() (fe_init() bef
 // SYNTH's shapes sat at 450-1550): both make-ups x 1/4, -12 dB; the per-instrument table (fm1_gain.inc) is relative.
 constexpr float kFm1Level = 0.25f;
 constexpr float kFeGain = 0.5f * kFm1Level, kBaudGain = 2.8f * kFm1Level;
+constexpr float kFeRackLevel = 3.6f;   // RACK's F1 into its graph (then its Lvl 0.8, RACK's gain, the master volume): FM1's own level (sim, 2026-12-11)
 bool fePush(FeCmd c) {
     std::lock_guard<std::mutex> lk(g_feMux);
     const uint32_t h = g_feHead.load(std::memory_order_relaxed), t = g_feTail.load(std::memory_order_acquire);
@@ -3246,12 +3255,137 @@ void feService() {                          // audio thread
 }
 }  // namespace
 
+// ==================== DX7 (FM2's sound since 2026-12-11) ====================
+// The owner: "remplacer FM2 par le mode DX7, qui serait très similaire à FM1, mais avec les instruments de DX7". FM2 keeps its
+// mode, patterns, track and bus (MIX_FM2); its part (kFeDxPart) plays the RACK's DX7 voice (T_DX7, the 128 factory patches of
+// ritual/core/dx7_factory.c) on a small engine of its own: NOTE -> DX7 -> VOICE OUT, rendered only while it sounds.
+// K1-K4: ALGO (1..32), FDBK (0..99), BRIL (the modulators' levels -30..+30, the carriers kept: dx7_carrier_mask()),
+// REL (the release's times x 10..400 %); the patch is converted again and posted whole (set_blob) at each change.
+namespace {
+constexpr int kFeDxPart = 1;             // FM2's part: the DX7 engine, not Felucca's part 1
+enum DxNode : int { DXN_NOTE = 1, DXN_DX7, DXN_VOUT, DXN_BUS, DXN_MASTER };
+constexpr int kDxVoices = 6;              // RACK's FM cap (a voice ~0.1 of the block on the board)
+constexpr float kDxLevel = 0.6f;          // after VO 0.5: an E.PIANO note ~ FM1's ACID (rms ~1370 vs 1550, sim, 2026-12-11)
+RoleEngine g_dxRole;
+#define g_dxEngine (*g_dxRole.ptr)
+std::mutex g_dxCtl;                       // loop() and the keys' task both post (the engine's queue has one producer)
+std::atomic<int> g_dxHeld{0};
+std::atomic<uint32_t> g_dxUntilMs{0};
+int g_dxInst = 0, g_dxKnob[4] = {1, 0, 0, 100};
+int32_t g_dxTune = 0;
+uint32_t g_dxRelMs = 500;
+constexpr int kDxKnobMin[4] = {1, 0, -30, 10}, kDxKnobMax[4] = {32, 99, 30, 400};
+const char *const kDxKnobName[4] = {"ALGO", "FDBK", "BRIL", "REL"};
+
+bool buildDxGraph(GraphDesc &g, const Registry &reg);
+}  // namespace
+bool dxEngineInit() { return initRoleEngine(g_dxRole, 0, kDxVoices, buildDxGraph, register_dx7_module); }   // audioInit(), the arena held
+namespace {
+bool buildDxGraph(GraphDesc &g, const Registry &reg) {
+    NodeDesc *n;
+    if (!g.add_node(reg, DXN_NOTE, T_NOTE_IN)) return false;
+    if (!(n = g.add_node(reg, DXN_DX7, T_DX7))) return false;
+    n->param[DX7_GAIN] = 8192;
+    if (!(n = g.add_node(reg, DXN_VOUT, T_VOICE_OUT))) return false;
+    n->param[VO_LEVEL] = 16384;
+    n->param[VO_TAIL_MS] = 4000;
+    if (!g.add_node(reg, DXN_BUS, T_BUS_IN)) return false;
+    if (!g.add_node(reg, DXN_MASTER, T_MASTER_OUT)) return false;
+    bool ok = true;
+    ok &= g.connect(DXN_NOTE, 0, DXN_DX7, Dst::In, 0);
+    ok &= g.connect(DXN_NOTE, 1, DXN_DX7, Dst::In, 1);
+    ok &= g.connect(DXN_DX7, 0, DXN_VOUT, Dst::In, 0);
+    ok &= g.connect(DXN_BUS, 0, DXN_MASTER, Dst::In, 0);
+    ok &= g.connect(DXN_BUS, 1, DXN_MASTER, Dst::In, 1);
+    return ok;
+}
+// g_dxCtl held.
+void dxSendPatch() {
+    if (!g_dxRole.ready) return;
+    const int pi = g_dxInst & 127;
+    dx7_patch_t p = dx7_factory[pi];
+    p.algorithm = (uint8_t)g_dxKnob[0];
+    p.feedback = g_dxKnob[1] / 99.0f;
+    const int car = dx7_carrier_mask(p.algorithm);
+    const float rel = g_dxKnob[3] / 100.0f;
+    for (int k = 0; k < DX7_OPS; k++) {
+        if (!(car & (1 << k))) { int l = (int)p.op[k].level + g_dxKnob[2]; p.op[k].level = (uint8_t)(l < 0 ? 0 : l > 99 ? 99 : l); }
+        p.op[k].eg_t[3] = (uint32_t)lroundf(p.op[k].eg_t[3] * rel);
+    }
+    p.rel_ms = (uint32_t)lroundf(p.rel_ms * rel);
+    const Dx7Patch d = dx7_convert(p);
+    g_dxRelMs = d.release_ms;
+    g_dxEngine.set_blob(DXN_DX7, &d, sizeof d);
+    g_dxEngine.set_param(DXN_DX7, DX7_GAIN, (int32_t)lroundf(fm_patch_gain[pi] * 8192.0f));
+    g_dxEngine.set_param(DXN_DX7, DX7_TUNE, g_dxTune);
+}
+void dxLoad(int inst) {
+    std::lock_guard<std::mutex> lk(g_dxCtl);
+    g_dxInst = inst < 0 ? 0 : inst & 127;
+    const dx7_patch_t &f = dx7_factory[g_dxInst];
+    g_dxKnob[0] = f.algorithm < 1 ? 1 : f.algorithm > 32 ? 32 : f.algorithm;
+    g_dxKnob[1] = (int)lroundf(f.feedback * 99.0f);
+    g_dxKnob[2] = 0;
+    g_dxKnob[3] = 100;
+    dxSendPatch();
+}
+void dxKnob(int k, int v) {
+    if (k < 0 || k > 3) return;
+    std::lock_guard<std::mutex> lk(g_dxCtl);
+    v = v < kDxKnobMin[k] ? kDxKnobMin[k] : v > kDxKnobMax[k] ? kDxKnobMax[k] : v;
+    if (v == g_dxKnob[k]) return;
+    g_dxKnob[k] = v;
+    dxSendPatch();
+}
+void dxNoteOn(uint8_t note, int vel) {
+    if (!g_dxRole.ready) return;
+    std::lock_guard<std::mutex> lk(g_dxCtl);
+    g_dxHeld++;
+    g_dxEngine.note_on(note, vel);
+}
+void dxNoteOff(uint8_t note) {
+    if (!g_dxRole.ready) return;
+    std::lock_guard<std::mutex> lk(g_dxCtl);
+    g_dxEngine.note_off(note);
+    if (g_dxHeld > 0) g_dxHeld--;
+    const uint32_t until = millis() + g_dxRelMs + 600;
+    if ((int32_t)(until - g_dxUntilMs.load()) > 0) g_dxUntilMs.store(until);
+}
+void dxAllOff() {
+    if (!g_dxRole.ready) return;
+    std::lock_guard<std::mutex> lk(g_dxCtl);
+    g_dxEngine.all_notes_off();
+    g_dxHeld = 0;
+    g_dxUntilMs.store(millis() + 300);
+}
+void dxJoy(float x) {   // X bends +-2 semitones (posted only when it moves)
+    if (!g_dxRole.ready) return;
+    const int32_t t = (int32_t)lroundf(x * 2.0f * 256.0f);
+    std::lock_guard<std::mutex> lk(g_dxCtl);
+    if (t == g_dxTune) return;
+    g_dxTune = t;
+    g_dxEngine.set_param(DXN_DX7, DX7_TUNE, t);
+}
+}  // namespace
+int  audioDxCount() { return DX7_FACTORY_COUNT; }
+const char *audioDxName(int i) { return dx7_factory[i & 127].name; }
+int  audioDxAlgo(int i) { return dx7_factory[i & 127].algorithm; }
+const char *audioDxKnobLabel(int k) { return k >= 0 && k < 4 ? kDxKnobName[k] : ""; }
+void audioDxKnobRange(int k, int *mn, int *mx) { if (k < 0 || k > 3) k = 0; *mn = kDxKnobMin[k]; *mx = kDxKnobMax[k]; }
+int  audioDxFind(const char *name) {
+    for (int i = 0; i < DX7_FACTORY_COUNT; i++) if (!strncasecmp(dx7_factory[i].name, name, strlen(name))) return i;
+    return 0;
+}
+
 void audioFeOpen(bool open) {
-    if (!open) for (int p = 0; p < FE_PARTS; p++) fePush({FEOP_ALLOFF, 0, 0, (uint8_t)p, 0});
+    if (!open) { for (int p = 0; p < FE_PARTS; p++) fePush({FEOP_ALLOFF, 0, 0, (uint8_t)p, 0}); dxAllOff(); }
     g_feOpen.store(open, std::memory_order_release);
 }
-static inline uint8_t fePart(int part) { return (uint8_t)(part > 0 && part < FE_PARTS ? part : 0); }
+// part 2 = RACK's F1 module (2026-12-11): the host's part 1, free since FM2 plays the DX7 (kFeDxPart)
+constexpr int kFeRackPart = 2;
+static inline uint8_t fePart(int part) { return (uint8_t)(part == kFeRackPart ? 1 : part > 0 && part < FE_PARTS ? part : 0); }
 void audioFeLoad(int inst, bool hold, int part) {
+    if (part == kFeDxPart) { dxLoad(inst); return; }
     const uint8_t pt = fePart(part);
     g_feEngine[pt].store(fe_inst_engine(inst), std::memory_order_relaxed);
     g_feInstGain[pt].store(fe_inst_gain(inst), std::memory_order_relaxed);
@@ -3260,10 +3394,12 @@ void audioFeLoad(int inst, bool hold, int part) {
 }
 void audioFeNoteOn(uint8_t note, float vel, int part) {
     int v = (int)lroundf(vel * 127.0f);
+    if (part == kFeDxPart) { dxNoteOn(note, v < 1 ? 1 : v > 127 ? 127 : v); return; }
     fePush({FEOP_ON, note, (uint8_t)(v < 1 ? 1 : v > 127 ? 127 : v), fePart(part), 0});
 }
-void audioFeNoteOff(uint8_t note, int part) { fePush({FEOP_OFF, note, 0, fePart(part), 0}); }
+void audioFeNoteOff(uint8_t note, int part) { if (part == kFeDxPart) { dxNoteOff(note); return; } fePush({FEOP_OFF, note, 0, fePart(part), 0}); }
 void audioFeAllOff(int part) {   // part -1: both
+    if (part < 0 || part == kFeDxPart) dxAllOff();
     for (int p = 0; p < FE_PARTS; p++) if (part < 0 || p == fePart(part)) fePush({FEOP_ALLOFF, 0, 0, (uint8_t)p, 0});
 }
 // The knobs as the UI last set them: the loaded instrument's own values from audioFeLoad() on, then each audioFeKnob().
@@ -3271,15 +3407,20 @@ void audioFeAllOff(int part) {   // part -1: both
 // first turn after a change jumped (the owner, 2026-11-13: "je veux que les potards règlent les valeurs de manière
 // relative, pas absolue, sinon ça effectue des sauts").
 void audioFeKnob(int k, int value, int part) {
+    if (part == kFeDxPart) { dxKnob(k, value); return; }
     const uint8_t pt = fePart(part);
     if (k >= 0 && k < 4) g_feKnobUi[pt][k] = value;
     fePush({FEOP_KNOB, (uint8_t)k, 0, pt, (int16_t)value});
 }
-int  audioFeKnobValue(int k, int part) { return k >= 0 && k < 4 ? g_feKnobUi[fePart(part)][k] : 0; }
+int  audioFeKnobValue(int k, int part) {
+    if (part == kFeDxPart) return k >= 0 && k < 4 ? g_dxKnob[k] : 0;
+    return k >= 0 && k < 4 ? g_feKnobUi[fePart(part)][k] : 0;
+}
 // The joystick alone in FM1 (SAMPLER_PLAN.md step 1): X bends +-2 semitones, Y up opens the filter, down closes it
 // (+-40 knob steps; the engines that have no filter ignore it). A dead zone keeps a resting stick at 0.
 void audioFeJoy(float x, float y, int part) {
     auto dz = [](float v) { return fabsf(v) < 0.08f ? 0.0f : (v > 0 ? v - 0.08f : v + 0.08f) / 0.92f; };
+    if (part == kFeDxPart) { dxJoy(dz(x)); return; }
     const uint8_t pt = fePart(part);   // (the host's part is the audio thread's: applied there, before the render)
     g_feJoyBend[pt].store((int32_t)lroundf(dz(x) * 32.0f), std::memory_order_relaxed);
     g_feJoyCut[pt].store((int32_t)lroundf(-dz(y) * 40.0f * 256.0f), std::memory_order_relaxed);
@@ -3339,6 +3480,8 @@ std::atomic<int> g_rackHeld{0};
 std::atomic<uint32_t> g_rackUntilMs{0};
 bool g_rackDirty = false;                     // a reload was refused (the previous one not swapped in yet): retried by audioRackTick()
 bool g_rackFlushed = false;
+std::atomic<bool> g_rackF1{false};                     // a F1 module in the rack: its notes go to the host's part 1 too
+int g_rkF1Inst = -1, g_rkF1Knob[4] = {};
 std::atomic<bool> g_rackFull{false};                   // the sounding graph was replaced by an empty one to make room (rackLoad())
 
 bool rackSameStructure(const GraphDesc &a, const GraphDesc &b) {
@@ -3400,6 +3543,7 @@ bool rackLoad() {
     rackSendVoiceMode();
     const RackGraph &c = g_rk->cur;
     if (c.fm) g_rackEng->set_blob(c.dx7_node, &c.fm_patch, sizeof c.fm_patch);
+    for (int k = 0; k < c.dx_count; k++) g_rackEng->set_blob(c.dx_node[k], &c.dx_patch[k], sizeof(Dx7Patch));   // (DX modules, 2026-12-11)
     for (int i = 0; i < c.ms_count; i++) g_rackEng->set_blob(c.ms_node[i], &c.ms_blob[i], sizeof(MotionBlob));
     for (int k = 0; k < c.conv_count; k++) rackSendConv(c, k);
     g_rk->last = g_rk->cur;
@@ -3420,6 +3564,9 @@ bool rackUpdateInPlace() {
         for (int p = 0; p < kMaxParams; p++)
             if (c.g.node[i].param[p] != o.g.node[i].param[p] && !g_rackEng->set_param(c.g.node[i].id, p, c.g.node[i].param[p])) return false;
     if (c.fm && memcmp(&c.fm_patch, &o.fm_patch, sizeof(Dx7Patch)) != 0) g_rackEng->set_blob(c.dx7_node, &c.fm_patch, sizeof c.fm_patch);
+    if (c.dx_count != o.dx_count) return false;
+    for (int k = 0; k < c.dx_count; k++)
+        if (memcmp(&c.dx_patch[k], &o.dx_patch[k], sizeof(Dx7Patch)) != 0) g_rackEng->set_blob(c.dx_node[k], &c.dx_patch[k], sizeof(Dx7Patch));
     for (int i = 0; i < c.ms_count; i++)
         if (memcmp(&c.ms_blob[i], &o.ms_blob[i], sizeof(MotionBlob)) != 0) g_rackEng->set_blob(c.ms_node[i], &c.ms_blob[i], sizeof(MotionBlob));
     for (int k = 0; k < c.conv_count; k++)
@@ -3447,6 +3594,8 @@ bool rackInit() {
     register_strings_modules(reg);
     register_para_modules(reg);
     register_dx7_module(reg);
+    grv::registerGrvExtIn(reg);   // FM1 as a rack source (F1, 2026-12-11)
+    grv::registerGrvExciter(reg);   // a row without a source (2026-12-12)
     register_motion_module(reg);
     register_osc_engines(reg);
     register_mi_osc(reg);
@@ -3491,10 +3640,34 @@ void audioRackExit() { audioRackAllNotesOff(); }
 rack_t *audioRack() { return g_rackReady ? &g_rk->rack : nullptr; }
 synth_params_t *audioRackParams() { return g_rackReady ? &g_rk->params : nullptr; }
 
+// RACK's F1 (FM1 as a shared source, 2026-12-11): the first F1 module's instrument and knobs sent to the host's part 1 when they move.
+void rackF1Sync() {
+    const rack_t &r = g_rk->rack;
+    int sl = -1;
+    for (int i = 0; i < r.count && sl < 0; i++) if (r.slot[i].type == MOD_FM1SRC) sl = i;
+    if (sl < 0) {
+        if (g_rackF1.exchange(false)) audioFeAllOff(kFeRackPart);
+        g_rkF1Inst = -1;
+        return;
+    }
+    const rack_slot_t &s = r.slot[sl];
+    int inst = (int)lroundf(s.v[MP_F1_INST]) - 1;
+    inst = inst < 0 ? 0 : inst >= fe_inst_count() ? fe_inst_count() - 1 : inst;
+    if (inst != g_rkF1Inst) { audioFeAllOff(kFeRackPart); audioFeLoad(inst, false, kFeRackPart); g_rkF1Inst = inst; for (int k = 0; k < 4; k++) g_rkF1Knob[k] = INT32_MIN; }
+    const int e = fe_inst_engine(inst);
+    for (int k = 0; k < 4; k++) {
+        int mn, mx; fe_knob_range(e, k, &mn, &mx);
+        const int v = (int)lroundf(mn + s.v[MP_F1_K1 + k] * (float)(mx - mn));
+        if (v != g_rkF1Knob[k]) { audioFeKnob(k, v, kFeRackPart); g_rkF1Knob[k] = v; }
+    }
+    g_rackF1.store(true, std::memory_order_relaxed);
+}
+
 bool audioRackApply() {
     if (!g_rackReady) return false;
     std::lock_guard<std::mutex> lk(g_rackCtl);
     if (!rack_graph_build(g_rk->rack, g_rk->params, g_rackEng->registry(), g_rk->cur)) return false;   // over the graph limits: keep the old sound
+    rackF1Sync();
     if (rackUpdateInPlace()) return true;
     return rackLoad();
 }
@@ -3525,13 +3698,17 @@ void audioRackNoteOn(uint8_t note, float vel) {
     if (!g_rackReady) return;
     int v = (int)(vel * 127.0f);
     if (v < 1) v = 1; else if (v > 127) v = 127;
-    std::lock_guard<std::mutex> lk(g_rackCtl);
-    g_rackHeld++;
-    g_rackEng->note_on(note, v);
+    {
+        std::lock_guard<std::mutex> lk(g_rackCtl);
+        g_rackHeld++;
+        g_rackEng->note_on(note, v);
+    }
+    if (g_rackF1.load(std::memory_order_relaxed)) audioFeNoteOn(note, vel, kFeRackPart);   // FM1 in the rack (F1)
 }
 
 void audioRackNoteOff(uint8_t note) {
     if (!g_rackReady) return;
+    if (g_rackF1.load(std::memory_order_relaxed)) audioFeNoteOff(note, kFeRackPart);
     std::lock_guard<std::mutex> lk(g_rackCtl);
     g_rackEng->note_off(note);
     if (g_rackHeld > 0) g_rackHeld--;
@@ -3540,6 +3717,7 @@ void audioRackNoteOff(uint8_t note) {
 
 void audioRackAllNotesOff() {
     if (!g_rackReady) return;
+    audioFeAllOff(kFeRackPart);
     std::lock_guard<std::mutex> lk(g_rackCtl);
     g_rackEng->all_notes_off();
     g_rackHeld = 0;
@@ -4189,7 +4367,6 @@ static bool feStart() {
     return side;
 }
 static void feFinish(bool side) {
-    static q15 fe2[kBlock];
     const bool fe = g_feOpen.load(std::memory_order_acquire);
     int32_t acc[FE_PARTS][FE_BLOCK];
     uint32_t stopped[FE_PARTS] = {};
@@ -4206,9 +4383,9 @@ static void feFinish(bool side) {
         sideWait();
         if (split) sideBalance(prNow() - w0);
     }
-    if (!fe) { memset(feL, 0, sizeof(feL)); return; }
+    if (!fe) { memset(feL, 0, sizeof(feL)); memset(grv::g_grvExtIn, 0, sizeof grv::g_grvExtIn); return; }
     for (int pt = 0; pt < FE_PARTS; pt++) {
-        q15 *dst = pt ? fe2 : feL;
+        q15 *dst = pt ? grv::g_grvExtIn : feL;   // (part 1: RACK's F1 since 2026-12-11, into its graph at the next block)
         const uint32_t theirs = side ? g_sideJob.mask[pt] : 0;
         if (!g_feMine[pt] && !theirs) { memset(dst, 0, sizeof(q15) * kBlock); continue; }   // (no voice: no engine has a post)
         fe_part(pt);
@@ -4216,22 +4393,18 @@ static void feFinish(bool side) {
         if (theirs) { for (int k = 0; k < FE_BLOCK; k++) acc[pt][k] += g_sideJob.acc[pt][k]; stopped[pt] |= g_sideJob.stopped[pt]; }
         fe_render_stopped(stopped[pt]);
         fe_render_end(acc[pt]);
-        const int bus = pt ? MIX_FM2 : MIX_FM1;
-        const float gain = (g_feEngine[pt].load(std::memory_order_relaxed) == FE_ENG_VA ? kBaudGain : kFeGain) * g_masterVolume
+        const int bus = MIX_FM1;
+        const float gain = (g_feEngine[pt].load(std::memory_order_relaxed) == FE_ENG_VA ? kBaudGain : kFeGain)
                            * g_feInstGain[pt].load(std::memory_order_relaxed)
-                           * (float)g_busGainQ12[bus].load(std::memory_order_relaxed) * (1.0f / 4096.0f);
+                           * (pt ? kFeRackLevel : g_masterVolume * (float)g_busGainQ12[bus].load(std::memory_order_relaxed) * (1.0f / 4096.0f));
         const int32_t g = (int32_t)(gain * 32768.0f);
         for (int k = 0; k < FE_BLOCK; k++) {
             int32_t x = (int32_t)(((int64_t)acc[pt][k] * g) >> 15);
             dst[k] = (q15)(x > 32767 ? 32767 : x < -32768 ? -32768 : x);
         }
-        mixBusScale(dst, dst, bus, false);   // (its gain is in g above): the peak
+        if (!pt) mixBusScale(dst, dst, bus, false);   // (its gain is in g above): the peak (RACK's F1: the RACK bus's, after its graph)
     }
     fe_part(0);
-    for (int k = 0; k < kBlock; k++) {
-        const int32_t x = (int32_t)feL[k] + fe2[k];
-        feL[k] = (q15)(x > 32767 ? 32767 : x < -32768 ? -32768 : x);
-    }
 }
 // FM1 / FM2's voices under load (2026-12-07, the owner: "certains instruments de FM1 crash quand on joue plusieurs notes en même temps";
 // measured on the board: 8 voices of the heaviest instruments took the audio core to 1.1..1.6 of its block). After each render, with the
@@ -4308,6 +4481,7 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
     static q15 t3L[kBlock], t3R[kBlock];
     static q15 modL[kBlock], modR[kBlock];
     static q15 rkL[kBlock], rkR[kBlock];
+    static q15 dxL[kBlock], dxR[kBlock];
     static int blockPos = kBlock;
     if (!g_mainReady) { memset(stereo, 0, (size_t)frames * 4); return; }
     // (the master volume too, 2026-12-01, the owner: "le volume master n'affecte pas le volume de l'écoute")
@@ -4377,12 +4551,24 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
                 for (int k = 0; k < kBlock; k++) { rkL[k] = (q15)((rkL[k] * g) >> 15); rkR[k] = (q15)((rkR[k] * g) >> 15); }
                 mixBusScale(rkL, rkR, MIX_RACK);
             } else { memset(rkL, 0, sizeof(rkL)); memset(rkR, 0, sizeof(rkR)); }
+            // FM2's DX7 (2026-12-11): while a key is held, its release, or commands wait
+            bool dxRan = false;
+            if (g_dxRole.ready && (g_dxHeld.load() > 0 || (int32_t)(g_dxUntilMs.load() - now) > 0 || g_dxEngine.commands_pending())) {
+                g_dxEngine.render(dxL, dxR); dxRan = true;
+                const int32_t g = (int32_t)(kDxLevel * g_masterVolume * 32768.0f);
+                for (int k = 0; k < kBlock; k++) {
+                    const int32_t a = (dxL[k] * g) >> 15, b = (dxR[k] * g) >> 15;
+                    dxL[k] = (q15)(a > 32767 ? 32767 : a < -32768 ? -32768 : a); dxR[k] = (q15)(b > 32767 ? 32767 : b < -32768 ? -32768 : b);
+                }
+                mixBusScale(dxL, dxR, MIX_FM2);
+            } else { memset(dxL, 0, sizeof(dxL)); memset(dxR, 0, sizeof(dxR)); }
             PR_MARK(PR_ENG);
             // The parts' gc() (frees what a swapped plan left) takes the arena: skipped this block when a load holds it.
             if (g_arenaMtx.tryAudio()) {
                 if (mainRan) g_mainEngine.gc();
                 if (t3Ran) g_t303Engine.gc();      // only after a render, as before: a gc() costs even when there is nothing to free
                 if (modRan) g_modEngine.gc();
+                if (dxRan) g_dxEngine.gc();
                 g_arenaMtx.unlockAudio();
             }
             PR_MARK(PR_GC);
@@ -4393,8 +4579,8 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
             prInner += prT - prIn0;
             blockPos = 0;
         }
-        int32_t l = (int32_t)blockL[blockPos] + (int32_t)padL[blockPos] + (int32_t)t3L[blockPos] + (int32_t)modL[blockPos] + (int32_t)rkL[blockPos] + (int32_t)feL[blockPos] + (int32_t)sirL[blockPos] + (int32_t)metL[blockPos] + (int32_t)macL[blockPos] + (int32_t)grnL[blockPos];
-        int32_t r = (int32_t)blockR[blockPos] + (int32_t)padR[blockPos] + (int32_t)t3R[blockPos] + (int32_t)modR[blockPos] + (int32_t)rkR[blockPos] + (int32_t)feL[blockPos] + (int32_t)sirR[blockPos] + (int32_t)metR[blockPos] + (int32_t)macR[blockPos] + (int32_t)grnR[blockPos];
+        int32_t l = (int32_t)blockL[blockPos] + (int32_t)padL[blockPos] + (int32_t)t3L[blockPos] + (int32_t)modL[blockPos] + (int32_t)rkL[blockPos] + (int32_t)dxL[blockPos] + (int32_t)feL[blockPos] + (int32_t)sirL[blockPos] + (int32_t)metL[blockPos] + (int32_t)macL[blockPos] + (int32_t)grnL[blockPos];
+        int32_t r = (int32_t)blockR[blockPos] + (int32_t)padR[blockPos] + (int32_t)t3R[blockPos] + (int32_t)modR[blockPos] + (int32_t)rkR[blockPos] + (int32_t)dxR[blockPos] + (int32_t)feL[blockPos] + (int32_t)sirR[blockPos] + (int32_t)metR[blockPos] + (int32_t)macR[blockPos] + (int32_t)grnR[blockPos];
         if (inMon && i < g_inFrames) { const int32_t m = ((int32_t)g_inMonBlk[i] * inMon) >> 12; l += m; r += m; }   // MICRO's monitor
         if (duoOn && i < g_inFrames) { l += g_duoOut[i]; r += g_duoOut[i]; }                                       // DUO's mix
         if (l > 32767) l = 32767; else if (l < -32768) l = -32768;
@@ -4752,9 +4938,20 @@ float g_fxClockBpm = 120.0f;   // (audioRateCoeffs() sets the step rate again fr
 void audioFxClock(float bpm) {
     g_fxClockBpm = constrain(bpm, 20.0f, 300.0f); g_fxStepRate = g_fxClockBpm / 15.0f / (float)kSampleRate;
     const int b = (int)lroundf(g_fxClockBpm);   // (loop(): the same thread as RACK's other posts)
-    if (g_rackEng && b != g_rackTrBpm && g_rackEng->set_transport(b, true, false)) g_rackTrBpm = b;
+    if (g_rackReady && b != g_rackTrBpm) {
+        std::lock_guard<std::mutex> lk(g_rackCtl);
+        if (g_rackEng->set_transport(b, true, false)) g_rackTrBpm = b;
+    }
 }
-void audioFxStepSync(int step) { g_fxSyncReq.store(step & 15, std::memory_order_release); }
+void audioFxStepSync(int step) {
+    g_fxSyncReq.store(step & 15, std::memory_order_release);
+    // RACK's clock (Glitch's Auto draws on its beats) back to beat 0 at each bar of the shared clock: stopped then started in the same
+    // block, the engine's start puts its position at 0.
+    if ((step & 15) == 0 && g_rackReady && g_rackTrBpm > 0) {
+        std::lock_guard<std::mutex> lk(g_rackCtl);
+        if (g_rackEng->set_transport(g_rackTrBpm, false, false)) g_rackEng->set_transport(g_rackTrBpm, true, false);
+    }
+}
 
 // DELAY's types: 0 CLEAN (bright), 1 TAPE (dark, its time wobbling), 2 RESO (feedback pushed near self-oscillation,
 // bright: RESECHO's sound). level 0..1 is the wet share up to 0.6 (the module cross-fades: past it the dry fades).
@@ -6222,6 +6419,9 @@ static std::atomic<int8_t>   g_grnNote[kGrnVoices];          // a voice's note (
 static std::atomic<uint32_t> g_grnLoadFrames{0}, g_grnFileFrames{0};
 static char     g_grnPath[128];
 static std::atomic<bool> g_grnLoadReq{false};
+static bool     g_grnFit = false;                          // the load's part whole in the buffer (SLICER, 2026-12-11): its frames averaged by g_grnDiv
+static constexpr uint32_t kGrnDivMax = 16;                 // (at most: 2.8 kHz; past it the part's end is cut)
+static std::atomic<uint32_t> g_grnDiv{1};                  // the file's frames a buffer frame (1; 2 LONG; more: a part fitted)
 static float    g_grnFrom = 0.0f, g_grnTo = 1.0f;          // the part of the file read (SLICER's window, 2026-12-10; GRANU: all of it)
 static std::atomic<float> g_grnVPos[kGrnVoices];             // a voice's own position (0..1 of the buffer; < 0: POSITION's) (SLICER's keys)
 static std::atomic<uint32_t> g_grnGrainsMax{0};             // the most grains at once (the tests)
@@ -6270,6 +6470,7 @@ void grnRecBlock(const int16_t* in, int n) {
     }
     g_grnW.store(w, std::memory_order_relaxed);
     g_grnRate.store((uint32_t)kSampleRate / (lg ? 2u : 1u), std::memory_order_relaxed);
+    g_grnDiv.store(lg ? 2u : 1u, std::memory_order_relaxed);
 }
 // the audio task (or audio2): the grains, false when silent
 bool grnRender(q15* L, q15* R, int n) {
@@ -6460,43 +6661,52 @@ void grnService() {
         const uint32_t from = (uint32_t)(g_grnFrom * (float)frames), to = (uint32_t)(g_grnTo * (float)frames);
         const uint32_t b0 = from / kSmpBlockFrames;          // (from the block holding the part's start; to its end)
         frames = to > b0 * kSmpBlockFrames + 256 ? to - b0 * kSmpBlockFrames : (uint32_t)s->frames - b0 * kSmpBlockFrames;
-        g_grnRate.store((s->rate ? s->rate : 44100) / (g_grnLong.load() ? 2u : 1u));
+        uint32_t div = g_grnLong.load() ? 2u : 1u;
+        if (g_grnFit && g_grnCap) { const uint32_t need = (frames + g_grnCap - 1) / g_grnCap; if (need > div) div = need > kGrnDivMax ? kGrnDivMax : need; }
+        g_grnDiv.store(div);
+        g_grnRate.store((s->rate ? s->rate : 44100) / div);
         g_grnReadOk.store(false, std::memory_order_release);   // (the render stops while the buffer changes)
         while (g_grnReading.load(std::memory_order_acquire)) vTaskDelay(1);
         g_grnLen.store(0);
         f.seek(kSmpBlockBytes * (1 + (uint32_t)(g_grnFrom * (float)s->frames) / kSmpBlockFrames));
         g_grnReadOk.store(true, std::memory_order_release);
     }
-    const bool lg = g_grnLong.load();
-    const uint32_t fit = lg ? g_grnCap * 2 : g_grnCap;     // (source frames)
+    const uint32_t div = g_grnDiv.load();
+    const uint32_t fit = g_grnCap * div;                    // (source frames)
     const uint32_t want = frames < fit ? frames : fit;
     uint32_t got = g_grnLoadFrames.load();
+    static int32_t acc = 0;                                 // (div > 1: the sum of the buffer frame in progress)
+    if (!got) acc = 0;
     for (int b = 0; b < 4 && got < want; b++) {             // 4 blocks a pass (the streams keep their reads)
         uint32_t n = want - got < kSmpBlockFrames ? want - got : kSmpBlockFrames;
-        if (!lg) {                                          // straight into the buffer
+        if (div == 1) {                                     // straight into the buffer
             const int r = f.read((uint8_t*)(g_grnBuf + got), n * 2);
             if (r <= 0) { got = want; break; }
             got += (uint32_t)r / 2;
             continue;
         }
         bool end = false;
-        for (uint32_t k = 0; k < n; k += 256) {             // LONG: by 256 frames (on the stack), averaged by pairs
+        for (uint32_t k = 0; k < n; k += 256) {             // LONG / fitted: by 256 frames (on the stack), averaged by div
             int16_t tmp[256];
             const uint32_t m = n - k < 256 ? n - k : 256;
             const int r = f.read((uint8_t*)tmp, m * 2);
             if (r <= 0) { end = true; break; }
             const uint32_t q = (uint32_t)r / 2;
-            for (uint32_t i = 0; i + 1 < q; i += 2) g_grnBuf[(got + i) / 2] = (int16_t)((tmp[i] + tmp[i + 1]) >> 1);
+            for (uint32_t i = 0; i < q; i++) {
+                acc += tmp[i];
+                const uint32_t g = got + i;
+                if (g % div == div - 1) { g_grnBuf[g / div] = (int16_t)(acc / (int32_t)div); acc = 0; }
+            }
             got += q;
         }
         if (end) { got = want; break; }
     }
     g_grnLoadFrames.store(got);
-    g_grnLen.store(lg ? got / 2 : got, std::memory_order_release);
+    g_grnLen.store(got / div, std::memory_order_release);
     if (got >= want) {
         f.close(); smpRelease(src); src = 0;
         g_grnState.store(3);
-        Serial.printf("[GRANU] %s: %u frames in memory (of %u)\n", g_grnPath, (unsigned)got, (unsigned)frames);
+        Serial.printf("[GRANU] %s: %u frames in memory (of %u, 1/%u)\n", g_grnPath, (unsigned)got, (unsigned)frames, (unsigned)div);
     }
 }
 // ---- the UI's side ----
@@ -6508,7 +6718,8 @@ void audioGrainOpen(bool on) {
 }
 void audioGrainLong(bool on) { g_grnLong.store(on); }
 bool audioGrainIsLong() { return g_grnLong.load(); }
-void audioGrainLoad(const char* path, float from, float to) {
+void audioGrainLoad(const char* path, float from, float to, bool fit) {
+    g_grnFit = fit;
     snprintf(g_grnPath, sizeof g_grnPath, "%s", path);
     g_grnFrom = from < 0.0f ? 0.0f : from > 0.99f ? 0.99f : from; g_grnTo = to <= g_grnFrom ? 1.0f : to > 1.0f ? 1.0f : to;
     g_grnLoadReq.store(true, std::memory_order_release);
@@ -6539,6 +6750,7 @@ uint8_t  audioGrainState() { return g_grnState.load(); }
 uint32_t audioGrainLen() { return g_grnLen.load(); }
 uint32_t audioGrainCap() { return g_grnCap; }
 uint32_t audioGrainRate() { return g_grnRate.load(); }
+uint32_t audioGrainDiv() { return g_grnDiv.load(); }
 uint32_t audioGrainWrite() { return g_grnW.load(); }
 float    audioGrainScan() { const uint32_t l = g_grnLen.load(); return l ? g_grnScan / (float)l : 0.0f; }
 float    audioGrainLoadFrac() { const uint32_t f = g_grnFileFrames.load(); return f ? (float)g_grnLoadFrames.load() / (float)f : 0.0f; }
@@ -7807,6 +8019,8 @@ bool audioSetSampleRate(int sr) {
         if (g_mainReady) { GraphDesc &g = scratchGraph(); rateOk(ok, rateRestart(g_mainEngine, kMainVoices) && buildMainGraph(g) && g_mainEngine.load(g, kMainVoices) == Err::Ok, "main"); }
         if (g_t303Role.ready) { GraphDesc &g = scratchGraph(); rateOk(ok, rateRestart(*g_t303Role.ptr, g_t303Role.nvoices) && buildT303Graph(g, g_t303Role.ptr->registry()) && g_t303Role.ptr->load(g, g_t303Role.nvoices) == Err::Ok, "T303"); }
         if (g_modRole.ready) { GraphDesc &g = scratchGraph(); rateOk(ok, rateRestart(*g_modRole.ptr, g_modRole.nvoices) && buildModularGraph(g, g_modRole.ptr->registry()) && g_modRole.ptr->load(g, g_modRole.nvoices) == Err::Ok, "mod"); }
+        if (g_dxRole.ready) { GraphDesc &g = scratchGraph(); rateOk(ok, rateRestart(*g_dxRole.ptr, g_dxRole.nvoices) && buildDxGraph(g, g_dxRole.ptr->registry()) && g_dxRole.ptr->load(g, g_dxRole.nvoices) == Err::Ok, "DX7");
+                              std::lock_guard<std::mutex> dl(g_dxCtl); g_dxHeld = 0; dxSendPatch(); }
         // the master FX's modules, made again at the rate (their settings: main.cpp's audioRateResync() sends them again)
         Module **fx[] = {&g_fxReverb, &g_fxChorus, &g_fxDelayMod, &g_fxEq3, &g_fxPhaser, &g_fxCombL, &g_fxCombR, &g_fxFoldL, &g_fxFoldR,
                          &g_fxShifter, &g_fxComp, &g_fxFlanger};

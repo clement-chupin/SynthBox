@@ -807,7 +807,8 @@ class Glitch : public Module {
 public:
     const ModuleInfo &info() const override {
         static const ModuleInfo i = {"Glitch", Scope::Global, 2, 2, GLT_N, false, {"L", "R"}, {"L", "R"},
-            {{"mode", GLTM_REPEAT, 0, GLTM_STOP}, {"act", 0, 0, kUnity}, {"div", 5, 0, GLITCH_DIVS - 1}, {"mix", kUnity, 0, kUnity}, {"decay", 0, 0, kUnity}}};
+            {{"mode", GLTM_REPEAT, 0, GLTM_STOP}, {"act", 0, 0, kUnity}, {"div", 5, 0, GLITCH_DIVS - 1}, {"mix", kUnity, 0, kUnity}, {"decay", 0, 0, kUnity},
+             {"auto", 0, 0, 1}, {"prob", kUnity / 2, 0, kUnity}}};   // GrvEP-fusion: auto, prob
         return i;
     }
     ~Glitch() override { for (q15 *b : buf_) if (heap_ && b) heap_->free(b); }
@@ -829,13 +830,16 @@ public:
             case GLT_DIV: div_ = clampi(v, 0, GLITCH_DIVS - 1); break;
             case GLT_MIX: mix_ = clampi(v, 0, kUnity); break;
             case GLT_DECAY: decay_ = clampi(v, 0, kUnity); break;
+            case GLT_AUTO: auto_ = v != 0; break;                             // GrvEP-fusion
+            case GLT_PROB: prob_ = clampi(v, 0, kUnity); break;
         }
     }
     SC_HOT_X void process(const ProcessCtx &ctx, const Ports &p) override {
         const int n = ctx.frames;
         const q15 *ma = p.mod[GLT_ACT];
-        const bool on = act_ + (ma ? ma[n - 1] : 0) >= kUnity / 2;           // (read once a block: Act is a switch)
         bpm_ = ctx.transport && ctx.transport->bpm > 0 ? ctx.transport->bpm : 120;
+        bool on = !auto_ && act_ + (ma ? ma[n - 1] : 0) >= kUnity / 2;      // (read once a block: Act is a switch)
+        if (auto_) on = auto_tick(ctx, n, ma ? ma[n - 1] : 0);               // GrvEP-fusion: a draw at each beat, Act's modulation added to Prob
         if (on && !active_) start();
         active_ = on;
         int32_t mv, ms;
@@ -863,6 +867,24 @@ public:
         }
     }
 private:
+    // GrvEP-fusion: Auto. The beat this block ends in (the machine clock's position while it runs, else a count of its own at its tempo);
+    // a new beat draws whether the glitch plays it (the chance Prob). The slice is the Div before the beat.
+    bool auto_tick(const ProcessCtx &ctx, int n, int32_t mod) {
+        int64_t beat;
+        if (ctx.transport && ctx.transport->running && ctx.transport->inc_q32) {
+            beat = static_cast<int64_t>((ctx.transport->beat_q32 + ctx.transport->inc_q32 * static_cast<uint64_t>(n)) >> 32);
+        } else {
+            own_ += static_cast<uint64_t>(n) * ((static_cast<uint64_t>(bpm_) << 32) / (60ull * static_cast<uint64_t>(kSampleRate)));
+            beat = static_cast<int64_t>(own_ >> 32);
+        }
+        if (beat != beat_) {
+            beat_ = beat;
+            rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5;
+            auto_on_ = static_cast<int32_t>(rng_ >> 17) < prob_ + mod;
+            if (auto_on_ && active_) start();                               // (a beat after a beat: the slice taken again here)
+        }
+        return auto_on_;
+    }
     // A Div as samples at the clock's tempo (1/48 beats per division): at most the buffer, at least four fades.
     int div_len() const {
         static const uint8_t units[GLITCH_DIVS] = {96, 48, 32, 24, 16, 12, 8, 6, 4, 3};
@@ -917,10 +939,150 @@ private:
     int size_ = 0, w_ = 0;
     int32_t mode_ = GLTM_REPEAT, act_ = 0, div_ = 5, mix_ = kUnity, decay_ = 0, bpm_ = 120;
     bool active_ = false;
+    bool auto_ = false, auto_on_ = false;                                    // GrvEP-fusion: Auto
+    int32_t prob_ = kUnity / 2;
+    int64_t beat_ = -1;
+    uint64_t own_ = 0;
+    uint32_t rng_ = 0x2545F491u;
     int xf_ = 0;                                                             // the Act fade, 0 .. fade_len()
     int32_t run_ = GLTM_REPEAT, len_ = 1, end_ = 0, k_ = 0, pass_g_ = kUnity;
     uint32_t lag_ = 0;                                                       // Stop: how far the read head is behind, Q16 samples
     int32_t speed_ = 1 << 24, dspeed_ = 1;                                   //       its speed (Q24, 1 = the tape's) and its fall per sample
+    ModLine ml_;
+};
+
+/* ------------------------------------------------------------------ DGlitch (GrvEP-fusion) */
+
+class DGlitch : public Module {
+public:
+    const ModuleInfo &info() const override {
+        static const ModuleInfo i = {"DGlitch", Scope::Global, 2, 2, DGL_N, false, {"L", "R"}, {"L", "R"},
+            {{"type", DGT_ALL, 0, DGT_ALL}, {"density", kUnity * 2 / 5, 0, kUnity}, {"destroy", kUnity / 2, 0, kUnity}, {"mix", kUnity, 0, kUnity}}};
+        return i;
+    }
+    ~DGlitch() override { for (q15 *b : buf_) if (heap_ && b) heap_->free(b); }
+    bool init(Memory &m) override {
+        heap_ = m.bulk;
+        for (q15 *&b : buf_) {
+            b = m.bulk->alloc_array<q15>(static_cast<uint32_t>(kLen));
+            if (!b) return false;
+        }
+        reset();
+        return true;
+    }
+    void reset() override {
+        for (q15 *b : buf_) if (b) std::memset(b, 0, sizeof(q15) * kLen);
+        w_ = 0; ev_ = false; env_ = 0; cnt_ = 0; ml_ = ModLine{};
+    }
+    void set_param(int idx, int32_t v) override {
+        switch (idx) {
+            case DGL_TYPE: type_ = clampi(v, 0, DGT_ALL); break;
+            case DGL_DENSITY: dens_ = clampi(v, 0, kUnity); break;
+            case DGL_DESTROY: dest_ = clampi(v, 0, kUnity); break;
+            case DGL_MIX: mix_ = clampi(v, 0, kUnity); break;
+        }
+    }
+    SC_HOT_X void process(const ProcessCtx &ctx, const Ports &p) override {
+        const int n = ctx.frames;
+        const q15 *md = p.mod[DGL_DESTROY];
+        d_ = static_cast<float>(clampi(dest_ + (md ? md[n - 1] : 0), 0, kUnity)) / kUnity;
+        int32_t mv, ms;
+        ml_.begin(p.mod[DGL_MIX], mix_, n, &mv, &ms);
+        for (int i = 0; i < n; i++) {
+            const q15 l = p.in[0][i], r = p.in[1][i];
+            buf_[0][w_] = l; buf_[1][w_] = r;
+            if (--cnt_ <= 0) { if (ev_) { ev_ = false; cnt_ = gap(); } else if (dens_ > 0) start(); else cnt_ = kSampleRate / 20; }
+            env_ += ev_ ? (env_ < kRamp ? 1 : 0) : (env_ > 0 ? -1 : 0);
+            const int32_t mx = mv >> 8;
+            mv += ms;
+            if (env_ == 0) { p.out[0][i] = l; p.out[1][i] = r; w_ = (w_ + 1) & kMask; continue; }
+            int32_t gl, gr;
+            wet(l, r, gl, gr);
+            const int32_t a = (mx * env_) / kRamp;
+            p.out[0][i] = sat16(l + (((gl - l) * a) >> 15));
+            p.out[1][i] = sat16(r + (((gr - r) * a) >> 15));
+            w_ = (w_ + 1) & kMask;
+        }
+    }
+private:
+    static constexpr int kLen = 8192, kMask = kLen - 1, kRamp = 24;        // the history (~186 ms at 44.1 kHz), the accidents' fade
+    uint32_t rnd() { rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5; return rng_; }
+    float frand() { return static_cast<float>(rnd() >> 8) * (1.0f / 16777216.0f); }
+    int ms(float v) const { return static_cast<int>(v * static_cast<float>(kSampleRate) * 0.001f); }
+    // The silence between two accidents: ~2.5 s at a low density .. ~5 ms at the top, +-70 % at random.
+    int gap() {
+        const float u = 1.0f - static_cast<float>(dens_) / kUnity;
+        return ms((2500.0f * u * u * u + 5.0f) * (0.3f + 1.4f * frand())) + 1;
+    }
+    void start() {
+        ev_ = true;
+        run_ = type_ == DGT_ALL ? static_cast<int>(rnd() % DGT_ALL) : type_;
+        cnt_ = ms((20.0f + 180.0f * frand()) * (0.4f + 0.8f * d_)) + kRamp;
+        k_ = 0; sub_ = 0;
+        switch (run_) {
+            case DGT_STUT:                                                   // a loop of the last 90 .. 3 ms
+                len_ = ms((90.0f - 87.0f * d_) * (0.6f + 0.4f * frand())); if (len_ < 16) len_ = 16;
+                from_ = (w_ - len_) & kMask;
+                break;
+            case DGT_SKIP: off_ = ms(10.0f + 160.0f * frand()); break;       // the read head jumps back
+            case DGT_BITS: break;
+            case DGT_DROP: gate_ = false; break;
+            default: break;
+        }
+    }
+    SC_HOT_X void wet(q15 l, q15 r, int32_t &gl, int32_t &gr) {
+        switch (run_) {
+            case DGT_STUT: {
+                const int at = (from_ + k_) & kMask, e = k_ < len_ - 1 - k_ ? k_ : len_ - 1 - k_;
+                const int32_t g = e >= 8 ? 32768 : e * 4096;                   // (8 samples at each end of the loop)
+                gl = (buf_[0][at] * g) >> 15; gr = (buf_[1][at] * g) >> 15;
+                if (++k_ >= len_) k_ = 0;
+                return;
+            }
+            case DGT_SKIP: {
+                if (++sub_ >= ms(200.0f - 190.0f * d_) + 1) { sub_ = 0; off_ = ms(5.0f + 175.0f * frand()); }   // (a stuck CD: it jumps again)
+                const int at = (w_ - off_) & kMask;
+                gl = buf_[0][at]; gr = buf_[1][at];
+                return;
+            }
+            case DGT_BITS: {
+                if (sub_-- <= 0) {                                           // held 1 .. ~40 samples (the rate), 12 .. 2 bits
+                    sub_ = static_cast<int>(1.0f + 40.0f * d_ * d_ * (0.5f + frand()));
+                    const int sh = 4 + static_cast<int>(10.0f * d_);
+                    hl_ = (l >> sh) << sh; hr_ = (r >> sh) << sh;
+                }
+                gl = hl_; gr = hr_;
+                return;
+            }
+            case DGT_DROP: {
+                if (sub_-- <= 0) {                                           // packets of 2 .. 20 ms, cut for a share that grows with Destroy
+                    gate_ = frand() < 0.15f + 0.8f * d_;
+                    sub_ = ms(2.0f + 18.0f * frand());
+                }
+                gl = gate_ ? 0 : l; gr = gate_ ? 0 : r;
+                return;
+            }
+            default: {                                                       // ERR: bits flipped at random, a sample held now and then
+                gl = l; gr = r;
+                if (frand() < 0.002f + 0.08f * d_ * d_) {
+                    const int b = static_cast<int>(rnd() % static_cast<uint32_t>(6 + static_cast<int>(9.0f * d_)));   // (bit 5 .. 14)
+                    hl_ = l ^ (1 << b); hr_ = r ^ (1 << (b ^ 1));
+                    sub_ = static_cast<int>(frand() * 12.0f * d_);
+                }
+                if (sub_ > 0) { sub_--; gl = hl_; gr = hr_; }
+                return;
+            }
+        }
+    }
+    Heap *heap_ = nullptr;
+    q15 *buf_[2] = {nullptr, nullptr};
+    int w_ = 0;
+    int32_t type_ = DGT_ALL, dens_ = kUnity * 2 / 5, dest_ = kUnity / 2, mix_ = kUnity;
+    float d_ = 0.5f;
+    bool ev_ = false, gate_ = false;
+    int env_ = 0, cnt_ = 0, run_ = DGT_STUT, k_ = 0, sub_ = 0, len_ = 16, from_ = 0, off_ = 0;
+    int32_t hl_ = 0, hr_ = 0;
+    uint32_t rng_ = 0x6C8E9CF5u;
     ModLine ml_;
 };
 
@@ -952,19 +1114,27 @@ public:
         const int n = ctx.frames;
         const float sr = static_cast<float>(kSampleRate);
         // the block's values: the frequency (Hz), the amount (its cable added at the block's end), the deviation in samples
-        const float hz = std::fmin(std::exp2(static_cast<float>(freq_) / (12.0f * kSemi)), 0.45f * sr);
+        // GrvEP-fusion: the frequency's and the band's coefficients only when the knobs or the rate change (exp2 / tan / sqrt each
+        // sub-block cost the module ~0.17 of the board's audio block)
+        if (freq_ != cf_ || width_ != cw_ || sr != csr_) {
+            cf_ = freq_; cw_ = width_; csr_ = sr;
+            hz_ = std::fmin(std::exp2(static_cast<float>(freq_) / (12.0f * kSemi)), 0.45f * sr);
+            const float wq = static_cast<float>(width_) / kUnity;
+            const float q = 12.0f * std::exp2(-wq * 4.9f);
+            const float g = std::tan(3.14159265f * hz_ / sr);
+            k_ = 1.0f / q;
+            a1_ = 1.0f / (1.0f + g * (g + k_)); a2_ = g * a1_; a3_ = g * a2_;
+            norm_ = std::fmin(6.0f, std::sqrt(q * sr / (3.14159265f * hz_)) * 0.6f);
+            inc_ = static_cast<uint32_t>(hz_ * 4294967296.0f / sr);
+        }
+        const float a1 = a1_, a2 = a2_, a3 = a3_, k = k_, norm = norm_;
+        const uint32_t inc = inc_;
         const q15 *ma = p.mod[ERO_AMOUNT];
         const int32_t a = clampi(amt_ + (ma ? ma[n - 1] : 0), 0, kUnity);
         const float af = static_cast<float>(a) / kUnity;
         const float tgt = af * af * kMaxDev * sr / 44100.0f;                 // (squared: the first half of the knob stays subtle)
         const float dstep = (tgt - dev_) / static_cast<float>(n);
-        // the noise's band-pass (a TPT state-variable filter): narrow (Q 12) .. wide (Q 0.4), its output scaled to about unit level
-        const float wq = static_cast<float>(width_) / kUnity;
-        const float q = 12.0f * std::exp2(-wq * 4.9f);
-        const float g = std::tan(3.14159265f * hz / sr), k = 1.0f / q;
-        const float a1 = 1.0f / (1.0f + g * (g + k)), a2 = g * a1, a3 = g * a2;
-        const float norm = std::fmin(6.0f, std::sqrt(q * sr / (3.14159265f * hz)) * 0.6f);
-        const uint32_t inc = static_cast<uint32_t>(hz * 4294967296.0f / sr);
+        // (the noise's band-pass: a TPT state-variable filter, narrow (Q 12) .. wide (Q 0.4), its output scaled to about unit level)
         int32_t mv, ms;
         ml_.begin(p.mod[ERO_MIX], mix_, n, &mv, &ms);
         for (int i = 0; i < n; i++) {
@@ -1012,6 +1182,8 @@ private:
     float ic_[2][2] = {}, dev_ = 0.0f;
     int32_t mode_ = EROM_NOISE, freq_ = 12 * kSemi * 11, width_ = kUnity / 2, amt_ = kUnity / 4, mix_ = kUnity;
     ModLine ml_;
+    int32_t cf_ = -1, cw_ = -1; float csr_ = 0.0f;                          // GrvEP-fusion: the coefficients' cache (process())
+    float hz_ = 1000.0f, k_ = 1.0f, a1_ = 0.0f, a2_ = 0.0f, a3_ = 0.0f, norm_ = 1.0f; uint32_t inc_ = 0;
 };
 
 }  // namespace
@@ -1051,6 +1223,7 @@ void register_fx2_modules(Registry &r) {
     r.add(T_GAIN_V, type_of<Gain<1>>());
     r.add(T_GLITCH, type_of<Glitch>());
     r.add(T_EROSION, type_of<Erosion>());   // GrvEP-fusion
+    r.add(T_DGLITCH, type_of<DGlitch>());   // GrvEP-fusion
 }
 
 }  // namespace sc

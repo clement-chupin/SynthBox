@@ -518,7 +518,7 @@ static void dxStepTick() {   // the shared step block (loop()), at each new drum
     // the next step at its groove's time (a straight groove: at its own tick)
     const DxGroove& g = dxGr();
     if (g.len < 2) return;
-    const unsigned long stepMs = (unsigned long)(60000.0f / bpmF() / 4.0f);
+    const unsigned long stepMs = (unsigned long)(60000.0f / bpmF() / 4.0f * bmStepFactor(drum2Step, 0.0f));   // (BEAT's groove: this 16th's real length)
     const uint8_t cs1 = (uint8_t)((drum2Step + 1) % 16);
     if (g.len && (drum2Step % g.len) == g.len - 1) dxGrooveCycle();   // the next cycle's drift
     uint8_t np = dxCur, ns;

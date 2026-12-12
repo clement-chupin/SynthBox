@@ -30,7 +30,7 @@ class Dx7 : public Module {
 public:
     const ModuleInfo &info() const override {
         static const ModuleInfo i = {"Dx7", Scope::Voice, 2, 1, DX7_N, false, {"pitch", "gate"}, {"out"},
-                                     {{"gain", 8192, 0, 32767}}};
+                                     {{"gain", 8192, 0, 32767}, {"tune", 0, -6144, 6144}}};   // GrvEP-fusion: tune
         return i;
     }
     bool init(Memory &) override {
@@ -45,7 +45,7 @@ public:
         gate_ = false;
         released_ = false;
     }
-    void set_param(int idx, int32_t v) override { if (idx == DX7_GAIN) gain_ = v; }
+    void set_param(int idx, int32_t v) override { if (idx == DX7_GAIN) gain_ = v; else if (idx == DX7_TUNE) tune_ = v; }   // GrvEP-fusion: tune
     void set_blob(const void *data, size_t bytes) override { if (bytes == sizeof(Dx7Patch)) std::memcpy(&patch_, data, sizeof patch_); }
 
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
@@ -55,7 +55,7 @@ public:
         else if (!gate && gate_) { for (int k = 0; k < kDx7Ops; k++) enter(k, 4, false); released_ = true; }
         gate_ = gate;
 
-        const int32_t pitch = kPitchCvCenter + static_cast<int32_t>(static_cast<int64_t>(p.in[0][0]) * kPitchCvSpan / 32768);
+        const int32_t pitch = kPitchCvCenter + static_cast<int32_t>(static_cast<int64_t>(p.in[0][0]) * kPitchCvSpan / 32768) + tune_;   // GrvEP-fusion: + tune_
         const uint32_t base = pitch_to_inc(pitch, a4_);
         const uint8_t *algo = kAlgo[(patch_.algorithm < 1 || patch_.algorithm > 32 ? 1 : patch_.algorithm) - 1];
         const int32_t fb_amount = patch_.feedback_q15;
@@ -174,6 +174,7 @@ private:
     uint32_t a4_ = 0;
     bool gate_ = false, released_ = false;
     int32_t gain_ = 8192;                                       // Q13: 8192 = unity, up to 4.0
+    int32_t tune_ = 0;                                          // GrvEP-fusion: DX7_TUNE
 };
 
 template <typename T>
@@ -182,5 +183,13 @@ ModuleType type_of() { return module_type_of<T>(); }
 }  // namespace
 
 void register_dx7_module(Registry &r) { r.add(T_DX7, type_of<Dx7>()); }
+
+// GrvEP-fusion: kAlgo's rows run operator 6 .. operator 1; an operator writing to neither bus is a carrier.
+int dx7_carrier_mask(int algorithm) {
+    const uint8_t *a = kAlgo[(algorithm < 1 || algorithm > 32 ? 1 : algorithm) - 1];
+    int m = 0;
+    for (int j = 0; j < kDx7Ops; j++) if (!(a[j] & (OUT1 | OUT2))) m |= 1 << (kDx7Ops - 1 - j);
+    return m;
+}
 
 }  // namespace sc

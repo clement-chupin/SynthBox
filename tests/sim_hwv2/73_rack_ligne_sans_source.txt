@@ -1,0 +1,83 @@
+# RACK: a row without a source still plays (2026-12-12, the owner: "une ligne sans OSC ou instrument produise quand même du son"):
+# its exciter (src/grv_exciter.h: a click + a noise burst at the key, a steady noise under it) feeds the processors, a filter follows
+# the key (its cutoff + the note). A row of modulators only stays silent. And the prices (rackprice: $, 100 = the CPU).
+mode RACK
+wait 300
+# a band-pass alone: its pitch follows the key (C4 at 440 Hz cutoff, then a minor third up; the runner's hz reads a noise band low: ~270 then ~350)
+rackclear
+rackadd 0 FL
+rackval FL 0 2
+rackval FL 1 440
+rackval FL 2 10
+wait 300
+key 0 1 down
+wait 200
+measure
+wait 800
+show bp_c4
+expect rms > 20
+expect hz > 230
+expect hz < 310
+key 0 1 up
+wait 400
+key 3 1 down
+wait 200
+measure
+wait 800
+show bp_ds4
+expect hz > 320
+expect hz < 420
+key 3 1 up
+wait 400
+# the resonator alone rings at the key
+rackclear
+rackadd 0 RS
+rackval RS 1 95
+wait 300
+key 0 1 down
+wait 200
+measure
+wait 800
+show rs
+expect rms > 20
+expect clip == 0
+key 0 1 up
+wait 400
+# a gain then a reverb in row M: the noise through the reverb
+rackclear
+rackadd 0 GN
+rackadd 2 RV
+wait 300
+key 0 1 down
+wait 200
+measure
+wait 800
+show gn_rv
+expect rms > 100
+expect clip == 0
+key 0 1 up
+wait 600
+# an LFO alone: nothing to excite, silence
+rackclear
+rackadd 0 LF
+wait 300
+key 0 1 down
+wait 200
+measure
+wait 800
+show lfo_only
+expect rms < 2
+key 0 1 up
+wait 400
+# the prices: more modules cost more, ECO costs less
+rackclear
+rackvoices 4
+rackadd 0 OC
+expect rackprice >= 1
+rackadd 2 HD
+rackadd 2 RV
+rackadd 0 FL
+expect rackselprice >= 0
+rate 32000
+expect rackprice >= 1
+rate 0

@@ -124,7 +124,9 @@ key 1 3 down
 measure
 wait 800
 show
-expect peak < 50
+# a row without a source plays its exciter since 2026-12-12 (the owner: "une ligne sans OSC [...] produise quand même du son")
+expect peak > 50
+expect clip == 0
 key 1 3 up
 
 # Octave : le menu FX (B1) ouvert, le joystick haut / bas la change (la grille est pleine : 16 FX, le 2026-11-16)

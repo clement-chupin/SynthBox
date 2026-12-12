@@ -73,7 +73,9 @@ enum { GAIN_LEVEL, GAIN_TRIM, GAIN_N };
 // about 1.3 ms, and Act fades the glitch in and out over the same, so nothing clicks. Mix blends it with the input (a cable moves it).
 //   mode GLTM_*     act q15     div 0 .. GLITCH_DIVS - 1     mix q15     decay q15 (per pass)
 constexpr int T_GLITCH = 86;
-enum { GLT_MODE, GLT_ACT, GLT_DIV, GLT_MIX, GLT_DECAY, GLT_N };
+// GrvEP-fusion (2026-12-11): auto (0 / 1) = at each beat of the clock a draw: with the chance `prob` (q15) the glitch plays that beat
+// (Act's own value ignored; its cable still turns it on).
+enum { GLT_MODE, GLT_ACT, GLT_DIV, GLT_MIX, GLT_DECAY, GLT_AUTO, GLT_PROB, GLT_N };
 enum { GLTM_REPEAT, GLTM_REVERSE, GLTM_STOP };
 constexpr int GLITCH_DIVS = 10;     // 1/2 1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32 1/32T 1/64 (of a whole note; 1/4 = a beat)
 constexpr int kGlitchMaxMs = 1000;
@@ -86,6 +88,16 @@ constexpr int kGlitchMaxMs = 1000;
 constexpr int T_EROSION = 87;
 enum { ERO_MODE, ERO_FREQ, ERO_WIDTH, ERO_AMOUNT, ERO_MIX, ERO_N };
 enum { EROM_SINE, EROM_NOISE, EROM_WIDE };
+
+// GrvEP-fusion (2026-12-11): DGlitch (stereo, global): digital accidents on the sound going through, at random moments. Density sets how
+// often (none .. almost always), Destroy how hard (and a little how long), Type which accident: STUT a tiny loop of what just played
+// (a skipping buffer), SKIP the read jumping back into the last ~180 ms (a scratched CD), BITS a bit / rate crusher burst, DROP the sound
+// cut in packets (dropouts), ERR bit errors (data corruption), ALL one of those drawn per accident. Each accident fades in and out
+// over ~0.5 ms; Mix blends it with the input.
+//   type DGT_*     density q15     destroy q15 (a cable adds to it)     mix q15
+constexpr int T_DGLITCH = 88;
+enum { DGL_TYPE, DGL_DENSITY, DGL_DESTROY, DGL_MIX, DGL_N };
+enum { DGT_STUT, DGT_SKIP, DGT_BITS, DGT_DROP, DGT_ERR, DGT_ALL };
 
 void register_fx2_modules(Registry &reg);
 

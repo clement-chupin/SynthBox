@@ -58,6 +58,10 @@ typedef enum {
     MOD_GAIN,                                                                                 // FX, cheap: a level a modulator moves (a VCA) and a trim (2026-11-29)
     MOD_GLITCH,                                                                               // FX, always shared: Repeat / Reverse / Stop while Act is on (2026-11-29)
     MOD_EROSION,                                                                              // GrvEP-fusion: FX, always shared: a short delay modulated by a sine / noise (2026-12-11)
+    MOD_RAND,                                                                                 // GrvEP-fusion: a modulator: random values at a rate, stepped or gliding (2026-12-11)
+    MOD_DGLITCH,                                                                              // GrvEP-fusion: FX, always shared: digital accidents at random (2026-12-11)
+    MOD_DX7, MOD_STRSRC,                                                                      // GrvEP-fusion: sources like an OSC: a DX7 voice, a Strings voice (2026-12-11)
+    MOD_FM1SRC,                                                                               // GrvEP-fusion: FM1 (the Felucca host) as a shared source (2026-12-11)
     MOD_TYPE_COUNT
 } module_type_t;
 
@@ -100,10 +104,22 @@ enum { MP_EF_ATK, MP_EF_REL, MP_EF_GAIN, MP_EF_DEPTH };
 enum { MP_GN_LVL, MP_GN_GAIN };
 // GL (glitch): Mode Repeat / Reverse / Stop, Act 0 / 1 (on from one half: a macro, a key, any modulator), Div a note length at the
 // tempo (1/2 .. 1/64, triplets), Mix; Dec behind the cog (each repeat quieter).
-enum { MP_GL_MODE, MP_GL_ACT, MP_GL_DIV, MP_GL_MIX, MP_GL_DEC };
+// GrvEP-fusion (2026-12-11): Act Off / On / Auto (a draw at each beat: with the chance Prob, the glitch plays that beat), Prob.
+enum { MP_GL_MODE, MP_GL_DENS, MP_GL_DIV, MP_GL_MIX, MP_GL_FADE };   // GrvEP-fusion: Dens (the chance a beat repeats) in Act's place, Dec named Fade
 // ER (erosion, GrvEP-fusion): Mode Sine / Noise / Wide (noise L and R apart), Freq the sine's or the noise band's centre, Width the band,
 // Amt the depth (what a modulator moves), Mix.
 enum { MP_ER_MODE, MP_ER_FREQ, MP_ER_WIDTH, MP_ER_AMT, MP_ER_MIX };
+// RD (random, GrvEP-fusion): Rate a new value N times a second, Smth 0 = steps .. 1 = a glide over the step, Dpth as an LFO's.
+enum { MP_RD_RATE, MP_RD_SMOOTH, MP_RD_DEPTH };
+// GX (glitch, GrvEP-fusion): Type Stut / Skip / Bits / Drop / Err / All, Dens how often, Dest how hard (what a modulator moves), Mix.
+enum { MP_GX_TYPE, MP_GX_DENS, MP_GX_DEST, MP_GX_MIX };
+// DX (FM DX7 as a source, GrvEP-fusion): Patch 1..128 (the factory bank), Algo 1..32 and Fb 0..1 (the patch's, set again when the patch
+// changes), Lvl. Its own envelopes: a branch whose sources are all DX / ST skips the AMP ENV.
+enum { MP_DX_PATCH, MP_DX_ALGO, MP_DX_FB, MP_DX_LVL };
+// ST (Strings as a source, GrvEP-fusion): the Strings voice's values (the STRINGS type's page), its own ADSR and one-pole low-pass.
+enum { MP_SS_WAVE, MP_SS_OSC, MP_SS_DET, MP_SS_MIX, MP_SS_PW, MP_SS_LVL, MP_SS_A, MP_SS_D, MP_SS_S, MP_SS_R, MP_SS_LP, MP_SS_LPCUT,
+       MP_SS_LPENV, MP_SS_LPKEY };
+enum { MP_F1_INST, MP_F1_K1, MP_F1_K2, MP_F1_K3, MP_F1_K4, MP_F1_LVL };   // GrvEP-fusion: FM1's instrument (1..128), its four knobs (0..1 of their range)
 // SM (sampler): File = catalog index + 1 (0 = none), Slc 0 = whole sample / n = slice n, Out values are indexes of the enums in rack.c
 enum { MP_SM_FILE, MP_SM_LEVEL, MP_SM_COARSE, MP_SM_FINE, MP_SM_LOOP, MP_SM_REV, MP_SM_START, MP_SM_TRACK, MP_SM_SLICE, MP_SM_SMODE };    // MS: index into rack_t.ms (not editable)
 

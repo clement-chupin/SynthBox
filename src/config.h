@@ -89,7 +89,7 @@ enum MenuItem : uint8_t {
     MENU_RACK,
     MENU_FELUCA,
     MENU_MASTER,
-    MENU_FM2,        // MODE_FELUCA on its second track (2026-11-27)
+    MENU_FM2,        // MODE_FELUCA on its second track (2026-11-27); its sound the DX7 since 2026-12-11, its label "DX7"
     MENU_SIREN,
     MENU_PARAM,
     MENU_INPUT,
@@ -129,7 +129,7 @@ static const char* menuLabels[] = {   // in MenuItem's order
     "NOOB2",
     "BREAK",
     "RACK","FM1","MASTR",
-    "FM2","SIREN","PARAM","INPUT","MICRO","LOOP","DUO","MOD","NOISE","SLICER","LOAD","BEAT","DRUMS","POLY"
+    "DX7","SIREN","PARAM","INPUT","MICRO","LOOP","DUO","MOD","NOISE","SLICER","LOAD","BEAT","DRUMS","POLY"
 };
 static_assert(sizeof(menuLabels) / sizeof(menuLabels[0]) == MENU_ITEM_COUNT, "menuLabels[] follows MenuItem");
 #define MENU_ROWS ((MENU_ITEM_COUNT + MENU_COLS - 1) / MENU_COLS)

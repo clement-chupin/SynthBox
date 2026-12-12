@@ -123,7 +123,14 @@ void audioFeNoteOff(uint8_t note, int part = 0);
 void audioFeAllOff(int part = 0);               // -1: both parts
 void audioFeKnob(int k, int value, int part = 0);   // knob 0..3, in its own range (fe_knob_range)
 int  audioFeKnobValue(int k, int part = 0);
-void audioFeJoy(float x, float y, int part = 0);   // the joystick alone: x -1..1 = pitch bend +-2 semitones, y -1 (up) .. 1 = filter open .. closed
+void audioFeJoy(float x, float y, int part = 0);
+// FM2 = DX7 (2026-12-11): part 1 of the audioFe*() calls plays the DX7 engine; the bank and K1-K4's names for the UI.
+int  audioDxCount();
+const char *audioDxName(int i);
+int  audioDxAlgo(int i);
+const char *audioDxKnobLabel(int k);
+void audioDxKnobRange(int k, int *mn, int *mx);
+int  audioDxFind(const char *name);   // the first patch whose name starts so (0 if none)   // the joystick alone: x -1..1 = pitch bend +-2 semitones, y -1 (up) .. 1 = filter open .. closed
 // The T303 engine's own level (303S / I303 and GEST's 303 track), apart from audioSetVolume()'s: a 303 mode's P1 must not move
 // the drums playing with it (the owner, 2026-11-02). < 0 = follow audioSetVolume().
 void audioSetT303Volume(float vol);
@@ -531,7 +538,9 @@ int  audioSlicerResult(float* cuts);   // nCuts + 1 fractions (the last: the end
 
 // ---- GRANU (2026-12-08): a granular sampler on one buffer in memory (audio_engine.cpp's "GRANU" section) ----
 void audioGrainOpen(bool on);                     // the mode entered / left: its buffer taken (the loader task) / given back
-void audioGrainLoad(const char* path, float from = 0.0f, float to = 1.0f);   // a card's file into the buffer (its .smp: converted once); from / to: a part of it (SLICER's window)
+void audioGrainLoad(const char* path, float from = 0.0f, float to = 1.0f, bool fit = false);   // fit: the whole part, its frames averaged to fit (SLICER)
+uint32_t audioGrainDiv();   // the file's frames a buffer frame (1, 2 LONG, more fitted)
+//   // a card's file into the buffer (its .smp: converted once); from / to: a part of it (SLICER's window)
 float audioGrainFrom();                           // the buffer's start, fraction of the file (the part's start, rounded down to a block)
 void audioGrainNotePos(int voice, int semis, float pos);   // a voice at its own place (0..1 of the buffer; < 0: POSITION's) (SLICER's keys)
 void audioGrainLong(bool on);                     // LONG: the buffer at half the rate (twice the time), for the next load / REC

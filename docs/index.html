@@ -57,7 +57,10 @@
   .btn:hover { text-decoration: none; border-color: #4a5060; }
   .btn.primary { background: var(--green); color: #07150c; border-color: var(--green); }
   .btn.primary:hover { filter: brightness(1.08); }
-  .hero-img { width: 100%; height: auto; mix-blend-mode: lighten; }   /* (the render's black background becomes the page's) */
+  .hero-img { width: 100%; height: auto; mix-blend-mode: lighten; }
+  .engine-note { margin: 18px 0 0; font-size: 15px; color: #c8ccd6; }
+  .engine-cta { margin-top: 8px; }
+  .engine-urls { margin-top: 16px; font-size: 14px; color: var(--dim); line-height: 1.8; }   /* (the render's black background becomes the page's) */
   .hero .grid > *, .try > * { min-width: 0; }
   @media (max-width: 880px) { .hero .grid { grid-template-columns: minmax(0, 1fr); } .hero-img { max-width: 640px; margin: 0 auto; } }
 
@@ -137,6 +140,7 @@
       <a href="#videos" class="opt">Vidéos</a>
       <a href="#telecharger">Télécharger</a>
       <a href="#docs" class="opt">Docs</a>
+      <a href="#moteur" class="opt">RitualMachine</a>
       <a href="https://github.com/clement-chupin/SynthBox">GitHub</a>
     </nav>
   </div>
@@ -159,6 +163,8 @@
         <a class="btn primary" href="grvmini/">▶ Essayer dans le navigateur</a>
         <a class="btn" href="#telecharger">Android · Windows · Linux</a>
       </div>
+      <p class="engine-note">Le moteur sonore et le prototype matériel sont de <b>sevenist</b> :
+        <a href="https://github.com/sevenist/SevenistSynth_RitualMachine/tree/main">SevenistSynth RitualMachine</a> · <a href="https://sevenist.github.io/SevenistSynth_RitualMachine/">son site</a></p>
     </div>
     <img class="hero-img" src="site/rendu-3d.jpg" alt="Rendu 3D du GRV-mini : boîtier translucide, touches lumineuses, potards, encodeurs, joystick et écran" width="1344" height="800">
   </div>
@@ -342,12 +348,30 @@ python3 tools/grvsim.py</pre>
   </div>
 </section>
 
+<section id="moteur" class="alt">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Le moteur sonore</p>
+      <h2>Sous le capot : SevenistSynth RitualMachine.</h2>
+      <p>GRV-mini tourne sur le moteur DSP et le prototype matériel de <b>sevenist</b> : un moteur à graphes pensé pour
+        l'ESP32-S3, son rack de modules, ses oscillateurs, filtres et effets. Son projet a son propre code, sa propre
+        documentation et sa propre machine : allez le voir.</p>
+    </div>
+    <div class="cta engine-cta">
+      <a class="btn primary" href="https://github.com/sevenist/SevenistSynth_RitualMachine/tree/main">Le code sur GitHub</a>
+      <a class="btn" href="https://sevenist.github.io/SevenistSynth_RitualMachine/">Le site de RitualMachine</a>
+    </div>
+    <p class="engine-urls"><code>github.com/sevenist/SevenistSynth_RitualMachine</code><br><code>sevenist.github.io/SevenistSynth_RitualMachine</code></p>
+  </div>
+</section>
+
 <footer class="site">
   <div class="wrap">
     <p><b style="color:var(--text)">GRV-mini</b> — firmware sous licence CC BY-NC-SA 4.0 (avec permissions particulières, voir le
       <a href="https://github.com/clement-chupin/SynthBox/blob/main/LICENSE">fichier LICENSE</a>). Composants tiers et leurs licences :
       <a href="https://github.com/clement-chupin/SynthBox/blob/main/THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES</a>.</p>
-    <p>Moteur DSP issu de <a href="https://github.com/sevenist/SevenistSynth_RitualMachine">SevenistSynth RitualMachine</a>.</p>
+    <p>Moteur DSP et prototype matériel : <a href="https://github.com/sevenist/SevenistSynth_RitualMachine/tree/main">SevenistSynth RitualMachine</a> de sevenist
+      (<a href="https://sevenist.github.io/SevenistSynth_RitualMachine/">son site</a>).</p>
   </div>
 </footer>
 

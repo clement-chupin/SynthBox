@@ -59,6 +59,7 @@ struct PjVar { const char* name; void* (*ptr)(bool load); uint32_t size; };
 #define PJM(nm, get, n) {nm, [](bool ld) -> void* { get }, (uint32_t)(n)}
 static const PjVar kPj[] = {
     PJV(pjMode), PJV(pjModeName), PJV(bpm), PJV(gVolLocal), PJV(g_seqInitLen),
+    PJV(g_set.groove), PJV(g_set.swing), PJV(g_set.human),   // BEAT's groove (src/beat_menu.inc)
     // the sequencers' bank (DRUMS2 / 303S / SYNS / SAMPS, FM1 / FM2's patterns), the patterns playing
     PJV(g_drumPats), PJV(g_303sPats), PJV(g_synsPats), PJV(g_sampsPats), PJV(g_patFilled), PJV(gestActPat), PJV(gestSeqVol),
     PJV(fm1Pats), PJV(fm2Pats), PJV(fmT), PJV(fmEd), PJV(pjFeKnob),

@@ -93,3 +93,21 @@ expect hz > 190
 expect hz < 210
 hwpad 1 2 up
 wait 500
+# PITCH PLAY ON / OFF par la 1re ligne de F4, dans chaque algorithme (2026-12-11, le propriétaire : « que ce soit un on ou off ») :
+# GRANU ici, OFF : les touches rejouent les cases ; ON à nouveau
+hwfn 4 press
+wait 300
+expect slopt == 1
+expect sloptcur == 0
+encpush B
+wait 300
+expect slpitch == 0
+encpush B
+wait 300
+expect slpitch == 1
+encpush B
+wait 300
+expect slpitch == 0
+hwfn 4 press
+wait 300
+expect slopt == 0

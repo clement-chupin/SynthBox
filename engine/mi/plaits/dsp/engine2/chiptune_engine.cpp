@@ -62,6 +62,9 @@ void ChiptuneEngine::Render(
     float* aux,
     size_t size,
     bool* already_enveloped) {
+  float scratch[kMaxBlockSize];   // GrvEP-fusion: aux null = not listened to, not rendered (the chord's voices still use it as their buffer)
+  float* const aux_out = aux;
+  if (!aux) aux = scratch;
   const float f0 = NoteToFrequency(parameters.note);
   const float shape = parameters.morph * 0.995f;
   const bool clocked = !(parameters.trigger & TRIGGER_UNPATCHED);
@@ -106,7 +109,7 @@ void ChiptuneEngine::Render(
   }
   
   // Render bass note.
-  bass_.Render(f0 * 0.5f * root_transposition, aux, size);
+  if (aux_out) bass_.Render(f0 * 0.5f * root_transposition, aux, size);
   
   // Apply envelope if necessary.
   if (envelope_shape_ != NO_ENVELOPE) {
@@ -120,7 +123,7 @@ void ChiptuneEngine::Render(
       ONE_POLE(aux_envelope_amount_, aux_envelope_amount, 0.01f);
       envelope_state_ *= decay;
       out[i] *= envelope_state_;
-      aux[i] *= 1.0f + aux_envelope_amount_ * (envelope_state_ - 1.0f);
+      if (aux_out) aux[i] *= 1.0f + aux_envelope_amount_ * (envelope_state_ - 1.0f);
     }
   }
 }

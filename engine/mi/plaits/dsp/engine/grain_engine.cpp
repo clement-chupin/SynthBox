@@ -54,6 +54,9 @@ void GrainEngine::Render(
     float* aux,
     size_t size,
     bool* already_enveloped) {
+  float scratch[kMaxBlockSize];   // GrvEP-fusion: aux null = not listened to, not rendered (the second grainlet still uses it)
+  float* const aux_out = aux;
+  if (!aux) aux = scratch;
   const float root = parameters.note;
   const float f0 = NoteToFrequency(root);
   
@@ -73,6 +76,7 @@ void GrainEngine::Render(
     out[i] = dc_blocker_[0].Process<FILTER_MODE_HIGH_PASS>(out[i] + aux[i]);
   }
 
+  if (!aux_out) return;
   const float cutoff = NoteToFrequency(root + 96.0f * parameters.timbre);
   z_oscillator_.Render(
       f0,

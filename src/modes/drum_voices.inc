@@ -45,6 +45,16 @@ static void mtFactoryPatch(int i, MetalPatch& p) {
     p.sweep = F[i].sweep; p.decay = F[i].decay; p.crush = F[i].crush; p.drive = F[i].drive;
     p.level = 100; p.cutoff = 100; p.resonance = 0; p.filter_type = 0;
     p.ring_time = 6; p.ring_feedback = 0; p.ring_mix = 0; p.ring_tone = 70;
+    // GrvEP: softened (2026-12-12, the owner: "à part le kick, la plupart des drums sont un peu désagréables, trop piquantes, trop aiguës,
+    // peux-tu les adoucir un petit peu"): less drive, a little less colour / metal, and a low-pass by kind (the cutoff's 40 Hz x 400^c:
+    // 74 ~ 3.4 kHz the toms, 78 ~ 4.3 kHz the snares / rim / clap, 82 ~ 5.5 kHz the hats, 88 ~ 7.8 kHz the cymbals). The crush is kept:
+    // here it holds samples (a lower rate), less of it made the hats brighter.
+    if (i > 0) {
+        static const uint8_t kCut[METAL_PADS] = {100, 78, 78, 78, 78, 74, 82, 74, 82, 74, 82, 74, 74, 88, 74, 88};
+        p.drive = p.drive > 10 ? p.drive - 10 : 0;
+        p.color *= 0.88f; p.metal *= 0.9f;
+        p.cutoff = kCut[i];
+    }
 }
 // A patch's parameter (kMtSlot[]'s ids), as shown, and its place in its range (the pot popup's gauge). Shared with DRUMS2's METAL
 // pads (src/modes/drums2.inc).

@@ -1,0 +1,49 @@
+# RACK, 2026-12-11 (le propriétaire : "un effet qui vient perturber le son actuel, avec un paramètre de densité, un paramètre de type et un
+# paramètre de destroy [...] comme erosion mais avec des dégradations plus numériques") : GX = Glitch (famille EFFET ; l'ancien GL s'affiche
+# "Repeat"). Des accidents au hasard : Type (Stut Skip Bits Drop Err All), Dens (leur fréquence), Dest (leur violence), Mix.
+# Dens 0 : le son intact ; chaque type agit sans saturer ; Drop coupe le son (le niveau baisse avec Dest).
+mode RACK
+wait 300
+rackadd 2 GX
+wait 300
+expect racknodes == 12
+rackval GX 1 0
+key 1 0 down
+wait 300
+measure
+wait 1500
+show dens0
+expect rms > 2600
+expect bright < 0.16
+rackval GX 1 0.6
+rackval GX 0 3
+rackval GX 2 0.9
+wait 50
+measure
+wait 2000
+show drop
+expect rms < 2300
+expect clip == 0
+rackval GX 0 2
+wait 50
+measure
+wait 2000
+show bits
+expect bright > 0.17
+expect clip == 0
+rackval GX 0 4
+wait 50
+measure
+wait 2000
+show err
+expect peak > 3200
+expect clip == 0
+rackval GX 0 5
+wait 50
+measure
+wait 2000
+show all
+expect clip == 0
+expect rms > 1500
+key 1 0 up
+wait 300

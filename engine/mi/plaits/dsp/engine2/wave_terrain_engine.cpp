@@ -228,7 +228,7 @@ void WaveTerrainEngine::Render(
       aux_s += y + z;
     }
     out[i] = kScale * out_s;
-    aux[i] = Sine(1.0f + 0.5f * kScale * aux_s);
+    if (aux) aux[i] = Sine(1.0f + 0.5f * kScale * aux_s);   // GrvEP-fusion: aux null = not listened to, not rendered
   }
 }
 

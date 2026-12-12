@@ -2,6 +2,8 @@
 # mode FM1 sur une 2e piste, son instrument (E.PIANO d'usine), ses motifs (le 2 : une mélodie au-dessus de l'arpège de FM1),
 # joués avec FM1 sur l'horloge commune ; sa propre ligne dans MASTER (la 6e : sa colonne de mute est la 3e en partant de
 # la gauche, touche colonne 2).
+# Depuis le 2026-12-11 la 2e piste joue le DX7 (« remplacer FM2 par le mode DX7 ») : son instrument E.PIANO 1 (ROM1, 11/128), son
+# niveau celui de FM1 (le motif 2 : ~1400 contre ~1430).
 seq16   # (les séquenceurs à 16 pas : leur défaut avant le 2026-12-03, ce test a été écrit pour eux)
 bpm 120
 mode FM2
@@ -64,7 +66,7 @@ measure
 wait 2000
 show fm2_seul_master
 expect rms > 300
-expect rms < 800
+expect rms < 1800
 tap 0 3
 # le clic sur la ligne FM2 ouvre FM2 (5 crans plus bas depuis SYNTH)
 joy 0 -1

@@ -44,6 +44,9 @@ wait 50
 # F4 > BREAK SYNC (la 1re ligne en BREAK, 2026-12-10) : un pas = la longueur du sample / les portions (4 s / 8 = 500 ms)
 hwfn 4 press
 wait 50
+# (la 1re ligne de F4 : PITCH PLAY, 2026-12-11)
+enc B 1
+wait 50
 enc A 1
 wait 50
 expect slbrksync == 1

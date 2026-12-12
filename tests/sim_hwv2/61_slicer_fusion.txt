@@ -58,6 +58,9 @@ wait 100
 expect slpitch == 0
 # DEROULE (SUITE) lancé ; CLAVIER AU PAS : la touche tenue (portion 6) prend les pas, relâchée la lecture reprend
 hwfn 4 press
+wait 50
+# (la 1re ligne de F4 : PITCH PLAY, 2026-12-11)
+enc B 1
 wait 400
 enc A 1
 wait 50

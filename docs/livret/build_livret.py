@@ -284,7 +284,7 @@ pg.append(logo(x + M, 30, 1.6, outline=WHITE))
 pg.append(text(x + M - 0.5, 78, "GRV·MINI", 14, 800, WHITE, SANS, ls=0.5))
 pg.append(flow(x + M, 84, W - 2 * M, 20, "Un instrument libre, à fabriquer, à jouer et à transformer.", 4.2, 300, "#c9ccd3", 1.3, label="rappel"))
 info = [("CONTACT", "[Nom Prénom]\n[e-mail]\n[site, Instagram]"),
-        ("LE CODE", "github.com/clement-chupin/SynthBox\ngithub.com/sevenist/SevenistSynth_RitualMachine"),
+        ("LE CODE", "github.com/clement-chupin/SynthBox\ngithub.com/sevenist/SevenistSynth_RitualMachine\nsevenist.github.io/SevenistSynth_RitualMachine"),
         ("CRÉDITS", "Logiciel : [Nom]. Moteur sonore et prototype matériel : sevenist.\nProjets libres : Felucca, Mutable "
                     "Instruments (Émilie Gillet), SOPHIE (Matt Estela).")]
 for i, (t, d) in enumerate(info):

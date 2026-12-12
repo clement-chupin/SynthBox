@@ -32,7 +32,8 @@ enum { EG_T1, EG_L1, EG_C1, EG_T2, EG_L2, EG_C2, EG_T3, EG_L3, EG_C3, EG_T4, EG_
 
 // Lfo: out 0 (bipolar, or 0..1 when unipolar).   rate in pitch units (1/256 semitone) relative to 1 Hz,
 //      so 12*256 = one octave above 1 Hz.   mod: rate (+-rate_mod)
-enum { LFO_SHAPE, LFO_RATE, LFO_LEVEL, LFO_UNIPOLAR, LFO_RATE_MOD, LFO_N };
+// GrvEP-fusion (2026-12-11): smooth q15, the S&H shape only: 0 = steps, up to a glide over about a step (RACK's Rand).
+enum { LFO_SHAPE, LFO_RATE, LFO_LEVEL, LFO_UNIPOLAR, LFO_RATE_MOD, LFO_SMOOTH, LFO_N };
 enum { LFOS_SINE, LFOS_TRI, LFOS_SAW_DOWN, LFOS_SAW_UP, LFOS_SQUARE, LFOS_SH };
 
 // Filter: in 0, out 0.   sections 1..4 = 12..48 dB/oct.   res: q15 0..1 (Q boost on the last section)   mod: cutoff

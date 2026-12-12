@@ -1,0 +1,69 @@
+# RACK, 2026-12-11 (le propriétaire : "que les FM DX7, STR [...] se comporte comme un osc, qu'on puisse en mettre 2 sur les lignes 1
+# et 2") : DX (FM DX7) et ST (Strings) sont des modules SOURCE ; le rack reste modulaire, leurs niveaux près de celui d'un OSC (le
+# gain des anciens types FM / STRINGS, x3.4 / x3.25, dans le module), deux DX (rangées 1 et 2) ensemble, les voix plafonnées (2 DX : 3).
+# Un rack rechargé après un rack à deux DX ne garde pas le second patch (dx_count remis à 0 : un DX seul restait muet).
+mode RACK
+wait 300
+measure
+key 1 0 down
+wait 600
+show osc
+expect rms > 2000
+key 1 0 up
+wait 1500
+racksrc DX
+wait 400
+expect rackkind == 0
+expect rackbr == 1
+measure
+key 1 0 down
+wait 600
+show dx
+expect rms > 1200
+expect clip == 0
+key 1 0 up
+wait 2500
+measure
+wait 300
+show dx_fin
+expect rms < 5
+racksrc ST
+wait 400
+expect rackkind == 0
+expect rackbr == 1
+measure
+key 1 0 down
+wait 900
+show st
+expect rms > 1200
+expect clip == 0
+key 1 0 up
+wait 3000
+# deux DX : rangée 1 et rangée 2 ; les voix à 3
+racksrc DX
+rackadd 1 DX
+wait 400
+expect rackbr == 2
+expect racknv <= 3
+measure
+key 1 0 down
+key 1 1 down
+key 1 2 down
+wait 800
+show deux_dx
+expect rms > 2500
+expect clip == 0
+key 1 0 up
+key 1 1 up
+key 1 2 up
+wait 1500
+# puis un DX seul de nouveau (le rack précédent en avait deux) : il sonne
+racksrc DX
+wait 1000
+measure
+key 1 0 down
+wait 600
+show dx_apres_deux
+expect rms > 1200
+key 1 0 up
+wait 300

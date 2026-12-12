@@ -44,9 +44,9 @@ hwfn 4 press
 wait 400
 expect slopt == 1
 expect sloptcur == 0
-enc B 3
+enc B 4
 wait 50
-expect sloptcur == 3
+expect sloptcur == 4
 slicerpush
 wait 100
 expect slauto == 0

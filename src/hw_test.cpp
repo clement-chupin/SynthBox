@@ -30,6 +30,8 @@
 bool        simtSetMode(const char* name);
 void        simtSetUi(int ui);
 int         simtSetRate(int sr);
+int         simtRackInfo(int k);
+int         simtBeatMenu(int what);
 void        simtUiKeep(bool restore);
 int         simtMicro(int k);
 const char* simtModeName();
@@ -62,6 +64,9 @@ bool        simtRackVoices(int n);
 bool        simtRackWave(int w);
 bool        simtRackAdd(int row, const char *code);
 bool        simtRackVal(const char *code, int idx, float val);
+bool        simtRackLink(const char *from, const char *to, int param);
+bool        simtRackSource(const char *code);
+bool        simtRackClear();
 void        simtMixInfo(char* out, size_t n);
 void        simtStacks(char* out, size_t n);
 int         simtFiltType();
@@ -379,6 +384,11 @@ bool metric(const char* w, double& v) {
         {"loopgap",    [] { return (double)g_loopGapMs; }},
         {"rate",       [] { return (double)audioSampleRate(); }},
         {"load",       [] { return (double)audioLoad(); }},
+        {"rackprice",  [] { return (double)simtRackInfo(4); }},
+        {"bmopen",     [] { return (double)simtBeatMenu(0); }},       // BEAT's panel (src/beat_menu.inc): open, groove, swing, the length
+        {"bmgroove",   [] { return (double)simtBeatMenu(2); }},
+        {"bmswing",    [] { return (double)simtBeatMenu(3); }},
+        {"bmlen",      [] { return (double)simtBeatMenu(5); }},      // RACK: the rack's price in $ (100 = the CPU)
         {"loadb",      [] { return (double)audioSideLoad(); }},       // the 2nd core's render (FM1 / SIREN / METAL / MACHINE), 0..1 of a block
         {"dualcore",   [] { return (double)audioDualCore() + (audioSideActive() ? 2 : 0); }},   // 1 allowed, +2 in use now
         {"sidek",      [] { return (double)audioSideVoices(); }},   // the FM voices of a part the second core takes (balanced as it plays)
@@ -501,6 +511,9 @@ void run(char* line) {
     if (!strcmp(c, "stacks"))     { char o[96]; simtStacks(o, sizeof o); reply("ok %s", o); return; }   // bytes never used since boot
     if (!strcmp(c, "mixinfo"))    { char o[96]; simtMixInfo(o, sizeof o); reply("ok %s", o); return; }   // SYNTH DRUMS SAMPLES 303 FM1 RACK: dB, M = muted
     if (!strcmp(c, "rackval"))    { if (!need(4)) return; reply(simtRackVal(a[1], atoi(a[2]), (float)atof(a[3])) ? "ok" : "err rackval refused"); return; }
+    if (!strcmp(c, "rackclear"))  { reply(simtRackClear() ? "ok" : "err rackclear refused"); return; }
+    if (!strcmp(c, "racksrc"))    { if (!need(2)) return; reply(simtRackSource(a[1]) ? "ok" : "err racksrc refused"); return; }
+    if (!strcmp(c, "racklink"))   { if (!need(4)) return; reply(simtRackLink(a[1], a[2], atoi(a[3])) ? "ok" : "err racklink refused"); return; }
     if (!strcmp(c, "rackadd"))    { if (!need(3)) return; reply(simtRackAdd(atoi(a[1]), a[2]) ? "ok" : "err rackadd refused"); return; }
     if (!strcmp(c, "rackwave"))   { if (!need(2)) return; reply(simtRackWave(atoi(a[1])) ? "ok" : "err rackwave refused"); return; }
     if (!strcmp(c, "racktype"))   { if (!need(2)) return; const int t = !strcmp(a[1], "modular") ? 0 : !strcmp(a[1], "fm") ? 1 : !strcmp(a[1], "strings") ? 2 : -1;

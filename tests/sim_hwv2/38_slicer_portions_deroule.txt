@@ -58,6 +58,9 @@ expect sln == 8
 bpm 120
 hwfn 4 press
 wait 50
+# (la 1re ligne de F4 : PITCH PLAY, 2026-12-11)
+enc B 1
+wait 50
 enc A 1
 wait 50
 hwfn 4 press
@@ -100,7 +103,9 @@ joy 0 1
 wait 1200
 joy 0 0
 wait 50
-expect sloptcur == 0
+enc B 1
+wait 50
+expect sloptcur == 1
 joy 1 0
 wait 50
 joy 0 0

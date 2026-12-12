@@ -1,0 +1,92 @@
+# DX7 (2026-12-11, le propriétaire : « remplacer FM2 par le mode DX7, qui serait très similaire à FM1, mais avec les instruments de
+# DX7 ») : la 2e piste de FM1 joue les 128 patchs DX7 (4 banques de 32) sur un moteur à elle. B tourné = le patch, B poussé = la
+# banque suivante ; K1 ALGO, K2 FDBK, K3 BRIL (le niveau des modulateurs), K4 REL ; le joystick X = le bend ; le son s'arrête
+# après son relâchement ; ECO (32 kHz) garde sa hauteur.
+mode DX7
+wait 200
+expect mode == FM2
+expect fm1instno == 11
+expect fm1cat == 1
+enc B 1
+wait 100
+expect fm1instno == 12
+enc B -1
+wait 100
+expect fm1instno == 11
+encpush B
+wait 100
+expect fm1cat == 2
+expect fm1instno == 33
+encpush B
+encpush B
+encpush B
+wait 100
+expect fm1cat == 1
+expect fm1instno == 1
+enc B 10
+wait 100
+expect fm1instno == 11
+# E.PIANO 1 : une note
+measure
+key 1 0 down
+wait 600
+show epiano
+expect rms > 700
+expect clip == 0
+key 1 0 up
+wait 3000
+measure
+wait 300
+show fini
+expect rms < 5
+# K3 (BRIL) au maximum : plus brillant ; K1 (ALGO) bouge la valeur
+measure
+key 1 0 down
+wait 600
+show avant_bril
+key 1 0 up
+wait 3000
+knob K3 0.0
+wait 50
+knob K3 1.0
+wait 200
+measure
+key 1 0 down
+wait 600
+show bril
+expect bright > 0.5
+key 1 0 up
+wait 3000
+# K3 au minimum (les modulateurs à -30 : presque des sinus, une hauteur mesurable) ; le bend (joystick X, +2 demi-tons)
+knob K3 0.0
+wait 200
+measure
+key 1 0 down
+wait 600
+show sinus
+expect hz > 650
+expect hz < 750
+joy 1 0
+wait 200
+measure
+wait 300
+show bend
+expect hz > 760
+joy 0 0
+key 1 0 up
+wait 3000
+# ECO : la même note à 32 kHz
+rate 32000
+wait 300
+measure
+key 1 0 down
+wait 600
+show eco
+expect hz > 650
+expect hz < 750
+expect rms > 500
+expect clip == 0
+key 1 0 up
+wait 2000
+rate 44100
+wait 300

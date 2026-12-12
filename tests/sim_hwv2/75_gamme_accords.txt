@@ -1,0 +1,152 @@
+# GAMME > ACCORD et STRUM (le propriétaire, 2026-12-12 : « une option qui transforme les notes en chords, que chaque touche du clavier
+# joue une multitude de note en même temps, que tous les accords soit dans une gamme harmonieuse définie par [...] Scale et Root », « un
+# réglage de strum en % de bpm [...] de -100 à 100, afin de jouer dans un sens ou dans l'autre, ou tout en même temps à 0 »).
+# FM1 en do majeur : une touche = la triade de la gamme sur sa note (do mi sol, ré fa la...), STRUM 100 % à 120 BPM = 500 ms de la
+# première à la dernière note ; -100 : dans l'autre sens ; 0 : ensemble. REC (arrêté) écrit l'accord sur le pas. RACK aussi.
+mode FM1
+wait 300
+fm1inst 9
+bpm 120
+wait 100
+expect chord == 0
+# le panneau : FX deux fois ; do majeur, puis ACCORD = TRIADE (ligne 3)
+hwfn 3 press
+wait 100
+hwfn 3 press
+wait 100
+expect scaleopen == 1
+enc A 1
+wait 50
+expect scale == 1
+enc B 2
+enc A 1
+wait 50
+expect scaleline == 2
+expect chord == 1
+oled check golden/gamme_accord.pbm
+# STRUM 0 : la touche do = 3 notes ensemble, relâchée : plus rien
+measure
+hwpad 3 0 down
+wait 30
+expect chordn30 == 3
+expect chordsnd30 == 3
+wait 400
+expect peak > 300
+expect clip == 0
+hwpad 3 0 up
+wait 30
+expect chordsnd30 == 0
+# ré : ré fa la (mineur, dans la gamme)
+hwpad 3 1 down
+wait 30
+expect chordsnd31 == 3
+# le panneau montre l'accord joué : Dm, D F A
+oled check golden/gamme_joue.pbm
+hwpad 3 1 up
+wait 200
+# STRUM +100 : 20 crans de 5 %
+enc B 1
+enc A 20
+wait 50
+expect strum == 100
+hwpad 3 0 down
+wait 100
+expect chordsnd30 == 1
+wait 250
+expect chordsnd30 == 2
+wait 250
+expect chordsnd30 == 3
+# relâchée en cours de strum : les notes pas encore jouées ne partent plus
+hwpad 3 0 up
+wait 30
+hwpad 3 0 down
+wait 100
+hwpad 3 0 up
+wait 700
+expect chordsnd30 == 0
+# STRUM -100 (en dessous de 100 : -5 un cran ; B poussé passe de 100 à -100)
+enc A -1
+wait 50
+expect strum == 95
+enc A 1
+encpush B
+wait 50
+expect strum == -100
+hwpad 3 0 down
+wait 100
+expect chordsnd30 == 1
+wait 500
+expect chordsnd30 == 3
+hwpad 3 0 up
+wait 100
+# le panneau fermé, STRUM 0 ; ACCORD 7EME : 4 notes
+enc A 20
+wait 50
+expect strum == 0
+enc B -1
+enc A 1
+wait 50
+expect chord == 2
+hwfn 3 press
+wait 100
+expect scaleopen == 0
+expect overlay == 0
+hwpad 3 0 down
+wait 30
+expect chordsnd30 == 4
+hwpad 3 0 up
+wait 100
+# REC arrêté : l'accord sur le pas du curseur
+expect fm1notes == 0
+hwfn 2 press
+wait 100
+expect fm1rec == 1
+hwpad 3 0 press
+wait 100
+expect fm1notes == 1
+expect fm1allnotes == 4
+hwfn 2 press
+wait 400
+# RACK : les accords aussi
+mode RACK
+wait 400
+measure
+hwpad 3 0 down
+wait 30
+expect chordsnd30 == 4
+wait 400
+expect peak > 300
+expect clip == 0
+hwpad 3 0 up
+wait 30
+expect chordsnd30 == 0
+# ACCORD OFF : une note par touche
+hwfn 3 press
+wait 100
+hwfn 3 press
+wait 100
+expect scaleopen == 1
+enc B 2
+enc A -2
+wait 50
+expect chord == 0
+enc B -2
+enc A -1
+wait 50
+expect scale == 0
+hwfn 3 press
+wait 100
+hwpad 3 0 down
+wait 30
+expect chordn30 == 0
+hwpad 3 0 up
+wait 100
+# le panneau ouvert, quitter le mode le ferme (le propriétaire : « si je sors du mode, sors également des menus F2 ou F3 »)
+hwfn 3 press
+wait 100
+hwfn 3 press
+wait 100
+expect scaleopen == 1
+mode FM1
+wait 200
+expect scaleopen == 0

@@ -51,4 +51,4 @@ wait 300
 # un module s'insère toujours sur la ligne 2 : B4 ouvre le menu, B4 ajoute
 btn 4 press
 wait 100
-oled check golden/rack_picker.pbm
+oled check golden/rack_picker_joy.pbm

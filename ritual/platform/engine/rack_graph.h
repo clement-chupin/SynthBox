@@ -30,6 +30,11 @@ struct RackGraph {
     int conv_node[kMaxConv] = {}, conv_ir[kMaxConv] = {}, conv_len[kMaxConv] = {};
     bool str = false;                           // the Strings type: its copies' offsets (sent to RN_STR with set_blob), copies.n the voices a key starts
     StrCopies copies{};
+    // GrvEP-fusion (2026-12-11): DX modules (FM DX7 as a source in a branch): each its node and patch (set_blob), two at most
+    static constexpr int kMaxDx = 2;
+    int dx_count = 0;
+    int dx_node[kMaxDx] = {};
+    Dx7Patch dx_patch[kMaxDx] = {};
 };
 
 enum RackNode : int {
@@ -39,6 +44,7 @@ enum RackNode : int {
     RN_AMP_VCA2, RN_PARA_GATE2, RN_PARA_AMP_ENV2, RN_PARA_AMP_VCA2, RN_BUS2,   // the same for the rack's branch 2 (ADR-041; the amp env is shared)
     RN_PARA_AMP_VCA_R, RN_PARA_AMP_VCA2_R,                           // a branch's shared amp on the right channel, once its shared part is stereo
     RN_SEND_VCA, RN_SEND_VCA2, RN_SEND_BUS, RN_SEND_BUS2,            // a voice module cabled into a shared one: the voice's amp, then the voices summed
+    RN_EXCITE, RN_EXCITE2,                                           // GrvEP-fusion: a row's exciter when it has no source (2026-12-12)
     RN_MODULES = 32,         // module nodes: RN_MODULES + 2 * (rack id % 100) (+1 for the helper node of the same module, or the right channel of a pair)
     RN_EXTRA = 232           // RN_EXTRA + slot: a third node of a module (the envelope of a filter that is a pair), up to 255
 };

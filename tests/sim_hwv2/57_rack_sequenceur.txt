@@ -55,11 +55,31 @@ expect octave == -1
 hwfn 4 press
 wait 100
 expect octave == 0
-# l'encodeur B poussé : la page suivante du module (OC1)
+# l'encodeur B tourné en restant poussé : la page suivante du module (OC1) (2026-12-11 ; poussé seul : il efface le motif)
 expect rackpage == 0
-encpush B
+encpushturn B 1
 wait 100
 expect rackpage == 1
+expect clearask == 0
+# l'encodeur B poussé : "SUPPRIMER PAT 1" ; une touche annule (les notes restent), poussé deux fois : le motif est vidé (16 pas)
+expect rknotes > 0
+encpush B
+wait 100
+expect clearask == 2
+key 0 0 down
+wait 50
+key 0 0 up
+wait 100
+expect clearask == 0
+expect rknotes > 0
+encpush B
+wait 100
+expect clearask == 2
+encpush B
+wait 100
+expect clearask == 0
+expect rknotes == 0
+expect rklen == 16
 # un LFO sur la rangée M : B2 n'y fait rien, K4 = sa cible
 rackadd 2 LF
 wait 300

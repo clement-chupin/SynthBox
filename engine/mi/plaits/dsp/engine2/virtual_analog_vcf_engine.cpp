@@ -64,6 +64,9 @@ void VirtualAnalogVCFEngine::Render(
     size_t size,
     bool* already_enveloped) {
   // VA Oscillator (saw or PW square) + sub
+  float scratch[kMaxBlockSize];   // GrvEP-fusion: aux null = not listened to, not rendered (the sub oscillator still uses it)
+  float* const aux_out = aux;
+  if (!aux) aux = scratch;
   const float f0 = NoteToFrequency(parameters.note);
 
   float shape = (parameters.morph - 0.25f) * 2.0f + 0.5f;
@@ -108,8 +111,9 @@ void VirtualAnalogVCFEngine::Render(
     const float q = q_modulation.Next();
     const float stage2_gain = stage2_gain_modulation.Next();
 
-    svf_[0].set_f_q<FREQUENCY_FAST>(cutoff, 0.5f + q);
-    svf_[1].set_f_q<FREQUENCY_FAST>(cutoff, 0.5f + 0.025f * q);
+    const float g = OnePole::tan<FREQUENCY_FAST>(cutoff);   // GrvEP-fusion: one tan for both (same cutoff), as set_f_q() did twice
+    svf_[0].set_g_q(g, 0.5f + q);
+    svf_[1].set_g_q(g, 0.5f + 0.025f * q);
     
     const float gain = gain_modulation.Next();
     const float input = SoftClip(
@@ -124,7 +128,7 @@ void VirtualAnalogVCFEngine::Render(
         (SoftClip(svf_[1].Process<FILTER_MODE_LOW_PASS>(lp)) - lp);
     
     out[i] = lp;
-    aux[i] = SoftClip(hp * gain);
+    if (aux_out) aux[i] = SoftClip(hp * gain);
   }
 }
 

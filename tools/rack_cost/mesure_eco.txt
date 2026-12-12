@@ -1,0 +1,2072 @@
+realtime on
+mode RACK
+wait 1000
+rate 32000
+wait 1500
+rackclear
+rackvoices 4
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show EMPTY_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 GN
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show EXCITER_GN_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show OC_SAW_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 FL
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_FL_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 FL
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_FL_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 SA
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_SA_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SA
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_SA_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 RS
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_RS_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 TR
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_TR_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 TR
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_TR_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 EQ
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_EQ_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 EQ
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_EQ_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 RG
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_RG_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 RG
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_RG_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 PH
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_PH_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 PH
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_PH_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 FG
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_FG_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 FG
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_FG_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 CP
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_CP_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 CP
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_CP_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 GN
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_GN_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 GN
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_GN_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 DL
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_DL_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 DL
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_DL_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 RV
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_RV_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 RV
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_RV_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 CH
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_CH_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 CH
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_CH_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 SP
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_SP_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SP
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_SP_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 CB
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_CB_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 CB
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_CB_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 ES
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_ES_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 ES
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_ES_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 HD
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_HD_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 HD
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_HD_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 GL
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_GL_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 GL
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_GL_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 ER
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_ER_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 ER
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_ER_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 GX
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROW1_GX_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 GX
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show ROWM_GX_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 LF
+racklink LF OC 0
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show MOD_LF_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 EN
+racklink EN OC 0
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show MOD_EN_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 EG
+racklink EG OC 0
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show MOD_EG_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 VL
+racklink VL OC 0
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show MOD_VL_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 RD
+racklink RD OC 0
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show MOD_RD_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+racksrc DX
+rackvoices 4
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show SRC_DX_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+racksrc ST
+rackvoices 4
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show SRC_ST_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+racksrc FM
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show SRC_FM1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 FL
+rackval FL 0 0
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_0_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 FL
+rackval FL 0 0
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_0_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 FL
+rackval FL 0 2
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_2_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 FL
+rackval FL 0 2
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_2_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 FL
+rackval FL 0 3
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_3_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 FL
+rackval FL 0 3
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_3_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 FL
+rackval FL 0 4
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_4_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 FL
+rackval FL 0 4
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_4_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 FL
+rackval FL 0 5
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_5_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 FL
+rackval FL 0 5
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_5_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 FL
+rackval FL 0 6
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_6_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 FL
+rackval FL 0 6
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_6_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 FL
+rackval FL 0 7
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_7_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 FL
+rackval FL 0 7
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_7_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 FL
+rackval FL 0 8
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_8_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 FL
+rackval FL 0 8
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_8_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 FL
+rackval FL 0 9
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_9_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 FL
+rackval FL 0 9
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_FL_0_9_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 SA
+rackval SA 0 0
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_0_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SA
+rackval SA 0 0
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_0_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 SA
+rackval SA 0 2
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_2_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SA
+rackval SA 0 2
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_2_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 SA
+rackval SA 0 3
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_3_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SA
+rackval SA 0 3
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_3_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 SA
+rackval SA 0 4
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_4_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SA
+rackval SA 0 4
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_4_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 SA
+rackval SA 0 5
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_5_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SA
+rackval SA 0 5
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_5_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 SA
+rackval SA 0 6
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_6_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SA
+rackval SA 0 6
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_6_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 SA
+rackval SA 0 7
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_7_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SA
+rackval SA 0 7
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_7_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 SA
+rackval SA 0 8
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_8_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SA
+rackval SA 0 8
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_8_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 SA
+rackval SA 0 9
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_9_R1_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SA
+rackval SA 0 9
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SA_0_9_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 RV
+rackval RV 4 1
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_RV_4_1_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 RV
+rackval RV 5 1
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_RV_5_1_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 CH
+rackval CH 0 0
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_CH_0_0_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 CH
+rackval CH 0 2
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_CH_0_2_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 CH
+rackval CH 0 3
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_CH_0_3_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SP
+rackval SP 0 1
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SP_0_1_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SP
+rackval SP 0 2
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SP_0_2_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SP
+rackval SP 0 3
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SP_0_3_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SP
+rackval SP 0 4
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SP_0_4_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 SP
+rackval SP 0 5
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_SP_0_5_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 GL
+rackval GL 0 1
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_GL_0_1_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 GL
+rackval GL 0 2
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_GL_0_2_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 GX
+rackval GX 0 0
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_GX_0_0_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 GX
+rackval GX 0 1
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_GX_0_1_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 GX
+rackval GX 0 2
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_GX_0_2_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 GX
+rackval GX 0 3
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_GX_0_3_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 GX
+rackval GX 0 4
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_GX_0_4_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 ER
+rackval ER 0 0
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_ER_0_0_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 ER
+rackval ER 0 2
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_ER_0_2_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 DL
+rackval DL 3 1
+wait 400
+key 0 1 down
+key 1 1 down
+key 2 1 down
+key 3 1 down
+measure
+wait 2300
+show VAR_DL_3_1_RM_ECO
+expect load >= 0
+key 0 1 up
+key 1 1 up
+key 2 1 up
+key 3 1 up
+wait 600
+rate 0
+wait 1500

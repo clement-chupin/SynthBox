@@ -1,0 +1,125 @@
+# BEAT (2026-12-12, the owner: "un double clic sur F2 ouvre un menu de réglage de beat, avec le 16 - 32 - 64 step, mais aussi des réglages
+# de swing [...] pareil que celui de scale"): src/beat_menu.inc. F2 tapped once does its own job (REC); tapped twice does it again (undone) and opens the
+# panel (PAS, GROOVE, SWING, HUMAIN); B turned the line, A turned the value, B pushed the next value; F2 or A pushed closes it.
+# GROOVE x SWING moves the shared clock's 16ths (bmfactor: the bar's 1st 16th's length x 1000).
+mode DRUMS
+wait 300
+expect bmopen == 0
+# one tap: its job at once (DRUMS: REC), the window for a 2nd one; the panel stays closed
+expect dxrec == 0
+hwfn 2 press 60
+wait 50
+expect f2wait == 1
+expect dxrec == 1
+wait 400
+expect f2wait == 0
+expect bmopen == 0
+hwfn 2 press 60
+wait 400
+expect dxrec == 0
+# two taps: the panel, REC as it was
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+expect bmopen == 1
+expect f2wait == 0
+expect dxrec == 0
+expect bmline == 0
+# PAS: DRUMS starts at 8: 16 -> 32 -> 64 (its maximum), then B pushed back to 8
+expect bmlen == 8
+enc A 1
+wait 100
+expect bmlen == 16
+enc A 1
+wait 100
+expect bmlen == 32
+enc A 1
+wait 100
+expect bmlen == 64
+enc A 1
+wait 100
+expect bmlen == 64
+encpush B
+wait 100
+expect bmlen == 8
+# back down: 32 -> 16 -> 8 (the owner: "si je passe de 8 à 16 STEP, je ne peux plus revenir à 8"), 8 its minimum; B pushed: 16
+enc A 2
+wait 100
+expect bmlen == 32
+enc A -1
+wait 100
+expect bmlen == 16
+enc A -1
+wait 100
+expect bmlen == 8
+enc A -1
+wait 100
+expect bmlen == 8
+encpush B
+wait 100
+expect bmlen == 16
+# GROOVE: SWING 16, at 100 %: the 1st 16th lasts 1.5 x
+expect bmfactor == 1000
+enc B 1
+enc A 1
+expect bmline == 1
+expect bmgroove == 1
+enc B 1
+enc A 10
+expect bmswing == 100
+expect bmfactor == 1500
+# the joystick: Y the line, X the value
+joy 0 -1
+wait 200
+joy 0 0
+wait 200
+expect bmline == 1
+joy 1 0
+wait 200
+joy 0 0
+wait 200
+expect bmgroove == 2
+screen ppm /tmp/claude-1000/s/937078520698/scratchpad/bm.ppm
+oled check golden/beat_panel.pbm
+# HUMAIN
+enc B 2
+enc A 4
+expect bmhuman == 20
+enc A -4
+expect bmhuman == 0
+# F2 closes it
+hwfn 2 press 60
+wait 100
+expect bmopen == 0
+expect f2wait == 0
+# A pushed closes it too
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+expect bmopen == 1
+encpush A
+expect bmopen == 0
+# the swing heard: a hit every 16th, the odd ones late (SWING 8 at 100 %: the 1st 16th 1.33 x)
+expect bmfactor == 1330
+# back to straight (the settings are the simulator's own)
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+enc B 1
+enc A -2
+expect bmgroove == 0
+encpush A
+wait 100
+expect bmopen == 0
+# le panneau ouvert, quitter le mode le ferme (le propriétaire : « si je sors du mode, sors également des menus F2 ou F3 »)
+hwfn 2 press
+wait 100
+hwfn 2 press
+wait 100
+expect bmopen == 1
+mode RACK
+wait 200
+expect bmopen == 0

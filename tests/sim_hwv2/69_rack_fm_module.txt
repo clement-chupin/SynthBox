@@ -1,0 +1,77 @@
+# RACK, 2026-12-11 (le propriétaire : "les preset FM et STR soit considérés comme un osc, qu'on puisse les supprimer comme n'importe quel
+# module") : FM et STRINGS sont aussi dans la famille SOURCE du menu (après OSC) ; leur cellule (rangées 1-2) se supprime comme un module :
+# (B1 le menu, puis B2 deux fois) les rangées 1-2 vides, le rack modulaire de nouveau, la rangée M gardée ; un module ajouté sur la cellule FM la remplace aussi.
+mode RACK
+wait 300
+expect rackkind == 0
+expect rackrowm == 0
+rackadd 2 DL
+wait 300
+expect rackrowm == 1
+racktype fm
+wait 400
+expect rackkind == 1
+measure
+key 1 0 down
+wait 500
+show fm
+expect rms > 100
+key 1 0 up
+wait 300
+# B3 tapé : la page suivante de la cellule (2026-12-11) ; B1 (le menu) puis B2 : la question ; B2 encore : supprimé
+expect rackpage == 0
+hwbtn B3 press
+wait 200
+expect rackpage == 1
+expect rackkind == 1
+hwbtn B1 press
+wait 200
+hwbtn B2 press
+wait 100
+expect rackkind == 1
+hwbtn B2 press
+wait 400
+expect rackkind == 0
+expect rackbr == 0
+expect rackrowm == 1
+measure
+key 1 0 down
+wait 500
+show vide
+expect rms < 5
+key 1 0 up
+wait 300
+# B1 : le menu (PRESET), JX à droite (une pression courte : tenu, il se répète) : SOURCE ; B tourné deux fois (OSC, FM DX7, Strings) :
+# Strings ; B1 : le module Strings (une source comme un OSC, 2026-12-11 : le rack reste modulaire)
+hwbtn B1 press
+wait 200
+joy 1 0
+wait 120
+joy 0 0
+wait 100
+enc B 2
+wait 100
+hwbtn B1 press
+wait 400
+expect rackkind == 0
+expect rackbr == 1
+measure
+key 1 0 down
+wait 500
+show strings
+expect rms > 100
+expect clip == 0
+key 1 0 up
+wait 300
+# sur le module Strings : B1 (le menu sur PRESET), JX à droite : SOURCE, OSC (le premier) : un OSC ajouté après lui
+hwbtn B1 press
+wait 200
+joy 1 0
+wait 120
+joy 0 0
+wait 100
+hwbtn B1 press
+wait 400
+expect rackkind == 0
+expect rackbr == 2
+expect rackrowm == 1
