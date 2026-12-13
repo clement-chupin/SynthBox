@@ -25,7 +25,7 @@
   img, video { max-width: 100%; display: block; }
   /* the exploded drawing behind everything, the screen's whole width, scrolled through slowly as the page scrolls (--bgp: 0 at the
      top, 1 at the bottom; the script at the end) */
-  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .09;
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .16;
     background: url(site/plan_eclate_avant.png) no-repeat; background-size: 100% auto; background-position: 50% calc(var(--bgp, 0) * 100%); }
   /* a screen narrower than the drawing's proportions: it fills the height and is panned sideways instead */
   @media (max-aspect-ratio: 865/1326) { body::before { background-size: auto 100%; background-position: calc(var(--bgp, 0) * 100%) 50%; } }
