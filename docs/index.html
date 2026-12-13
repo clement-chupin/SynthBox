@@ -87,7 +87,6 @@
   .family { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
   .family h3 { color: var(--c); font: 700 13px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 10px; }
   .family p { margin: 0; color: #cfd3dc; font-size: 14.5px; }
-  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px; }
   .shot { margin: 0; }
   .shot img { width: 100%; aspect-ratio: 4/5; object-fit: cover; border-radius: 8px; border: 3px solid #050507; background: #000; image-rendering: pixelated; }
   .shot figcaption { margin-top: 8px; font: 700 13px/1.3 var(--mono); letter-spacing: .04em; }
@@ -110,12 +109,27 @@
   pre { margin: 0; background: #0a0b0f; border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: 12.5px/1.5 var(--mono); color: #c9f0d2; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
 
   /* videos */
-  .videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
   .videos figure { margin: 0; }
-  .videos video { width: 100%; border-radius: 12px; border: 1px solid var(--line); background: #000; }
-  .videos figcaption { margin-top: 8px; font-size: 14.5px; color: #cfd3dc; }
+  .videos video { display: block; width: 100%; max-height: 72vh; border-radius: 12px; border: 1px solid var(--line); background: #000; }
+  .videos figcaption { margin-top: 10px; font-size: 14.5px; color: #cfd3dc; text-align: center; }
   .videos figcaption b { font-family: var(--mono); }
-  .themes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+
+  /* carousels: a scroll-snapped strip, arrows and dots (the script at the end) */
+  .carousel { position: relative; }
+  .track { display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; padding-bottom: 4px; }
+  .track::-webkit-scrollbar { display: none; }
+  .track > * { flex: 0 0 auto; scroll-snap-align: start; }
+  .shots .track > * { width: 180px; }
+  .videos .track > * { width: 100%; scroll-snap-align: center; }
+  .videos .track { max-width: 680px; margin: 0 auto; }
+  .car-btn { position: absolute; top: 40%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line);
+    background: rgba(17,19,26,.85); color: var(--text); font: 700 20px/1 var(--sans); cursor: pointer; z-index: 2; }
+  .car-btn:hover { border-color: #4a5060; }
+  .car-btn.prev { left: -8px; } .car-btn.next { right: -8px; }
+  .car-btn[disabled] { opacity: .25; cursor: default; }
+  .dots { display: flex; justify-content: center; gap: 7px; margin-top: 16px; flex-wrap: wrap; }
+  .dots button { width: 8px; height: 8px; padding: 0; border-radius: 50%; border: 0; background: #3a3f4c; cursor: pointer; }
+  .dots button.on { background: var(--text); }
 
   /* docs */
   .docs { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
@@ -215,20 +229,22 @@
       <div class="family" style="--c:var(--green)"><h3>Sons du monde</h3><p>SAMPL, SLICER, GRANU, LOOP, BEAT, DUO, DJ : enregistrer l'entrée, découper, étirer, looper, mixer.</p></div>
       <div class="family" style="--c:var(--violet)"><h3>Et le reste</h3><p>MASTER (mixeur), MOD, GEN et les modes génératifs, des projets sauvés sur la carte SD, des thèmes de jeu vidéo pour le menu.</p></div>
     </div>
-    <div class="shots">
-      <figure class="shot"><img src="livret/images/ecran_drums.png" alt="Écran du mode DRUMS" loading="lazy"><figcaption>DRUMS<span>boîte à rythmes</span></figcaption></figure>
-      <figure class="shot"><img src="livret/images/ecran_fm1.png" alt="Écran du mode FM1" loading="lazy"><figcaption>FM1<span>synthé FM, 128 sons</span></figcaption></figure>
-      <figure class="shot"><img src="livret/images/ecran_303s.png" alt="Écran du mode 303" loading="lazy"><figcaption>303<span>ligne de basse acide</span></figcaption></figure>
-      <figure class="shot"><img src="livret/images/ecran_siren.png" alt="Écran du mode SIREN" loading="lazy"><figcaption>SIREN<span>sirène dub</span></figcaption></figure>
-      <figure class="shot"><img src="livret/images/ecran_micro.png" alt="Écran du mode SAMPL" loading="lazy"><figcaption>SAMPL<span>enregistrer, rejouer</span></figcaption></figure>
-      <figure class="shot"><img src="livret/images/ecran_slicer.png" alt="Écran du mode SLICER" loading="lazy"><figcaption>SLICER<span>découper un son</span></figcaption></figure>
-      <figure class="shot"><img src="livret/images/ecran_granu.png" alt="Écran du mode GRANU" loading="lazy"><figcaption>GRANU<span>synthèse granulaire</span></figcaption></figure>
-      <figure class="shot"><img src="livret/images/ecran_loop.png" alt="Écran du mode LOOP" loading="lazy"><figcaption>LOOP<span>looper de l'entrée</span></figcaption></figure>
-      <figure class="shot"><img src="livret/images/ecran_dj.png" alt="Écran du mode DJ" loading="lazy"><figcaption>DJ<span>deux platines</span></figcaption></figure>
-      <figure class="shot"><img src="livret/images/ecran_duo.png" alt="Écran du mode DUO" loading="lazy"><figcaption>DUO<span>mixer deux entrées</span></figcaption></figure>
-      <figure class="shot"><img src="livret/images/ecran_rack.png" alt="Écran du mode RACK" loading="lazy"><figcaption>RACK<span>synthé modulaire</span></figcaption></figure>
-      <figure class="shot"><img src="livret/images/ecran_master.png" alt="Écran du mode MASTER" loading="lazy"><figcaption>MASTER<span>le mixeur</span></figcaption></figure>
-      <figure class="shot"><img src="livret/images/ecran_fx.png" alt="La grille des effets" loading="lazy"><figcaption>FX<span>16 effets, FX punch</span></figcaption></figure>
+    <div class="carousel shots" aria-label="Les écrans des modes">
+      <div class="track">
+        <figure class="shot"><img src="livret/images/ecran_drums.png" alt="Écran du mode DRUMS" loading="lazy"><figcaption>DRUMS<span>boîte à rythmes</span></figcaption></figure>
+        <figure class="shot"><img src="livret/images/ecran_fm1.png" alt="Écran du mode FM1" loading="lazy"><figcaption>FM1<span>synthé FM, 128 sons</span></figcaption></figure>
+        <figure class="shot"><img src="livret/images/ecran_303s.png" alt="Écran du mode 303" loading="lazy"><figcaption>303<span>ligne de basse acide</span></figcaption></figure>
+        <figure class="shot"><img src="livret/images/ecran_siren.png" alt="Écran du mode SIREN" loading="lazy"><figcaption>SIREN<span>sirène dub</span></figcaption></figure>
+        <figure class="shot"><img src="livret/images/ecran_micro.png" alt="Écran du mode SAMPL" loading="lazy"><figcaption>SAMPL<span>enregistrer, rejouer</span></figcaption></figure>
+        <figure class="shot"><img src="livret/images/ecran_slicer.png" alt="Écran du mode SLICER" loading="lazy"><figcaption>SLICER<span>découper un son</span></figcaption></figure>
+        <figure class="shot"><img src="livret/images/ecran_granu.png" alt="Écran du mode GRANU" loading="lazy"><figcaption>GRANU<span>synthèse granulaire</span></figcaption></figure>
+        <figure class="shot"><img src="livret/images/ecran_loop.png" alt="Écran du mode LOOP" loading="lazy"><figcaption>LOOP<span>looper de l'entrée</span></figcaption></figure>
+        <figure class="shot"><img src="livret/images/ecran_dj.png" alt="Écran du mode DJ" loading="lazy"><figcaption>DJ<span>deux platines</span></figcaption></figure>
+        <figure class="shot"><img src="livret/images/ecran_duo.png" alt="Écran du mode DUO" loading="lazy"><figcaption>DUO<span>mixer deux entrées</span></figcaption></figure>
+        <figure class="shot"><img src="livret/images/ecran_rack.png" alt="Écran du mode RACK" loading="lazy"><figcaption>RACK<span>synthé modulaire</span></figcaption></figure>
+        <figure class="shot"><img src="livret/images/ecran_master.png" alt="Écran du mode MASTER" loading="lazy"><figcaption>MASTER<span>le mixeur</span></figcaption></figure>
+        <figure class="shot"><img src="livret/images/ecran_fx.png" alt="La grille des effets" loading="lazy"><figcaption>FX<span>16 effets, FX punch</span></figcaption></figure>
+      </div>
     </div>
   </div>
 </section>
@@ -268,25 +284,24 @@
     <div class="section-head">
       <p class="eyebrow">Vidéos</p>
       <h2>À voir et à entendre.</h2>
-      <p>Générées à partir du simulateur : chaque image et chaque son viennent du firmware.</p>
+      <p>Générées à partir du simulateur : chaque image et chaque son viennent du firmware. Trois modes, puis les neuf façons de naviguer dans le menu.</p>
     </div>
-    <div class="videos">
-      <figure><video controls preload="none" poster="site/poster_fm1.jpg" src="videos/fm1.mp4"></video><figcaption><b>FM1</b> — synthé FM, motifs et instruments</figcaption></figure>
-      <figure><video controls preload="none" poster="site/poster_303s.jpg" src="videos/303s.mp4"></video><figcaption><b>303</b> — une ligne acide</figcaption></figure>
-      <figure><video controls preload="none" poster="site/poster_drums.jpg" src="videos/drums.mp4"></video><figcaption><b>DRUMS</b> — seize drums, patterns, rolls</figcaption></figure>
-    </div>
-    <h3 style="margin-top:44px">Les menus : neuf façons de naviguer</h3>
-    <p style="color:var(--dim);margin:8px 0 18px">Le menu se choisit dans les paramètres, de la simple liste à la carte de jeu vidéo.</p>
-    <div class="videos">
-      <figure><video controls preload="none" poster="site/poster_nav_standard.jpg" src="videos/nav_standard.mp4"></video><figcaption><b>STANDARD</b> — une carte d'îles</figcaption></figure>
-      <figure><video controls preload="none" poster="site/poster_nav_donjon.jpg" src="videos/nav_donjon.mp4"></video><figcaption><b>DONJON</b> — de salle en salle</figcaption></figure>
-      <figure><video controls preload="none" poster="site/poster_nav_industriel.jpg" src="videos/nav_industriel.mp4"></video><figcaption><b>INDUSTRIEL</b> — façade de machine</figcaption></figure>
-    </div>
-    <div class="themes">
-      <a class="chip" href="videos/nav_espace.mp4">ESPACE</a><a class="chip" href="videos/nav_plateforme.mp4">PLATEFORME</a>
-      <a class="chip" href="videos/nav_plateau.mp4">PLATEAU</a><a class="chip" href="videos/nav_carrousel.mp4">CARROUSEL</a>
-      <a class="chip" href="videos/nav_liste.mp4">LISTE</a><a class="chip" href="videos/nav_minimaliste.mp4">MINIMALISTE</a>
-      <a class="chip" href="videos/nav_chateau.mp4">CHÂTEAU (thème sur carte SD)</a>
+    <div class="carousel videos" aria-label="Les vidéos">
+      <div class="track">
+        <figure><video controls preload="none" poster="site/poster_fm1.jpg" src="videos/fm1.mp4"></video><figcaption><b>FM1</b> — synthé FM, motifs et instruments</figcaption></figure>
+        <figure><video controls preload="none" poster="site/poster_303s.jpg" src="videos/303s.mp4"></video><figcaption><b>303</b> — une ligne acide</figcaption></figure>
+        <figure><video controls preload="none" poster="site/poster_drums.jpg" src="videos/drums.mp4"></video><figcaption><b>DRUMS</b> — seize drums, patterns, rolls</figcaption></figure>
+        <figure><video controls preload="none" poster="site/poster_nav_standard.jpg" src="videos/nav_standard.mp4"></video><figcaption><b>STANDARD</b> — menu : une carte d'îles</figcaption></figure>
+        <figure><video controls preload="none" poster="site/poster_nav_donjon.jpg" src="videos/nav_donjon.mp4"></video><figcaption><b>DONJON</b> — menu : de salle en salle</figcaption></figure>
+        <figure><video controls preload="none" poster="site/poster_nav_industriel.jpg" src="videos/nav_industriel.mp4"></video><figcaption><b>INDUSTRIEL</b> — menu : façade de machine</figcaption></figure>
+        <figure><video controls preload="none" poster="site/poster_nav_espace.jpg" src="videos/nav_espace.mp4"></video><figcaption><b>ESPACE</b> — menu : de planète en planète</figcaption></figure>
+        <figure><video controls preload="none" poster="site/poster_nav_plateforme.jpg" src="videos/nav_plateforme.mp4"></video><figcaption><b>PLATEFORME</b> — menu : un jeu de plateforme</figcaption></figure>
+        <figure><video controls preload="none" poster="site/poster_nav_plateau.jpg" src="videos/nav_plateau.mp4"></video><figcaption><b>PLATEAU</b> — menu : un jeu de plateau</figcaption></figure>
+        <figure><video controls preload="none" poster="site/poster_nav_carrousel.jpg" src="videos/nav_carrousel.mp4"></video><figcaption><b>CARROUSEL</b> — menu : un mode à la fois</figcaption></figure>
+        <figure><video controls preload="none" poster="site/poster_nav_liste.jpg" src="videos/nav_liste.mp4"></video><figcaption><b>LISTE</b> — menu : de grandes lignes</figcaption></figure>
+        <figure><video controls preload="none" poster="site/poster_nav_minimaliste.jpg" src="videos/nav_minimaliste.mp4"></video><figcaption><b>MINIMALISTE</b> — menu : la grille simple</figcaption></figure>
+        <figure><video controls preload="none" poster="site/poster_nav_chateau.jpg" src="videos/nav_chateau.mp4"></video><figcaption><b>CHÂTEAU</b> — menu : un thème sur carte SD</figcaption></figure>
+      </div>
     </div>
   </div>
 </section>
@@ -375,5 +390,39 @@ python3 tools/grvsim.py</pre>
   </div>
 </footer>
 
+<script>
+// The carousels: arrows and dots scroll the strip a slide at a time; a video leaving the view is paused.
+document.querySelectorAll('.carousel').forEach(function (c) {
+  var track = c.querySelector('.track'), slides = Array.prototype.slice.call(track.children);
+  var prev = document.createElement('button'), next = document.createElement('button'), dots = document.createElement('div');
+  prev.className = 'car-btn prev'; prev.innerHTML = '&#8249;'; prev.setAttribute('aria-label', 'Précédent');
+  next.className = 'car-btn next'; next.innerHTML = '&#8250;'; next.setAttribute('aria-label', 'Suivant');
+  dots.className = 'dots';
+  c.appendChild(prev); c.appendChild(next); c.after(dots);
+  slides.forEach(function (s, i) {
+    var d = document.createElement('button'); d.setAttribute('aria-label', 'Aller à ' + (i + 1));
+    d.onclick = function () { go(i); }; dots.appendChild(d);
+  });
+  function cur() {
+    var x = track.scrollLeft, best = 0, bd = 1e9;
+    slides.forEach(function (s, i) { var d = Math.abs(s.offsetLeft - track.offsetLeft - x); if (d < bd) { bd = d; best = i; } });
+    return best;
+  }
+  function go(i) { i = Math.max(0, Math.min(slides.length - 1, i)); track.scrollTo({ left: slides[i].offsetLeft - track.offsetLeft, behavior: 'smooth' }); }
+  function step(d) {   // a page of what is visible (several screens, one video)
+    var per = Math.max(1, Math.floor(track.clientWidth / (slides[0].offsetWidth + 18)));
+    go(cur() + d * per);
+  }
+  prev.onclick = function () { step(-1); }; next.onclick = function () { step(1); };
+  function sync() {
+    var i = cur(), end = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+    Array.prototype.forEach.call(dots.children, function (d, k) { d.classList.toggle('on', k === i); });
+    prev.disabled = track.scrollLeft <= 4; next.disabled = end;
+    slides.forEach(function (s, k) { var v = s.querySelector('video'); if (v && k !== i && !v.paused) v.pause(); });
+  }
+  track.addEventListener('scroll', function () { clearTimeout(track._t); track._t = setTimeout(sync, 80); });
+  window.addEventListener('resize', sync); sync();
+});
+</script>
 </body>
 </html>
