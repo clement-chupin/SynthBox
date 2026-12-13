@@ -23,6 +23,10 @@
   body { margin: 0; background: var(--bg); color: var(--text); font: 15.5px/1.55 var(--sans); }
   a { color: inherit; text-decoration: none; }
   img, video { max-width: 100%; display: block; }
+  /* the exploded drawing behind everything, faint and still (2026-12-13) */
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: url(site/plan_eclate_avant.png) no-repeat 82% 55% / auto 92vh; opacity: .09; }
+  @media (max-width: 760px) { body::before { background-position: 50% 60%; background-size: auto 70vh; opacity: .07; } }
   h1, h2, h3, p { margin: 0; }
   .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
   .mono { font-family: var(--mono); }
@@ -62,7 +66,7 @@
   @media (max-width: 860px) { .hero .top { grid-template-columns: minmax(0, 1fr); } .hero-img { max-width: 560px; margin: 0 auto; } }
 
   /* stats strip */
-  .stats { display: grid; grid-template-columns: repeat(6, 1fr); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--panel); }
+  .stats { display: grid; grid-template-columns: repeat(6, 1fr); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: rgba(22,24,33,.84); }
   .stats div { padding: 14px 16px; border-right: 1px solid var(--line); }
   .stats div:last-child { border-right: 0; }
   .stats b { display: block; font: 800 26px/1.1 var(--mono); color: var(--c); }
@@ -75,7 +79,7 @@
   .head h2 { font-size: clamp(24px, 3vw, 32px); font-weight: 800; letter-spacing: -.02em; }
   .head p { color: var(--dim); font-size: 14.5px; }
   .bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-  .tile { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
+  .tile { position: relative; background: rgba(22,24,33,.84); backdrop-filter: blur(2px); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
   .tile h3 { font-size: 19px; font-weight: 750; letter-spacing: -.01em; }
   .tile p { color: var(--dim); font-size: 14px; }
   .tile::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--c, transparent); }
