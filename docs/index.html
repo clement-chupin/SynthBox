@@ -24,15 +24,16 @@
   a:hover { text-decoration: underline; }
   img, video { max-width: 100%; display: block; }
   .wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
-  section { padding: 76px 0; }
+  section { padding: 44px 0; }
+  @media (max-width: 760px) { section { padding: 30px 0; } }
   section.alt { background: var(--bg2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   .eyebrow { font: 600 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--yellow); margin: 0 0 14px; }
   h1, h2, h3 { line-height: 1.15; margin: 0; }
   h1 { font-size: clamp(34px, 5.6vw, 58px); font-weight: 850; letter-spacing: -.02em; }
   h2 { font-size: clamp(26px, 3.6vw, 38px); font-weight: 800; letter-spacing: -.01em; }
   h3 { font-size: 18px; font-weight: 700; }
-  .section-head { max-width: 720px; margin-bottom: 36px; }
-  .section-head p { color: var(--dim); margin: 14px 0 0; }
+  .section-head { max-width: 720px; margin-bottom: 22px; }
+  .section-head p { color: var(--dim); margin: 8px 0 0; }
 
   /* header */
   header.site { position: sticky; top: 0; z-index: 10; background: rgba(14,15,20,.88); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
@@ -47,7 +48,7 @@
   @media (max-width: 760px) { nav.links a.opt { display: none; } nav.links { gap: 14px; font-size: 13.5px; flex-wrap: nowrap; } }
 
   /* hero */
-  .hero { padding: 64px 0 76px; background: radial-gradient(1000px 500px at 80% 10%, rgba(90,169,255,.12), transparent 60%), radial-gradient(800px 400px at 0% 100%, rgba(255,90,110,.10), transparent 60%); }
+  .hero { padding: 36px 0 40px; background: radial-gradient(1000px 500px at 80% 10%, rgba(90,169,255,.12), transparent 60%), radial-gradient(800px 400px at 0% 100%, rgba(255,90,110,.10), transparent 60%); }
   .hero .grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 48px; align-items: center; }
   .hero p.lead { font-size: 18px; color: #c8ccd6; margin: 20px 0 0; max-width: 560px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; }
@@ -65,26 +66,25 @@
   @media (max-width: 880px) { .hero .grid { grid-template-columns: minmax(0, 1fr); } .hero-img { max-width: 640px; margin: 0 auto; } }
 
   /* controls legend */
-  .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
-  .legend div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; border-left: 4px solid var(--c); }
+  .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+  .legend div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; border-left: 4px solid var(--c); }
   .legend b { display: block; font-size: 15.5px; }
   .legend span { color: var(--dim); font-size: 14px; }
 
   /* technical drawings */
-  .plans-head { margin: 46px 0 18px; }
+  .plans-head { margin: 26px 0 12px; }
   .plans-head h3 { font: 700 13px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--cyan); margin: 0 0 8px; }
   .plans-head p { color: var(--dim); margin: 0; font-size: 15px; }
   .plans { display: grid; grid-template-columns: 1.15fr .65fr .65fr; gap: 14px; align-items: stretch; }
   .plans figure { margin: 0; background: #1b1e27; border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; }
-  .plans img { width: 100%; height: auto; display: block; margin: auto 0; }
+  .plans img { width: 100%; height: 260px; object-fit: contain; display: block; margin: auto 0; }
   .plans figcaption { margin-top: 10px; color: var(--dim); font-size: 13.5px; }
   .plans figcaption b { color: var(--text); font: 700 12.5px/1 var(--mono); letter-spacing: .06em; margin-right: 6px; }
-  @media (max-width: 880px) { .plans { grid-template-columns: 1fr 1fr; } .plans figure:first-child { grid-column: 1 / -1; } }
-  @media (max-width: 520px) { .plans { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 880px) { .plans { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .plans figure { padding: 6px; } .plans img { height: 130px; } .plans figcaption { font-size: 11.5px; } }
 
   /* modes */
-  .families { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 34px; }
-  .family { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .families { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 22px; }
+  .family { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
   .family h3 { color: var(--c); font: 700 13px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 10px; }
   .family p { margin: 0; color: #cfd3dc; font-size: 14.5px; }
   .shot { margin: 0; }
@@ -94,13 +94,13 @@
 
   /* try */
   .try { display: grid; grid-template-columns: 1.5fr 1fr; gap: 26px; align-items: stretch; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
   .card p { margin: 0; color: #cfd3dc; font-size: 15px; }
-  .card .shot-sim { border-radius: 10px; border: 1px solid var(--line); }
-  .card .phone { max-width: 210px; margin: 0 auto; border-radius: 22px; border: 6px solid #050507; }
+  .card .shot-sim { border-radius: 10px; border: 1px solid var(--line); width: 100%; height: 240px; object-fit: cover; object-position: top; }
+  .card .phone { width: 120px; height: 240px; object-fit: cover; object-position: top; margin: 0 auto; border-radius: 16px; border: 5px solid #050507; }
   .small { font-size: 13.5px !important; color: var(--dim) !important; }
   kbd { font: 600 12px/1 var(--mono); padding: 3px 6px; border-radius: 5px; border: 1px solid #454a58; background: #11131a; color: #e6e8ee; }
-  @media (max-width: 880px) { .try { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 880px) { .try { grid-template-columns: minmax(0, 1fr); } .card .shot-sim { height: 170px; } .card .phone { width: 90px; height: 180px; } }
 
   /* downloads */
   .dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
@@ -110,7 +110,7 @@
 
   /* videos */
   .videos figure { margin: 0; }
-  .videos video { display: block; width: 100%; max-height: 72vh; border-radius: 12px; border: 1px solid var(--line); background: #000; }
+  .videos video { display: block; width: 100%; max-height: 58vh; border-radius: 12px; border: 1px solid var(--line); background: #000; }
   .videos figcaption { margin-top: 10px; font-size: 14.5px; color: #cfd3dc; text-align: center; }
   .videos figcaption b { font-family: var(--mono); }
 
@@ -119,9 +119,9 @@
   .track { display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; padding-bottom: 4px; }
   .track::-webkit-scrollbar { display: none; }
   .track > * { flex: 0 0 auto; scroll-snap-align: start; }
-  .shots .track > * { width: 180px; }
+  .shots .track > * { width: 150px; }
   .videos .track > * { width: 100%; scroll-snap-align: center; }
-  .videos .track { max-width: 680px; margin: 0 auto; }
+  .videos .track { max-width: 560px; margin: 0 auto; }
   .car-btn { position: absolute; top: 40%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line);
     background: rgba(17,19,26,.85); color: var(--text); font: 700 20px/1 var(--sans); cursor: pointer; z-index: 2; }
   .car-btn:hover { border-color: #4a5060; }
@@ -208,9 +208,9 @@
         joystick, et un fond qui loge la batterie. Tout s'imprime en 3D et se monte avec des composants courants.</p>
     </div>
     <div class="plans">
-      <figure><img src="site/plan_vue_face.png" alt="Plan de face du GRV-mini : seize touches, la rangée F1-F4, les potards, les encodeurs, l'écran, le joystick et les boutons" width="1200" height="1046" loading="lazy"><figcaption><b>FAÇADE</b>la vue de face</figcaption></figure>
-      <figure><img src="site/plan_eclate_avant.png" alt="Vue éclatée du GRV-mini, de face : façade, carte électronique avec touches, potards, écran et joystick, fond du boîtier avec la batterie" width="865" height="1326" loading="lazy"><figcaption><b>ÉCLATÉ</b>la façade, la carte, le fond</figcaption></figure>
-      <figure><img src="site/plan_eclate_arriere.png" alt="Vue éclatée du GRV-mini, de l'arrière : les prises sur la tranche, la carte de charge, la batterie" width="862" height="1324" loading="lazy"><figcaption><b>ÉCLATÉ</b>de l'arrière : prises, batterie</figcaption></figure>
+      <figure><a href="site/plan_vue_face.png"><img src="site/plan_vue_face.png" alt="Plan de face du GRV-mini : seize touches, la rangée F1-F4, les potards, les encodeurs, l'écran, le joystick et les boutons" width="1200" height="1046" loading="lazy"></a><figcaption><b>FAÇADE</b>la vue de face</figcaption></figure>
+      <figure><a href="site/plan_eclate_avant.png"><img src="site/plan_eclate_avant.png" alt="Vue éclatée du GRV-mini, de face : façade, carte électronique avec touches, potards, écran et joystick, fond du boîtier avec la batterie" width="865" height="1326" loading="lazy"></a><figcaption><b>ÉCLATÉ</b>la façade, la carte, le fond</figcaption></figure>
+      <figure><a href="site/plan_eclate_arriere.png"><img src="site/plan_eclate_arriere.png" alt="Vue éclatée du GRV-mini, de l'arrière : les prises sur la tranche, la carte de charge, la batterie" width="862" height="1324" loading="lazy"></a><figcaption><b>ÉCLATÉ</b>de l'arrière : prises, batterie</figcaption></figure>
     </div>
   </div>
 </section>

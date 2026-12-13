@@ -19498,8 +19498,8 @@ void simtButton(uint8_t btn, bool down) { if (btn >= 1 && btn <= 4) handleButton
 #ifdef GRVEP_HWV2
 int   simtHwCaught(int k) { return k >= 0 && k < HWV2_KNOBS && s_hwCaught[k] ? 1 : 0; }   // knob k (1..4 K1..K4, 5..7 R1..R3) has caught its value
 float simtHwFx(int fx, int p) { return fx >= 0 && fx < FX_COUNT && fxList[fx].active ? fxList[fx].params[p & 3] : -1.0f; }   // -1: off
-int   simtOctave() { return noteMap.getOctave(); }
 #endif
+int   simtOctave() { return noteMap.getOctave(); }   // (both boards: the bridge's octave metric)
 float simtGVol() { return gVolGlobal; }
 void simtSetGVol(float v) {   // (HWV2: the volume is the knob's, so the knob is set: held by the board's bridge until "end")
     gVolGlobal = v * kVolUnity;
