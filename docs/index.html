@@ -23,10 +23,12 @@
   body { margin: 0; background: var(--bg); color: var(--text); font: 15.5px/1.55 var(--sans); }
   a { color: inherit; text-decoration: none; }
   img, video { max-width: 100%; display: block; }
-  /* the exploded drawing behind everything, faint and still (2026-12-13) */
-  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-    background: url(site/plan_eclate_avant.png) no-repeat 82% 55% / auto 92vh; opacity: .09; }
-  @media (max-width: 760px) { body::before { background-position: 50% 60%; background-size: auto 70vh; opacity: .07; } }
+  /* the exploded drawing behind everything, the screen's whole width, scrolled through slowly as the page scrolls (--bgp: 0 at the
+     top, 1 at the bottom; the script at the end) */
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .09;
+    background: url(site/plan_eclate_avant.png) no-repeat; background-size: 100% auto; background-position: 50% calc(var(--bgp, 0) * 100%); }
+  /* a screen narrower than the drawing's proportions: it fills the height and is panned sideways instead */
+  @media (max-aspect-ratio: 865/1326) { body::before { background-size: auto 100%; background-position: calc(var(--bgp, 0) * 100%) 50%; } }
   h1, h2, h3, p { margin: 0; }
   .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
   .mono { font-family: var(--mono); }
@@ -346,6 +348,13 @@ python3 tools/grvsim.py</pre></details>
 </footer>
 
 <script>
+// The background drawing follows the scroll: its top at the page's top, its bottom at the page's end.
+(function () {
+  var root = document.documentElement, busy = false;
+  function upd() { busy = false; var m = root.scrollHeight - innerHeight; root.style.setProperty('--bgp', m > 0 ? Math.min(1, scrollY / m).toFixed(4) : 0); }
+  addEventListener('scroll', function () { if (!busy) { busy = true; requestAnimationFrame(upd); } }, { passive: true });
+  addEventListener('resize', upd); upd();
+})();
 // The modes' screens: a strip that scrolls a page at a time (arrows, dots, swipe).
 document.querySelectorAll('.carousel').forEach(function (c) {
   var track = c.querySelector('.track'), slides = Array.prototype.slice.call(track.children);
