@@ -11,379 +11,330 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%2323252f'/><rect x='3' y='3' width='4' height='4' rx='1' fill='%23ff5a6e'/><rect x='9' y='3' width='4' height='4' rx='1' fill='%23ffc94a'/><rect x='3' y='9' width='4' height='4' rx='1' fill='%234ade80'/><rect x='9' y='9' width='4' height='4' rx='1' fill='%235aa9ff'/></svg>">
 <style>
   :root {
-    --bg: #0e0f14; --bg2: #14161d; --panel: #1b1e27; --line: #2c303c;
-    --text: #eceef3; --dim: #9aa0ad;
+    --bg: #0c0d12; --panel: #161821; --panel2: #1c1f2a; --line: #272b37;
+    --text: #eef0f5; --dim: #959baa;
     --red: #ff5a6e; --yellow: #ffc94a; --green: #4ade80; --blue: #5aa9ff; --cyan: #4fd8e8; --violet: #a98bff; --pink: #ff7ac8;
     --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    --r: 18px;
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--sans); }
-  a { color: var(--cyan); text-decoration: none; }
-  a:hover { text-decoration: underline; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15.5px/1.55 var(--sans); }
+  a { color: inherit; text-decoration: none; }
   img, video { max-width: 100%; display: block; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
-  section { padding: 44px 0; }
-  @media (max-width: 760px) { section { padding: 30px 0; } }
-  section.alt { background: var(--bg2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .eyebrow { font: 600 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--yellow); margin: 0 0 14px; }
-  h1, h2, h3 { line-height: 1.15; margin: 0; }
-  h1 { font-size: clamp(34px, 5.6vw, 58px); font-weight: 850; letter-spacing: -.02em; }
-  h2 { font-size: clamp(26px, 3.6vw, 38px); font-weight: 800; letter-spacing: -.01em; }
-  h3 { font-size: 18px; font-weight: 700; }
-  .section-head { max-width: 720px; margin-bottom: 22px; }
-  .section-head p { color: var(--dim); margin: 8px 0 0; }
+  h1, h2, h3, p { margin: 0; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+  .mono { font-family: var(--mono); }
+  .label { font: 700 11.5px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--c, var(--dim)); }
 
   /* header */
-  header.site { position: sticky; top: 0; z-index: 10; background: rgba(14,15,20,.88); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
-  header.site .wrap { display: flex; align-items: center; justify-content: space-between; height: 58px; gap: 16px; }
-  .brand { font: 800 19px/1 var(--mono); letter-spacing: .06em; color: var(--text); display: flex; align-items: center; gap: 10px; }
-  .brand .dots { display: grid; grid-template-columns: 7px 7px; gap: 2px; }
-  .brand .dots i { width: 7px; height: 7px; border-radius: 2px; display: block; }
-  nav.links { display: flex; gap: 20px; font-size: 14px; flex-wrap: wrap; }
-  nav.links a { color: var(--dim); }
-  nav.links a:hover { color: var(--text); text-decoration: none; }
-  .brand { white-space: nowrap; }
-  @media (max-width: 760px) { nav.links a.opt { display: none; } nav.links { gap: 14px; font-size: 13.5px; flex-wrap: nowrap; } }
+  header.site { position: sticky; top: 0; z-index: 20; background: rgba(12,13,18,.82); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  header.site .wrap { display: flex; align-items: center; justify-content: space-between; height: 54px; gap: 16px; }
+  .brand { font: 800 17px/1 var(--mono); letter-spacing: .08em; display: flex; align-items: center; gap: 10px; }
+  .keys4 { display: grid; grid-template-columns: 7px 7px; gap: 2px; }
+  .keys4 i { width: 7px; height: 7px; border-radius: 2px; }
+  nav.links { display: flex; gap: 22px; font-size: 14px; color: var(--dim); }
+  nav.links a:hover { color: var(--text); }
+  nav.links a.gh { color: var(--text); font-weight: 600; }
+  @media (max-width: 760px) { nav.links .opt { display: none; } nav.links { gap: 14px; } }
+
+  /* buttons */
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 12px; font-weight: 650; font-size: 14.5px;
+    border: 1px solid var(--line); background: var(--panel2); transition: transform .12s, border-color .12s; }
+  .btn:hover { border-color: #3d4252; transform: translateY(-1px); }
+  .btn.go { background: var(--green); color: #07130b; border-color: transparent; }
+  .btn.sm { padding: 8px 13px; font-size: 13.5px; border-radius: 10px; }
 
   /* hero */
-  .hero { padding: 36px 0 40px; background: radial-gradient(1000px 500px at 80% 10%, rgba(90,169,255,.12), transparent 60%), radial-gradient(800px 400px at 0% 100%, rgba(255,90,110,.10), transparent 60%); }
-  .hero .grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 48px; align-items: center; }
-  .hero p.lead { font-size: 18px; color: #c8ccd6; margin: 20px 0 0; max-width: 560px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; }
-  .chip { font: 500 12.5px/1 var(--mono); padding: 8px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: #d5d8e0; }
-  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
-  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 20px; border-radius: 10px; font-weight: 650; font-size: 15px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
-  .btn:hover { text-decoration: none; border-color: #4a5060; }
-  .btn.primary { background: var(--green); color: #07150c; border-color: var(--green); }
-  .btn.primary:hover { filter: brightness(1.08); }
+  .hero { position: relative; overflow: hidden; padding: 34px 0 26px; }
+  .hero::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(700px 380px at 78% 30%, rgba(90,169,255,.16), transparent 65%),
+                radial-gradient(520px 320px at 10% 90%, rgba(255,90,110,.12), transparent 65%),
+                radial-gradient(480px 300px at 50% 0%, rgba(169,139,255,.10), transparent 70%); }
+  .hero .top { position: relative; display: grid; grid-template-columns: 1fr 1.1fr; gap: 28px; align-items: center; }
+  .hero h1 { font-size: clamp(38px, 5.6vw, 66px); font-weight: 850; letter-spacing: -.03em; line-height: 1.02; margin: 12px 0 14px; }
+  .hero h1 em { font-style: normal; background: linear-gradient(90deg, var(--red), var(--yellow), var(--green), var(--cyan), var(--violet));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero .lead { font-size: 17px; color: #c6cad4; max-width: 470px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
   .hero-img { width: 100%; height: auto; mix-blend-mode: lighten; }
-  .engine-note { margin: 18px 0 0; font-size: 15px; color: #c8ccd6; }
-  .engine-cta { margin-top: 8px; }
-  .engine-urls { margin-top: 16px; font-size: 14px; color: var(--dim); line-height: 1.8; }   /* (the render's black background becomes the page's) */
-  .hero .grid > *, .try > * { min-width: 0; }
-  @media (max-width: 880px) { .hero .grid { grid-template-columns: minmax(0, 1fr); } .hero-img { max-width: 640px; margin: 0 auto; } }
+  @media (max-width: 860px) { .hero .top { grid-template-columns: minmax(0, 1fr); } .hero-img { max-width: 560px; margin: 0 auto; } }
 
-  /* controls legend */
-  .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
-  .legend div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; border-left: 4px solid var(--c); }
-  .legend b { display: block; font-size: 15.5px; }
-  .legend span { color: var(--dim); font-size: 14px; }
+  /* stats strip */
+  .stats { display: grid; grid-template-columns: repeat(6, 1fr); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--panel); }
+  .stats div { padding: 14px 16px; border-right: 1px solid var(--line); }
+  .stats div:last-child { border-right: 0; }
+  .stats b { display: block; font: 800 26px/1.1 var(--mono); color: var(--c); }
+  .stats span { font-size: 13px; color: var(--dim); }
+  @media (max-width: 860px) { .stats { grid-template-columns: repeat(3, 1fr); } .stats div:nth-child(3n) { border-right: 0; } .stats div:nth-child(-n+3) { border-bottom: 1px solid var(--line); } }
 
-  /* technical drawings */
-  .plans-head { margin: 26px 0 12px; }
-  .plans-head h3 { font: 700 13px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--cyan); margin: 0 0 8px; }
-  .plans-head p { color: var(--dim); margin: 0; font-size: 15px; }
-  .plans { display: grid; grid-template-columns: 1.15fr .65fr .65fr; gap: 14px; align-items: stretch; }
-  .plans figure { margin: 0; background: #1b1e27; border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; }
-  .plans img { width: 100%; height: 260px; object-fit: contain; display: block; margin: auto 0; }
-  .plans figcaption { margin-top: 10px; color: var(--dim); font-size: 13.5px; }
-  .plans figcaption b { color: var(--text); font: 700 12.5px/1 var(--mono); letter-spacing: .06em; margin-right: 6px; }
-  @media (max-width: 880px) { .plans { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .plans figure { padding: 6px; } .plans img { height: 130px; } .plans figcaption { font-size: 11.5px; } }
+  /* bento */
+  .block { padding: 26px 0; }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+  .head h2 { font-size: clamp(24px, 3vw, 32px); font-weight: 800; letter-spacing: -.02em; }
+  .head p { color: var(--dim); font-size: 14.5px; }
+  .bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .tile { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
+  .tile h3 { font-size: 19px; font-weight: 750; letter-spacing: -.01em; }
+  .tile p { color: var(--dim); font-size: 14px; }
+  .tile::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--c, transparent); }
+  .w2 { grid-column: span 2; } .w4 { grid-column: span 4; } .h2 { grid-row: span 2; }
+  a.tile:hover { border-color: #3d4252; }
+  @media (max-width: 860px) { .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); } .w4 { grid-column: span 2; } .h2 { grid-row: auto; } }
+  @media (max-width: 520px) { .bento { grid-template-columns: minmax(0, 1fr); } .w2, .w4 { grid-column: auto; } }
 
-  /* modes */
-  .families { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 22px; }
-  .family { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
-  .family h3 { color: var(--c); font: 700 13px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 10px; }
-  .family p { margin: 0; color: #cfd3dc; font-size: 14.5px; }
+  /* the modes tile */
+  .fams { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fam { font: 600 12px/1 var(--mono); padding: 6px 9px; border-radius: 999px; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
   .shot { margin: 0; }
-  .shot img { width: 100%; aspect-ratio: 4/5; object-fit: cover; border-radius: 8px; border: 3px solid #050507; background: #000; image-rendering: pixelated; }
-  .shot figcaption { margin-top: 8px; font: 700 13px/1.3 var(--mono); letter-spacing: .04em; }
-  .shot figcaption span { display: block; font: 400 13px/1.35 var(--sans); color: var(--dim); letter-spacing: 0; }
+  .shot img { width: 100%; aspect-ratio: 4/5; object-fit: cover; border-radius: 8px; border: 2px solid #050507; background: #000; image-rendering: pixelated; }
+  .shot figcaption { margin-top: 6px; font: 700 12px/1.25 var(--mono); }
+  .shot figcaption span { display: block; font: 400 12px/1.3 var(--sans); color: var(--dim); }
 
-  /* try */
-  .try { display: grid; grid-template-columns: 1.5fr 1fr; gap: 26px; align-items: stretch; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
-  .card p { margin: 0; color: #cfd3dc; font-size: 15px; }
-  .card .shot-sim { border-radius: 10px; border: 1px solid var(--line); width: 100%; height: 240px; object-fit: cover; object-position: top; }
-  .card .phone { width: 120px; height: 240px; object-fit: cover; object-position: top; margin: 0 auto; border-radius: 16px; border: 5px solid #050507; }
-  .small { font-size: 13.5px !important; color: var(--dim) !important; }
-  kbd { font: 600 12px/1 var(--mono); padding: 3px 6px; border-radius: 5px; border: 1px solid #454a58; background: #11131a; color: #e6e8ee; }
-  @media (max-width: 880px) { .try { grid-template-columns: minmax(0, 1fr); } .card .shot-sim { height: 170px; } .card .phone { width: 90px; height: 180px; } }
+  /* the simulator / phone tiles */
+  .tile.sim { padding: 0; min-height: 250px; justify-content: flex-end; }
+  .tile.sim img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: .55; transition: opacity .2s, transform .4s; }
+  .tile.sim:hover img { opacity: .75; transform: scale(1.02); }
+  .tile.sim .over { position: relative; padding: 18px; background: linear-gradient(transparent, rgba(12,13,18,.95) 55%); }
+  .tile.sim .over p { color: #c6cad4; }
+  .play { display: inline-flex; width: 46px; height: 46px; border-radius: 50%; background: var(--green); color: #07130b; align-items: center; justify-content: center; font-size: 18px; margin-bottom: 10px; box-shadow: 0 0 0 8px rgba(74,222,128,.15); }
+  .tile.phone { flex-direction: row; align-items: center; gap: 14px; }
+  .tile.phone img { width: 78px; height: 160px; object-fit: cover; object-position: top; border-radius: 12px; border: 4px solid #050507; flex: none; }
 
-  /* downloads */
-  .dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
-  .dl .card h3 { display: flex; align-items: center; gap: 10px; }
-  .dl .card .btn { align-self: flex-start; margin-top: auto; }
-  pre { margin: 0; background: #0a0b0f; border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: 12.5px/1.5 var(--mono); color: #c9f0d2; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+  /* controls */
+  .ctl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 13px; }
+  .ctl div { display: flex; gap: 8px; align-items: baseline; color: #c6cad4; }
+  .ctl i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; transform: translateY(1px); }
+  .ctl b { font-weight: 650; color: var(--text); }
 
-  /* videos */
-  .videos figure { margin: 0; }
-  .videos video { display: block; width: 100%; max-height: 58vh; border-radius: 12px; border: 1px solid var(--line); background: #000; }
-  .videos figcaption { margin-top: 10px; font-size: 14.5px; color: #cfd3dc; text-align: center; }
-  .videos figcaption b { font-family: var(--mono); }
+  /* drawings */
+  .plans { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 8px; margin-top: auto; }
+  .plans a { background: #10121a; border: 1px solid var(--line); border-radius: 10px; padding: 6px; display: block; }
+  .plans img { width: 100%; height: 120px; object-fit: contain; }
+
+  /* engine */
+  .tile.engine { background: linear-gradient(135deg, #1d1830, #161821 60%); }
+  .tile.engine .cta { margin-top: auto; }
 
   /* carousels: a scroll-snapped strip, arrows and dots (the script at the end) */
   .carousel { position: relative; }
-  .track { display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; padding-bottom: 4px; }
+  .track { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; }
   .track::-webkit-scrollbar { display: none; }
   .track > * { flex: 0 0 auto; scroll-snap-align: start; }
-  .shots .track > * { width: 150px; }
-  .videos .track > * { width: 100%; scroll-snap-align: center; }
-  .videos .track { max-width: 560px; margin: 0 auto; }
-  .car-btn { position: absolute; top: 40%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line);
-    background: rgba(17,19,26,.85); color: var(--text); font: 700 20px/1 var(--sans); cursor: pointer; z-index: 2; }
-  .car-btn:hover { border-color: #4a5060; }
-  .car-btn.prev { left: -8px; } .car-btn.next { right: -8px; }
-  .car-btn[disabled] { opacity: .25; cursor: default; }
-  .dots { display: flex; justify-content: center; gap: 7px; margin-top: 16px; flex-wrap: wrap; }
-  .dots button { width: 8px; height: 8px; padding: 0; border-radius: 50%; border: 0; background: #3a3f4c; cursor: pointer; }
+  .shots .track > * { width: 118px; }
+  .car-btn { position: absolute; top: 38%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line);
+    background: rgba(12,13,18,.9); color: var(--text); font: 700 18px/1 var(--sans); cursor: pointer; z-index: 2; }
+  .car-btn.prev { left: -6px; } .car-btn.next { right: -6px; }
+  .car-btn[disabled] { opacity: 0; pointer-events: none; }
+  .dots { display: flex; justify-content: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .dots button { width: 7px; height: 7px; padding: 0; border-radius: 50%; border: 0; background: #343846; cursor: pointer; }
   .dots button.on { background: var(--text); }
 
-  /* docs */
-  .docs { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
-  .docs a.card { color: var(--text); }
-  .docs a.card:hover { text-decoration: none; border-color: #4a5060; }
-  .docs a.card b { font-size: 16px; }
-  .docs a.card span { color: var(--dim); font-size: 14px; }
+  /* videos: a list on the left, the player on the right */
+  .vid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 12px; }
+  .vlist { display: flex; flex-direction: column; gap: 4px; max-height: 460px; overflow-y: auto; scrollbar-width: thin; }
+  .vlist button { text-align: left; background: transparent; border: 1px solid transparent; border-radius: 10px; padding: 8px 11px; color: var(--dim); cursor: pointer; font: 14px/1.3 var(--sans); }
+  .vlist button b { display: block; font: 700 12.5px/1.3 var(--mono); color: var(--text); letter-spacing: .03em; }
+  .vlist button:hover { background: var(--panel2); }
+  .vlist button.on { background: var(--panel2); border-color: var(--line); }
+  .vlist .sep { font: 700 11px/1 var(--mono); letter-spacing: .14em; color: var(--dim); padding: 10px 11px 4px; }
+  .player { background: #000; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .player video { width: 100%; max-height: 460px; }
+  @media (max-width: 760px) { .vid { grid-template-columns: minmax(0, 1fr); } .vlist { flex-direction: row; overflow-x: auto; max-height: none; order: 2; } .vlist button { flex: none; } .vlist .sep { display: none; } }
 
-  footer.site { padding: 40px 0 56px; color: var(--dim); font-size: 14px; }
-  footer.site .wrap { display: grid; gap: 10px; }
-  footer.site p { margin: 0; }
+  /* downloads + docs */
+  .dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .dl .tile { gap: 8px; }
+  .dl .tile .btn { align-self: flex-start; margin-top: auto; }
+  .dl h3 { font-size: 16px; }
+  details { font-size: 13px; color: var(--dim); }
+  details summary { cursor: pointer; }
+  pre { margin: 8px 0 0; background: #0a0b0f; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: 12px/1.5 var(--mono); color: #c9f0d2; white-space: pre-wrap; word-break: break-all; }
+  .docs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .docs a { font-size: 13.5px; padding: 8px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); }
+  .docs a:hover { border-color: #3d4252; }
+  .docs a b { color: var(--cyan); font-weight: 600; }
+  @media (max-width: 860px) { .dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  footer.site { margin-top: 18px; padding: 22px 0 34px; border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+  footer.site p + p { margin-top: 6px; }
+  footer.site a { color: var(--cyan); }
 </style>
 </head>
 <body>
 
 <header class="site">
   <div class="wrap">
-    <a class="brand" href="#"><span class="dots"><i style="background:var(--red)"></i><i style="background:var(--yellow)"></i><i style="background:var(--green)"></i><i style="background:var(--blue)"></i></span>GRV-MINI</a>
+    <a class="brand" href="#"><span class="keys4"><i style="background:var(--red)"></i><i style="background:var(--yellow)"></i><i style="background:var(--green)"></i><i style="background:var(--blue)"></i></span>GRV-MINI</a>
     <nav class="links">
-      <a href="#essayer">Essayer</a>
       <a href="#modes" class="opt">Modes</a>
       <a href="#videos" class="opt">Vidéos</a>
       <a href="#telecharger">Télécharger</a>
-      <a href="#docs" class="opt">Docs</a>
-      <a href="#moteur" class="opt">RitualMachine</a>
-      <a href="https://github.com/clement-chupin/SynthBox">GitHub</a>
+      <a href="https://github.com/clement-chupin/SynthBox" class="gh">GitHub</a>
     </nav>
   </div>
 </header>
 
 <section class="hero">
-  <div class="wrap grid">
+  <div class="wrap top">
     <div>
-      <p class="eyebrow">ESP32-S3 · open source · fait main</p>
-      <h1>Une groovebox qui tient dans la poche.</h1>
-      <p class="lead">GRV-mini est un petit instrument de musique électronique : boîte à rythmes, synthés,
-        sampler, slicer, granulaire, platines DJ… Plus de trente modes dans un même boîtier, et un micro pour
-        enregistrer le monde autour.</p>
-      <div class="chips">
-        <span class="chip">16 touches</span><span class="chip">écran couleur</span><span class="chip">8 potards</span>
-        <span class="chip">2 encodeurs</span><span class="chip">joystick</span><span class="chip">entrée micro / ligne</span>
-        <span class="chip">MIDI USB + prise</span>
-      </div>
+      <p class="label">ESP32-S3 · open source · fait main</p>
+      <h1>La groovebox<br>de <em>poche.</em></h1>
+      <p class="lead">Boîte à rythmes, synthés, sampler, slicer, granulaire, platines DJ et un micro : plus de trente modes dans un même boîtier.</p>
       <div class="cta">
-        <a class="btn primary" href="grvmini/">▶ Essayer dans le navigateur</a>
+        <a class="btn go" href="grvmini/">▶ Jouer dans le navigateur</a>
         <a class="btn" href="#telecharger">Android · Windows · Linux</a>
       </div>
-      <p class="engine-note">Le moteur sonore et le prototype matériel sont de <b>sevenist</b> :
-        <a href="https://github.com/sevenist/SevenistSynth_RitualMachine/tree/main">SevenistSynth RitualMachine</a> · <a href="https://sevenist.github.io/SevenistSynth_RitualMachine/">son site</a></p>
     </div>
     <img class="hero-img" src="site/rendu-3d.jpg" alt="Rendu 3D du GRV-mini : boîtier translucide, touches lumineuses, potards, encodeurs, joystick et écran" width="1344" height="800">
   </div>
-</section>
-
-<section id="instrument" class="alt">
-  <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">L'instrument</p>
-      <h2>Tout tient sous les doigts.</h2>
-      <p>Chaque potard a sa couleur, et on la retrouve à l'écran sur ce qu'il règle. Dans un mode, les boutons,
-        les potards et le joystick servent ce mode, de la façon la plus directe possible.</p>
-    </div>
-    <div class="legend">
-      <div style="--c:var(--text)"><b>16 touches</b><span>les notes (en quartes ou dans une gamme), les pas, les pads</span></div>
-      <div style="--c:var(--green)"><b>F1 à F4</b><span>lecture, enregistrement, effets, options</span></div>
-      <div style="--c:var(--red)"><b>8 potards</b><span>volume, K1-K4 pour le mode, R1-R3 filtre DJ, reverb, delay</span></div>
-      <div style="--c:var(--blue)"><b>2 encodeurs</b><span>le tempo, le menu, les motifs, la navigation</span></div>
-      <div style="--c:var(--violet)"><b>Joystick</b><span>moduler le son en direct : bend, filtre, rolls</span></div>
-      <div style="--c:var(--cyan)"><b>Écran couleur</b><span>128 × 160, thèmes et menus personnalisables</span></div>
-      <div style="--c:var(--pink)"><b>Entrée micro / ligne</b><span>enregistrer, sampler, looper une guitare</span></div>
-      <div style="--c:var(--yellow)"><b>Sorties et MIDI</b><span>casque, jack, haut-parleur, USB, prise MIDI</span></div>
-    </div>
-    <div class="plans-head">
-      <h3>Sous le capot</h3>
-      <p>Les plans du boîtier : une façade, une carte qui porte les touches mécaniques, les potards, l'écran et le
-        joystick, et un fond qui loge la batterie. Tout s'imprime en 3D et se monte avec des composants courants.</p>
-    </div>
-    <div class="plans">
-      <figure><a href="site/plan_vue_face.png"><img src="site/plan_vue_face.png" alt="Plan de face du GRV-mini : seize touches, la rangée F1-F4, les potards, les encodeurs, l'écran, le joystick et les boutons" width="1200" height="1046" loading="lazy"></a><figcaption><b>FAÇADE</b>la vue de face</figcaption></figure>
-      <figure><a href="site/plan_eclate_avant.png"><img src="site/plan_eclate_avant.png" alt="Vue éclatée du GRV-mini, de face : façade, carte électronique avec touches, potards, écran et joystick, fond du boîtier avec la batterie" width="865" height="1326" loading="lazy"></a><figcaption><b>ÉCLATÉ</b>la façade, la carte, le fond</figcaption></figure>
-      <figure><a href="site/plan_eclate_arriere.png"><img src="site/plan_eclate_arriere.png" alt="Vue éclatée du GRV-mini, de l'arrière : les prises sur la tranche, la carte de charge, la batterie" width="862" height="1324" loading="lazy"></a><figcaption><b>ÉCLATÉ</b>de l'arrière : prises, batterie</figcaption></figure>
+  <div class="wrap" style="margin-top:22px;position:relative">
+    <div class="stats">
+      <div style="--c:var(--red)"><b>30+</b><span>modes</span></div>
+      <div style="--c:var(--yellow)"><b>16</b><span>touches lumineuses</span></div>
+      <div style="--c:var(--green)"><b>8</b><span>potards colorés</span></div>
+      <div style="--c:var(--blue)"><b>16</b><span>effets + FX punch</span></div>
+      <div style="--c:var(--violet)"><b>256</b><span>sons FM et DX7</span></div>
+      <div style="--c:var(--cyan)"><b>MIDI</b><span>USB et prise</span></div>
     </div>
   </div>
 </section>
 
-<section id="modes">
+<section class="block" id="modes">
   <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">Les modes</p>
-      <h2>Trente façons de jouer.</h2>
-      <p>Tous les modes partagent la même horloge, le même mixeur et la même chaîne d'effets : les séquenceurs
-        continuent de jouer en fond quand on change de mode.</p>
-    </div>
-    <div class="families">
-      <div class="family" style="--c:var(--red)"><h3>Rythmes</h3><p>DRUMS (seize voix : analogiques, métal, MACHINE, samples), POLY, EUCLI, BEAT : pas, altérations, réglages par pas, motifs longs, conditions façon Elektron.</p></div>
-      <div class="family" style="--c:var(--yellow)"><h3>Synthés</h3><p>FM1 / FM2 (128 instruments), 303, RACK modulaire avec son séquenceur, SIREN dub : jeu en gamme, glide, automation des potards.</p></div>
-      <div class="family" style="--c:var(--green)"><h3>Sons du monde</h3><p>SAMPL, SLICER, GRANU, LOOP, BEAT, DUO, DJ : enregistrer l'entrée, découper, étirer, looper, mixer.</p></div>
-      <div class="family" style="--c:var(--violet)"><h3>Et le reste</h3><p>MASTER (mixeur), MOD, GEN et les modes génératifs, des projets sauvés sur la carte SD, des thèmes de jeu vidéo pour le menu.</p></div>
-    </div>
-    <div class="carousel shots" aria-label="Les écrans des modes">
-      <div class="track">
-        <figure class="shot"><img src="livret/images/ecran_drums.png" alt="Écran du mode DRUMS" loading="lazy"><figcaption>DRUMS<span>boîte à rythmes</span></figcaption></figure>
-        <figure class="shot"><img src="livret/images/ecran_fm1.png" alt="Écran du mode FM1" loading="lazy"><figcaption>FM1<span>synthé FM, 128 sons</span></figcaption></figure>
-        <figure class="shot"><img src="livret/images/ecran_303s.png" alt="Écran du mode 303" loading="lazy"><figcaption>303<span>ligne de basse acide</span></figcaption></figure>
-        <figure class="shot"><img src="livret/images/ecran_siren.png" alt="Écran du mode SIREN" loading="lazy"><figcaption>SIREN<span>sirène dub</span></figcaption></figure>
-        <figure class="shot"><img src="livret/images/ecran_micro.png" alt="Écran du mode SAMPL" loading="lazy"><figcaption>SAMPL<span>enregistrer, rejouer</span></figcaption></figure>
-        <figure class="shot"><img src="livret/images/ecran_slicer.png" alt="Écran du mode SLICER" loading="lazy"><figcaption>SLICER<span>découper un son</span></figcaption></figure>
-        <figure class="shot"><img src="livret/images/ecran_granu.png" alt="Écran du mode GRANU" loading="lazy"><figcaption>GRANU<span>synthèse granulaire</span></figcaption></figure>
-        <figure class="shot"><img src="livret/images/ecran_loop.png" alt="Écran du mode LOOP" loading="lazy"><figcaption>LOOP<span>looper de l'entrée</span></figcaption></figure>
-        <figure class="shot"><img src="livret/images/ecran_dj.png" alt="Écran du mode DJ" loading="lazy"><figcaption>DJ<span>deux platines</span></figcaption></figure>
-        <figure class="shot"><img src="livret/images/ecran_duo.png" alt="Écran du mode DUO" loading="lazy"><figcaption>DUO<span>mixer deux entrées</span></figcaption></figure>
-        <figure class="shot"><img src="livret/images/ecran_rack.png" alt="Écran du mode RACK" loading="lazy"><figcaption>RACK<span>synthé modulaire</span></figcaption></figure>
-        <figure class="shot"><img src="livret/images/ecran_master.png" alt="Écran du mode MASTER" loading="lazy"><figcaption>MASTER<span>le mixeur</span></figcaption></figure>
-        <figure class="shot"><img src="livret/images/ecran_fx.png" alt="La grille des effets" loading="lazy"><figcaption>FX<span>16 effets, FX punch</span></figcaption></figure>
+    <div class="bento">
+      <div class="tile w2 h2" style="--c:var(--red)">
+        <p class="label" style="--c:var(--red)">Les modes</p>
+        <h3>Trente façons de jouer, une seule horloge.</h3>
+        <p>Les séquenceurs continuent en fond quand on change de mode ; tout passe par le même mixeur et les mêmes effets.</p>
+        <div class="fams">
+          <span class="fam" style="--c:var(--red)">DRUMS · POLY · EUCLI</span>
+          <span class="fam" style="--c:var(--yellow)">FM1 · DX7 · 303 · RACK</span>
+          <span class="fam" style="--c:var(--green)">SAMPL · SLICER · GRANU · LOOP</span>
+          <span class="fam" style="--c:var(--cyan)">DJ · DUO · MASTER</span>
+        </div>
+        <div class="carousel shots" aria-label="Les écrans des modes" style="margin-top:6px">
+          <div class="track">
+            <figure class="shot"><img src="livret/images/ecran_drums.png" alt="Écran du mode DRUMS" loading="lazy"><figcaption>DRUMS<span>boîte à rythmes</span></figcaption></figure>
+            <figure class="shot"><img src="livret/images/ecran_fm1.png" alt="Écran du mode FM1" loading="lazy"><figcaption>FM1<span>synthé FM, 128 sons</span></figcaption></figure>
+            <figure class="shot"><img src="livret/images/ecran_303s.png" alt="Écran du mode 303" loading="lazy"><figcaption>303<span>ligne de basse acide</span></figcaption></figure>
+            <figure class="shot"><img src="livret/images/ecran_siren.png" alt="Écran du mode SIREN" loading="lazy"><figcaption>SIREN<span>sirène dub</span></figcaption></figure>
+            <figure class="shot"><img src="livret/images/ecran_micro.png" alt="Écran du mode SAMPL" loading="lazy"><figcaption>SAMPL<span>enregistrer, rejouer</span></figcaption></figure>
+            <figure class="shot"><img src="livret/images/ecran_slicer.png" alt="Écran du mode SLICER" loading="lazy"><figcaption>SLICER<span>découper un son</span></figcaption></figure>
+            <figure class="shot"><img src="livret/images/ecran_granu.png" alt="Écran du mode GRANU" loading="lazy"><figcaption>GRANU<span>synthèse granulaire</span></figcaption></figure>
+            <figure class="shot"><img src="livret/images/ecran_loop.png" alt="Écran du mode LOOP" loading="lazy"><figcaption>LOOP<span>looper de l'entrée</span></figcaption></figure>
+            <figure class="shot"><img src="livret/images/ecran_dj.png" alt="Écran du mode DJ" loading="lazy"><figcaption>DJ<span>deux platines</span></figcaption></figure>
+            <figure class="shot"><img src="livret/images/ecran_duo.png" alt="Écran du mode DUO" loading="lazy"><figcaption>DUO<span>mixer deux entrées</span></figcaption></figure>
+            <figure class="shot"><img src="livret/images/ecran_rack.png" alt="Écran du mode RACK" loading="lazy"><figcaption>RACK<span>synthé modulaire</span></figcaption></figure>
+            <figure class="shot"><img src="livret/images/ecran_master.png" alt="Écran du mode MASTER" loading="lazy"><figcaption>MASTER<span>le mixeur</span></figcaption></figure>
+            <figure class="shot"><img src="livret/images/ecran_fx.png" alt="La grille des effets" loading="lazy"><figcaption>FX<span>16 effets, FX punch</span></figcaption></figure>
+          </div>
+        </div>
+      </div>
+
+      <a class="tile sim w2" id="essayer" href="grvmini/" style="--c:var(--green)">
+        <img src="site/simulateur.jpg" alt="Le simulateur GRV-mini dans le navigateur" loading="lazy">
+        <div class="over">
+          <span class="play">▶</span>
+          <h3>Le vrai firmware, dans le navigateur.</h3>
+          <p>Rien à installer : le même code et le même moteur audio que l'instrument. Souris, doigts ou clavier.</p>
+        </div>
+      </a>
+
+      <a class="tile phone" href="#telecharger" style="--c:var(--blue)">
+        <img src="site/appli_telephone.jpg" alt="L'application Android GRV-mini" loading="lazy">
+        <div><h3>Sur téléphone</h3><p>L'appli Android : vos musiques en samples, le micro en entrée.</p></div>
+      </a>
+
+      <div class="tile" style="--c:var(--yellow)">
+        <h3>Sous les doigts</h3>
+        <div class="ctl">
+          <div style="--c:#fff"><i></i><span><b>16</b> touches</span></div>
+          <div style="--c:var(--green)"><i></i><span><b>F1-F4</b></span></div>
+          <div style="--c:var(--red)"><i></i><span><b>8</b> potards</span></div>
+          <div style="--c:var(--blue)"><i></i><span><b>2</b> encodeurs</span></div>
+          <div style="--c:var(--violet)"><i></i><span>joystick</span></div>
+          <div style="--c:var(--cyan)"><i></i><span>écran 128×160</span></div>
+          <div style="--c:var(--pink)"><i></i><span>micro / ligne</span></div>
+          <div style="--c:var(--yellow)"><i></i><span>casque, HP</span></div>
+        </div>
+      </div>
+
+      <div class="tile w2" style="--c:var(--cyan)">
+        <p class="label" style="--c:var(--cyan)">Le boîtier</p>
+        <h3>Imprimé en 3D, composants courants.</h3>
+        <div class="plans">
+          <a href="site/plan_vue_face.png"><img src="site/plan_vue_face.png" alt="Plan de face du GRV-mini" loading="lazy"></a>
+          <a href="site/plan_eclate_avant.png"><img src="site/plan_eclate_avant.png" alt="Vue éclatée de face : façade, carte, fond" loading="lazy"></a>
+          <a href="site/plan_eclate_arriere.png"><img src="site/plan_eclate_arriere.png" alt="Vue éclatée de l'arrière : prises, batterie" loading="lazy"></a>
+        </div>
+      </div>
+
+      <div class="tile engine w2" id="moteur" style="--c:var(--violet)">
+        <p class="label" style="--c:var(--violet)">Le moteur sonore</p>
+        <h3>Propulsé par SevenistSynth RitualMachine.</h3>
+        <p>Le moteur DSP à graphes et le prototype matériel sont de <b style="color:var(--text)">sevenist</b> : son rack de modules, ses oscillateurs, filtres et effets. Allez voir son projet.</p>
+        <div class="cta">
+          <a class="btn sm" href="https://github.com/sevenist/SevenistSynth_RitualMachine/tree/main">Code sur GitHub</a>
+          <a class="btn sm" href="https://sevenist.github.io/SevenistSynth_RitualMachine/">Son site</a>
+        </div>
       </div>
     </div>
   </div>
 </section>
 
-<section id="essayer" class="alt">
+<section class="block" id="videos">
   <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">Essayer</p>
-      <h2>Le vrai firmware, sans le boîtier.</h2>
-      <p>Le simulateur fait tourner le même code que l'instrument, avec le même moteur audio. On joue à la souris,
-        au doigt ou au clavier de l'ordinateur.</p>
-    </div>
-    <div class="try">
-      <div class="card">
-        <a href="grvmini/"><img class="shot-sim" src="site/simulateur.jpg" alt="Le simulateur GRV-mini dans le navigateur" loading="lazy"></a>
-        <h3>Dans le navigateur</h3>
-        <p>Rien à installer. Une carte SD de démonstration est fournie (percussions, notes, boucles à 120 BPM),
-          et on peut y glisser ses propres <code>.wav</code> / <code>.mp3</code>.</p>
-        <p class="small">Clavier : les 16 touches = <kbd>1234</kbd> <kbd>QWER</kbd> <kbd>ASDF</kbd> <kbd>ZXCV</kbd>
-          (adaptées à votre clavier), <kbd>F1</kbd>-<kbd>F4</kbd>, PLAY B1 B2 B3 = <kbd>7890</kbd>, joystick = flèches.
-          Chrome, Edge ou Firefox récents ; le premier chargement recharge la page une fois.</p>
-        <a class="btn primary" href="grvmini/" style="align-self:flex-start">▶ Lancer le simulateur</a>
-      </div>
-      <div class="card">
-        <img class="phone" src="site/appli_telephone.jpg" alt="L'application Android GRV-mini, disposition pour téléphone" loading="lazy">
-        <h3>Sur téléphone</h3>
-        <p>L'application Android a sa propre disposition en portrait, avec de grosses commandes. Elle peut jouer
-          les musiques du téléphone (dossier <code>TELEPHONE</code>) et prendre le micro comme entrée.</p>
-        <a class="btn" href="#telecharger" style="align-self:flex-start">Télécharger l'APK</a>
-      </div>
+    <div class="head"><h2>À voir et à entendre.</h2><p>Chaque image et chaque son sortent du firmware.</p></div>
+    <div class="vid">
+      <div class="vlist" role="tablist"></div>
+      <div class="player"><video controls preload="none"></video></div>
     </div>
   </div>
 </section>
 
-<section id="videos">
+<section class="block" id="telecharger">
   <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">Vidéos</p>
-      <h2>À voir et à entendre.</h2>
-      <p>Générées à partir du simulateur : chaque image et chaque son viennent du firmware. Trois modes, puis les neuf façons de naviguer dans le menu.</p>
-    </div>
-    <div class="carousel videos" aria-label="Les vidéos">
-      <div class="track">
-        <figure><video controls preload="none" poster="site/poster_fm1.jpg" src="videos/fm1.mp4"></video><figcaption><b>FM1</b> — synthé FM, motifs et instruments</figcaption></figure>
-        <figure><video controls preload="none" poster="site/poster_303s.jpg" src="videos/303s.mp4"></video><figcaption><b>303</b> — une ligne acide</figcaption></figure>
-        <figure><video controls preload="none" poster="site/poster_drums.jpg" src="videos/drums.mp4"></video><figcaption><b>DRUMS</b> — seize drums, patterns, rolls</figcaption></figure>
-        <figure><video controls preload="none" poster="site/poster_nav_standard.jpg" src="videos/nav_standard.mp4"></video><figcaption><b>STANDARD</b> — menu : une carte d'îles</figcaption></figure>
-        <figure><video controls preload="none" poster="site/poster_nav_donjon.jpg" src="videos/nav_donjon.mp4"></video><figcaption><b>DONJON</b> — menu : de salle en salle</figcaption></figure>
-        <figure><video controls preload="none" poster="site/poster_nav_industriel.jpg" src="videos/nav_industriel.mp4"></video><figcaption><b>INDUSTRIEL</b> — menu : façade de machine</figcaption></figure>
-        <figure><video controls preload="none" poster="site/poster_nav_espace.jpg" src="videos/nav_espace.mp4"></video><figcaption><b>ESPACE</b> — menu : de planète en planète</figcaption></figure>
-        <figure><video controls preload="none" poster="site/poster_nav_plateforme.jpg" src="videos/nav_plateforme.mp4"></video><figcaption><b>PLATEFORME</b> — menu : un jeu de plateforme</figcaption></figure>
-        <figure><video controls preload="none" poster="site/poster_nav_plateau.jpg" src="videos/nav_plateau.mp4"></video><figcaption><b>PLATEAU</b> — menu : un jeu de plateau</figcaption></figure>
-        <figure><video controls preload="none" poster="site/poster_nav_carrousel.jpg" src="videos/nav_carrousel.mp4"></video><figcaption><b>CARROUSEL</b> — menu : un mode à la fois</figcaption></figure>
-        <figure><video controls preload="none" poster="site/poster_nav_liste.jpg" src="videos/nav_liste.mp4"></video><figcaption><b>LISTE</b> — menu : de grandes lignes</figcaption></figure>
-        <figure><video controls preload="none" poster="site/poster_nav_minimaliste.jpg" src="videos/nav_minimaliste.mp4"></video><figcaption><b>MINIMALISTE</b> — menu : la grille simple</figcaption></figure>
-        <figure><video controls preload="none" poster="site/poster_nav_chateau.jpg" src="videos/nav_chateau.mp4"></video><figcaption><b>CHÂTEAU</b> — menu : un thème sur carte SD</figcaption></figure>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="telecharger" class="alt">
-  <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">Télécharger</p>
-      <h2>Le simulateur sur votre machine.</h2>
-      <p>Les mêmes commandes partout : souris ou doigts sur les touches, potards tirés vers le haut ou le bas,
-        encodeurs tirés ou à la molette.</p>
-    </div>
+    <div class="head"><h2>Télécharger.</h2><p>Le même simulateur sur votre machine.</p></div>
     <div class="dl">
-      <div class="card">
-        <h3>🤖 Android</h3>
-        <p>Disposition téléphone, plein écran. Au premier lancement, autorisez le micro et l'accès aux musiques.</p>
-        <p class="small">APK hors Play Store : autorisez l'installation depuis le navigateur ou le gestionnaire de fichiers.</p>
-        <a class="btn primary" href="https://github.com/clement-chupin/SynthBox/releases/latest/download/GRV-mini.apk">GRV-mini.apk</a>
+      <div class="tile" style="--c:var(--green)">
+        <h3>Android</h3><p>Portrait, plein écran, micro et musiques du téléphone.</p>
+        <a class="btn go sm" href="https://github.com/clement-chupin/SynthBox/releases/latest/download/GRV-mini.apk">GRV-mini.apk</a>
       </div>
-      <div class="card">
-        <h3>🪟 Windows</h3>
-        <p>Un seul fichier, rien à installer. Les samples se mettent dans le dossier Musique de Windows.</p>
-        <p class="small">Windows peut afficher un avertissement SmartScreen (programme non signé) : « Informations complémentaires » puis « Exécuter quand même ».</p>
-        <a class="btn primary" href="https://github.com/clement-chupin/SynthBox/releases/latest/download/GRV-mini.exe">GRV-mini.exe</a>
+      <div class="tile" style="--c:var(--blue)">
+        <h3>Windows</h3><p>Un seul fichier. SmartScreen : « Exécuter quand même ».</p>
+        <a class="btn go sm" href="https://github.com/clement-chupin/SynthBox/releases/latest/download/GRV-mini.exe">GRV-mini.exe</a>
       </div>
-      <div class="card">
-        <h3>🐧 Linux</h3>
-        <p>À compiler depuis les sources (SDL2, CMake).</p>
-        <pre>git clone https://github.com/clement-chupin/SynthBox
+      <div class="tile" style="--c:var(--yellow)">
+        <h3>Linux</h3><p>Depuis les sources (SDL2, CMake).</p>
+        <details><summary>Compiler</summary><pre>git clone https://github.com/clement-chupin/SynthBox
 cd SynthBox/simulator && ./build.sh hwv2
-./build_hwv2/grvep_sim</pre>
+./build_hwv2/grvep_sim</pre></details>
       </div>
-      <div class="card">
-        <h3>🐍 Python</h3>
-        <p>Le même simulateur piloté depuis Python (pygame), pour bricoler.</p>
-        <pre>pip install pygame
-python3 tools/grvsim.py</pre>
+      <div class="tile" style="--c:var(--pink)">
+        <h3>Python</h3><p>Le simulateur piloté par pygame, pour bricoler.</p>
+        <details><summary>Lancer</summary><pre>pip install pygame
+python3 tools/grvsim.py</pre></details>
       </div>
     </div>
-  </div>
-</section>
-
-<section id="docs">
-  <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">Documentation</p>
-      <h2>Pour aller plus loin.</h2>
+    <div class="docs" id="docs">
+      <a href="tuto/TUTO.pdf"><b>Tutoriel</b> rapide</a>
+      <a href="livret/livret_grv-mini.pdf"><b>Livret</b> PDF</a>
+      <a href="https://github.com/clement-chupin/SynthBox/blob/main/docs/GUIDE_UTILISATEUR.md"><b>Guide</b> utilisateur</a>
+      <a href="themes/README.md"><b>Créer</b> un thème</a>
+      <a href="presse/communique_grv-mini.pdf"><b>Presse</b> communiqué</a>
+      <a href="presse/GRV-MINI_dossier_de_presse.zip"><b>Dossier</b> de presse (18 Mo)</a>
+      <a href="https://github.com/clement-chupin/SynthBox"><b>Code</b> source</a>
+      <a href="grvep-v1.html"><b>GrvEP</b> v1 (32 touches)</a>
     </div>
-    <div class="docs">
-      <a class="card" href="tuto/TUTO.pdf"><b>Tutoriel rapide</b><span>prendre l'instrument en main, en images (PDF)</span></a>
-      <a class="card" href="livret/livret_grv-mini.pdf"><b>Livret</b><span>le projet, l'instrument, les modes (PDF)</span></a>
-      <a class="card" href="https://github.com/clement-chupin/SynthBox/blob/main/docs/GUIDE_UTILISATEUR.md"><b>Guide utilisateur</b><span>chaque mode, chaque bouton</span></a>
-      <a class="card" href="themes/README.md"><b>Créer un thème</b><span>couleurs, fond, sprites, organisation du menu</span></a>
-      <a class="card" href="presse/communique_grv-mini.pdf"><b>Communiqué de presse</b><span>PDF, et le <span style="color:var(--cyan)">dossier complet</span> en .zip ci-dessous</span></a>
-      <a class="card" href="https://github.com/clement-chupin/SynthBox"><b>Code source</b><span>firmware, simulateurs, outils</span></a>
-    </div>
-    <p style="margin-top:18px;font-size:14px;color:var(--dim)">Dossier de presse complet : <a href="presse/GRV-MINI_dossier_de_presse.zip">GRV-MINI_dossier_de_presse.zip</a> (18 Mo).
-      L'ancienne version (32 touches) : <a href="grvep-v1.html">la page de GrvEP</a>.</p>
-  </div>
-</section>
-
-<section id="moteur" class="alt">
-  <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">Le moteur sonore</p>
-      <h2>Sous le capot : SevenistSynth RitualMachine.</h2>
-      <p>GRV-mini tourne sur le moteur DSP et le prototype matériel de <b>sevenist</b> : un moteur à graphes pensé pour
-        l'ESP32-S3, son rack de modules, ses oscillateurs, filtres et effets. Son projet a son propre code, sa propre
-        documentation et sa propre machine : allez le voir.</p>
-    </div>
-    <div class="cta engine-cta">
-      <a class="btn primary" href="https://github.com/sevenist/SevenistSynth_RitualMachine/tree/main">Le code sur GitHub</a>
-      <a class="btn" href="https://sevenist.github.io/SevenistSynth_RitualMachine/">Le site de RitualMachine</a>
-    </div>
-    <p class="engine-urls"><code>github.com/sevenist/SevenistSynth_RitualMachine</code><br><code>sevenist.github.io/SevenistSynth_RitualMachine</code></p>
   </div>
 </section>
 
 <footer class="site">
   <div class="wrap">
     <p><b style="color:var(--text)">GRV-mini</b> — firmware sous licence CC BY-NC-SA 4.0 (avec permissions particulières, voir le
-      <a href="https://github.com/clement-chupin/SynthBox/blob/main/LICENSE">fichier LICENSE</a>). Composants tiers et leurs licences :
+      <a href="https://github.com/clement-chupin/SynthBox/blob/main/LICENSE">fichier LICENSE</a>). Composants tiers :
       <a href="https://github.com/clement-chupin/SynthBox/blob/main/THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES</a>.</p>
     <p>Moteur DSP et prototype matériel : <a href="https://github.com/sevenist/SevenistSynth_RitualMachine/tree/main">SevenistSynth RitualMachine</a> de sevenist
       (<a href="https://sevenist.github.io/SevenistSynth_RitualMachine/">son site</a>).</p>
@@ -391,7 +342,7 @@ python3 tools/grvsim.py</pre>
 </footer>
 
 <script>
-// The carousels: arrows and dots scroll the strip a slide at a time; a video leaving the view is paused.
+// The modes' screens: a strip that scrolls a page at a time (arrows, dots, swipe).
 document.querySelectorAll('.carousel').forEach(function (c) {
   var track = c.querySelector('.track'), slides = Array.prototype.slice.call(track.children);
   var prev = document.createElement('button'), next = document.createElement('button'), dots = document.createElement('div');
@@ -399,30 +350,43 @@ document.querySelectorAll('.carousel').forEach(function (c) {
   next.className = 'car-btn next'; next.innerHTML = '&#8250;'; next.setAttribute('aria-label', 'Suivant');
   dots.className = 'dots';
   c.appendChild(prev); c.appendChild(next); c.after(dots);
-  slides.forEach(function (s, i) {
-    var d = document.createElement('button'); d.setAttribute('aria-label', 'Aller à ' + (i + 1));
-    d.onclick = function () { go(i); }; dots.appendChild(d);
-  });
-  function cur() {
-    var x = track.scrollLeft, best = 0, bd = 1e9;
-    slides.forEach(function (s, i) { var d = Math.abs(s.offsetLeft - track.offsetLeft - x); if (d < bd) { bd = d; best = i; } });
-    return best;
-  }
+  slides.forEach(function (s, i) { var d = document.createElement('button'); d.setAttribute('aria-label', 'Aller à ' + (i + 1)); d.onclick = function () { go(i); }; dots.appendChild(d); });
+  function cur() { var x = track.scrollLeft, best = 0, bd = 1e9; slides.forEach(function (s, i) { var d = Math.abs(s.offsetLeft - track.offsetLeft - x); if (d < bd) { bd = d; best = i; } }); return best; }
   function go(i) { i = Math.max(0, Math.min(slides.length - 1, i)); track.scrollTo({ left: slides[i].offsetLeft - track.offsetLeft, behavior: 'smooth' }); }
-  function step(d) {   // a page of what is visible (several screens, one video)
-    var per = Math.max(1, Math.floor(track.clientWidth / (slides[0].offsetWidth + 18)));
-    go(cur() + d * per);
-  }
+  function step(d) { var per = Math.max(1, Math.floor(track.clientWidth / (slides[0].offsetWidth + 10))); go(cur() + d * per); }
   prev.onclick = function () { step(-1); }; next.onclick = function () { step(1); };
   function sync() {
-    var i = cur(), end = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+    var i = cur();
     Array.prototype.forEach.call(dots.children, function (d, k) { d.classList.toggle('on', k === i); });
-    prev.disabled = track.scrollLeft <= 4; next.disabled = end;
-    slides.forEach(function (s, k) { var v = s.querySelector('video'); if (v && k !== i && !v.paused) v.pause(); });
+    prev.disabled = track.scrollLeft <= 4; next.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
   }
   track.addEventListener('scroll', function () { clearTimeout(track._t); track._t = setTimeout(sync, 80); });
   window.addEventListener('resize', sync); sync();
 });
+
+// The videos: a list, one player.
+(function () {
+  var V = [
+    ['', 'Les modes'],
+    ['fm1', 'FM1', 'synthé FM, motifs et instruments'], ['303s', '303', 'une ligne acide'], ['drums', 'DRUMS', 'seize drums, patterns, rolls'],
+    ['', 'Les menus'],
+    ['nav_standard', 'STANDARD', 'une carte d\'îles'], ['nav_donjon', 'DONJON', 'de salle en salle'], ['nav_industriel', 'INDUSTRIEL', 'façade de machine'],
+    ['nav_espace', 'ESPACE', 'de planète en planète'], ['nav_plateforme', 'PLATEFORME', 'un jeu de plateforme'], ['nav_plateau', 'PLATEAU', 'un jeu de plateau'],
+    ['nav_carrousel', 'CARROUSEL', 'un mode à la fois'], ['nav_liste', 'LISTE', 'de grandes lignes'], ['nav_minimaliste', 'MINIMALISTE', 'la grille simple'],
+    ['nav_chateau', 'CHÂTEAU', 'un thème sur carte SD']];
+  var list = document.querySelector('.vlist'), video = document.querySelector('.player video'), first = null;
+  V.forEach(function (v) {
+    if (!v[0]) { var s = document.createElement('div'); s.className = 'sep'; s.textContent = v[1]; list.appendChild(s); return; }
+    var b = document.createElement('button'); b.innerHTML = '<b>' + v[1] + '</b>' + v[2];
+    b.onclick = function () { pick(b, v, true); }; list.appendChild(b); if (!first) first = [b, v];
+  });
+  function pick(b, v, play) {
+    Array.prototype.forEach.call(list.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); });
+    video.poster = 'site/poster_' + v[0] + '.jpg'; video.src = 'videos/' + v[0] + '.mp4';
+    if (play) video.play();
+  }
+  pick(first[0], first[1], false);
+})();
 </script>
 </body>
 </html>
