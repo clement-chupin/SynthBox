@@ -24,8 +24,6 @@ mode EXP
 expect mode == EXP
 mode DRUM2
 expect mode == DRUM2
-mode GEST2
-expect mode == GEST2
 mode 303S2
 expect mode == 303S2
 mode SYNS
@@ -34,8 +32,6 @@ mode SAMPS
 expect mode == SAMPS
 mode GEST
 expect mode == GEST
-mode EUCLI
-expect mode == EUCLI
 mode LIGHT
 expect mode == LIGHT
 mode LPLY

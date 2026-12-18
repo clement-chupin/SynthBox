@@ -28,9 +28,7 @@ enum AppMode : uint8_t {
     MODE_IMPORT,    // Android-only: SAF folder picker, imports phone files onto the SD root
     MODE_GEN,       // generative: joystick X=procedural texture, Y=sound-making method, independently tunable
     MODE_DJ,        // DJ/remix deck: one big SD track (mp3/wav), scrub/speed/reverse + shared FX
-    MODE_GROOVE,    // unified step sequencer: 8 drum pads + synth + 303 on the full 4x8 grid
     MODE_NOOB,      // generative melody: density/rhythm/shape/variation pots, keys pick scale
-    MODE_EUCLI,     // euclidean drum sequencer: 4 lanes, per-lane step count + pulse count, concentric-ring display
     MODE_NOOB2,     // NOOB's generative engine (density/rhythm/shape/variation), sounding through the
                     // MODE_AMBIENT engine instead of SYNTH_CH — P2 picks an AmbientPresetDef instead of a SynthShape
     MODE_BREAK,     // probabilistic breakbeat generator (X0X/BB-Gen-inspired): an SD loop sliced into 8,
@@ -49,7 +47,7 @@ enum AppMode : uint8_t {
     MODE_MICRO,     // the device's audio input: listen, record to the card, play the take on the keys (2026-11-30, src/modes/micro.inc)
     MODE_LOOP,      // a bar of the output / input captured on the clock, 16 slices on a 16-step sequencer (2026-12-01, src/modes/loop.inc)
     MODE_DUO,       // the two inputs as a two-channel DJ mixer, after the EP-136 K.O. Sidekick (2026-12-01, src/modes/duo.inc)
-    MODE_MOD,       // modulated FX on whatever plays: 16 recipes, LFOs on the master FX (2026-12-01, src/modes/mod.inc)
+    MODE_GENE,      // "GENE": a genetic music generator on FM1 / DX7 / DRUMS (2026-12-18, src/modes/gene.inc; MOD's place: MOD deleted, NOOB + GEN merged)
     MODE_NOISE,     // a coloured noise to test the screen: grain, palette, shape, speed (2026-12-03, src/modes/noise.inc)
     MODE_SLICER,
     MODE_LOAD,      // a project saved by REC (B1 + B3) loaded, its mode entered (2026-12-04, src/project.inc)    // a sample cut at its transients into 8 slices, forward and reversed on the keys (2026-12-04, src/modes/slicer.inc)
@@ -57,6 +55,8 @@ enum AppMode : uint8_t {
     MODE_BEAT,      // finger drumming on SAMPL's keys recorded in real time, after the MPC Sample (2026-12-08, src/modes/beat.inc)
     MODE_DRUMS2,    // "DRUMS" since 2026-12-09: the old DRUMS (TRIBE) and METAL merged, TRIG / ALEA / MACHINE gone; 16 drums (2026-12-08, src/modes/drums2.inc; not MODE_DRUM2)
     MODE_POLYR,     // "POLY": DRUMS2 with a length and a time base per drum, polymeter / polyrhythm (2026-12-09, src/modes/polyr.inc)
+    MODE_HPCAL,     // "HP": the speaker's calibration with a microphone, its EQ (2026-12-14, src/modes/hpcal.inc)
+    MODE_MPC,       // "MPC": finger drumming, drum and bass: a sound at the press and at the release, FX held, taps looped (2026-12-16, src/modes/mpc.inc)
     MODE_COUNT
 };
 
@@ -81,9 +81,7 @@ enum MenuItem : uint8_t {
     MENU_IMPORT,
     MENU_GEN,
     MENU_DJ,
-    MENU_GROOVE,
     MENU_NOOB,
-    MENU_EUCLI,
     MENU_NOOB2,
     MENU_BREAK,
     MENU_RACK,
@@ -96,13 +94,15 @@ enum MenuItem : uint8_t {
     MENU_MICRO,
     MENU_LOOP,
     MENU_DUO,
-    MENU_MOD,
+    MENU_GENE,
     MENU_NOISE,
     MENU_SLICER,
     MENU_LOAD,
     MENU_BEAT,
     MENU_DRUMS2,
     MENU_POLYR,
+    MENU_HPCAL,
+    MENU_MPC,
     MENU_ITEM_COUNT
 };
 // Two entries say "303S": MENU_303S (index 13) is the original step-sequencer mode, never
@@ -124,12 +124,12 @@ static const char* menuLabels[] = {   // in MenuItem's order
     "PURGE","USB","STONE",
     "GEST2",
     "IMPRT",
-    "GEN","DJ","GROOV",
-    "NOOB","EUCLI",
+    "GEN","DJ",
+    "NOOB",
     "NOOB2",
     "BREAK",
     "RACK","FM1","MASTR",
-    "DX7","SIREN","PARAM","INPUT","MICRO","LOOP","DUO","MOD","NOISE","SLICER","LOAD","BEAT","DRUMS","POLY"
+    "DX7","SIREN","PARAM","INPUT","MICRO","LOOP","DUO","GENE","NOISE","SLICER","LOAD","BEAT","DRUMS","POLY","HP","MPC"
 };
 static_assert(sizeof(menuLabels) / sizeof(menuLabels[0]) == MENU_ITEM_COUNT, "menuLabels[] follows MenuItem");
 #define MENU_ROWS ((MENU_ITEM_COUNT + MENU_COLS - 1) / MENU_COLS)
@@ -236,22 +236,6 @@ enum FxSlot : uint8_t { FX_LPF=0, FX_DRIVE, FX_DELAY, FX_REVERB, FX_SLOT_COUNT }
 // ==================== DRUMS ====================
 #define DRUM_ROWS 4
 #define DRUM_MAX_STEPS 16
-
-// ==================== GROOVE (MODE_GROOVE) ====================
-// Unified step sequencer: DRUM2's 8 pads + one monophonic synth track + one
-// monophonic 303 track, all on the same full 4x8=32-key grid (one track's pattern
-// shown/edited at a time, cycled via joystick X). Per-step storage reuses the same
-// field shapes DR2/SYSEQ/303S/SS2 already use (grvOn: 0=off else velocity/note+1;
-// grvAlt: 0=normal, else track-type-specific articulation) rather than inventing a
-// new format — see main.cpp's GROOVE state block.
-#define GRV_MAX_STEPS 32
-#define GRV_PATS      4
-enum {
-    GRV_TRK_DRUM0 = 0, GRV_TRK_DRUM1, GRV_TRK_DRUM2, GRV_TRK_DRUM3,
-    GRV_TRK_DRUM4, GRV_TRK_DRUM5, GRV_TRK_DRUM6, GRV_TRK_DRUM7,
-    GRV_TRK_SYNTH, GRV_TRK_303,
-    GRV_TRACKS
-};
 
 // ==================== AUDIO ====================
 #define SYNTH_CH 1

@@ -1,6 +1,26 @@
 # 05 — Découper `main.cpp` en modes autonomes (interface `Mode`)
 
-**Statut** : en cours (étape 1 faite le 2026-11-24) · **Priorité** : moyenne · **Effort** : L (incrémental)
+**Statut** : faite (close le 2026-12-16 : la structure actuelle est retenue) · **Priorité** : moyenne · **Effort** : L (incrémental)
+
+## Clôture (2026-12-16)
+
+Le propriétaire, le 2026-12-16 : « organise ton code comme tu le sens, je pense que ta structure est bonne actuellement ». La migration de
+tous les modes n'est plus un objectif. La règle qui reste : **un mode nouveau ou réécrit a son propre fichier `src/modes/*.inc` et ses
+hooks dans `kModes[]`** ; un ancien mode n'est déplacé que si on le retravaille.
+
+- **Ce qui est en place** :
+  - la table `kModes[]` (`src/modes/mode_table.inc`), avec ses `static_assert` d'ordre et de nombre ;
+  - 19 modes sur 47 avec leurs hooks, dans leurs propres fichiers : BATT, DIAG, LANIM, SIREN, PARAM (+ ses pages EQ, `param_eq.inc`), INPUT, MICRO, LOOP, DUO, MOD, NOISE, SLICER, LOAD, GRANU, BEAT, DRUMS, POLY, HP, et le séquenceur de RACK (`rack_seq.inc`) ;
+  - des fichiers partagés : `browser.inc` (le navigateur de fichiers), `inrec.inc` (l'enregistrement de l'entrée), `drum_voices.inc`, `project.inc`, `scale_menu.inc`, `beat_menu.inc`, `auto_rec.inc`.
+- **Choix gardé** : des `.inc` inclus à la fin de `main.cpp`, pas des `.cpp`. Ils voient l'état partagé (potards, écran, popups), et l'état propre à chaque mode ne vit que dans son fichier.
+- **La carte du code** pour s'y retrouver : `codemap/` (régénérée par `tools/codemap.py`).
+- **Non fait, abandonné** :
+  - les anciens modes encore éparpillés dans `main.cpp` (`MODE_ONLY` : FM1, RACK, MASTER, MIDI, SAMPS, EUCLI...) ;
+  - la sortie des sous-systèmes transverses en `.cpp` ;
+  - `btnMap()` et `fxTriggerBtn()` en drapeaux.
+  
+  `main.cpp` fait environ 20 100 lignes.
+
 
 ## Avancement (2026-11-24)
 

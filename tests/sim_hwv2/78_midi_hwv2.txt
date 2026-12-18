@@ -1,0 +1,69 @@
+# MIDI sur HWV2 (2026-12-14, le propriétaire : "le mode midi n'a pas le même mapping des touches que les autres modes", "je ne veux pas
+# de système 1/2 2/2 proposé par B1", "utiliser B1-3", "R1-3 [...] pour le midi", "le double clic sur F3 [...] le scaling des touches") :
+# les touches en quartes comme FM1 / RACK (la GAMME), B1 / B2 l'octave, B3 le sustain (CC 64 verrouillé), R1-R3 les CC de la page
+# (7, 1, 11 par défaut), F3 = FX et deux fois la GAMME, F2 la page des CC. midilast = statut x 65536 + d1 x 256 + d2.
+realtime on   # (the keys run on their own thread: in real time they keep up)
+mode MIDI
+wait 300
+expect fxorder == -
+expect midioct == 4
+# en bas à gauche : C3 (48) ; à sa droite : 49 ; au-dessus : une quarte (53)
+hwpad 3 0 down
+wait 50
+show bas_gauche
+expect midilast >= 9449472
+expect midilast < 9449728
+hwpad 3 0 up
+hwpad 3 1 down
+wait 50
+expect midilast >= 9449728
+expect midilast < 9449984
+hwpad 3 1 up
+hwpad 2 0 down
+wait 50
+expect midilast >= 9450752
+expect midilast < 9451008
+hwpad 2 0 up
+# B2 : une octave plus haut (C4 = 60), B1 : de nouveau 48
+hwbtn B2 press
+wait 50
+expect midioct == 5
+hwpad 3 0 down
+wait 50
+expect midilast >= 9452544
+expect midilast < 9452800
+hwpad 3 0 up
+hwbtn B1 press
+wait 50
+expect midioct == 4
+# R1 : CC 7 (0xB0 07 vv), pas le filtre
+knob R1 0.3
+knob R1 0.8
+wait 50
+expect midilast == 11536230
+expect fxorder == -
+# B3 : sustain verrouillé (CC 64 127)
+hwbtn B3 press
+wait 50
+expect midilast == 11550847
+hwbtn B3 press
+wait 50
+expect midilast == 11550720
+# F3 deux fois : la GAMME
+hwfn 3 press 40
+hwfn 3 press 40
+wait 100
+expect scaleopen == 1
+hwfn 3 press 40
+wait 400
+expect scaleopen == 0
+# F2 : la page des CC (B1 sa ligne suivante), F2 encore : fermée
+hwfn 2 press
+wait 100
+expect midisel == 1
+hwbtn B1 press
+wait 50
+expect midisel == 2
+hwfn 2 press
+wait 100
+expect midisel == 0

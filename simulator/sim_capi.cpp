@@ -58,7 +58,7 @@ GRV_API void grv_screen(uint32_t* out) {
     for (int ty = 0; ty < 20; ty++)
         for (int x = 0; x < 128; x++) {
             const uint8_t byte = buf[ty * 128 + x];
-            for (int bit = 0; bit < 8; bit++) out[(ty * 8 + bit) * 128 + x] = g_grvPal[colPixel(x, ty * 8 + bit, (byte >> bit) & 1)] & 0xFFFFFF;
+            for (int bit = 0; bit < 8; bit++) out[(ty * 8 + bit) * 128 + x] = colPixelRgb(x, ty * 8 + bit, (byte >> bit) & 1);
         }
 }
 // The chain's LEDs as coded (r, g, b each; the board shows (g, b, r): tools/grvsim.py's seen(), as grvanim.py)

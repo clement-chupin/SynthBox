@@ -65,7 +65,7 @@ conservée à part (SynthBox_32). Ce qui change :
 | **VU-mètre** | Le niveau de sortie. |
 | **DUO** (onglet SAMPL) | Une table de mixage pour deux appareils branchés : voir « DUO » plus bas. |
 | **LOOP** (onglet SAMPL) | Un looper : on branche une guitare, on joue, on boucle ce qu'on vient de jouer et on ajoute des couches : voir « LOOP » plus bas. |
-| **MOD** (onglet GENER) | Des effets modulés sur tout ce qui joue : voir « MOD » plus bas. |
+| **GENE** (onglet GENER) | Un générateur de musique génétique : voir « GENE » plus bas. |
 | **MICRO** (onglet SAMPL) | L'entrée audio du synthé (micro / entrée ligne) et **16 samples, un par touche**. **F1** : écouter l'entrée ; **F3** : les effets (menu FX, punch), sur l'écoute comme sur les samples ; **F4** : l'entrée 1 ou 2. **Enregistrer** : **F2** arme REC, puis la touche choisie enregistre tant qu'elle est tenue (tapée brièvement : l'enregistrement continue jusqu'à F2 ou cette touche). Chaque prise est un fichier REC/MICnnn.wav de la carte SD ; les touches et leurs réglages sont retrouvés au retour dans le mode. **Jouer** : une touche tenue joue son sample. Une prise est **jouable dès la fin de l'enregistrement**, comme sur un sampler. **Manipuler** (page SAMPLE, la touche touchée en dernier) : **l'encodeur A** règle le début, **l'encodeur B** la fin, finement (tourné vite : 8 fois plus) ; l'écran **zoome** sur la portion jouée (plus elle est courte, plus le zoom est fort ; « x4 » = le zoom, la ligne du haut = où l'on est dans le sample). **B1** : le mode de lecture (normal, reverse, loop, loop reverse) ; **B2** : REC ; **B3** : supprimer le sample (une 2e fois B3 pour confirmer, n'importe quelle autre touche pour annuler ; le fichier est effacé de la carte). Les potentiomètres : **K1** le début, **K2** la longueur, **K3** la hauteur (±12 demi-tons), **K4** le mode. **Le poussoir de l'encodeur B** passe à la page ENTRÉE : **K1** le gain du micro, **K2** le volume d'écoute, **K3** le canal (gauche, droite, les deux), **K4** l'**anti-larsen** : un filtre qui coupe les aigus de l'écoute seulement (4 kHz au départ, de 800 Hz à OFF ; l'enregistrement n'est pas filtré). Une prise faible sonne aussi fort qu'une forte (remontée à -1 dB à la lecture). La barre en haut de l'écran montre le niveau d'entrée ; sur la page ENTRÉE et pendant un enregistrement, un **oscilloscope** montre le son qui arrive à l'entrée (la forme d'onde, calée pour rester immobile sur un son tenu). Le volume master règle aussi l'écoute. **Zoom défilant** : le joystick en haut / en bas zoome plus près (x2 à x16) ; la vue suit alors la tête de lecture pendant que la touche joue, sinon elle reste sur le bord (début ou fin) réglé en dernier, où les encodeurs règlent plus finement. |
 | **L'écran couleur** | Chaque mode a sa couleur (son titre, les cases du menu, les maisons du menu JEU) ; le menu JEU est dessiné en couleur : la mer, les îles, les villages, le personnage ; dans DRUMS, chaque partie a la sienne et le pas joué est en blanc. La bande du bas montre le tempo, la lecture et ce que font B1-B3. |
 
@@ -102,7 +102,7 @@ moitié gauche (ou les 16 pas).
 | **Grille 4×8** | 32 touches jouables. Selon le mode : clavier musical, grille de séquenceur, sélecteur de motifs (LIFE), points de spawn (SWARM)… |
 | **4 boutons (B1-B4)** | Placés physiquement en haut à gauche, à côté de l'écran OLED (électriquement câblés sur la même matrice de touches, rangée 4 / colonnes 4-7 — transparent pour l'utilisateur). Même rôle dans tous les modes (depuis le 18/11/2026) : **B1** lecture, **B2** enregistrement (ou la 2e action du mode), **B3** effets, **B4** motif / octave / réglage spécial ; **B1 tenu** = le menu principal. Voir « Les boutons et le joystick ». |
 | **Joystick + clic** | Seul, il joue sur le son (pitch bend, filtre, swing, position dans le sample selon le mode) ; avec un bouton tenu (B4 le plus souvent), il navigue (motifs, curseur...). Le clic valide / sélectionne. |
-| **P1 (Volume)** | Dans le menu principal : le volume général. Dans un mode qui a sa piste dans MASTER (DRUMS, EUCLI, 303S, I303, FM1, FM2, SAMPS et les modes de samples, RACK, SIREN, NOOB) : le volume de cette piste, le même que la ligne de MASTER ; ce que les autres séquenceurs jouent derrière garde son niveau, et la piste garde le sien dans tous les modes. Dans les autres modes : le volume de ce mode. |
+| **P1 (Volume)** | Dans le menu principal : le volume général. Dans un mode qui a sa piste dans MASTER (DRUMS, 303S, I303, FM1, FM2, SAMPS et les modes de samples, RACK, SIREN, NOOB) : le volume de cette piste, le même que la ligne de MASTER ; ce que les autres séquenceurs jouent derrière garde son niveau, et la piste garde le sien dans tous les modes. Dans les autres modes : le volume de ce mode. |
 | **P3 (BPM)** | Toujours le tempo, quel que soit le mode. |
 | **P2, P4, P5, P6, P7** | Contextuels — leur rôle change selon le mode actif ; le menu et l'écran OLED en rappellent l'usage courant. |
 | **LEDs sous les touches** | Retour visuel synchronisé avec l'état du mode (touche active, séquenceur en cours, hauteur de note par teinte…). |
@@ -282,9 +282,9 @@ Le menu principal est organisé en **6 onglets** :
 - **SYNTH** : les synthés joués au clavier (FM1, OMNI, I303, RACK). SYNTH, PRSET et PKMN sont dans FM1 ;
   SERUM, MOD2, FELU et AMBNT se construisent dans RACK (retirés le 2026-11-13).
 - **SAMPL** : tout ce qui joue des fichiers de la carte SD (SAMPL, STONE, GRANU, DJ, SLICER, BEAT ; BREAK est dans SLICER, B3).
-- **GENER** : les modes génératifs et expérimentaux (NOOB, LIFE, SWRM, GEN, EXP, EXP2,
-  EXP3).
-- **SEQNC** : les séquenceurs pas-à-pas (DRUMS, GEST2, 303S, FM1, FM2, SAMPS, SIREN, POLY, GEST, EUCLI, MASTR). FM1 y remplace SYNS ; depuis le 9 décembre, DRUMS réunit à lui seul les anciens DRUMS (à la Electribe), METAL, MACHINE, ALEA et TRIG.
+- **GENER** : les modes génératifs et expérimentaux (GENE, EXP ; NOOB, LIFE, SWRM, GEN, EXP2 et
+  EXP3 n'y sont plus).
+- **SEQNC** : les séquenceurs (DRUMS, SAMPS, SIREN, GEST, sur le synthé à 20 touches MPC, et MASTR). Depuis le 18 décembre, POLY et EUCLI sont dans DRUMS (le mode POLY du menu F2, voir « DRUMS en POLY »). Depuis le 9 décembre, DRUMS réunit à lui seul les anciens DRUMS (à la Electribe), METAL, MACHINE, ALEA et TRIG ; FM1 et DX7 sont dans SYNTH ; 303S et GEST2 ne sont plus au menu.
 - **AUTRE** : les **PARAMETRES** (en premier, voir plus bas), utilitaires et extras (LIGHT, animations, import SD, MIDI…).
 
 **La batterie** (synthé à 20 touches, depuis le 08/12/2026) : dans tous les menus, en bas à droite de l'écran, une icône et son
@@ -301,9 +301,8 @@ Certains modes regroupent deux variantes sous une seule entrée :
   instrument**. **P2** choisit l'instrument (E.PIANO au départ), **P4** la durée des notes du strum (60 ms à
   1,2 s), **P6 / P7** les deux premiers réglages de l'instrument (souvent CUT / RES). La boîte à rythme continue
   quand on change d'instrument.
-- **EUCLI** (anneaux euclidiens, à la place de GROOV) : 4 anneaux de batterie, chacun son nombre de pas (une
-  colonne de touches par valeur), ses coups (P4-P7), sa rotation (B4 tenu + joystick) et son mode (50 %, doublé). Les
-  anneaux par défaut sonnent dès Play (B1).
+- **EUCLI** a été supprimé le 18/12/2026 : ses rythmes euclidiens se font dans **DRUMS en POLY** (K3 REMPLISSAGE,
+  K4 ALTERATION), percussion par percussion, chacune sa longueur.
 
 Le joystick navigue : axe X pour changer d'onglet (sur la barre d'onglets) ou de colonne
 (dans la grille), axe Y pour descendre dans la grille ou remonter à la barre d'onglets ;
@@ -423,7 +422,7 @@ la capture d'écran du preset choisi à droite, son dossier, son mode (« + AUDI
 | B2 NOMMER | Renomme le preset en choisissant **deux mots** : un nom (encodeur A) et un adjectif (encodeur B), parmi 134 de chaque, dans l'ordre alphabétique (tourne vite pour avancer 4 par 4). Le joystick marche aussi : gauche / droite choisit la roue, haut / bas le mot. **B1 OK** (ou B poussé) garde le nom, **B2 HASARD** en tire deux au sort, **B3 ANNULER** revient sans rien changer. |
 | B3 SUPPR | Demande « SUPPRIMER ? » : **B3 encore** efface le dossier du preset sur la carte (sa config, sa capture, son audio) ; n'importe quoi d'autre annule. |
 
-Pas encore enregistré : les fichiers et fenêtres de DJ, STONE, SLICER et LOOP, et les modes EUCLI, GROOVE, DR2 et I303.
+Pas encore enregistré : les fichiers et fenêtres de DJ, STONE, SLICER et LOOP, et les modes DR2 et I303.
 
 ## L'automation : PLAY tenu + un potard (depuis le 3/12/2026)
 
@@ -470,7 +469,6 @@ sa propre action. Par mode :
 | 303S | Lecture · Patch · FX · Motif | B4 : motifs ; B2 : onde (gauche / droite), octave (haut / bas) |
 | SAMPS | Lecture · REC / Auto 8 · FX · Pas / Fichiers | Vue FICHIERS : le joystick seul parcourt les fichiers ; vue PAS : B4 tenu, le pad |
 | GEST, GEST2 | Lecture · Loop / Live · FX · Copie | GEST2 (303) : B2, onde et octave |
-| EUCLI | Lecture · Banque · FX · Reset | B4 : rotation (gauche / droite), anneau (haut / bas) |
 | OMNI | Beat · Banque · FX · Octave | — |
 | I303 | Arp · Env · FX · Patch | B4 : onde, octave |
 | RACK | Page · Suppr · FX · Module | le joystick seul : le curseur |
@@ -587,11 +585,9 @@ jusqu'à 64 pas, FM1 jusqu'à 128. Un motif effacé revient à 8 pas. (303S n'a 
 **DRUM2** (boîte à rythmes 8 pads), **DR2** (séquenceur batterie hiérarchique 64 pas),
 **SYSEQ** (séquenceur synthé polyphonique 16 pas), **303S** (séquenceur TB-303 avec
 accent/glissando), **SS2** (séquenceur d'échantillons 16 pas), **GEST** (gestionnaire de
-motifs — copier/coller entre séquenceurs, mode LOOP/LIVE), **GROOVE** (séquenceur unifié
-drums+synthé+303 ; retiré du menu le 2026-11-13, il ne reste que sa page **EUCLI**, des anneaux
-euclidiens qui génèrent la batterie).
+motifs — copier/coller entre séquenceurs, mode LOOP/LIVE) (GROOVE et EUCLI ont été supprimés le 18/12/2026).
 
-**Les sons de DRUMS** (sa 2e banque, et d'EUCLI) : 4 drums, **KK1** la grosse caisse, **SN1** la caisse claire, **CHH** le
+**Les sons de DRUMS** (sa 2e banque) : 4 drums, **KK1** la grosse caisse, **SN1** la caisse claire, **CHH** le
 charley fermé, **OHH** le charley ouvert (CHH coupe OHH), puis 4 **drums FX** : **ZAP** (un laser qui plonge), **SWP** (un
 souffle qui descend), **BLP** (un bip qui monte), **RIS** (un souffle qui monte). Le clap et le tom sont partis de ces modes
 le 25 novembre (FM1 et OMNI les gardent).
@@ -609,6 +605,38 @@ seul à jouer. Les motifs 2 à 4 sont remplis à l'allumage, et le motif N de 30
 l'horloge (B1 dans chacun) : le motif choisi dans chacun joue en même temps, aussi quand on est
 dans un autre mode. GEST donne accès à 8 motifs par séquenceur (le 5e est un 4e motif d'usine, 6 à 8 vides) ; sa
 3e ligne est FM1 (elle était SYNS, retiré le 2026-11-13).
+
+## GEST — les motifs de chaque piste, et le mode SONG (synthé à 20 touches)
+
+Les 16 touches sont 4 lignes de 4 motifs : **DRUMS** (le vrai mode DRUMS et ses motifs, depuis le 17/12/2026), **SAMPS**, **FM1**,
+**DX7**. Une touche choisit le motif de sa piste (en lecture : à la fin de la mesure), deux appuis rapides ouvrent la piste sur ce
+motif ; **B1 maintenu** (ou l'appui de l'encodeur B) ramène à GEST. K1-K4 : le volume de chaque ligne. **F4** copie un motif rempli,
+le colle sur un motif vide ; deux appuis l'effacent. **F2** fait défiler **LOOP** (chaque piste boucle son motif), **LIVE** (à chaque
+mesure, le motif rempli suivant) et **SONG**.
+
+**SONG** (depuis le 17/12/2026) : une chanson est une liste de **scènes** ; une scène = un motif par ligne et un nombre de mesures.
+
+| En SONG | Action |
+|---|---|
+| **B1** AJOUT | Une scène après le curseur : une copie de celle-ci (la première : les motifs qui jouent) |
+| **B2** SUPPR | Retire la scène sous le curseur |
+| **B3** MESURES | 1, 2, 4, 8 ou 16 mesures pour la scène sous le curseur |
+| **Encodeur B** | Le curseur ; à l'arrêt, la scène est jouée tout de suite |
+| **Une touche** | Le motif de sa ligne dans la scène sous le curseur |
+| **F1** | Lecture depuis le curseur : chaque scène joue ses mesures, puis la suivante ; après la dernière, la première |
+
+La liste s'affiche sous la grille (la scène jouée en vert, « > ») ; elle est gardée dans les projets (REC, B1 + B3).
+
+## MPC — jouer la batterie avec les doigts (synthé à 20 touches, depuis le 16/12/2026)
+
+Dans SEQNC. Les **12 pads** jouent le kit de DRUMS **à l'appui et au relâchement** (un son par geste, réglable par pad : une
+caisse claire et sa note fantôme, un charley ouvert et sa fermeture...). La **rangée du haut** = 4 **charleys** : l'appui ouvre
+la cymbale, le relâchement la ferme (K2 de la page JEU : FERMETURE). Ce sont des cymbales métalliques propres à MPC : un charley qui
+se ferme sur sa pédale, un plus aigu qui se ferme sec, une ride et une crash (attrapées au relâchement) ; K1 SON des pages APPUI /
+RELACHE les propose après les 16 drums (HAT, RIDE, CRSH, PED, CHIK). **B3** = les réglages du drum du pad (comme dans DRUMS). **F2** enregistre ce que tu tapes dans la boucle A à D (encodeur B ; appuyé : l'effacer), 1, 2 ou 4 mesures (double clic F2 : MESURES),
+quantifiée (K1 de la page JEU) ; armé à l'arrêt, ton premier coup lance l'horloge. **B2** annule la dernière prise, **B1** change de
+page (JEU / APPUI / RELACHE : le son, la hauteur, le niveau, la durée du dernier pad), **F4** le métronome. La boucle B contient un
+deux-temps d'usine.
 
 ## SAMPS — le séquenceur de samples
 
@@ -871,20 +899,28 @@ relâchés, la lecture reprend là où on en était (en différé de la durée d
 | **F3** | Inverser les entrées (A = entrée 2 ; d'abord les deux voies en DIRECT) |
 | **F4** | Enregistrer le mix sur la carte (REC/MIXnnn.wav, comme DJ) |
 
-## MOD — des effets qui bougent sur ce qui joue (depuis le 01/12/2026)
+## GENE — la musique qui évolue toute seule (depuis le 18/12/2026)
 
-D'après les modulations d'Overtone : **16 recettes** sur les touches, chacune un effet de la grille avec un LFO calé sur le tempo. Une
-touche allume ou éteint sa recette (4 à la fois) ; l'effet s'allume avec elle. Elles agissent sur **tout ce qui joue** (les séquenceurs
-en fond, MICRO, DUO...) et continuent quand on quitte le mode.
+GENE compose seul : **8 « génomes »**, chacun un morceau complet (batterie, basse FM1, accords et mélodie DX7, une grille d'accords sur
+4 mesures). **F1** lance la lecture ; toutes les DUREE mesures, deux génomes se croisent, l'enfant mute un peu, remplace le moins bon et
+se joue.
 
-| Touches | WOBBLE, SWEEP, DEJA VU, HP SWP / HACHE, POMPE, TREMOLO, PAN / PHASER, FLANGER, CHORUS, DLY WARP / TAPE, CRUSH, RING, REVERB |
+Ce que GENE compose est écrit dans de **vrais patterns**, comme dans GEST : le pattern **5 à 8** de **DRUMS**, de **FM1** (la basse) et de
+**DX7** (accords et mélodie) — jamais les patterns 1 à 4. Les instruments de FM1 et DX7 sont ceux du génome. L'écran montre la grille
+(DRM / FM1 / DX7 × P5 à P8) : le pattern qui joue sur chaque ligne est plein, **G** marque la colonne où GENE écrit, **\*** une colonne
+gardée. Ces patterns continuent de jouer dans les autres modes ; l'évolution, elle, ne tourne que dans GENE.
+
+| Contrôle | Action |
 |---|---|
-| **K1** | La profondeur de la recette touchée en dernier |
-| **K2** | Sa vitesse (1/16 à 4 mesures) |
-| **K3** | Sa forme (sinus, triangle, carré, hasard, déjà vu) |
-| **K4** | Le centre (la valeur autour de laquelle elle bouge : la coupure du WOBBLE...) |
-| **B1 / B2** | STOP (tout éteindre), PHASE (remettre les LFO en phase ; ils le sont aussi à chaque début de mesure) |
-| **F1** | Lecture / arrêt (l'horloge commune) ; **F3** : les effets |
+| **B1 GARDER** | Fige la colonne en cours (elle ne sera plus réécrite) et GENE passe à la colonne libre suivante. Sur une colonne gardée sélectionnée : **LIBERER** |
+| **B2 SUIVANT** | Il plaît moins : on passe au suivant à la mesure |
+| **B3 BOND** | Un enfant très muté, joué à la mesure suivante |
+| **F2 GEL** | Arrête l'évolution (on garde ce qu'on entend) ; **F3** les effets ; **F4** la page EVOLUTION / SONS |
+| **K1-K4 (EVOLUTION)** | MUTATION, DENSITE, COMPLEXITE, DUREE (4, 8 ou 16 mesures) |
+| **K1-K4 (SONS)** | La basse FM1 et le lead DX7 (AUTO : chaque génome les siens ; un instrument changé dans FM1 / DX7 est gardé), l'octave, le niveau de la batterie |
+| **Rangée du haut** | Retire au hasard une piste (batterie, basse, mélodie, accords) |
+| **Grille (3 rangées du bas)** | DRUMS, FM1, DX7 × patterns 5 à 8 : un appui joue ce pattern sur cette ligne (à la mesure) ; **double appui** : ouvre DRUMS, FM1 ou DX7 sur ce pattern pour régler l'instrument ou retoucher les notes ; **B1 maintenu** ou l'**encodeur B enfoncé** y ramène à GENE |
+| **Encodeur B** | Toutes les lignes sur la colonne suivante ; enfoncé : une nouvelle population (confirmer) |
 
 ## DRUMS — la boîte à rythmes (depuis le 09/12/2026)
 
@@ -931,25 +967,25 @@ L'écran montre le motif entier de la percussion choisie, en rangées de 8 (1, 2
 les touches marquée d'un triangle ; une altération est écrite dans son pas (5, R, 2). Le motif 1 est vide, les motifs 2 à 4 mélangent
 les deux banques. (Les anciens projets gardent leurs autres réglages, mais pas leurs motifs de batterie : leur format a changé.)
 
-## POLY — chaque percussion à son propre rythme (depuis le 09/12/2026)
+## DRUMS en POLY — chaque percussion à son propre rythme (depuis le 18/12/2026)
 
-Dans l'onglet SEQNC, après SIREN. C'est DRUMS (les mêmes 16 percussions de départ, touches, altérations, banques, motifs), mais **chaque
-percussion a sa propre longueur et sa propre base de temps** : le kick sur 8 pas, le clap sur 7, le charleston sur 11... Chacune boucle
-sur sa longueur : elles ne se retrouvent alignées qu'après de longs cycles (8, 7 et 11 : 616 pas), ce qui donne des rythmiques
-impossibles à écrire sur une grille commune. **B3** ouvre d'abord la page **RYTHME** de la percussion choisie :
+L'ancien mode POLY est maintenant **dans DRUMS** : un motif peut passer en POLY par le menu **F2 double clic** (BEAT), ligne **POLY**
+(encodeur A, ou B enfoncé). En POLY, **chaque percussion a sa propre longueur et sa propre base de temps** : le kick sur 8 pas, le clap
+sur 7, le charleston sur 11... Chacune boucle sur sa longueur : elles ne se retrouvent alignées qu'après de longs cycles (8, 7 et 11 :
+616 pas). Un motif en POLY est un motif à part entière (les autres restent classiques) ; la longueur du motif (PAS) n'a plus de sens : le
+panneau affiche « PAR DRUM ». Le séquenceur et l'écran restent ceux de DRUMS, sur la longueur de la percussion choisie ; le titre
+affiche « POLY » et cette longueur. **B3** ouvre d'abord la page **RYTHME** de la percussion choisie, puis les pages de son habituelles :
 
 | Potard | Rôle |
 |---|---|
 | **K1** LONGUEUR | Son nombre de pas, de 1 à 16 |
 | **K2** BASE | La durée d'un pas : 1/32, 1/16 (double croche, par défaut), 1/8, 1/4, 1/2, 1 (une mesure), 2, 4 (mesures) |
-| **K3** DECALAGE | Fait tourner ses pas (et leurs réglages) dans sa longueur |
-| **K4** COUPS | Répartit ce nombre de coups le plus régulièrement possible sur ses pas (un rythme « euclidien ») ; ensuite les touches retouchent les pas un à un |
+| **K3** REMPLISSAGE | Chaque cran ajoute (ou retire) un coup, placé le plus régulièrement possible (un rythme « euclidien », ce que faisait EUCLI) ; les pas posés ou retirés à la main avec les touches restent où ils sont, K3 retouché ajoute ou enlève seulement des coups |
+| **K4** ALTERATION | L'altération de la percussion sur tous ses pas et les suivants : NRM, 50% (une fois sur deux), RND (hauteur au hasard), DBL (doublé) |
 
-B3 encore : les pages du son, comme dans DRUMS. L'écran montre les 8 percussions de la banque, une ligne chacune, sur toute la largeur
-pour son propre cycle (le pas joué en inversé) ; la percussion choisie est en blanc, les pas montrés sur les touches soulignés. Le motif 2
-est l'exemple « kick sur 8, clap sur 7, charleston sur 11, rim sur 5 », le motif 3 les bases l'une contre l'autre (un kick
-sur 4 noires, une caisse claire toutes les 3 noires, un charleston 3 sur 5 croches, un charleston ouvert 1 sur 7 blanches), le motif 4
-des doubles croches, des croches, des triples croches et une ronde. Un changement de motif repart du pas 1 pour toutes les percussions.
+En passant un motif en POLY, chaque percussion part de la longueur du motif : il sonne pareil, puis on change les longueurs une à une.
+Remettre POLY sur OFF revient au séquenceur classique (les longueurs POLY sont gardées pour la prochaine fois). Le groove propre de DRUMS
+(F4 + K1) ne s'applique pas en POLY ; celui du panneau BEAT, oui.
 
 ## LOOP — un looper pour une guitare (ou tout ce qu'on branche) (depuis le 02/12/2026)
 
@@ -986,7 +1022,7 @@ Sur le premier modèle (sans entrée), la source est la SORTIE : LOOP ré-enregi
 arranger ce qui joue ensemble (une batterie trop forte sous le FM1, passer la 303 sur son motif 3...). Les volumes
 valent dans **tous les modes** et sont gardés à l'extinction.
 
-Les huit pistes : **SYNTH** (les synthés de GrvEP : LPLY, EXP, LIFE, NOOB...), **DRUMS** (les pads : DRUMS, EUCLI, la
+Les huit pistes : **SYNTH** (les synthés de GrvEP : LPLY, EXP, LIFE, NOOB...), **DRUMS** (les pads : DRUMS, la
 boîte à rythmes d'OMNI, les kits générés de FM1), **SAMPL** (les samples de la carte SD ; son motif est celui de
 SAMPS), **303** (303S, I303), **FM1** (aussi les accords et le strum d'OMNI), **FM2**, **RACK**, **SIREN** (depuis le
 27/11/2026 ; les réglages gardés d'avant sont repris, FM2 et SIREN à 0 dB).

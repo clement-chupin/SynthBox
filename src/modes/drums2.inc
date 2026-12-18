@@ -108,6 +108,31 @@ static int32_t  dxLastOff = 0;                       // the last step scheduled'
 static int8_t   dxSmpKey[DX_PADS];
 static bool     dxLoaded[DX_PADS] = {}, dxWantPlay[DX_PADS] = {}, dxStopped[DX_PADS] = {};
 static uint32_t dxHitMs[DX_PADS] = {};
+// ==================== DRUMS: POLY (2026-12-18, POLY merged here) ====================
+// The owner: "fusionner POLY dans DRUMS, ce sera un mode activable via le menu de F2 qui rajoutera simplement une fenêtre B3. On garde
+// l'affichage séquenceur de DRUMS actuel. On peut désactiver le mode poly [...] un drums avec poly activé est considéré comme un pattern à
+// part entière, par conséquent, le nombre de step n'a plus de réalité concrète". A pattern with POLY on (the BEAT panel's line POLY):
+// each drum its own LONGUEUR 1..16 steps (the owner, same day: "en mode Poly, je veux que ce soit sur 16 steps max") and BASE (a step's note value), looping alone on the shared clock read finely (dxPyAdvance());
+// B3's first page RYTHME: K1 LONGUEUR, K2 BASE, K3 REMPLISSAGE (one hit a detent, toward an even spread, the steps set by hand kept:
+// EUCLI's job, dxPyFill()), K4 ALTERATION (all the drum's steps). The keys, the screen, the steps' settings, conditions: DRUMS's, on the
+// picked drum's length (dxLen()). Its own memory (DxPoly, a project line "dxPoly"): a project saved before keeps its DRUMS.
+struct DxPoly { uint8_t on[DX_PATS]; uint8_t len[DX_PATS][DX_PADS]; uint8_t rate[DX_PATS][DX_PADS]; };
+struct DxPyRate { const char* name; uint8_t num, den; };   // a step = num / den 16ths
+#define DX_PY_RATES 8
+#define DX_PY_MAXLEN 16   // a drum's LONGUEUR in POLY: 1..16
+#define DX_PY_RATE_DEF 1   // 1/16
+static const DxPyRate kDxPyRate[DX_PY_RATES] = {
+    {"1/32", 1, 2}, {"1/16", 1, 1}, {"1/8", 2, 1}, {"1/4", 4, 1}, {"1/2", 8, 1}, {"1", 16, 1}, {"2", 32, 1}, {"4", 64, 1},
+};
+static DxPoly*  dxPy = nullptr;                      // PSRAM (~270 bytes), dxEnsure()
+static int32_t  dxPyLast[DX_PADS];                   // each drum's last step index fired since the pattern's start (-1: none)
+static uint8_t  dxPyPlayed[DX_PADS];                 // each drum's step playing
+static uint32_t dxPyHitsOf[DX_PADS] = {};            // (the runner's)
+static bool dxPolyOf(uint8_t pat) { return dxPy && dxPy->on[pat % DX_PATS]; }
+static bool dxPolyOn() { return dxPolyOf(dxCur); }
+static void dxPyReset() { for (int p = 0; p < DX_PADS; p++) { dxPyLast[p] = -1; dxPyPlayed[p] = 0; } }
+static const char* const kDxPyName[4] = {"LONGUEUR", "BASE", "REMPLISSAGE", "ALTERATION"};
+
 static const char* const kDxPadName[DX_PADS] = {"KICK", "RIM", "SNARE", "CLAP", "SNARE2", "LOWTOM", "CL.HH", "FL.TOM",
                                                "KK1", "SN1", "CHH", "OHH", "ZAP", "SWP", "BLP", "RIS"};
 static const char* const kDxAltName[4] = {"NRM", "50%", "RND", "DBL"};
@@ -121,7 +146,8 @@ static inline uint8_t dxAlt(uint8_t pat, uint8_t pad, uint8_t s) { return (uint8
 static inline void dxSetAlt(uint8_t pat, uint8_t pad, uint8_t s, uint8_t a) { uint8_t& v = dxMem->st[pat][pad][s]; v = (uint8_t)((v & ~6) | ((a & 3) << 1)); }
 static inline uint8_t dxCond(uint8_t pat, uint8_t pad, uint8_t s) { const uint8_t c = (uint8_t)(dxMem->st[pat][pad][s] >> 3); return c < DXC_COUNT ? c : 0; }
 static inline void dxSetCond(uint8_t pat, uint8_t pad, uint8_t s, uint8_t c) { uint8_t& v = dxMem->st[pat][pad][s]; v = (uint8_t)((v & 7) | (c << 3)); }
-static uint8_t dxLen() { return dxMem ? dxMem->len[dxCur] : SEQ_DEF_LEN; }
+static uint8_t dxLenOf(uint8_t pad) { return !dxMem ? SEQ_DEF_LEN : dxPolyOn() ? (uint8_t)grvClamp((int)dxPy->len[dxCur][pad], 1, DX_PY_MAXLEN) : dxMem->len[dxCur]; }
+static uint8_t dxLen() { return dxLenOf(dxSel); }   // (POLY: the picked drum's)
 static uint8_t dxPages() { return (uint8_t)((dxLen() + 7) / 8); }
 static uint8_t dxFactoryModel(uint8_t pad) {   // the factory kit's model of this drum
     if (pad >= DX_MT) return (uint8_t)(DX_M_DRUM + pad - DX_MT);
@@ -179,7 +205,8 @@ static void dxFactoryPad(uint8_t i) {   // a drum's factory sound (its steps unt
     dxMem->path[i][0] = 0; dxMem->arm[i] = 0; dxMem->mute[i] = 0;
 }
 static void dxEnsure() {
-    if (dxMem) return;
+    if (dxMem && dxPy) return;
+    if (dxMem) { dxPy = (DxPoly*)audioModeMem(sizeof(DxPoly)); if (dxPy) { memset(dxPy, 0, sizeof(DxPoly)); memset(dxPy->len, 16, sizeof dxPy->len); memset(dxPy->rate, DX_PY_RATE_DEF, sizeof dxPy->rate); } return; }
     dxMem = (DxMem*)audioModeMem(sizeof(DxMem));
     if (!dxMem) return;
     memset(dxMem, 0, sizeof(DxMem));
@@ -196,6 +223,12 @@ static void dxEnsure() {
     on(2, 8, {0, 6, 10}); on(2, 2, {4, 12}); on(2, 6, {0, 2, 4, 6, 8, 10, 12, 14}); on(2, 6, {7}, 2); on(2, 11, {14}, 3);
     on(3, 0, {0, 8}); on(3, 5, {3, 11}); on(3, 7, {6, 14}); on(3, 12, {7}); on(3, 13, {0}); on(3, 14, {10, 15}, 2);
     for (uint8_t i = 0; i < DX_PADS; i++) dxSendPad(i);
+    if (!dxPy && (dxPy = (DxPoly*)audioModeMem(sizeof(DxPoly))) != nullptr) {
+        memset(dxPy, 0, sizeof(DxPoly));
+        memset(dxPy->len, 16, sizeof dxPy->len);
+        memset(dxPy->rate, DX_PY_RATE_DEF, sizeof dxPy->rate);
+    }
+    dxPyReset();
 }
 
 // ==================== DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21) ====================
@@ -429,6 +462,17 @@ static void dxHit(uint8_t pad, float vel, float semi = 0.0f, float decMul = 1.0f
         }
     }
 }
+// The drum's sound cut over fadeMs, whatever its engine (MPC's charley: the hat closed at the key's release, 2026-12-18)
+static void dxChoke(uint8_t pad, uint8_t fadeMs) {
+    if (!dxMem || pad >= DX_PADS) return;
+    const uint8_t m = dxMem->model[pad];
+    switch (dxSrcOf(m)) {
+        case DXS_METAL: audioMetalChoke(pad, fadeMs); return;
+        case DXS_MACH:  audioMachineChoke(pad, fadeMs); return;
+        case DXS_SMP:   if (dxSmpKey[pad] >= 0) audioStopKey((uint8_t)(DX_SMP_KEY_BASE + dxSmpKey[pad])); return;
+        default:        audioDrum2Choke((uint8_t)(m - DX_M_DRUM), fadeMs); return;
+    }
+}
 // With its alteration: 50% one time in two, RND a pitch +-12 at random, DBL a 2nd hit half a step later.
 static void dxHitAlt(uint8_t pad, uint8_t alt, float vel, float semi, float decMul) {
     const unsigned long stepMs = (unsigned long)(60000.0f / bpmF() / 4.0f);
@@ -445,7 +489,7 @@ static void dxHitAlt(uint8_t pad, uint8_t alt, float vel, float semi, float decM
 }
 static void dxHitStep(uint8_t pat, uint8_t pad, uint8_t step) {
     const int8_t* l = dxMem->lk[pat][pad][step];
-    dxHitAlt(pad, dxAlt(pat, pad, step), dxLkVal(2, l) / 100.0f, (float)dxLkVal(0, l), exp2f(dxLkVal(1, l) / 8.0f));
+    dxHitAlt(pad, dxAlt(pat, pad, step), dxLkVal(2, l) / 100.0f * gestSeqVol[0], (float)dxLkVal(0, l), exp2f(dxLkVal(1, l) / 8.0f));
 }
 
 // ==================== DRUMS: the sequencer ====================
@@ -474,6 +518,7 @@ static bool dxCondOk(uint8_t p, uint8_t c) {
     return ok;
 }
 static void dxFire(uint8_t pat, uint8_t st) {
+    if (dxPolyOf(pat)) return;
     if (st == 0 && dxFiredAny) dxLoops++;
     dxFiredAny = true;
     dxPlayed = st;
@@ -483,6 +528,29 @@ static void dxFire(uint8_t pat, uint8_t st) {
         dxHitStep(pat, p, st);
     }
 }
+// POLY: the pattern's position in 1/1024ths of a 16th (frac: the 16th's part elapsed) -> each drum's step index since the start
+static int64_t dxPyPos(uint32_t frac) { return ((int64_t)(dxBars - dxOrg) * 16 + drum2Step) * 1024 + frac; }
+static int32_t dxPyIdx(uint8_t pad, int64_t pos) {
+    const DxPyRate& r = kDxPyRate[dxPy->rate[dxCur][pad] % DX_PY_RATES];
+    return (int32_t)(pos * r.den / ((int64_t)r.num * 1024));
+}
+static void dxPyAdvance(uint32_t frac) {
+    const int64_t pos = dxPyPos(frac);
+    dxLoops = dxBars - dxOrg;   // (A:B, 1ST: the bars)
+    for (uint8_t p = 0; p < DX_PADS; p++) {
+        const int32_t idx = dxPyIdx(p, pos);
+        if (idx == dxPyLast[p]) continue;
+        dxPyLast[p] = idx;
+        const uint8_t st = (uint8_t)(idx % max(1, (int)dxLenOf(p)));
+        dxPyPlayed[p] = st;
+        if (!dxOn(dxCur, p, st) || dxMem->mute[p]) continue;
+        if (!dxCondOk(p, dxCond(dxCur, p, st))) { dxCondSkips++; continue; }
+        dxPyHitsOf[p]++;
+        dxHitStep(dxCur, p, st);
+    }
+}
+static uint8_t dxSndPages();
+static uint8_t dxPlayedOf(uint8_t pad) { return dxPolyOn() ? dxPyPlayed[pad] : dxPlayed; }
 // The groove: the cycle's weights again (the drift moves each one by up to +-25 % x DRIFT), then a step's offset from the straight grid
 static const DxGroove& dxGr() { return kDxGrooves[dxMem->groove[dxCur] < DX_GROOVES ? dxMem->groove[dxCur] : 0]; }
 static void dxGrooveCycle() {
@@ -509,7 +577,13 @@ static void dxStepTick() {   // the shared step block (loop()), at each new drum
     if (!dxMem) return;
     if (drum2Step == 0) {
         if (dxRun) dxBars++;
-        if (dxQueued >= 0) { dxCur = (uint8_t)dxQueued; dxQueued = -1; dxOrg = dxBars; dxLoops = 0; dxFiredAny = false; if (dxPage >= dxPages()) dxPage = 0; }
+        if (dxQueued >= 0) { dxCur = (uint8_t)dxQueued; dxQueued = -1; dxOrg = dxBars; dxLoops = 0; dxFiredAny = false; dxPyReset(); if (dxPage >= dxPages()) dxPage = 0; if (dxSnd >= dxSndPages()) dxSnd = 0; }
+    }
+    if (dxPolyOn()) {   // POLY: each drum at its own steps (no groove of DRUMS's own: BEAT's reaches the clock)
+        if (!dxRun) { dxRun = true; dxTickN = 0; dxPyReset(); dxPend[0].n = dxPend[1].n = -1; dxPend[0].fired = dxPend[1].fired = true; }
+        else dxTickN++;
+        dxPyAdvance(0);
+        return;
     }
     if (!dxRun) { dxRun = true; dxTickN = 0; dxPend[0].n = dxPend[1].n = -1; dxPend[0].fired = dxPend[1].fired = true; dxGrooveCycle(); }
     else dxTickN++;
@@ -523,6 +597,7 @@ static void dxStepTick() {   // the shared step block (loop()), at each new drum
     if (g.len && (drum2Step % g.len) == g.len - 1) dxGrooveCycle();   // the next cycle's drift
     uint8_t np = dxCur, ns;
     if (cs1 == 0 && dxQueued >= 0) { np = (uint8_t)dxQueued; ns = 0; }
+    if (dxPolyOf(np)) return;   // (the next pattern is POLY: its own clock)
     else ns = (uint8_t)(((dxBars - dxOrg) * 16u + drum2Step + 1) % dxLen());
     const int32_t off = dxOffsetMs(cs1, stepMs);
     dxLastOff = off;
@@ -550,8 +625,14 @@ static void dxLoopTick() {   // loop(), every mode: the draws, the samples' load
         dxRun = false; dxBars = dxOrg = 0; dxLoops = 0; dxFiredAny = false;
         dxPend[0].n = dxPend[1].n = -1; dxPend[0].fired = dxPend[1].fired = true;
         for (uint8_t p = 0; p < DX_PADS; p++) dxPre[p] = false;
+        dxPyReset();
     }
     const uint32_t now = millis();
+    if (dxRun && drum2Playing && dxPolyOn()) {   // POLY: the steps between the 16ths
+        const float s16 = 60000.0f / bpmF() / 4.0f;
+        const float f = (float)(now - drum2LastStepMs) / s16;
+        dxPyAdvance((uint32_t)grvClamp((int)(f * 1024.0f), 0, 1023));
+    }
     for (int k = 0; k < 2; k++)
         if (!dxPend[k].fired && (int32_t)(now - dxPend[k].at) >= 0) { dxPend[k].fired = true; dxFire(dxPend[k].pat, dxPend[k].step); }
     for (uint8_t p = 0; p < DX_PADS; p++)
@@ -562,6 +643,52 @@ static void dxQueue(uint8_t pat) {
     char v[6]; snprintf(v, sizeof v, "P%d", pat + 1);
     if (!drum2Playing || pat == dxCur) { dxCur = pat; dxQueued = -1; dxOrg = dxBars; dxLoops = 0; dxFiredAny = false; if (dxPage >= dxPages()) dxPage = 0; bigPopupShow("DRUMS  MOTIF", v, ""); }
     else { dxQueued = (int8_t)pat; bigPopupShow("DRUMS  MOTIF", v, "A LA FIN DE LA MESURE"); }
+}
+// GEST's DRUMS row (2026-12-17, the owner: "dans GEST > DRUM, je n'accède pas réellement au menu DRUMS"): the row shows and picks
+// DRUMS's own patterns (no longer DRUM2's), a double tap opens MODE_DRUMS2. Picked: at once while stopped, else at the bar's end, no popup.
+static void dxGestPick(uint8_t pat) {
+    dxEnsure();
+    if (!dxMem) return;
+    pat %= DX_PATS;
+    if (!drum2Playing || pat == dxCur) { dxCur = pat; dxQueued = -1; dxOrg = dxBars; dxLoops = 0; dxFiredAny = false; if (dxPage >= dxPages()) dxPage = 0; }
+    else dxQueued = (int8_t)pat;
+}
+static void dxGestSetNow(uint8_t pat) {   // GEST's SONG: at the transport's start, or stopped (from its step 1)
+    dxEnsure();
+    if (!dxMem) return;
+    pat %= DX_PATS;
+    dxCur = pat; dxQueued = -1; dxOrg = dxBars; dxLoops = 0; dxFiredAny = false; if (dxPage >= dxPages()) dxPage = 0;
+}
+static void dxGestQueueNow(uint8_t pat) { if (dxMem) dxQueued = (int8_t)(pat % DX_PATS); }   // (at a bar's start, before dxStepTick())
+static void dxPyClearPat(uint8_t pat) {   // POLY off, every drum 16 steps of 1/16
+    if (!dxPy) return;
+    dxPy->on[pat] = 0; memset(dxPy->len[pat], 16, sizeof dxPy->len[pat]); memset(dxPy->rate[pat], DX_PY_RATE_DEF, sizeof dxPy->rate[pat]);
+}
+static void dxGestClear(uint8_t pat) {
+    dxEnsure();
+    if (!dxMem) return;
+    pat %= DX_PATS;
+    memset(dxMem->st[pat], 0, sizeof dxMem->st[pat]);
+    memset(dxMem->lk[pat], (uint8_t)DX_NOLOCK, sizeof dxMem->lk[pat]);
+    dxMem->len[pat] = g_seqInitLen;
+    dxMem->groove[pat] = dxMem->drift[pat] = 0;
+    dxPyClearPat(pat);
+    if (pat == dxCur) dxPage = 0;
+}
+static void dxGestCopy(uint8_t src, uint8_t dst) {
+    dxEnsure();
+    if (!dxMem || src == dst) return;
+    src %= DX_PATS; dst %= DX_PATS;
+    memcpy(dxMem->st[dst], dxMem->st[src], sizeof dxMem->st[dst]);
+    memcpy(dxMem->lk[dst], dxMem->lk[src], sizeof dxMem->lk[dst]);
+    dxMem->len[dst] = dxMem->len[src];
+    dxMem->groove[dst] = dxMem->groove[src]; dxMem->drift[dst] = dxMem->drift[src];
+    if (dxPy) { dxPy->on[dst] = dxPy->on[src]; memcpy(dxPy->len[dst], dxPy->len[src], DX_PADS); memcpy(dxPy->rate[dst], dxPy->rate[src], DX_PADS); }
+}
+// GEST LIVE, at a bar's start (before dxStepTick(), which applies the queue at once): the next filled pattern of the grid's gn
+static void dxGestLiveNext(int gn) {
+    if (!dxMem || gn <= 0) return;
+    for (int p = 1; p <= gn; p++) { const uint8_t c = (uint8_t)((dxCur + p) % gn); if (dxPatFilled(c)) { if (c != dxCur) dxQueued = (int8_t)c; return; } }
 }
 static void dxPatStep(int d) { dxEnsure(); if (dxMem) dxQueue((uint8_t)(((dxQueued >= 0 ? dxQueued : dxCur) + d + DX_PATS) % DX_PATS)); }
 static uint8_t dxCurPat() { return dxCur; }
@@ -577,6 +704,7 @@ static void dxPatClear() {
     memset(dxMem->lk[dxCur], (uint8_t)DX_NOLOCK, sizeof dxMem->lk[dxCur]);
     dxMem->len[dxCur] = g_seqInitLen;
     dxMem->groove[dxCur] = dxMem->drift[dxCur] = 0;
+    dxPyClearPat(dxCur);
     dxPage = 0;
     msgShow("PATTERN", "EFFACE");
 }
@@ -585,6 +713,7 @@ static void dxPatClear() {
 static void dxLenChange(bool twice) {
     dxEnsure();
     if (!dxMem) return;
+    if (dxPolyOn()) { bigPopupShow("DRUMS  POLY", "PAR DRUM", "B3: RYTHME K1"); return; }
     const uint8_t L = dxLen();
     if (twice && L * 2 > DX_STEPS) { bigPopupShow("DRUMS  LONGUEUR", "64 PAS", "LE MAXIMUM"); return; }
     if (!twice && L <= SEQ_DEF_LEN) { bigPopupShow("DRUMS  LONGUEUR", "8 PAS", "LE MINIMUM"); return; }
@@ -607,26 +736,34 @@ static void dxPageNext() {
     bigPopupShow("DRUMS  PAGE", v, sub);
 }
 // B3: the sound's next page (METAL 5, MACHINE 2, DRUMS / SAMPLE 1)
-static uint8_t dxSndPages() {
+// (by drum and page: MPC's B3 edits its pads' drums with them, 2026-12-18)
+static uint8_t dxSndPagesOf(uint8_t p) {
     if (!dxMem) return 1;
-    switch (dxSrc(dxSel)) { case DXS_METAL: return MT_PAGES; case DXS_MACH: return MC_PAGES; default: return 1; }
+    switch (dxSrc(p)) { case DXS_METAL: return MT_PAGES; case DXS_MACH: return MC_PAGES; default: return 1; }
 }
-static const char* dxSndLabel() {
+static const char* dxSndLabelOf(uint8_t p, uint8_t snd) {
     if (!dxMem) return "SON";
-    switch (dxSrc(dxSel)) { case DXS_METAL: return kMtPageName[dxSnd % MT_PAGES]; case DXS_MACH: return kMcPageName[dxSnd % MC_PAGES]; default: return "SON"; }
+    switch (dxSrc(p)) { case DXS_METAL: return kMtPageName[snd % MT_PAGES]; case DXS_MACH: return kMcPageName[snd % MC_PAGES]; default: return "SON"; }
 }
-static void dxSndNext() { dxSnd = (uint8_t)((dxSnd + 1) % dxSndPages()); potPopupShow("PAGE", dxSndLabel()); }
-static const char* dxParName(int k) {
-    switch (dxSrc(dxSel)) {
-        case DXS_METAL: return kMtParamName[dxSnd % MT_PAGES][k];
-        case DXS_MACH:  return kMcParamName[dxSnd % MC_PAGES][k];
+static const char* dxParNameOf(uint8_t p, uint8_t snd, int k) {
+    switch (dxSrc(p)) {
+        case DXS_METAL: return kMtParamName[snd % MT_PAGES][k];
+        case DXS_MACH:  return kMcParamName[snd % MC_PAGES][k];
         case DXS_SMP:   return kDxSmpPar[k];
         default:        return kDxDrPar[k];
     }
 }
+// (POLY: the page RYTHME first, then the sound's: dxSnd 0 is RYTHME, dxSndReal() the sound's page)
+static bool dxRyPage() { return dxPolyOn() && dxSnd == 0; }
+static uint8_t dxSndReal() { return (uint8_t)(dxPolyOn() ? (dxSnd ? dxSnd - 1 : 0) : dxSnd); }
+static uint8_t dxSndPages() { return (uint8_t)(dxSndPagesOf(dxSel) + (dxPolyOn() ? 1 : 0)); }
+static const char* dxSndLabel() { return dxRyPage() ? "RYTHME" : dxSndLabelOf(dxSel, dxSndReal()); }
+static void dxSndNext() { dxSnd = (uint8_t)((dxSnd + 1) % dxSndPages()); potPopupShow("PAGE", dxSndLabel()); }
+static const char* dxParName(int k) { return dxRyPage() ? kDxPyName[k & 3] : dxParNameOf(dxSel, dxSndReal(), k); }
 static void dxBankFlip() {
     dxSel ^= DX_MT;
     if (dxSnd >= dxSndPages()) dxSnd = 0;
+    if (dxPage >= dxPages()) dxPage = 0;
     bigPopupShow("DRUMS  BANQUE", dxSel < DX_MT ? "1" : "2", dxSel < DX_MT ? "DRUMS 1-8" : "DRUMS 9-16");
 }
 static void dxAltPopup(uint8_t a, const char* what) { bigPopupShow(what, kDxAltName[a & 3], a == 0 ? "NORMAL" : a == 1 ? "UNE FOIS SUR DEUX" : a == 2 ? "HAUTEUR AU HASARD" : "DOUBLE"); }
@@ -801,17 +938,24 @@ static void dxKey(uint8_t row, uint8_t col, bool pressed) {
     if (g_physHeld[3]) { g_physJoyUsed[3] = true; dxQueue(c7); return; }
     dxSel = pad;
     if (dxSnd >= dxSndPages()) dxSnd = 0;
+    if (dxPage >= dxPages()) dxPage = 0;
     dxHitAlt(pad, dxMem->arm[pad], 0.9f, 0.0f, 1.0f);
     if (dxRec && drum2Playing) {                    // REC: on the nearest step, with its armed alteration
         const unsigned long stepMs = (unsigned long)(60000.0f / bpmF() / 4.0f);
         const bool next = millis() - drum2LastStepMs > stepMs / 2;
-        const uint8_t s = (uint8_t)((dxPlayed + (next ? 1 : 0)) % dxLen());
+        uint8_t s;
+        if (dxPolyOn()) {   // POLY: the drum's own nearest step (half a step later rounds up)
+            const DxPyRate& rt = kDxPyRate[dxPy->rate[dxCur][pad] % DX_PY_RATES];
+            const float f = grvClamp((float)(millis() - drum2LastStepMs) / (float)stepMs, 0.0f, 1.0f);
+            const int64_t half = (int64_t)rt.num * 512 / rt.den;
+            s = (uint8_t)(dxPyIdx(pad, dxPyPos((uint32_t)(f * 1023.0f)) + half) % max(1, (int)dxLenOf(pad)));
+        } else s = (uint8_t)((dxPlayed + (next ? 1 : 0)) % dxLen());
         dxMem->st[dxCur][pad][s] = (uint8_t)(DX_ON | (dxMem->arm[pad] << 1));
     }
 }
 // The picked drum's value k on its sound page, as shown, and its place in its range. K4 on the first page: the model (one list).
-static void dxFmt(int k, char* o, size_t n, float* norm) {
-    const uint8_t p = dxSel, src = dxSrc(p);
+static void dxFmtOf(uint8_t p, uint8_t dxSnd, int k, char* o, size_t n, float* norm) {
+    const uint8_t src = dxSrc(p);
     if (dxSnd == 0 && k == 3) {
         const uint8_t m = dxMem->model[p];
         snprintf(o, n, "%s", dxModelName(m)); *norm = m / (float)(DX_MODELS - 1); potEnum(DX_MODELS);
@@ -829,6 +973,17 @@ static void dxFmt(int k, char* o, size_t n, float* norm) {
         default: snprintf(o, n, "-"); *norm = 0.0f; break;
     }
 }
+// POLY's page RYTHME: the picked drum's value k as shown
+static void dxRyFmt(int k, char* o, size_t n, float* norm) {
+    const uint8_t pad = dxSel, L = dxLenOf(pad);
+    switch (k) {
+        case 0: snprintf(o, n, "%d PAS", L); *norm = (L - 1) / (float)(DX_PY_MAXLEN - 1); potEnum(DX_PY_MAXLEN); break;
+        case 1: { const uint8_t rt = dxPy->rate[dxCur][pad] % DX_PY_RATES; snprintf(o, n, "%s", kDxPyRate[rt].name); *norm = rt / (float)(DX_PY_RATES - 1); potEnum(DX_PY_RATES); break; }
+        case 2: { int c = 0; for (int st = 0; st < L; st++) c += dxOn(dxCur, pad, (uint8_t)st); snprintf(o, n, "%d / %d", c, L); *norm = c / (float)L; potEnum(L + 1); break; }
+        default: { const uint8_t a = dxMem->arm[pad] & 3; snprintf(o, n, "%s", kDxAltName[a]); *norm = a / 3.0f; potEnum(4); break; }
+    }
+}
+static void dxFmt(int k, char* o, size_t n, float* norm) { if (dxRyPage()) dxRyFmt(k, o, n, norm); else dxFmtOf(dxSel, dxSndReal(), k, o, n, norm); }
 static void dxLkFmt(int k, const int8_t* l, char* o, size_t n, float* norm) {
     const int v = dxLkVal(k, l);
     if (k == 0) { snprintf(o, n, "%+d DEMI", v); *norm = (v + 24) / 48.0f; }
@@ -850,6 +1005,100 @@ static bool dxPotLive(int i, char* out, size_t n, float* norm) {
     if (g_physHeld[3] && i < 2) { dxGrFmt(i, out, n, norm); return true; }
     dxFmt(i, out, n, norm);
     return true;
+}
+// Drum p's value k on its sound page snd moved by d (a knob's rawDelta; acc its leftover): true when it changed (DRUMS, MPC's B3)
+static bool dxSndEdit(uint8_t p, uint8_t dxSnd, int k, float d, float& acc) {
+    const uint8_t src = dxSrc(p);
+    if (dxSnd == 0 && k == 3) {                // the model, one list
+        acc += d * (float)DX_MODELS * 0.75f;
+        const int m = (int)acc; acc -= (float)m;
+        if (!m) return false;
+        dxSetModel(p, (int)dxMem->model[p] + m);
+    } else if (src == DXS_METAL) {
+        mtEditP(dxMem->mp[p], kMtSlot[(dxSnd * 4 + k) % (MT_PAGES * 4)], d, acc);
+        dxSendPad(p);
+    } else if (src == DXS_MACH) {
+        mcEditP(dxMem->mc[p], (dxSnd % MC_PAGES) * 4 + k, d, acc);
+        dxSendPad(p);
+    } else {
+        acc += d * (k == 0 ? 48.0f : k == 1 ? 127.0f : 100.0f);
+        const int m = (int)acc; acc -= (float)m;
+        if (!m || k == 3) return false;
+        if (k == 0) dxMem->dPitch[p] = (int8_t)grvClamp(dxMem->dPitch[p] + m, -24, 24);
+        else if (k == 1) dxMem->dDecay[p] = (int8_t)grvClamp(dxMem->dDecay[p] + m, -64, 63);
+        else dxMem->dLevel[p] = (uint8_t)grvClamp(dxMem->dLevel[p] + m, 0, 100);
+    }
+    return true;
+}
+// REMPLISSAGE: the drum's hits brought to `target` one at a time, the steps set by hand left where they are. An added hit goes on the
+// free step farthest from the others (ties: where the Euclidean spread of the new count has one); a removed one is the most crowded
+// (ties: one that spread has not, then the last). From an empty drum: 16 steps, 4 hits = 1 5 9 13.
+static void dxPyFill(uint8_t pad, int target) {
+    const int n = dxLenOf(pad);
+    target = grvClamp(target, 0, n);
+    uint8_t* st = dxMem->st[dxCur][pad];
+    int c = 0; for (int s = 0; s < n; s++) c += st[s] & DX_ON;
+    auto euc = [n](int k, int s) { return k > 0 && (s * k) % n < k; };
+    auto gap = [&](int s) {   // the distance to the nearest other hit (around the loop)
+        int d = n;
+        for (int t = 0; t < n; t++) if (t != s && (st[t] & DX_ON)) { const int a = abs(t - s), w = min(a, n - a); if (w < d) d = w; }
+        return d;
+    };
+    while (c < target) {
+        int pick = -1, bestKey = -1;
+        for (int s = 0; s < n; s++) {
+            if (st[s] & DX_ON) continue;
+            const int key = gap(s) * 2 + (euc(target, s) ? 1 : 0);
+            if (key > bestKey) { bestKey = key; pick = s; }
+        }
+        if (pick < 0) break;
+        st[pick] = (uint8_t)(DX_ON | (dxMem->arm[pad] << 1));
+        memset(dxMem->lk[dxCur][pad][pick], (uint8_t)DX_NOLOCK, 3);
+        c++;
+    }
+    while (c > target) {
+        int pick = -1, bestKey = -1;
+        for (int s = 0; s < n; s++) {
+            if (!(st[s] & DX_ON)) continue;
+            const int key = (n - gap(s)) * 2 + (euc(target, s) ? 0 : 1);
+            if (key >= bestKey) { bestKey = key; pick = s; }
+        }
+        if (pick < 0) break;
+        st[pick] = 0;
+        memset(dxMem->lk[dxCur][pad][pick], (uint8_t)DX_NOLOCK, 3);
+        c--;
+    }
+}
+static void dxRyEdit(int k, int m) {
+    const uint8_t pad = dxSel, L = dxLenOf(pad);
+    switch (k) {
+        case 0: dxPy->len[dxCur][pad] = (uint8_t)grvClamp(L + m, 1, DX_PY_MAXLEN); if (dxPage >= dxPages()) dxPage = (uint8_t)(dxPages() - 1); break;
+        case 1: dxPy->rate[dxCur][pad] = (uint8_t)grvClamp(dxPy->rate[dxCur][pad] + m, 0, DX_PY_RATES - 1); break;
+        case 2: { int c = 0; for (int st = 0; st < L; st++) c += dxOn(dxCur, pad, (uint8_t)st); dxPyFill(pad, c + m); break; }
+        default: {
+            const uint8_t a = (uint8_t)grvClamp((int)(dxMem->arm[pad] & 3) + m, 0, 3);
+            dxMem->arm[pad] = a;
+            for (int st = 0; st < L; st++) if (dxOn(dxCur, pad, (uint8_t)st)) dxSetAlt(dxCur, pad, (uint8_t)st, a);
+            break;
+        }
+    }
+    if ((k == 0 || k == 1) && dxRun && drum2Playing) dxPyLast[pad] = dxPyIdx(pad, dxPyPos(0));   // (a new scale: no hit until its next step)
+}
+// The BEAT panel's line POLY: the current pattern switched. On: each drum starts at the pattern's length in 16ths (it plays the same);
+// off: the classic sequencer (each drum's length / base kept for the next time).
+static void dxPolyToggle() {
+    dxEnsure();
+    if (!dxMem || !dxPy) return;
+    const uint8_t on = !dxPy->on[dxCur];
+    if (on) {
+        bool fresh = true;
+        for (int p = 0; p < DX_PADS && fresh; p++) fresh = dxPy->len[dxCur][p] == 16 && dxPy->rate[dxCur][p] == DX_PY_RATE_DEF;
+        if (fresh) memset(dxPy->len[dxCur], min((int)dxMem->len[dxCur], DX_PY_MAXLEN), DX_PADS);
+    }
+    dxPy->on[dxCur] = on;
+    dxSnd = 0;
+    if (dxPage >= dxPages()) dxPage = 0;
+    if (on && dxRun && drum2Playing) { const int64_t pos = dxPyPos(0); for (uint8_t p = 0; p < DX_PADS; p++) dxPyLast[p] = dxPyIdx(p, pos); }
 }
 static void dxPots() {
     if (s_overlay == OVERLAY_FX) { if (fxList[fxSelected].active) applyFxPots(fxSelected); return; }
@@ -893,33 +1142,24 @@ static void dxPots() {
         }
         return;
     }
-    const uint8_t p = dxSel;
     for (int k = 0; k < 4; k++) {
         const float d = pots[3 + k].rawDelta;
         if (fabsf(d) < 0.0005f) continue;
-        float& acc = potAcc(3 + k, MODE_DRUMS2 * 4096 + dxSnd * 64 + p);
-        const uint8_t src = dxSrc(p);
-        if (dxSnd == 0 && k == 3) {                // the model, one list
-            acc += d * (float)DX_MODELS * 0.75f;
+        if (dxRyPage()) {
+            float& acc = potAcc(3 + k, MODE_DRUMS2 * 4096 + 63 * 64 + dxSel);
+            static const float kPer[4] = {(float)DX_PY_MAXLEN, (float)DX_PY_RATES, 16.0f, 4.0f};
+            acc += d * kPer[k] * (k == 2 ? (float)dxLenOf(dxSel) / 16.0f : 1.0f);
             const int m = (int)acc; acc -= (float)m;
             if (!m) continue;
-            dxSetModel(p, (int)dxMem->model[p] + m);
-        } else if (src == DXS_METAL) {
-            mtEditP(dxMem->mp[p], kMtSlot[(dxSnd * 4 + k) % (MT_PAGES * 4)], d, acc);
-            dxSendPad(p);
-        } else if (src == DXS_MACH) {
-            mcEditP(dxMem->mc[p], (dxSnd % MC_PAGES) * 4 + k, d, acc);
-            dxSendPad(p);
-        } else {
-            acc += d * (k == 0 ? 48.0f : k == 1 ? 127.0f : 100.0f);
-            const int m = (int)acc; acc -= (float)m;
-            if (!m || k == 3) continue;
-            if (k == 0) dxMem->dPitch[p] = (int8_t)grvClamp(dxMem->dPitch[p] + m, -24, 24);
-            else if (k == 1) dxMem->dDecay[p] = (int8_t)grvClamp(dxMem->dDecay[p] + m, -64, 63);
-            else dxMem->dLevel[p] = (uint8_t)grvClamp(dxMem->dLevel[p] + m, 0, 100);
+            dxRyEdit(k, m);
+            char vb[16]; float nm; dxRyFmt(k, vb, sizeof vb, &nm);
+            potPopupShow(kDxPyName[k], vb);
+            continue;
         }
-        char vb[16]; float nm; dxFmt(k, vb, sizeof vb, &nm);
-        potPopupShow(dxParName(k), vb);
+        if (dxSndEdit(dxSel, dxSndReal(), k, d, potAcc(3 + k, MODE_DRUMS2 * 4096 + dxSnd * 64 + dxSel))) {
+            char vb[16]; float nm; dxFmt(k, vb, sizeof vb, &nm);
+            potPopupShow(dxParName(k), vb);
+        }
     }
 }
 // The joystick alone (the owner, 2026-12-09: "comme pour l'ancien mode DRUMS, un trigger qui répète le drums, en fréquence et en
@@ -974,7 +1214,8 @@ static void dxDraw(char* buf, size_t bufN) {
     oled.drawStr(0, 7, buf);
     if (!dxMem) { oled.setFont(u8g2_font_6x10_tf); oled.drawStr(22, 60, "MEMOIRE PLEINE"); return; }   // (the sequencers' reserve: audioModeMem())
     const uint8_t L = dxLen(), sp = dxSel;
-    if (dxMem->groove[dxCur]) snprintf(buf, bufN, "%s %d PAS", kDxGrooves[dxMem->groove[dxCur] % DX_GROOVES].name, L);
+    if (dxPolyOn()) snprintf(buf, bufN, "POLY %d", L);   // (its base: on the page RYTHME)
+    else if (dxMem->groove[dxCur]) snprintf(buf, bufN, "%s %d PAS", kDxGrooves[dxMem->groove[dxCur] % DX_GROOVES].name, L);
     else snprintf(buf, bufN, "%d PAS", L);
     oled.drawStr(127 - oled.getStrWidth(buf), 7, buf);
     oled.drawHLine(0, 9, 128);
@@ -998,7 +1239,7 @@ static void dxDraw(char* buf, size_t bufN) {
             const int cx = 8 + sc * 15;
             if (step >= L) { oled.drawPixel(cx + 7, cy + ch / 2); continue; }
             const bool on = dxOn(dxCur, sp, step);
-            const bool cur = drum2Playing && step == dxPlayed;
+            const bool cur = drum2Playing && step == dxPlayedOf(sp);
             const int bh = ch >= 9 ? ch - 3 : ch;
             if (on) oled.drawBox(cx, cy, 14, bh);
             else if (bh >= 5) oled.drawFrame(cx, cy, 14, bh);
@@ -1074,7 +1315,7 @@ static void dxDraw(char* buf, size_t bufN) {
     colRect(24, 113, 104, 8, GC_GREY);
 }
 static bool dxPadUsed(uint8_t pad) {
-    for (int s = 0; s < dxLen(); s++) if (dxOn(dxCur, pad, (uint8_t)s)) return true;
+    for (int s = 0; s < dxLenOf(pad); s++) if (dxOn(dxCur, pad, (uint8_t)s)) return true;
     return false;
 }
 static const uint8_t kDxAltHue[4] = {80, 40, 213, 128};   // NRM, 50% amber, RND magenta, DBL cyan (DRUMS's)
@@ -1090,7 +1331,7 @@ static void dxLeds() {
         if (r >= 2) {
             const uint8_t step = (uint8_t)(dxPage * 8 + (r == 3 ? 0 : 8) + col7), ph = (uint8_t)((dxSel & 7) * 32);
             if (step >= dxLen()) { leds[li] = CHSV(0, 0, 0); continue; }
-            const bool on = dxOn(dxCur, dxSel, step), cur = drum2Playing && step == dxPlayed;
+            const bool on = dxOn(dxCur, dxSel, step), cur = drum2Playing && step == dxPlayedOf(dxSel);
             const uint8_t a = on ? dxAlt(dxCur, dxSel, step) : 0;
             if (keyState[r][c])  leds[li] = CHSV(ph, 200, 255);
             else if (cur && on)  leds[li] = CHSV(0, 0, 255);
@@ -1157,6 +1398,11 @@ uint32_t simtDrums2(int k) {
         case 23: return (dxpState != DXP_IDLE || dxpQueue) ? 1u : 0u;
         case 24: return dxPk ? dxPk->histN[dxSel] : 0u;
         case 27: return dxJoyHits;
+        case 29: return dxPatFilled(dxCur) ? 1u : 0u;   // (GEST's DRUMS row)
+        case 30: return dxPolyOn() ? 1u : 0u;            // POLY: on, the picked drum's base (kDxPyRate's index), its hits, its step playing
+        case 31: return dxPy ? dxPy->rate[dxCur][dxSel] : 0u;
+        case 32: return dxPyHitsOf[dxSel];
+        case 33: return dxPyPlayed[dxSel] + 1u;
         case 28: return (uint32_t)dxJoyDecay;
         case 26: return (uint32_t)__builtin_popcountll(dxHeld);
         case 25: return (uint32_t)(dxMem->dPitch[dxSel] + 100);   // a DRUMS / SAMPLE drum's own pitch (K1 on SON)
@@ -1166,7 +1412,7 @@ uint32_t simtDrums2(int k) {
 // The runner's seq16: DRUMS's patterns of 8 already made go to 16 (the tests written for 16 steps)
 void dxSeq16() { if (dxMem) for (int p = 0; p < DX_PATS; p++) if (dxMem->len[p] == 8) dxMem->len[p] = 16; }
 // The runner's dxmodel / dxset: the picked drum's model (one list); a file on it (a test's fixed sound instead of a draw)
-void simtDrums2Model(int m) { dxEnsure(); if (dxMem) dxSetModel(dxSel, m); }
+void simtDrums2Model(int m, int drum) { dxEnsure(); if (dxMem) dxSetModel(drum >= 0 && drum < DX_PADS ? (uint8_t)drum : dxSel, m); }   // (drum -1: the picked one)
 bool simtDrums2Sample(const char* path) {
     dxEnsure();
     if (!dxMem) return false;

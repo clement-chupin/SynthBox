@@ -1,0 +1,63 @@
+# RACK : le module IN, l'entrée audio du synthé comme source (2026-12-15, le propriétaire : "Dans rack, je voudrai ajouter un module Input,
+# qui est l'entrée audio du synthé"). Une source partagée (comme FM1 dans RACK) : l'entrée (le chemin de MICRO, sans porte ni retour)
+# jouée sans touche (le rack est rendu tant qu'il a un IN), à travers les modules qui la suivent. Valeurs (rack.c, in_mp) : Lvl In Gain.
+realtime off
+micin 440 0.25
+mode RACK
+wait 300
+rackclear
+rackadd 0 IN
+wait 500
+measure
+wait 500
+show entree
+expect rms > 1200
+expect rms < 1700
+expect hz > 430
+expect hz < 450
+expect clip == 0
+# le niveau : 0 = muet, 2 = +6 dB
+rackval IN 0 0
+wait 300
+measure
+wait 300
+show lvl0
+expect rms < 50
+rackval IN 0 2
+wait 300
+measure
+wait 300
+show lvl2
+expect rms > 2700
+expect rms < 3100
+# un filtre passe-bas après lui (ligne 1) : 3,5 kHz traverse moins
+rackval IN 0 1
+micin 3500 0.25
+rackadd 0 FL
+rackval FL 1 300
+wait 500
+measure
+wait 500
+show filtre
+expect rms < 1500
+# l'entrée coupée : le rack se tait
+micin 0 0
+wait 1000
+measure
+wait 300
+show silence
+expect rms < 50
+# sur la ligne M, après un OSC joué : les deux ensemble
+micin 440 0.25
+rackclear
+rackadd 0 OC
+rackadd 2 IN
+wait 500
+key 1 0 down
+wait 300
+measure
+wait 500
+show osc_et_entree
+expect rms > 2000
+expect clip == 0
+key 1 0 up

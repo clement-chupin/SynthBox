@@ -18,6 +18,7 @@ constexpr int kMacVoices = 6;
 constexpr int kMacModes = 6;
 struct MacVoice {
     bool active = false;
+    uint8_t pad = 0;                         // (its pad: a choke finds it)
     MachinePatch p{};
     uint32_t age = 0, rng = 1;
     float vel = 1, amp = 0, ampMul = 0, pe = 0, peMul = 0, ie = 0, ieMul = 0, base = 100;
@@ -46,7 +47,7 @@ void macTrigger(uint8_t pad, float vel, float tuneOfs, float decayMul) {
     MacVoice *v = &g_mac[0];
     for (MacVoice &c : g_mac) { if (!c.active) { v = &c; break; } if (c.age < v->age) v = &c; }
     *v = MacVoice{};
-    v->active = true; v->age = ++g_macAge;
+    v->active = true; v->age = ++g_macAge; v->pad = pad;
     v->rng = (g_macRng = g_macRng * 1664525u + 1013904223u) | 1;
     v->p = g_macPads[pad];
     v->vel = vel;
@@ -223,7 +224,10 @@ bool machineRender(q15 *L, q15 *R, int n) {
     for (;;) {
         MacHit &h = g_macHits[g_macHitR % kMacHitN];
         if (h.seq.load(std::memory_order_acquire) != g_macHitR + 1) break;
-        if (h.pad < MACHINE_PADS) macTrigger(h.pad, h.vel, h.tune, h.decayMul);
+        if (h.pad < MACHINE_PADS && h.vel < 0.0f) {   // a choke (audioMachineChoke(): decayMul = the fade in seconds)
+            const float m = macDecayMul(h.decayMul);
+            for (MacVoice &v : g_mac) if (v.active && v.pad == h.pad && m < v.ampMul) v.ampMul = m;
+        } else if (h.pad < MACHINE_PADS) macTrigger(h.pad, h.vel, h.tune, h.decayMul);
         g_macHitR++;
     }
     int sounding = 0;
@@ -248,6 +252,13 @@ void audioMachineHit(uint8_t pad, float velocity, float tuneOfs, float decayMul)
     const uint32_t t = g_macHitW.fetch_add(1, std::memory_order_relaxed);
     MacHit &h = g_macHits[t % kMacHitN];
     h.pad = pad; h.vel = velocity; h.tune = tuneOfs; h.decayMul = decayMul;
+    h.seq.store(t + 1, std::memory_order_release);
+}
+void audioMachineChoke(uint8_t pad, float fadeMs) {
+    if (pad >= MACHINE_PADS) return;
+    const uint32_t t = g_macHitW.fetch_add(1, std::memory_order_relaxed);
+    MacHit &h = g_macHits[t % kMacHitN];
+    h.pad = pad; h.vel = -1.0f; h.tune = 0.0f; h.decayMul = fadeMs * 0.001f;
     h.seq.store(t + 1, std::memory_order_release);
 }
 int audioMachineSounding() { return g_macSounding.load(std::memory_order_relaxed); }

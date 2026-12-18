@@ -356,3 +356,250 @@ static inline bool imgDecodeGray(const uint8_t* buf, size_t len, uint8_t** outGr
     if (isPng) return imgDecodeGrayPng(buf, len, outGray, outW, outH);
     return imgDecodeGrayJpeg(buf, len, outGray, outW, outH);
 }
+
+// ---- MEDIA's colour photos (2026-12-17): a JPEG / PNG pulled from the card through ImgIo, fit into HWV2's 128 x 160 in RGB565,
+// never the whole file in memory (a phone's photo is 3-6 MB, the PSRAM 2 MB). JPEG: bitbank2's JPEGDEC (scaling 1/2..1/8 while it
+// decodes, then include/img_fit.h's box filter; a progressive JPEG gives its 1/8 DC thumbnail: the web's pictures are often
+// progressive, the ROM's TJpgDec refused them). PNG: the streaming decoder above's way, row by row. HWV2 only (its lib_deps).
+#ifdef GRVEP_HWV2
+#include <new>
+#include "img_fit.h"
+#include <JPEGDEC.h>
+
+struct ImgSrc {                                 // the reader, with the bytes already peeked at (the format's magic) served first
+    const ImgIo* io;
+    uint8_t pre[8]; size_t preN = 0, preAt = 0;
+    size_t get(uint8_t* buf, size_t n) {
+        size_t got = 0;
+        while (got < n && preAt < preN) { if (buf) buf[got] = pre[preAt]; preAt++; got++; }
+        if (got < n) got += io->read(io->ctx, buf ? buf + got : nullptr, n - got);
+        return got;
+    }
+};
+
+struct ImgJpegCtx { const ImgIo* io; ImgSink* sink; ImgCtl* ctl; int outH; uint8_t* row; bool past; };
+static int32_t imgJpegRead(JPEGFILE* f, uint8_t* buf, int32_t n) {
+    ImgJpegCtx* c = (ImgJpegCtx*)f->fHandle;
+    const int32_t got = (int32_t)c->io->read(c->io->ctx, buf, (size_t)n);
+    f->iPos += got;
+    return got;
+}
+static int32_t imgJpegSeek(JPEGFILE* f, int32_t pos) {
+    ImgJpegCtx* c = (ImgJpegCtx*)f->fHandle;
+    if (!c->io->seek(c->io->ctx, (size_t)pos)) return -1;
+    f->iPos = pos;
+    return pos;
+}
+static int imgJpegDraw(JPEGDRAW* d) {
+    ImgJpegCtx* c = (ImgJpegCtx*)d->pUser;
+    if (c->ctl && c->ctl->cancel) return 0;
+    ImgSink* k = c->sink;
+    if (k->pastEnd(d->y)) { c->past = true; return 0; }   // (below the view: done, the rest not decoded)
+    const int w = d->iWidthUsed > 0 ? d->iWidthUsed : d->iWidth;
+    const int a = d->x < k->x0 ? k->x0 - d->x : 0, b = d->x + w > k->x0 + k->cw ? k->x0 + k->cw - d->x : w;   // (the view's columns)
+    k->flush(d->y);
+    for (int j = 0; j < d->iHeight && b > a; j++) {
+        const int y = d->y + j;
+        if (y >= c->outH) break;
+        if (y < k->y0 || k->pastEnd(y)) continue;
+        const uint16_t* px = d->pPixels + (size_t)j * d->iWidth;
+        for (int i = a; i < b; i++) {   // RGB565 -> RGB888
+            const uint16_t p = px[i];
+            uint8_t* o = c->row + i * 3;
+            o[0] = (uint8_t)(((p >> 11) & 31) << 3 | ((p >> 13) & 7));
+            o[1] = (uint8_t)(((p >> 5) & 63) << 2 | ((p >> 9) & 3));
+            o[2] = (uint8_t)((p & 31) << 3 | ((p >> 2) & 7));
+        }
+        k->add(d->x + a, y, c->row + a * 3, b - a);
+    }
+    const int lastY = k->y0 + k->ch;
+    if (c->ctl && lastY) c->ctl->pct = (uint8_t)(100 * (d->y + d->iHeight > lastY ? lastY : d->y + d->iHeight) / lastY);
+    return 1;
+}
+
+static bool imgFitJpeg(const ImgIo* io, ImgPlace* pl, const ImgView& view, ImgCtl* ctl, ImgResult* res) {
+    io->seek(io->ctx, 0);
+    void* mem = ps_malloc(sizeof(JPEGDEC));
+    uint8_t* row = (uint8_t*)ps_malloc((MAX_BUFFERED_PIXELS + 64) * 3);
+    if (!mem || !row) { free(mem); free(row); res->err = "MEMOIRE PLEINE"; return false; }
+    JPEGDEC* jd = new (mem) JPEGDEC();
+    ImgSink sink;
+    ImgJpegCtx c = {io, &sink, ctl, 0, row, false};
+    bool ok = false;
+    if (!jd->open((void*)&c, (int)io->size, nullptr, imgJpegRead, imgJpegSeek, imgJpegDraw)) {
+        Serial.printf("IMG: JPEGDEC open: error %d\n", jd->getLastError());
+        res->err = "JPEG ILLISIBLE";
+    } else {
+        jd->setUserPointer(&c);
+        jd->setPixelType(RGB565_LITTLE_ENDIAN);
+        res->srcW = jd->getWidth(); res->srcH = jd->getHeight();
+        const bool prog = jd->getJPEGType() == JPEG_MODE_PROGRESSIVE;
+        const ImgCrop cr = imgViewCrop(res->srcW, res->srcH, view);
+        int s = 0;   // the scale: the smallest picture whose part shown still covers the box (a progressive one: 1/8 always, its DC)
+        if (prog) s = 3;
+        else while (s < 3 && (cr.cw >> (s + 1)) >= cr.fw && (cr.ch >> (s + 1)) >= cr.fh) s++;
+        const int sw = (res->srcW + (1 << s) - 1) >> s, sh = (res->srcH + (1 << s) - 1) >> s;
+        c.outH = sh;
+        static const int kOpt[4] = {0, JPEG_SCALE_HALF, JPEG_SCALE_QUARTER, JPEG_SCALE_EIGHTH};
+        if (!sink.begin(res->srcW, res->srcH, sw, sh, view, pl)) res->err = "MEMOIRE PLEINE";
+        else {
+            const int rc = jd->decode(0, 0, kOpt[s]);
+            ok = (rc == 1 || c.past) && !(ctl && ctl->cancel);
+            if (ok) sink.finish();
+            else res->err = ctl && ctl->cancel ? "ANNULE" : "JPEG ILLISIBLE";
+            Serial.printf("IMG: JPEG %dx%d%s scale 1/%d, view %d,%d %dx%d -> %dx%d, %s (%d)\n", res->srcW, res->srcH, prog ? " progressive" : "",
+                          1 << s, cr.x0, cr.y0, cr.cw, cr.ch, cr.fw, cr.fh, ok ? "ok" : "failed", jd->getLastError());
+        }
+        jd->close();
+    }
+    sink.end();
+    jd->~JPEGDEC();
+    free(mem); free(row);
+    return ok;
+}
+
+static bool imgFitPng(ImgSrc* src, ImgPlace* pl, const ImgView& view, ImgCtl* ctl, ImgResult* res) {
+    auto be32 = [](const uint8_t* d) { return ((uint32_t)d[0] << 24) | ((uint32_t)d[1] << 16) | ((uint32_t)d[2] << 8) | d[3]; };
+    uint8_t sig[8];
+    if (src->get(sig, 8) != 8) { res->err = "PNG ILLISIBLE"; return false; }
+    uint32_t width = 0, height = 0, channels = 0, bpp = 1, rowBytes = 0;
+    uint8_t bitDepth = 0, colorType = 0;
+    uint8_t (*palette)[3] = (uint8_t (*)[3])calloc(256, 3);
+    uint8_t* curRow = nullptr; uint8_t* prevRow = nullptr; uint8_t* rgbRow = nullptr;
+    uint8_t* dict = nullptr; uint8_t* inBuf = nullptr;
+    uint32_t rowFilled = 0, srcRow = 0;
+    ImgSink sink; bool past = false;
+    tinfl_decompressor* inflator = (tinfl_decompressor*)ps_malloc(sizeof(tinfl_decompressor));   // (~11 KB: off the task's stack)
+    size_t dictOfs = 0;
+    bool ok = palette != nullptr && inflator != nullptr, haveHdr = false, doneRows = false;
+    if (!ok) res->err = "MEMOIRE PLEINE";
+    auto sample = [&](const uint8_t* row, uint32_t i, uint32_t depth) -> uint32_t {
+        if (depth == 8) return row[i];
+        if (depth == 16) return row[i * 2];
+        const uint32_t bit = i * depth;
+        return (row[bit / 8] >> (8 - (bit % 8) - depth)) & ((1u << depth) - 1);
+    };
+    auto processRow = [&]() {
+        const uint8_t filt = curRow[0];
+        uint8_t* cur = curRow + 1; const uint8_t* prev = prevRow + 1;
+        const uint32_t n = rowBytes - 1;
+        switch (filt) {
+            case 1: for (uint32_t x = bpp; x < n; x++) cur[x] += cur[x - bpp]; break;
+            case 2: for (uint32_t x = 0; x < n; x++) cur[x] += prev[x]; break;
+            case 3: for (uint32_t x = 0; x < n; x++) cur[x] += (uint8_t)(((uint32_t)(x >= bpp ? cur[x - bpp] : 0) + prev[x]) >> 1); break;
+            case 4: for (uint32_t x = 0; x < n; x++) cur[x] += x >= bpp ? pngdecPaeth(cur[x - bpp], prev[x], prev[x - bpp]) : prev[x]; break;
+            default: break;
+        }
+        const uint32_t maxV = (1u << (bitDepth > 8 ? 8 : bitDepth)) - 1, bs = bitDepth == 16 ? 2 : 1;
+        if ((int)srcRow >= sink.y0) {   // (rows above the view: unfiltered only, the next one needs them)
+            const uint32_t xa = (uint32_t)sink.x0, xb = (uint32_t)(sink.x0 + sink.cw);   // (only the view's columns)
+            if (colorType == 2 && bitDepth == 8) memcpy(rgbRow + xa * 3, cur + xa * 3, (size_t)(xb - xa) * 3);   // (the common case: RGB as is)
+            else for (uint32_t sx = xa; sx < xb; sx++) {
+                uint8_t* o = rgbRow + sx * 3;
+                if (colorType == 3) { const uint32_t i = sample(cur, sx, bitDepth); memcpy(o, palette[i & 255], 3); }
+                else if (colorType == 0 || colorType == 4) {
+                    const uint32_t v = sample(cur, sx * channels, bitDepth);
+                    const uint8_t g = bitDepth < 8 ? (uint8_t)(v * 255 / maxV) : (uint8_t)v;
+                    o[0] = o[1] = o[2] = g;
+                    if (colorType == 4) { const uint32_t al = cur[(sx * 2 + 1) * bs]; for (int k = 0; k < 3; k++) o[k] = (uint8_t)(o[k] * al / 255); }
+                } else {
+                    const uint32_t base = sx * channels * bs;
+                    o[0] = cur[base]; o[1] = cur[base + bs]; o[2] = cur[base + 2 * bs];
+                    if (colorType == 6) { const uint32_t al = cur[base + 3 * bs]; for (int k = 0; k < 3; k++) o[k] = (uint8_t)(o[k] * al / 255); }
+                }
+            }
+            sink.flush((int)srcRow);
+            sink.add((int)xa, (int)srcRow, rgbRow + xa * 3, (int)(xb - xa));
+        }
+        uint8_t* t = prevRow; prevRow = curRow; curRow = t;
+        rowFilled = 0;
+        ++srcRow;
+        if (sink.pastEnd((int)srcRow)) { past = true; doneRows = true; }   // (below the view: the rest not inflated)
+        if (srcRow >= height) doneRows = true;
+        if (ctl) { const uint32_t last = (uint32_t)(sink.y0 + sink.ch); ctl->pct = (uint8_t)(100 * (srcRow > last ? last : srcRow) / (last ? last : 1)); }
+    };
+    while (ok && !doneRows) {
+        if (ctl && ctl->cancel) { ok = false; res->err = "ANNULE"; break; }
+        uint8_t h[8];
+        if (src->get(h, 8) != 8) break;
+        uint32_t clen = be32(h);
+        if (!memcmp(h + 4, "IHDR", 4)) {
+            uint8_t d[13];
+            if (clen < 13 || src->get(d, 13) != 13) { ok = false; break; }
+            src->get(nullptr, clen - 13);
+            width = be32(d); height = be32(d + 4); bitDepth = d[8]; colorType = d[9];
+            haveHdr = true;
+            if (d[12] != 0) { res->err = "PNG ENTRELACE"; ok = false; break; }
+            const bool bitOk = colorType == 0 ? (bitDepth == 1 || bitDepth == 2 || bitDepth == 4 || bitDepth == 8 || bitDepth == 16)
+                             : colorType == 3 ? (bitDepth == 1 || bitDepth == 2 || bitDepth == 4 || bitDepth == 8)
+                             : (bitDepth == 8 || bitDepth == 16);
+            if (!bitOk || !width || !height || width > 20000 || height > 20000
+                || (colorType != 0 && colorType != 2 && colorType != 3 && colorType != 4 && colorType != 6)) { res->err = "PNG NON GERE"; ok = false; break; }
+            channels = colorType == 0 ? 1 : colorType == 2 ? 3 : colorType == 3 ? 1 : colorType == 4 ? 2 : 4;
+            bpp = bitDepth < 8 ? 1 : (bitDepth / 8) * channels;
+            rowBytes = 1 + (uint32_t)(((uint64_t)width * bitDepth * channels + 7) / 8);
+            res->srcW = (int)width; res->srcH = (int)height;
+            curRow = (uint8_t*)ps_malloc(rowBytes); prevRow = (uint8_t*)ps_malloc(rowBytes);
+            rgbRow = (uint8_t*)ps_malloc((size_t)width * 3);
+            dict = (uint8_t*)ps_malloc(TINFL_LZ_DICT_SIZE); inBuf = (uint8_t*)ps_malloc(4096);
+            const bool held = sink.begin((int)width, (int)height, (int)width, (int)height, view, pl);
+            if (!curRow || !prevRow || !rgbRow || !dict || !inBuf || !held) { res->err = "MEMOIRE PLEINE"; ok = false; break; }
+            memset(prevRow, 0, rowBytes);
+            tinfl_init(inflator);
+        } else if (!memcmp(h + 4, "PLTE", 4)) {
+            const uint32_t n = clen > 768 ? 768 : clen;
+            src->get((uint8_t*)palette, n); src->get(nullptr, clen - n);
+        } else if (!memcmp(h + 4, "IDAT", 4)) {
+            if (!haveHdr) { ok = false; break; }
+            uint32_t left = clen;
+            while (left && ok && !doneRows) {
+                if (ctl && ctl->cancel) { ok = false; res->err = "ANNULE"; break; }
+                size_t inN = left > 4096 ? 4096 : left;
+                if (src->get(inBuf, inN) != inN) { ok = false; break; }
+                left -= (uint32_t)inN;
+                const uint8_t* in = inBuf; size_t inLeft = inN;
+                while (ok && !doneRows) {
+                    size_t ib = inLeft, ob = TINFL_LZ_DICT_SIZE - dictOfs;
+                    const tinfl_status st = tinfl_decompress(inflator, in, &ib, dict, dict + dictOfs, &ob,
+                                                             TINFL_FLAG_PARSE_ZLIB_HEADER | TINFL_FLAG_HAS_MORE_INPUT);
+                    for (size_t i = 0; i < ob && !doneRows; ) {   // the inflated bytes into rows, a run at a time
+                        const size_t k = (size_t)(rowBytes - rowFilled) < ob - i ? (size_t)(rowBytes - rowFilled) : ob - i;
+                        memcpy(curRow + rowFilled, dict + dictOfs + i, k);
+                        rowFilled += (uint32_t)k; i += k;
+                        if (rowFilled >= rowBytes) processRow();
+                    }
+                    dictOfs = (dictOfs + ob) % TINFL_LZ_DICT_SIZE;
+                    in += ib; inLeft -= ib;
+                    if (st == TINFL_STATUS_DONE) { doneRows = srcRow >= height; break; }
+                    if (st < 0) { ok = false; break; }
+                    if (!inLeft && st == TINFL_STATUS_NEEDS_MORE_INPUT) break;
+                    if (!inLeft && ob == 0) break;
+                }
+            }
+            if (left) src->get(nullptr, left);
+        } else if (!memcmp(h + 4, "IEND", 4)) break;
+        else src->get(nullptr, clen);
+        src->get(nullptr, 4);                   // (the CRC)
+    }
+    if (ok && (srcRow >= height || past) && haveHdr) sink.finish();
+    else { ok = false; if (!res->err) res->err = "PNG ILLISIBLE"; }
+    sink.end();
+    free(inflator); free(palette); free(curRow); free(prevRow); free(rgbRow); free(dict); free(inBuf);
+    Serial.printf("IMG: PNG %ux%u, view %d,%d %dx%d -> %dx%d, %s (rows %u)\n", (unsigned)width, (unsigned)height, sink.x0, sink.y0, sink.cw, sink.ch,
+                  sink.fw, sink.fh, ok ? "ok" : "failed", (unsigned)srcRow);
+    return ok;
+}
+
+// The picture of io as view shows it (zoom, centre, quarter turns) in out (128 x 160 RGB565, cleared to black first). ctl (may be
+// null): cancel / progress.
+static inline bool imgFitDecode(const ImgIo& io, uint16_t* out, const ImgView& view, ImgCtl* ctl, ImgResult* res) {
+    memset(out, 0, 128 * 160 * 2);
+    ImgSrc src; src.io = &io;
+    src.preN = io.read(io.ctx, src.pre, 8);
+    ImgPlace pl; pl.out = out; pl.rot = view.rot & 3;
+    if (src.preN >= 4 && src.pre[0] == 0x89 && src.pre[1] == 'P' && src.pre[2] == 'N' && src.pre[3] == 'G') return imgFitPng(&src, &pl, view, ctl, res);
+    if (src.preN >= 2 && src.pre[0] == 0xFF && src.pre[1] == 0xD8) return imgFitJpeg(&io, &pl, view, ctl, res);
+    res->err = "FORMAT INCONNU";
+    return false;
+}
+#endif  // GRVEP_HWV2

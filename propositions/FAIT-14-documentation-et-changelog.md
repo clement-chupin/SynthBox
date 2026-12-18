@@ -1,6 +1,6 @@
 # 14 — Documentation : alléger HANDOFF, changelog, docs périmées
 
-**Statut** : idée · **Priorité** : basse · **Effort** : S
+**Statut** : faite (close le 2026-12-17) · **Priorité** : basse · **Effort** : S
 
 ## Constat
 
@@ -34,3 +34,12 @@
 ## Critère de « fait »
 
 - Un nouvel agent peut reprendre le projet avec CLAUDE.md + HANDOFF (< 300 lignes) + MIGRATION_PLAN.
+
+## Clôture (2026-12-17)
+
+- `structure/HANDOFF.md` est réécrit en 122 lignes : le projet, les règles, l'état, les pièges de l'interface, la vérification,
+  la carte des docs. La chronologie, les pièges de l'ère AMY et les anciennes sections sont dans `structure/CHANGELOG.md`.
+- Le `README.md` est réécrit pour GRV-mini : la fusion est faite, AMY est retiré, HWV2 est la carte principale, les binaires
+  sont dans les Releases.
+- `prompt.txt` et `structure/prompt_claude.txt` sont dans `structure/archive/`.
+- `docs/GUIDE_UTILISATEUR.md` a GEST SONG et MPC.

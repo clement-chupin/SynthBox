@@ -65,6 +65,24 @@ public:
         return hermite15(read(i - 1), read(i), read(i + 1), read(i + 2), d_q16 & 0xFFFFu);
     }
 
+    // GrvEP-fusion (2026-12-15, Delay2): block access. read_span(d, out, n): out[k] = the sample written d - k writes ago (out[0] = read(d)),
+    // n <= d (only what is already written); write_span(): n writes at once. Contiguous copies (two at the ring's seam): the PSRAM is read in
+    // lines instead of four scattered loads a sample.
+    void read_span(int d, q15 *out, int n) const {
+        int i = static_cast<int>(w_) - d;
+        if (i < 0) i += static_cast<int>(size_);
+        const int first = static_cast<int>(size_) - i < n ? static_cast<int>(size_) - i : n;
+        for (int k = 0; k < first; k++) out[k] = buf_[i + k];
+        for (int k = first; k < n; k++) out[k] = buf_[k - first];
+    }
+    void write_span(const q15 *in, int n) {
+        const int first = static_cast<int>(size_ - w_) < n ? static_cast<int>(size_ - w_) : n;
+        for (int k = 0; k < first; k++) buf_[w_ + k] = in[k];
+        for (int k = first; k < n; k++) buf_[k - first] = in[k];
+        w_ += static_cast<uint32_t>(n);
+        if (w_ >= size_) w_ -= size_;
+    }
+
 private:
     Heap *heap_ = nullptr;
     q15 *buf_ = nullptr;

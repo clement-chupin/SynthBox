@@ -1,80 +1,39 @@
-# GrvEP-fusion
+# GrvEP-fusion — le firmware du GRV-mini
 
 **Le site : https://clement-chupin.github.io/SynthBox/** — présentation du GRV-mini, simulateur à essayer dans le
 navigateur, vidéos, téléchargements (APK Android, Windows) et documentation.
 
-> **Fork de [GrvEP](https://github.com/clement-chupin/SynthBox), en cours de fusion avec le
-> moteur DSP (graphe, pas event-based) d'un projet d'ami, `SevenistSynth_RitualMachine`,
-> pour le même matériel.** Le but : garder l'UI/UX de GrvEP, remplacer AMY mode par mode
-> par ce nouveau moteur, en profitant de son contenu bien plus riche (Mutable Instruments
-> Braids/Plaits, filtres/saturations supplémentaires, FX inédits...). **Migration en
-> cours, pas terminée** — voir [structure/MIGRATION_PLAN.md](structure/MIGRATION_PLAN.md) pour le plan
-> détaillé et l'état exact de chaque mode (objectif : retirer AMY au profit d'un DSP maison). Les deux moteurs tournent actuellement en
-> parallèle (audio mixé, voir [CLAUDE.md](CLAUDE.md)). Pas encore de binaires de release
-> propres à ce fork (`releases/` ci-dessous vient encore de GrvEP d'origine) — build depuis
-> les sources pour l'instant.
+GrvEP-fusion est le firmware d'une groovebox / synthétiseur portable sur **ESP32-S3**. Il garde l'interface de GrvEP
+et tourne sur le moteur DSP à graphe de [SevenistSynth_RitualMachine](https://github.com/sevenist/SevenistSynth_RitualMachine)
+(sevenist). La fusion est terminée : AMY, l'ancien moteur, a été retiré le 2026-11-01
+([structure/MIGRATION_PLAN.md](structure/MIGRATION_PLAN.md)).
 
-- **Vidéo de présentation (projet d'origine)** : [Instagram](https://www.instagram.com/p/DdB59hfBGcy/)
+- **La carte principale est le GRV-mini (HWV2, depuis 2026-11-29)** : 4×4 touches + F1-F4, écran couleur 128×160,
+  8 potards, 2 encodeurs, joystick, codec ES8388 (entrée et sortie audio), carte SD. Build : `pio run -e hwv2`.
+- La première carte (HWV1 : 4×8 touches, OLED 128×128, 7 potards) compile toujours : `pio run -e esp32-s3-devkitc-1`.
+- Les modes, par onglet : SYNTH (FM1, DX7, RACK), SAMPL (SAMPL, DJ, SLICER, BEAT, LOOP, DUO), GENER, SEQNC (DRUMS, SAMPS,
+  SIREN, POLY, GEST avec son mode SONG, EUCLI, MASTER, MPC), AUTRE (PARAM, LOAD, utilitaires).
+- Projets (audio, configuration, capture d'écran) sur la carte SD : B1 + B3, puis MODE_LOAD.
 
-![GrvEP](./images/image.png)
+![GrvEP](./images/image.jpg)
 
-GrvEP est une boîte à rythmes / synthétiseur portable basée sur un ESP32-S3 : plus de 30
-modes — séquenceurs de drums, synthés (soustractif, FM, **wavetable**, TB-303, granulaire,
-échantillonneur...), et une famille de modes expérimentaux/génératifs (automate cellulaire,
-essaim de boids, thérémine, physique de balles...) — lecture de samples depuis une carte
-SD, écran OLED, clavier de 32 touches (4×8), joystick, 7 potentiomètres et LEDs
-adressables (FastLED) pour le retour visuel.
+**Utilisateur ?** [docs/GUIDE_UTILISATEUR.md](docs/GUIDE_UTILISATEUR.md) et le tutoriel rapide [docs/tuto/TUTO.pdf](docs/tuto/TUTO.pdf).
 
-**Nouveau utilisateur ?** Voir [docs/GUIDE_UTILISATEUR.md](docs/GUIDE_UTILISATEUR.md) —
-guide d'utilisation complet (contrôles, navigation, panorama des modes), convertible en
-PDF (`pandoc docs/GUIDE_UTILISATEUR.md -o guide.pdf --toc --pdf-engine=wkhtmltopdf`, ou
-avec un moteur LaTeX comme `xelatex` si installé).
+**Développeur, ou envie de contribuer via Claude Code ?** [CLAUDE.md](CLAUDE.md) (contexte condensé : cibles de build, moteur,
+méthode de test), [structure/HANDOFF.md](structure/HANDOFF.md) (passation), [codemap/](codemap/) (la carte du code),
+[structure/](structure/) (architecture), [propositions/](propositions/) (travail en cours et à venir). L'historique détaillé :
+[structure/CHANGELOG.md](structure/CHANGELOG.md).
 
-**Développeur, ou envie de contribuer via Claude Code ?** Voir [CLAUDE.md](CLAUDE.md) —
-contexte projet condensé (les 4 cibles de build, le piège des deux copies d'AMY à
-synchroniser à la main, la méthodologie de test) et [structure/](structure/) pour la
-documentation d'architecture détaillée.
-
-Le même code applicatif (`src/` + le moteur vendu dans `engine/`) tourne sur quatre cibles :
+Le même code applicatif (`src/` + le moteur vendorisé dans `engine/`) tourne sur quatre cibles :
 
 - **ESP32-S3** — le matériel réel, via [PlatformIO](https://platformio.org/).
-- **Simulateur desktop Linux/Windows** — une reconstruction de la carte (écran, clavier, joystick, LEDs) en SDL2, pour développer/tester sans le matériel.
-- **APK Android** — le même simulateur SDL2, compilé nativement en C++ pour Android (pas de wrapper web).
-- **Web (WebAssembly)** — le même simulateur compilé via Emscripten (`cd web && ./build.sh`, voir [structure/WEB_SIMULATOR.md](structure/WEB_SIMULATOR.md)) — essayable directement dans le navigateur, voir `docs/index.html`.
+- **Simulateur desktop Linux/Windows** — la carte reconstruite en SDL2, pour développer et tester sans le matériel ; il sert aussi
+  aux tests automatiques (`tests/run_sim_tests.sh [--hwv2]`, lancés par la CI).
+- **APK Android** — le même simulateur SDL2, compilé nativement en C++ pour Android.
+- **Web (WebAssembly)** — le même simulateur compilé via Emscripten, essayable sur le site.
 
-## Nouveautés récentes
-
-- **MODE_EUCLI — séquenceur euclidien 4 pistes** — chaque piste choisit son propre nombre
-  de pas (palette 4 à 32 via une touche) et son nombre de coups (un potard par piste),
-  répartis automatiquement par algorithme euclidien ; polymètre réel (chaque piste a sa
-  propre tête de lecture). Affichage en anneaux concentriques.
-- **MODE_GROOVE — séquenceur unifié drums/synth/303** — toute la grille 4×8 affiche/édite
-  le pattern (jusqu'à 32 pas) d'une seule piste parmi 10 (8 pads batterie + synthé + 303),
-  focus cyclé au joystick X, au lieu de la hiérarchie à 3 niveaux de DR2. Mute/solo par
-  piste, swing persistant (sauvegardé avec le pattern), longueur de pattern indépendante
-  par piste (polymètre), accent/slide/probabilité/ratchet par pas. Détails dans
-  [structure/SOFTWARE.md](structure/SOFTWARE.md).
-- **Automatisation des effets** — un appui long sur un effet actif dans la grille FX
-  ouvre un éditeur de modulation (LFO assignable à n'importe quel paramètre de l'effet,
-  profondeur/vitesse/forme d'onde réglables aux pots, vitesse balayant en continu des
-  subdivisions BPM jusqu'au Hz libre sur un seul potard). Un appui long sur un effet
-  inactif l'active directement et ouvre l'éditeur.
-- **Résonance renforcée sur le filtre (LPF/HPF/BPF/LADDER)** — plage de résonance
-  élargie sur les deux types, et le sifflement dans les aigus du filtre LADDER à cutoff
-  élevé a été corrigé (le pic résonant reste étroit sur toute la plage au lieu de
-  dégénérer en bruit large bande près de Nyquist).
-- **Lecture de `.gif` animés dans MEDIA** — conversion automatique en interne (mise en
-  cache) vers le format vidéo natif, aucune étape manuelle requise ; simulateur/Android
-  pour l'instant (voir [CLAUDE.md](CLAUDE.md)).
-- **Synthé modulaire wavetable** (mode MODULAR, refonte complète) — deux oscillateurs
-  qui parcourent des wavetables AMY (5 tables embarquées, 64 formes d'onde chacune),
-  position de morphing indépendante par oscillateur, LFO de modulation, filtre partagé.
-- **Deux nouveaux modes génératifs** : **LIFE** (Jeu de la vie de Conway sur la grille
-  de touches — les naissances/morts de cellules déclenchent des notes) et **SWARM**
-  (essaim de boids avec cohésion/séparation/alignement, zone d'attraction pilotée au
-  joystick).
-- Détails complets dans [structure/SOFTWARE.md](structure/SOFTWARE.md) (architecture) et
-  [docs/GUIDE_UTILISATEUR.md](docs/GUIDE_UTILISATEUR.md) (utilisation).
+Les binaires (APK, `.exe` Windows, firmware) sont publiés sur la page
+[Releases](https://github.com/clement-chupin/SynthBox/releases) du dépôt, pas dans le dépôt.
 
 ## Le simulateur du GRV-mini (HWV2), habillé comme les vidéos
 
@@ -101,15 +60,20 @@ modification, `python3 tools/anim/grvanim.py simpack simulator/skin_tel --habill
 Prérequis : [PlatformIO](https://platformio.org/install/cli) (`pip install platformio` ou l'extension VSCode).
 
 ```bash
-# Compiler
-pio run -e esp32-s3-devkitc-1
+# GRV-mini (HWV2) : compiler, puis compiler et flasher (le port du pont CH343)
+pio run -e hwv2
+pio run -e hwv2 -t upload --upload-port /dev/ttyACM0
 
-# Compiler et flasher (carte branchée en USB)
+# La première carte (HWV1)
+pio run -e esp32-s3-devkitc-1
 pio run -e esp32-s3-devkitc-1 -t upload
 
 # Moniteur série
-pio run -e esp32-s3-devkitc-1 -t monitor
+pio device monitor -b 115200
 ```
+
+Un firmware déjà compilé (`GRV-mini-firmware.bin`, à flasher à l'adresse 0) est joint à chaque Release :
+`esptool.py --chip esp32s3 write_flash 0x0 GRV-mini-firmware.bin`.
 
 La configuration de build (partitions 16MB, PSRAM, USB MIDI...) est définie dans [platformio.ini](platformio.ini).
 
@@ -167,8 +131,7 @@ et les fichiers de dev SDL2 dans `simulator/.winbuild-toolchain/` (~250 Mo, igno
 les lancements suivants réutilisent ce cache. Le résultat est `simulator/GrvEP.exe` — un seul
 fichier à copier sur une machine Windows et à double-cliquer, sans installation.
 
-Un exécutable déjà compilé est disponible dans
-[releases/GrvEP-windows.exe](releases/GrvEP-windows.exe).
+Un exécutable déjà compilé est joint aux [Releases](https://github.com/clement-chupin/SynthBox/releases) (`GRV-mini.exe`).
 
 La « carte SD » simulée pointe vers le vrai dossier Musique de l'utilisateur Windows (résolu
 via l'API `SHGetKnownFolderPath`, donc correct même si OneDrive redirige ce dossier ailleurs)
@@ -185,13 +148,12 @@ directement dans l'exécutable, aucune installation requise) — voir
 ## Build et installation de l'APK Android
 
 L'APK embarque directement le simulateur (SDL2 + C++, sans WebView) : `libmain.so` contient
-le firmware complet (SDL2 + moteur audio AMY + rendu U8g2), affiché en résolution logique
-820×560 mise à l'échelle sur l'écran du téléphone. Les touches, le joystick et les potards
-sont pilotés au tactile.
+le firmware complet (SDL2 + moteur audio + rendu U8g2), avec l'habillage du GRV-mini en portrait. Les touches, le
+joystick, les potards et les encodeurs sont pilotés au tactile ; le micro et les musiques du téléphone servent d'entrée et
+de carte SD.
 
-Un APK déjà compilé est disponible dans [releases/GrvEP.apk](releases/GrvEP.apk) — il suffit de le
-copier sur le téléphone, d'activer "Sources inconnues" dans les paramètres de sécurité, puis
-de l'ouvrir pour l'installer (ou `adb install -r releases/GrvEP.apk`).
+Un APK déjà compilé est joint aux [Releases](https://github.com/clement-chupin/SynthBox/releases) (`GRV-mini.apk`) — le
+copier sur le téléphone, autoriser les sources inconnues, puis l'ouvrir (ou `adb install -r GRV-mini.apk`).
 
 Pour le (re)compiler soi-même :
 

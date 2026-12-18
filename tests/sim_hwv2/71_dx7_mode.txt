@@ -57,7 +57,7 @@ show bril
 expect bright > 0.5
 key 1 0 up
 wait 3000
-# K3 au minimum (les modulateurs à -30 : presque des sinus, une hauteur mesurable) ; le bend (joystick X, +2 demi-tons)
+# K3 au minimum (les modulateurs à -30 : presque des sinus, une hauteur mesurable) ; le bend (joystick X, +1 demi-ton)
 knob K3 0.0
 wait 200
 measure
@@ -71,7 +71,8 @@ wait 200
 measure
 wait 300
 show bend
-expect hz > 760
+expect hz > 730
+expect hz < 770
 joy 0 0
 key 1 0 up
 wait 3000

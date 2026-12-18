@@ -12,8 +12,10 @@ here for the full detail on a specific subsystem.
   coding agent (Claude Code or otherwise) rather than a human: which doc to read for which
   task, and the non-negotiables an agent is most likely to miss on a first pass.
 - **[HANDOFF.md](HANDOFF.md)** — **start here when taking over the project**: working agreements
-  with the owner, repository state, what changed recently, recurring pitfalls, pending work,
-  how to verify a change, and a map of all documentation.
+  with the owner, where the project stands, interface pitfalls, how to verify a change, and a map of all
+  documentation (rewritten 2026-12-17, ~120 lines).
+- **[CHANGELOG.md](CHANGELOG.md)** — the history moved out of HANDOFF (the AMY era, the 2026-10/11 chronology);
+  since then the history is `git log` and CLAUDE.md's dated sections.
 - **[SOFTWARE.md](SOFTWARE.md)** — the main architecture reference: the full mode list,
   the AMY channel/oscillator map and bus order, the FX list and the activation-order bus
   chain, the generic modulation-slot automation engine, and
@@ -47,7 +49,7 @@ here for the full detail on a specific subsystem.
 - **[WEB_SIMULATOR.md](WEB_SIMULATOR.md)** — the WebAssembly/Emscripten build: the JS↔WASM
   I/O bridge, exported functions, build flags, and how it differs from the ESP32 and SDL2
   targets.
-- **[prompt_claude.txt](prompt_claude.txt)** — a raw, chronological log of early design
+- **[archive/prompt_claude.txt](archive/prompt_claude.txt)** — a raw, chronological log of early design
   briefs/feature requests from the project owner. Historical record of *why* some things
   are shaped the way they are, not curated documentation — check the other files above
   first; come here only if you need the original reasoning behind an existing design

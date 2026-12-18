@@ -1,0 +1,136 @@
+# Les butées des potards (2026-12-15, le propriétaire : "des fois, je n'arrive pas à régler jusqu'à 1.0, ça bloque à 0.99, je suis
+# obligé de revenir vers 0.5 pour ensuite atteindre les 1.0 [...] dans pas mal de modes et pas mal de potards"). Un potard en butée ne
+# lit pas toujours 0 / 1 (l'ADC, le lissage) et ses derniers petits mouvements restaient sous le seuil : la valeur s'arrêtait un pas
+# avant. Les derniers 1,5 % de chaque bout comptent comme le bout, et y arriver amène la valeur au bout (hwv2PotsToAccum()).
+# Ici : le potard approché lentement jusqu'à 0,996 / 0,004 (sans jamais lire 1 ni 0).
+mode RACK
+wait 300
+rackadd 2 DL
+wait 300
+rackval DL 1 0.4
+wait 300
+knob K2 0.4
+wait 300
+expect caught2 == 1
+expect ktgt2 == 400
+knob K2 0.5000
+wait 200
+knob K2 0.6000
+wait 200
+knob K2 0.7000
+wait 200
+knob K2 0.8000
+wait 200
+knob K2 0.9000
+wait 200
+knob K2 0.9500
+wait 200
+knob K2 0.9750
+wait 200
+knob K2 0.9800
+wait 200
+knob K2 0.9850
+wait 200
+knob K2 0.9900
+wait 200
+knob K2 0.9940
+wait 200
+knob K2 0.9960
+wait 200
+wait 300
+expect ktgt2 == 1000
+knob K2 0.6
+wait 300
+knob K2 0.5000
+wait 200
+knob K2 0.4000
+wait 200
+knob K2 0.3000
+wait 200
+knob K2 0.2000
+wait 200
+knob K2 0.1000
+wait 200
+knob K2 0.0500
+wait 200
+knob K2 0.0250
+wait 200
+knob K2 0.0200
+wait 200
+knob K2 0.0150
+wait 200
+knob K2 0.0100
+wait 200
+knob K2 0.0060
+wait 200
+knob K2 0.0040
+wait 200
+wait 300
+expect ktgt2 == 0
+# FM1 : K1 (un réglage de l'instrument)
+mode FM1
+wait 300
+knob K1 0
+wait 200
+knob K1 0.1000
+wait 200
+knob K1 0.2000
+wait 200
+knob K1 0.3000
+wait 200
+knob K1 0.4000
+wait 200
+knob K1 0.5000
+wait 200
+knob K1 0.6000
+wait 200
+knob K1 0.7000
+wait 200
+knob K1 0.8000
+wait 200
+wait 200
+expect caught1 == 1
+knob K1 0.9000
+wait 200
+knob K1 0.9500
+wait 200
+knob K1 0.9750
+wait 200
+knob K1 0.9800
+wait 200
+knob K1 0.9850
+wait 200
+knob K1 0.9900
+wait 200
+knob K1 0.9940
+wait 200
+knob K1 0.9960
+wait 200
+wait 300
+expect ktgt1 == 1000
+knob K1 0.5000
+wait 200
+knob K1 0.4000
+wait 200
+knob K1 0.3000
+wait 200
+knob K1 0.2000
+wait 200
+knob K1 0.1000
+wait 200
+knob K1 0.0500
+wait 200
+knob K1 0.0250
+wait 200
+knob K1 0.0200
+wait 200
+knob K1 0.0150
+wait 200
+knob K1 0.0100
+wait 200
+knob K1 0.0060
+wait 200
+knob K1 0.0040
+wait 200
+wait 300
+expect ktgt1 == 0

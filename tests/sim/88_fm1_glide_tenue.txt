@@ -1,0 +1,47 @@
+# FM1 : une note tenue, une autre tapotée glisse à chaque fois (le propriétaire, 2026-12-15 : « si je fais 1 maintenue et 2 2 2 tapoté,
+# on maintienne la note 1 avec des glide sur la note 2 »). ACID 303 (6, mono) : A tenu, B tapé trois fois : chaque B glisse depuis A (pas de
+# nouvelle attaque : le filtre reste fermé), son relâchement revient sur A en glissant. A B C tenus ensemble : C reste une nouvelle note (43).
+bpm 120
+mode FM1
+wait 100
+fm1inst 6
+wait 50
+key 1 0 down
+wait 400
+key 1 7 down
+wait 8
+measure
+wait 25
+show tap1
+expect bright < 0.1
+expect clip == 0
+wait 200
+key 1 7 up
+wait 300
+key 1 7 down
+wait 8
+measure
+wait 25
+show tap2
+expect bright < 0.1
+wait 200
+key 1 7 up
+wait 300
+key 1 7 down
+wait 8
+measure
+wait 25
+show tap3
+expect bright < 0.1
+wait 200
+key 1 7 up
+wait 300
+# A tient toujours
+measure
+wait 200
+expect rms > 150
+key 1 0 up
+wait 1500
+measure
+wait 200
+expect rms < 15

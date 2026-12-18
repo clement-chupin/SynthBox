@@ -1,0 +1,467 @@
+# RACK : un modulateur atteint plus de paramètres (le propriétaire, 2026-12-15 : « les modules de RACK ne peuvent pas moduler certains
+# paramètres, comme LFO > Glitch density »). Chaque cible : le même son sans, puis avec un LFO carré lent (au début : +1) à 100 % dessus.
+# Le moteur lit ces câbles une fois par bloc (BlockMods) ; sans câble, rien ne change.
+realtime off
+vol 1
+outboost 10
+mode RACK
+wait 500
+# GX Dens sans LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 GX
+rackval GX 1 0.0
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect jump < 26860
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# GX Dens avec LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 GX
+rackval GX 1 0.0
+rackadd 2 LF
+rackval LF 0 3
+rackval LF 1 0.05
+racklink LF GX 2
+rackval LF 2 100
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect jump > 28000
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# RV Dec sans LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 RV
+rackval RV 0 1.0
+rackval RV 1 0.1
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms < 8220
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# RV Dec avec LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 RV
+rackval RV 0 1.0
+rackval RV 1 0.1
+rackadd 2 LF
+rackval LF 0 3
+rackval LF 1 0.05
+racklink LF RV 1
+rackval LF 2 100
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms > 10110
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# HD Dec sans LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 HD
+rackval HD 0 1.0
+rackval HD 1 0.3
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms < 3790
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# HD Dec avec LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 HD
+rackval HD 0 1.0
+rackval HD 1 0.3
+rackadd 2 LF
+rackval LF 0 3
+rackval LF 1 0.05
+racklink LF HD 1
+rackval LF 2 100
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms > 11060
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# TR Dpth sans LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 TR
+rackval TR 1 0.0
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms > 6950
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# TR Dpth avec LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 TR
+rackval TR 1 0.0
+rackadd 2 LF
+rackval LF 0 3
+rackval LF 1 0.05
+racklink LF TR 0
+rackval LF 2 100
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms < 5370
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# EQ Mid sans LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 EQ
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms < 8220
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# EQ Mid avec LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 EQ
+rackadd 2 LF
+rackval LF 0 3
+rackval LF 1 0.05
+racklink LF EQ 0
+rackval LF 2 100
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms > 12010
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# RG Freq sans LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 RG
+rackval RG 2 1.0
+rackval RG 1 100
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect hz < 1000
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# RG Freq avec LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 RG
+rackval RG 2 1.0
+rackval RG 1 100
+rackadd 2 LF
+rackval LF 0 3
+rackval LF 1 0.05
+racklink LF RG 0
+rackval LF 2 100
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect hz > 5000
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# PH Fb sans LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 PH
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms < 5000
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# PH Fb avec LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 PH
+rackadd 2 LF
+rackval LF 0 3
+rackval LF 1 0.05
+racklink LF PH 3
+rackval LF 2 100
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms > 5300
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# CP Thr sans LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 CP
+rackval CP 0 -30
+rackval CP 1 20
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms > 380
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# CP Thr avec LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 CP
+rackval CP 0 -30
+rackval CP 1 20
+rackadd 2 LF
+rackval LF 0 3
+rackval LF 1 0.05
+racklink LF CP 0
+rackval LF 2 -100
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms < 130
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# DL Fb sans LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 DL
+rackval DL 2 1.0
+rackval DL 1 0.0
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms < 10110
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# DL Fb avec LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 DL
+rackval DL 2 1.0
+rackval DL 1 0.0
+rackadd 2 LF
+rackval LF 0 3
+rackval LF 1 0.05
+racklink LF DL 2
+rackval LF 2 100
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms > 12320
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# ER Wdth sans LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 ER
+rackval ER 3 1.0
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect hz < 2700
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# ER Wdth avec LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 2 ER
+rackval ER 3 1.0
+rackadd 2 LF
+rackval LF 0 3
+rackval LF 1 0.05
+racklink LF ER 3
+rackval LF 2 100
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect hz > 2600
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# FL Res sans LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 FL
+rackval FL 1 800
+rackval FL 2 0.5
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms < 7580
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500
+# FL Res avec LFO
+rackclear
+rackvoices 4
+rackadd 0 OC
+rackval OC 0 3
+rackadd 0 FL
+rackval FL 1 800
+rackval FL 2 0.5
+rackadd 2 LF
+rackval LF 0 3
+rackval LF 1 0.05
+racklink LF FL 1
+rackval LF 2 100
+wait 300
+key 0 1 down
+key 2 1 down
+wait 300
+measure
+wait 2000
+expect rms > 9480
+expect clip == 0
+key 0 1 up
+key 2 1 up
+wait 1500

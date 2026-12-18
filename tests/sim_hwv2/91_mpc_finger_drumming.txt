@@ -1,0 +1,202 @@
+# MPC : le finger drumming, drum and bass (2026-12-16, le propriétaire : « un mode MPC [...] tapoter afin de générer des rythmes et des
+# FX en mode drum and bass [...] des touches où à l'appui et au relâchement, un son est produit »). Le kit de DRUMS : un son à l'appui,
+# un autre (ou aucun) au relâchement ; la rangée du haut = 4 charleys (depuis le
+# 2026-12-18 ; c'était 4 FX tenus) : l'appui ouvre la cymbale, le relâchement la ferme (son ouvert coupé, puis son « chick ») ; REC enregistre les frappes dans une
+# boucle sur l'horloge partagée (quantifiée, le relâchement garde son écart), B2 annule le dernier passage.
+bpm 120
+mode MPC
+wait 200
+expect mode == MPC
+expect mploop == 1
+expect mpev == 0
+# le pad 1 (en bas à gauche) : KICK à l'appui, rien au relâchement ; le pad 2 : SNARE, puis une ghost snare au relâchement
+measure
+hwpad 3 0 press
+wait 300
+expect mphits == 1
+expect mprelhits == 0
+hwpad 3 1 press
+wait 300
+expect mphits == 3
+expect mprelhits == 1
+expect mpsel == 2
+expect mprel == 3
+expect rms > 0
+expect clip == 0
+# les charleys (le propriétaire : « je veux du charley, c'est à dire une cymbal qui s'ouvre et qui se ferme selon l'appui de la touche ») :
+# le pad 16 (en haut à droite, ouvert sans chick) tenu sonne, relâché il se tait en FERMETURE (25 ms) ; le même pour un charley METAL et MACHINE
+hwpad 0 3 down
+wait 340
+measure
+wait 150
+expect rms > 150
+hwpad 0 3 up
+wait 300
+hwpad 0 3 down
+wait 300
+hwpad 0 3 up
+wait 40
+measure
+wait 150
+expect rms < 5
+expect mpsel == 16
+drumsmodel 18 11
+hwpad 0 3 down
+wait 340
+measure
+wait 150
+expect rms > 150
+hwpad 0 3 up
+wait 40
+measure
+wait 150
+expect rms < 5
+drumsmodel 12 11
+hwpad 0 3 down
+wait 340
+measure
+wait 150
+expect rms > 150
+hwpad 0 3 up
+wait 40
+measure
+wait 150
+expect rms < 5
+drumsmodel 3 11
+# le pad 13 : son relâchement (le chick) est compté
+hwpad 0 0 press
+wait 200
+expect mprelhits == 2
+# REC armé à l'arrêt : la première frappe lance l'horloge, sur elle
+hwfn 2 press
+wait 500
+expect mprec == 1
+expect playing == 0
+hwpad 3 0 press
+wait 100
+expect playing == 1
+expect mpev == 1
+expect mplastt == 0
+# 500 ms après = 4 doubles croches (24 ticks chacune) ; le charleston : appui + relâchement
+wait 330
+hwpad 2 0 press 60
+wait 100
+expect mplastt >= 96
+expect mplastt <= 120
+expect mpev == 3
+hwpad 3 1 press 60
+wait 1500
+expect mpev == 5
+# un passage = une prise : B2 l'annule
+hwbtn B2 press
+wait 100
+expect mpev == 0
+hwfn 2 press
+wait 500
+expect mprec == 0
+hwfn 1 press
+wait 300
+expect playing == 0
+# REC en lecture, quantifié à la double croche ; le relâchement garde son écart à l'appui
+hwfn 1 press
+wait 30
+hwfn 2 press
+wait 1000
+hwpad 3 0 press 50
+expect mplastt >= 216
+expect mplastt <= 240
+wait 470
+hwpad 3 0 press 50
+expect mplastt >= 336
+expect mplastt <= 360
+wait 500
+hwpad 2 0 press 80
+wait 100
+# (>= 48 : sous forte charge, la tâche des touches du simulateur peut livrer appui et relâchement ensemble)
+expect mplastt >= 48
+expect mplastt <= 70
+wait 2900
+expect mpev == 4
+hwpad 3 1 press 60
+wait 200
+expect mpev == 6
+hwbtn B2 press
+wait 100
+expect mpev == 4
+# un charley sans chick : son ouverture et sa fermeture sont enregistrées toutes les deux
+hwpad 0 3 press 200
+wait 100
+expect mpev == 6
+hwfn 2 press
+wait 300
+hwfn 1 press
+wait 300
+# la boucle B d'usine : 22 coups par mesure (kicks, snares, ghosts, charleston sur ses deux fronts), aucun en double
+enc B 1
+wait 300
+expect mploop == 2
+expect mpev == 22
+hwfn 1 press
+wait 100
+expect mprunhits == 2
+wait 2000
+expect mprunhits == 24
+measure
+wait 2000
+expect mprunhits == 46
+expect clip == 0
+expect rms > 0
+expect clip == 0
+# (le pad 2 : son drum METAL, 5 pages)
+hwpad 3 1 press 60
+wait 100
+# B1 la page APPUI (le dernier pad frappé), K1 son son ; F4 le métronome
+hwbtn B1 press
+wait 100
+expect mppage == 1
+# B3 (2026-12-18) : la page DRUM = le son du drum du pad (les pages de DRUMS), B3 encore : la suivante, après la dernière : retour
+hwbtn B3 press
+wait 100
+expect mppage == 3
+expect mpsnd == 0
+expect mpdrum >= 0
+expect mpdrum == 2
+screen ppm /tmp/mpc_drum.ppm
+# les mesures : le panneau BEAT (F2 deux fois) : MESURES 1 -> 2 (B poussé)
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+expect bmopen == 1
+expect bmlen == 1
+expect mprec == 0
+encpush B
+wait 50
+expect mpbars == 2
+expect bmlen == 2
+expect clearask == 0
+hwfn 2 press 60
+wait 100
+expect bmopen == 0
+# (le drum du pad : un METAL, 5 pages de son) B3 : les pages suivantes, après la 5e : retour à APPUI
+hwbtn B3 press
+wait 100
+expect mpsnd == 1
+expect mppage == 3
+hwbtn B3 press
+wait 100
+hwbtn B3 press
+wait 100
+hwbtn B3 press
+wait 100
+expect mpsnd == 4
+hwbtn B3 press
+wait 100
+expect mppage == 1
+expect mpsnd == 0
+hwfn 4 press
+wait 100
+expect mpmetro == 1
+hwfn 1 press
+wait 200
+expect playing == 0

@@ -1,0 +1,25 @@
+# HP : le gain du micro réglé par la mesure (2026-12-15, le propriétaire : "le test est fait avec des sons bizarres, l'entrée est trop
+# boostée, mais le résultat est pas mal"). Le micro entend le haut-parleur 30 dB plus fort que d'habitude (spkloop ... 30) : au gain par
+# défaut (+24) il sature. Avant le plancher, la mesure joue 1 kHz et baisse le PGA pour mettre ce ton vers -20 dBFS (hcgain) ; la
+# courbe et l'EQ restent les mêmes qu'au test 79 (la résonance trouvée, la vérification plate).
+outeq on   # (the outputs' EQ: the speaker's tests hear it, the others not)
+spkloop 10 3000 30
+mode HP
+wait 300
+expect hcgain == 24
+hwfn 1 press
+wait 500
+expect hcstate >= 1
+wait 14000
+expect hcstate == 0
+expect hcmeas == 1
+expect hcgain < 24
+show mesure
+expect hcmeasmax >= 80
+expect hceqmin <= -60
+expect hceqminhz >= 2000
+expect hceqminhz <= 4500
+hwfn 4 press
+wait 14000
+expect hcver == 1
+expect hcvermax <= 30

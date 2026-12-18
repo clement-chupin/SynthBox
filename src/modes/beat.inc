@@ -120,9 +120,11 @@ static void btUndo() {
     const BtSeq t = btMem->seq[btCur]; btMem->seq[btCur] = btMem->undo; btMem->undo = t;   // (again: redo)
     msgShow("ANNULER", "FAIT (B3: REFAIRE)");
 }
-static uint16_t btSwingOf(uint16_t t) {               // the live swing: an odd 1/16 on the grid, late by (swing - 50) % of two 1/16
-    if (btSwing <= 50 || t % 24 || !((t / 24) & 1)) return 0;
-    return (uint16_t)((btSwing - 50) * 48 / 100);
+static int btSwingOf(uint16_t t) {                    // a 1/16 on the grid: BEAT's panel groove (F2 twice, the sequencers' own, 2026-12-18)
+    if (t % 24) return 0;                             // + the live swing: an odd 1/16 late by (swing - 50) % of two 1/16
+    int o = (int)lroundf(bmOffset((t / 24) & 15, 0.0f) * 24.0f);
+    if (btSwing > 50 && ((t / 24) & 1)) o += (btSwing - 50) * 48 / 100;
+    return o;
 }
 static bool btInsert(uint16_t t, uint8_t pad, uint8_t var, bool skip) {
     BtSeq& s = btMem->seq[btCur];
@@ -181,7 +183,7 @@ static void btAdvance(double now) {                   // the events between the 
         BtSeq& s = btMem->seq[btCur];
         for (int i = 0; i < s.n; i++) {
             BtEv& e = s.ev[i];
-            double eff = e.t + btSwingOf(e.t); if (eff >= len) eff -= len;
+            double eff = e.t + btSwingOf(e.t); if (eff >= len) eff -= len; else if (eff < 0) eff += len;
             if (eff < a || eff >= b) continue;
             if (e.pad & 0x80) { e.pad &= 0x7F; continue; }
             if (!btMute[e.pad & 15]) btPlayPad(e.pad & 15, e.var);
@@ -365,18 +367,19 @@ static void btOptValue(int i, char* o, size_t n) {
         default:       snprintf(o, n, "%d COUPS", btMem->seq[btCur].n); break;
     }
 }
+// the sequence's bars x2 (the events copied into the new half) / /2 (what is past the half cut); F4's line and BEAT's panel (F2 twice)
+static void btBarsStep(int d) {
+    BtSeq& s = btMem->seq[btCur];
+    const uint8_t ob = s.bars, nb = (uint8_t)grvClamp(d > 0 ? ob * 2 : ob / 2, 1, 8);
+    if (nb == ob) return;
+    btSnap();
+    if (nb > ob) { const int n0 = s.n; for (int i = 0; i < n0; i++) btInsert((uint16_t)(s.ev[i].t + ob * BT_BAR), s.ev[i].pad & 15, s.ev[i].var, false); }
+    else { int w = 0; for (int i = 0; i < s.n; i++) if (s.ev[i].t < nb * BT_BAR) s.ev[w++] = s.ev[i]; s.n = (uint16_t)w; }
+    s.bars = nb;
+}
 static void btOptChange(int d) {
     switch (btOptCur) {
-        case BO_BARS: {                               // x2: the events copied into the new half; /2: what is past the half kept hidden? no: cut
-            BtSeq& s = btMem->seq[btCur];
-            const uint8_t ob = s.bars, nb = (uint8_t)grvClamp(d > 0 ? ob * 2 : ob / 2, 1, 8);
-            if (nb == ob) break;
-            btSnap();
-            if (nb > ob) { const int n0 = s.n; for (int i = 0; i < n0; i++) btInsert((uint16_t)(s.ev[i].t + ob * BT_BAR), s.ev[i].pad & 15, s.ev[i].var, false); }
-            else { int w = 0; for (int i = 0; i < s.n; i++) if (s.ev[i].t < nb * BT_BAR) s.ev[w++] = s.ev[i]; s.n = (uint16_t)w; }
-            s.bars = nb;
-            break;
-        }
+        case BO_BARS: btBarsStep(d); break;
         case BO_Q:     btQ = (uint8_t)grvClamp((int)btQ + d, 0, 5); break;
         case BO_REP:   btRepDiv = (uint8_t)grvClamp((int)btRepDiv + d, 0, 5); break;
         case BO_LVL:   btLvType = (uint8_t)((btLvType + 4 + d) % 4); break;
@@ -541,7 +544,7 @@ static void btDraw(char* buf, size_t bufN) {
         if (t % BT_BAR == 0) oled.drawVLine(x, gy, 16 * gh); else for (int y = gy; y < gy + 16 * gh; y += 4) oled.drawPixel(x, y);
     }
     for (int i = 0; i < s.n; i++) {
-        const int p = s.ev[i].pad & 15, x = (int)((s.ev[i].t + btSwingOf(s.ev[i].t)) % len * 128 / len);
+        const int p = s.ev[i].pad & 15, x = (int)(((int)s.ev[i].t + btSwingOf(s.ev[i].t) + (int)len) % (int)len * 128 / (int)len);
         oled.drawBox(x, gy + p * gh, 2, gh - 1);
     }
     for (int p = 0; p < 16; p++) colRect(0, gy + p * gh, 128, gh, btMute[p] ? GC_DARK : !micHas(p) ? GC_GREY : btHue(p));

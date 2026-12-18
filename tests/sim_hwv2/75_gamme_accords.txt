@@ -3,6 +3,7 @@
 # réglage de strum en % de bpm [...] de -100 à 100, afin de jouer dans un sens ou dans l'autre, ou tout en même temps à 0 »).
 # FM1 en do majeur : une touche = la triade de la gamme sur sa note (do mi sol, ré fa la...), STRUM 100 % à 120 BPM = 500 ms de la
 # première à la dernière note ; -100 : dans l'autre sens ; 0 : ensemble. REC (arrêté) écrit l'accord sur le pas. RACK aussi.
+realtime on   # (the keys run on their own thread: in real time it keeps up with the strum's timings)
 mode FM1
 wait 300
 fm1inst 9

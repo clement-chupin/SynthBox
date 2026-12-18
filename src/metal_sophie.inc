@@ -371,7 +371,13 @@ bool metalRender(q15 *L, q15 *R, int n) {
     for (;;) {   // the hits posted since the last block
         MetHit &h = g_metHits[g_metHitR % kMetHitN];
         if (h.seq.load(std::memory_order_acquire) != g_metHitR + 1) break;
-        metTrigger(h.pad, h.note, h.vel, h.tune, h.decayMul);
+        if (h.vel < 0.0f) {   // GrvEP: a choke (audioMetalChoke(): decayMul = the fade in seconds)
+            for (MetVoice &v : g_met) if (v.active && v.pad_index == h.pad) {
+                const float sr = v.half ? (float)kSampleRate * 0.5f : (float)kSampleRate;
+                const float m = expf(logf(0.00012f) / (metClamp(h.decayMul, 0.003f, 1.0f) * sr));
+                if (m < v.amp_mul) v.amp_mul = m;
+            }
+        } else metTrigger(h.pad, h.note, h.vel, h.tune, h.decayMul);
         g_metHitR++;
     }
     int sounding = 0;
@@ -438,6 +444,13 @@ void audioMetalHit(uint8_t pad, float velocity, float tuneOfs, float decayMul) {
     const uint32_t t = g_metHitW.fetch_add(1, std::memory_order_relaxed);
     MetHit &h = g_metHits[t % kMetHitN];
     h.pad = pad; h.note = (uint8_t)(36 + (pad >= METAL_PADS ? (pad - METAL_PADS) & 7 : pad)); h.vel = velocity; h.tune = tuneOfs; h.decayMul = decayMul;   // (GrvEP: DRUMS2's 16..23, POLY's 24..31 at pads 0..7's notes)
+    h.seq.store(t + 1, std::memory_order_release);
+}
+void audioMetalChoke(uint8_t pad, float fadeMs) {
+    if (pad >= METAL_ENGINE_PADS) return;
+    const uint32_t t = g_metHitW.fetch_add(1, std::memory_order_relaxed);
+    MetHit &h = g_metHits[t % kMetHitN];
+    h.pad = pad; h.note = 0; h.vel = -1.0f; h.tune = 0.0f; h.decayMul = fadeMs * 0.001f;
     h.seq.store(t + 1, std::memory_order_release);
 }
 void metalSetHalfRate(bool half) { g_metHalf.store(half, std::memory_order_relaxed); }

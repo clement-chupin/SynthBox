@@ -12,6 +12,7 @@
 #include <Arduino.h>
 #include <driver/i2s_std.h>
 #include <esp_heap_caps.h>
+#include <esp_task_wdt.h>
 #include "HWConfig.h"
 #include "engine/hal/hal_audio_out.h"
 #ifdef GRVEP_HWV2
@@ -40,7 +41,11 @@ void audio_task_main(void *) {
     static int16_t buf[kFrames * 2];
     uint32_t t_report = millis(), blocks = 0, worst = 0, total = 0, late = 0;
     uint32_t budget_us = (uint32_t)(1000000ull * kFrames / g_rate);
+    // the task watchdog (2026-12-17, proposition 13): the audio stuck 5 s (CONFIG_ESP_TASK_WDT_TIMEOUT_S) = a panic, a reboot and its
+    // report at the next boot (src/crash_log.inc), instead of a silent board
+    const bool wdt = esp_task_wdt_add(nullptr) == ESP_OK;
     for (;;) {
+        if (wdt) esp_task_wdt_reset();
         if (g_newRate) {   // the rate changed (ECO): both channels stopped, clocked again, started (the codec follows MCLK = 256 fs)
             const int nr = g_newRate;
             i2s_channel_disable(tx);

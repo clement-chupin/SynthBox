@@ -1,0 +1,96 @@
+# Vérification sur la carte (et dans le simulateur) des changements du 2026-12-14 : GEST 4 x 4 avec DX7, MIDI sur HWV2 (octave, GAMME,
+# page des CC), le Delay de RACK qui garde le son direct, HP : le bruit rose, le ton, l'EQ (hcset : en direct, jamais écrit dans la
+# flash) et sa charge CPU avec les 14 bandes actives. Pas de balayage de mesure ici (sortie coupée sur la carte, et il enregistrerait
+# l'EQ) : il est couvert par 79_hp_calibrage dans le simulateur.
+realtime on
+mode GEST
+wait 300
+hwpad 3 2 press
+wait 100
+expect gestsel == 4
+expect gestdx7pat == 3
+hwpad 3 0 press
+wait 100
+expect gestdx7pat == 1
+mode MIDI
+wait 300
+expect midioct == 4
+hwbtn B2 press
+wait 100
+expect midioct == 5
+hwbtn B1 press
+wait 100
+expect midioct == 4
+hwfn 3 press 40
+hwfn 3 press 40
+wait 200
+expect scaleopen == 1
+hwfn 3 press 40
+wait 500
+expect scaleopen == 0
+hwfn 2 press
+wait 200
+expect midisel == 1
+hwfn 2 press
+wait 200
+expect midisel == 0
+mode RACK
+wait 500
+rackadd 2 DL
+wait 300
+rackval DL 0 500
+rackval DL 1 0
+rackval DL 2 0
+wait 100
+key 1 0 down
+wait 100
+measure
+wait 300
+show rack_mix0
+key 1 0 up
+wait 1500
+rackval DL 2 1
+wait 100
+key 1 0 down
+wait 100
+measure
+wait 300
+show rack_mix100
+key 1 0 up
+wait 1000
+mode HP
+wait 500
+hwfn 2 press
+wait 300
+measure
+wait 500
+show hp_rose
+expect rms > 300
+expect clip == 0
+hcset -1 -6
+wait 200
+measure
+wait 500
+show hp_rose_eq_moins6
+expect clip == 0
+expect load < 0.8
+hcset -1 0
+hwfn 2 press
+wait 100
+hwbtn B1 press
+wait 300
+measure
+wait 500
+show hp_ton_1k
+expect rms > 300
+hcset 6 -12
+wait 200
+measure
+wait 500
+show hp_ton_1k_moins12
+hcset -1 0
+hwbtn B1 press
+wait 300
+hwpad 0 0 press
+wait 300
+expect clip == 0

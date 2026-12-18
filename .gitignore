@@ -33,8 +33,12 @@ android-native/.gradle/
 android-native/local.properties
 android-native/SDL2/
 
-# Keep only the packaged APK to publish
-!releases/*.apk
+# Binaries go to GitHub Releases (.github/workflows/release.yml), never into the repo (proposition 17)
+*.exe
+*.elf
+GRV-mini-firmware.bin
+releases/
+old_project/
 
 # Python bytecode cache
 __pycache__/

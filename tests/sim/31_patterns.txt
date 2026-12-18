@@ -76,11 +76,12 @@ wait 100
 
 # FM1 (à la place de SYNS, la 3e piste) : sur l'horloge commune ; JX = son pattern 2 d'usine (l'arpège), il joue
 mode FM1
-btn 4 down
-joy 1 0
+hwv1only btn 4 down
+hwv1only joy 1 0
 wait 50
-joy 0 0
-btn 4 up
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B2 press
 wait 50
 btn 1 press
 wait 200
@@ -102,11 +103,12 @@ wait 500
 expect rms < 30
 # FM1 revenu sur son pattern 1 (vide), DRUMS sur son 2 (effacé plus haut) : lancé, plus rien ne joue
 mode FM1
-btn 4 down
-joy -1 0
+hwv1only btn 4 down
+hwv1only joy -1 0
 wait 50
-joy 0 0
-btn 4 up
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B1 press
 wait 50
 mode DRUM2
 btn 1 press

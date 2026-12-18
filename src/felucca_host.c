@@ -379,7 +379,12 @@ void fe_note_off(uint8_t note)
         for (i = 0; i < g_nheld; i++)
             if (g_held[i] == note) { for (j = i + 1; j < g_nheld; j++) g_held[j - 1] = g_held[j]; g_nheld--; break; }
         if (!m->active || m->note != note) return;
-        if (g_nheld) { m->note = g_held[g_nheld - 1]; m->pitch16 = (int32_t)m->note * 16; }   /* back to the key still held */
+        if (g_nheld) {                               /* back to the key still held, gliding */
+            m->note = g_held[g_nheld - 1]; m->pitch16 = (int32_t)m->note * 16;
+            /* and the next key slides again (2026-12-15, the owner: "si je fais 1 maintenue et 2 2 2 tapoté, on maintienne la note 1
+             * avec des glide sur la note 2"): back on a held note, its pair is over; A B C all held keep the rule (C a new note) */
+            g_slid = 0;
+        }
         else voice_release(m);
         return;
     }

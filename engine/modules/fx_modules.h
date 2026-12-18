@@ -25,7 +25,9 @@ enum FxType : int { T_DELAY = 48, T_SPECTRAL, T_VOCODER, /* 51 = global oscillat
 // Delay (stereo): ins L, R; outs L, R.   time in 1/16 ms.  mod: time (+-time_mod)
 // Hermite-interpolated reads, a one-pole low-pass in the feedback path, optional ping-pong. Time changes glide
 // (tape-like) instead of jumping, so there are no clicks.
-enum { DLY_TIME, DLY_FEEDBACK, DLY_DAMP, DLY_MIX, DLY_PINGPONG, DLY_TIME_MOD, DLY_N };
+enum { DLY_TIME, DLY_FEEDBACK, DLY_DAMP, DLY_MIX, DLY_PINGPONG, DLY_TIME_MOD,
+       DLY_DRY_KEEP,   // GrvEP-fusion: 1 = the input always at full level, Mix only scales the echoes (RACK's Delay)
+       DLY_N };
 
 // SpectralFx (mono): in 0, out 0.  STFT 512, 75 % overlap: 512 samples of latency (the dry path in the mix is delayed
 // to match). One phase-vocoder core serves freeze and pitch shift. `stereo` = 1 (the FX rack): ins L, R and outs L, R; the
@@ -65,6 +67,7 @@ enum { RVB_PREDELAY, RVB_DECAY, RVB_DAMP, RVB_BANDWIDTH, RVB_SIZE, RVB_MOD, RVB_
 //   damp   q15 (0 bright .. 1 dark)    diff q15 (input all-pass gain x0.7)   mod q15 (up to +-8 samples of the 22 kHz tank)
 //   mix    q15, crossfades dry / wet (0 = bypass, the tank cleared once)
 constexpr int T_HADAMARD = 81;
+constexpr int T_DELAY2 = 89;   // GrvEP-fusion (2026-12-15): Delay's sound, cheaper while its time stands still (DLY_* parameters)
 enum { HDM_DECAY, HDM_SIZE, HDM_DAMP, HDM_DIFF, HDM_MOD, HDM_MIX, HDM_N };
 ModuleType hadamard_reverb_type();
 // Its eight delays for a size (q15), in tank samples (kSampleRate / 2): primes, rising, all distinct (so pairwise coprime).

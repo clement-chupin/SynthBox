@@ -1,6 +1,20 @@
 # 10 — Rationaliser les 46 modes et l'accès aux FX
 
-**Statut** : en cours (2026-10-30) · **Priorité** : moyenne · **Effort** : M
+**Statut** : faite (close le 2026-12-17) · **Priorité** : moyenne · **Effort** : M
+
+## Clôture (2026-12-17)
+
+Le propriétaire a fusionné les modes lui-même, au fil des demandes (le critère de « fait » est tenu : moins d'entrées, aucune
+fonction perdue, FX partout où un mode produit du son) :
+- **Synthés** : l'onglet SYNTH ne garde que FM1, DX7 (FM2) et RACK ; SYNTH, PRSET, PKMN, SERUM, MOD2, FELU, AMBNT sont partis
+  dans FM1 / RACK (2026-11-13) ; OMNI, I303, LIFE, SWRN, EXP2, EXP3 supprimés (2026-12-10).
+- **Batterie** : un seul DRUMS (MODE_DRUMS2) qui a absorbé METAL, l'ancien DRUMS (TRIBE), ALEA, TRIG et MACHINE (2026-12-09) ;
+  GROOV + EUCLI = EUCLI ; X0X retiré ; GEST sur 4 x 4, GEST2 retiré (2026-12-14) ; 303S retiré (2026-12-16).
+- **Samples** : STONE, GRANU, BREAK et SLICER = SLICER (2026-12-10) ; SAMPL = MICRO (2026-12-06).
+- TRACKER et CRUNCH retirés avec AMY (2026-11-01). Le code devenu inaccessible est listé dans `structure/CLEANUP.md`.
+- Menu HWV2 : SYNTH 3, SAMPL 6, GENER 4, SEQNC 8, AUTRE 15 entrées ; les thèmes peuvent réorganiser les onglets (`ONGLET=`).
+- La « revue d'usage » s'est faite ainsi, mode par mode ; l'onglet AUTRE (outils, LIGHT, ANIM, VID...) reste à trier si le
+  propriétaire le souhaite, sans en faire une tâche ouverte ici.
 
 ## Avancement (2026-10-30)
 

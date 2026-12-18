@@ -1,7 +1,7 @@
-# RACK : un delay à long retour (préset ACID, delay de la ligne M réglé à ~700 ms et 90 % de retour) sonne
+# RACK : un delay à long retour (préset ACID, delay de la ligne M réglé à ~700 ms et 90 % de retour : Fb réglé directement : P5 est relatif et Fb va jusqu'à 1,5) sonne
 # jusqu'au bout. Avant le 2026-11-16, le moteur du rack n'était rendu que 4 s après le dernier relâchement : les
 # échos s'arrêtaient net et restaient figés dans la ligne, pour ressortir à la note suivante. Il est maintenant
-# rendu tant que sa sortie n'est pas silencieuse (1,3 s sous ~-72 dBFS, 60 s au plus).
+# rendu tant que sa sortie n'est pas silencieuse (1,3 s sous ~-72 dBFS ; sans limite de durée depuis le 2026-12-15 : 60 s au plus avant).
 
 mode RACK
 wait 300
@@ -21,7 +21,7 @@ joy 0 0
 btn 4 up
 wait 300
 pot 4 0.7
-pot 5 0.9
+rackval DL 1 0.9
 wait 300
 key 1 3 down
 wait 200

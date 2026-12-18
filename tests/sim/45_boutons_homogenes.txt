@@ -1,6 +1,6 @@
 # Un seul schéma de boutons pour tous les modes (l'owner, 2026-11-18 ; structure/SAMPLER_PLAN.md, étape 1) :
 # B1 play, B2 rec, B3 FX, B4 pattern / octave / spécial ; B1 tenu = le menu ; le joystick seul joue le son
-# (FM1, I303 : X = pitch bend +-2 demi-tons, Y = filtre), B4 tenu + joystick = la navigation d'avant (patterns...).
+# (FM1, I303 : X = pitch bend +-1 demi-ton (+-2 jusqu'au 2026-12-18), Y = filtre), B4 tenu + joystick = la navigation d'avant (patterns...).
 # Avant : dans FM1 les FX étaient sur B1, et le tenir pour le punch ramenait au menu principal.
 # (HWV2 : sans la ligne ENREGISTRER L'ENTREE des navigateurs, ce test choisit ses fichiers par leur place)
 recline 0
@@ -29,8 +29,8 @@ btn 1 press
 wait 50
 expect playing == 0
 
-# Le joystick seul : pitch bend. ACID 303 (6), une note tenue : X à fond à droite = +2 demi-tons (x1,12 ; le passage
-# par zéro mesure ici une harmonique du son résonant : ~350 Hz -> ~390 Hz)
+# Le joystick seul : pitch bend. ACID 303 (6), une note tenue : X à fond à droite = +1 demi-ton (x1,06 ; le passage
+# par zéro mesure ici une harmonique du son résonant : ~350 Hz -> ~370 Hz)
 fm1inst 6
 wait 50
 key 1 0 down
@@ -45,19 +45,20 @@ wait 100
 measure
 wait 200
 show bend
-expect hz > 382
-expect hz < 398
+expect hz > 362
+expect hz < 380
 joy 0 0
 wait 100
 key 1 0 up
 wait 300
 
 # B4 tenu + JX : le pattern suivant, sans changer d'octave au relâchement (l'action de B4 n'a pas lieu)
-btn 4 down
-joy 1 0
+hwv1only btn 4 down
+hwv1only joy 1 0
 wait 50
-joy 0 0
-btn 4 up
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B2 press
 wait 50
 key 1 0 down
 wait 300

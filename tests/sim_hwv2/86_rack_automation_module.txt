@@ -1,0 +1,66 @@
+# RACK : une automation reste sur le module où elle a été enregistrée (le propriétaire, 2026-12-15 : « quand je fais une automation d'un
+# paramètre pour un module, ça affecte les potards au global et pas le paramètre du module en question »). OC puis FL sur la ligne 1 :
+# K1 du filtre enregistré ; l'OSC choisi ensuite ne bouge pas, le filtre repris suit toujours la courbe.
+mode RACK
+wait 500
+rackclear
+rackadd 0 OC
+rackadd 0 FL
+wait 300
+joy 1 0
+wait 100
+joy 0 0
+wait 300
+expect racksel == 1
+knob K1 0.5
+wait 300
+knob K1 0.0
+wait 300
+knob K1 0.5
+wait 300
+hwbtn PLAY down
+wait 100
+expect autorec == 1
+knob K1 0.8
+wait 400
+knob K1 0.95
+wait 400
+knob K1 0.6
+wait 400
+knob K1 0.3
+wait 400
+knob K1 0.1
+wait 300
+hwbtn PLAY up
+wait 100
+expect autolanes == 1
+expect autokind == 1
+# l'OSC choisi : son K1 ne bouge pas pendant que l'automation tourne
+joy -1 0
+wait 100
+joy 0 0
+wait 300
+expect racksel == 0
+expect autonorm1 == 27
+measure
+wait 600
+expect autonorm1 == 27
+wait 600
+expect autonorm1 == 27
+wait 600
+expect autonorm1 == 27
+# le filtre repris : il suit la courbe
+joy 1 0
+wait 100
+joy 0 0
+wait 200
+expect racksel == 1
+expect autonorm1 >= 0
+wait 500
+expect autonorm1 > 600
+wait 500
+expect autonorm1 > 600
+wait 500
+expect autonorm1 < 600
+wait 500
+expect autonorm1 < 400

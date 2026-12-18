@@ -43,6 +43,9 @@ static struct PalInit { PalInit() { memcpy(g_grvPal, kGrvPalette, sizeof g_grvPa
 
 uint8_t* g_colBg = nullptr;
 bool g_colBgOn = false;
+const uint16_t* g_colPhoto = nullptr;
+bool g_colPhotoOn = false;
+volatile uint32_t g_colPhotoGen = 0;
 
 void colClear() {
     if (!g_colAttr) {
@@ -55,6 +58,7 @@ void colClear() {
     }
     if (g_colAttr) memset(g_colAttr, 0, GRV_COL_SX * GRV_COL_SY);
     g_colBgOn = false;
+    g_colPhotoOn = false;
 }
 uint32_t colTileSum(int tx, int ty) {
     if (!g_colAttr) return 0;

@@ -1,0 +1,100 @@
+# RACK : le Delay garde toujours le son d'origine (2026-12-14, le propriétaire : "si je mets mix à 100%, je n'entends plus le signal
+# original, je veux dans tous les cas entendre le signal original"). Mix n'est plus un fondu sec / mouillé : il règle le niveau des
+# échos, le son direct reste entier (DLY_DRY_KEEP, réglé par rack_graph.cpp). Mesuré avant le premier écho (temps 500 ms, retour 0).
+# Ordre des valeurs de DL (rack.c) : Time FB Mix Pong.
+mode RACK
+wait 300
+rackadd 2 DL
+wait 300
+rackval DL 0 500
+rackval DL 1 0
+rackval DL 2 0
+wait 100
+key 1 0 down
+wait 100
+measure
+wait 300
+show mix0
+expect rms > 1500
+key 1 0 up
+wait 2500
+rackval DL 2 1
+wait 100
+key 1 0 down
+wait 100
+measure
+wait 300
+show mix100
+expect rms > 1500
+expect clip == 0
+key 1 0 up
+wait 200
+measure
+wait 300
+show echo
+expect rms > 1000
+# Fb jusqu'à 1,00 (2026-12-15, le propriétaire : "je veux pouvoir régler le FB à 1.00") : les échos tiennent (seul l'amortissement
+# du retour enlève les aigus), sans saturer.
+rackval DL 1 1
+rackval DL 2 1
+wait 2000
+key 1 0 down
+wait 200
+key 1 0 up
+wait 6000
+measure
+wait 1000
+show fb100_6s
+expect rms > 300
+expect clip == 0
+# Fb jusqu'à 1,5 (2026-12-15, le propriétaire : "laisse moi régler le FB du delay à 1.05", puis "à 1.5") : au-delà de 1, les échos montent, bornés par
+# un écrêtage doux dans la boucle (pas de carré saturé), et retombent quand on redescend sous 1.
+rackval DL 1 1.5
+wait 200
+key 1 0 down
+wait 200
+key 1 0 up
+wait 8000
+measure
+wait 1000
+show fb150_8s
+expect rms > 1557
+expect clip == 0
+rackval DL 1 0.5
+wait 8000
+measure
+wait 500
+show fb150_redescendu
+expect rms < 300
+# Une boucle à Fb >= 1 tient au-delà d'une minute (2026-12-15, le propriétaire : "au bout d'un moment, le mode rack s'interrompt" :
+# le rendu de RACK s'arrêtait 60 s après la dernière note, kRackTailMaxMs). (L'attente découpée : le pont de la carte relâche tout après
+# 60 s sans commande.)
+rackval DL 1 1.5
+wait 200
+key 1 0 down
+wait 200
+key 1 0 up
+wait 10000
+expect mode == RACK
+wait 10000
+expect mode == RACK
+wait 10000
+expect mode == RACK
+wait 10000
+expect mode == RACK
+wait 10000
+expect mode == RACK
+wait 10000
+expect mode == RACK
+wait 10000
+expect mode == RACK
+measure
+wait 1000
+show fb150_70s
+expect rms > 1000
+expect clip == 0
+rackval DL 1 0.5
+wait 8000
+measure
+wait 500
+expect rms < 300

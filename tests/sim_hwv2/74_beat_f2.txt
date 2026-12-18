@@ -69,8 +69,8 @@ enc B 1
 enc A 10
 expect bmswing == 100
 expect bmfactor == 1500
-# the joystick: Y the line, X the value
-joy 0 -1
+# the joystick: Y the line (up: the line above; the runner's joy 0 1 = up), X the value
+joy 0 1
 wait 200
 joy 0 0
 wait 200
@@ -122,4 +122,56 @@ wait 100
 expect bmopen == 1
 mode RACK
 wait 200
+expect bmopen == 0
+# Un séquenceur unifié (2026-12-18, le propriétaire : « je veux un système unifié de séquenceur, que tous les séquenceurs puisse se régler
+# via le double clic de F2 ») : MPC et BEAT en MESURES, POLY / GEST le groove (leur longueur est par piste)
+# BEAT : MESURES 2 -> 4 (B poussé) ; REC lancé par la 1re frappe puis annulé : la séquence arrêtée à nouveau
+mode BEAT
+wait 300
+expect beatplay == 0
+expect beatbars == 2
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+expect bmopen == 1
+expect beatrec == 0
+expect beatplay == 0
+expect bmlen == 2
+encpush B
+wait 50
+expect beatbars == 4
+encpush B
+wait 50
+expect beatbars == 8
+encpush B
+wait 50
+expect beatbars == 1
+hwfn 2 press 60
+wait 100
+expect bmopen == 0
+# GEST : F2 fait tourner LOOP / LIVE / SONG ; deux fois : le mode de jeu revient tel qu'il était
+mode GEST
+wait 300
+expect gestmode == 0
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+expect bmopen == 1
+expect gestmode == 0
+hwfn 2 press 60
+wait 100
+expect bmopen == 0
+# POLY : le panneau, sans longueur commune
+mode POLY
+wait 300
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+expect bmopen == 1
+screen ppm /tmp/bm_poly.ppm
+hwfn 2 press 60
+wait 100
 expect bmopen == 0

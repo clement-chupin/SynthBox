@@ -27,7 +27,11 @@ static bool scaleNoteMode(AppMode m) {
     switch (m) {
         case MODE_FELUCA: return !fm1IsKit(fm1Inst);
         case MODE_RACK: case MODE_SYSEQ: case MODE_303S: case MODE_303S2: case MODE_STONE: case MODE_LIGHTPLAY: return true;
+#ifdef GRVEP_HWV2
+        case MODE_MIDI: return true;   // (2026-12-14: its keys in fourths and the GAMME, F3 twice)
+#endif
         case MODE_SLICER: return slPitchOn();   // (PITCH PLAY)
+        case MODE_GENE: return true;   // (its genes are degrees of the GAMME)
         default: return false;
     }
 }
@@ -63,7 +67,7 @@ static void smTick() {   // loop(): the joystick, Y the line, X the value (repea
     if (s_smOpen && (menuOpen || currentMode != s_smMode || (currentMode == MODE_FELUCA && fmEd != s_smEd) || !scaleNoteMode(currentMode)))
         s_smOpen = false;
     if (!s_smOpen) { nY = nX = 0; return; }
-    if (const int d = joyStepY(nY)) s_smCur = (uint8_t)grvClamp((int)s_smCur - d, 0, SM_LINES - 1);   // (up = the line above)
+    if (const int d = joyStepY(nY)) s_smCur = (uint8_t)grvClamp((int)s_smCur + d, 0, SM_LINES - 1);   // (down = the line below; 2026-12-18: it was inverted)
     const float jx = cachedJoyX / 64.0f;
     const int dx = jx > 0.5f ? 1 : (jx < -0.5f ? -1 : 0);
     const uint32_t now = millis();

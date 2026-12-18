@@ -170,7 +170,7 @@ void updateScreen() {
         for (int x = 0; x < 128; x++) {
             const uint8_t byte = buf[ty * 128 + x];
             for (int bit = 0; bit < 8; bit++)   // the pixel's colour (include/grv_color.h: the tile's, the canvas's)
-                px[(ty * 8 + bit) * 128 + x] = 0xFF000000 | g_grvPal[colPixel(x, ty * 8 + bit, (byte >> bit) & 1)];
+                px[(ty * 8 + bit) * 128 + x] = 0xFF000000 | colPixelRgb(x, ty * 8 + bit, (byte >> bit) & 1);
         }
     SDL_UpdateTexture(scrTex, nullptr, px, 128 * sizeof(uint32_t));
 }

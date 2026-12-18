@@ -30,7 +30,7 @@ static void lanimDraw(char* buf, size_t bufN) {
     drawBtnRow(MODE_LANIM, 17);
     oled.setFont(u8g2_font_4x6_tf);
     // Pot indicators — 2x2 grid instead of 4 stacked rows, same layout
-    // convention as the FX menu / EUCLI's own bottom-half grids. P2/P4/P5/P6
+    // convention as the FX menu's grid. P2/P4/P5/P6
     // (pots[1]/[3]/[4]/[5]) — NOT pots[0]/pots[2] (P1/P3), which are globally
     // Volume/BPM for every mode without exception (see ctrlLabelsFor's own
     // comment) and were silently double-mapped onto Spd/Hue here before.

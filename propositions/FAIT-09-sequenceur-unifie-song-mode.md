@@ -1,6 +1,6 @@
 # 09 — Modèle de séquenceur commun, chaînage de patterns, p-locks
 
-**Statut** : idée · **Priorité** : moyenne · **Effort** : L
+**Statut** : faite (close le 2026-12-17) · **Priorité** : moyenne · **Effort** : L
 
 ## Constat
 
@@ -53,3 +53,17 @@ compatibilité de chargement des anciens patterns avec la proposition **03**.
 - Changement de « feel » si le timing interne change : comparer le tick audio avant/après avec un
   script de test (**04**).
 - La taille mémoire des patterns × slots : à mettre en PSRAM (**06**).
+
+## Clôture (2026-12-17)
+
+Choix du propriétaire (2026-12-17) : **le mode song dans GEST**, et **le modèle de séquenceur commun est abandonné**. Les modes
+gardent leurs propres données, car les fusions (DRUMS, SLICER, SAMPL) les ont déjà réduites.
+
+- **GEST SONG** (`src/modes/gest_song.inc`) : F2 fait tourner GEST entre LOOP, LIVE et SONG. Une chanson compte au plus
+  32 scènes ; chacune donne un pattern par ligne (DRUMS, SAMPS, FM1, DX7) et une durée de 1 à 16 mesures. Encodeur B : le
+  curseur (à l'arrêt, la scène est appliquée tout de suite). Touche : le pattern de la scène. B1 AJOUT, B2 SUPPR, B3 MESURES.
+  En lecture, les scènes s'enchaînent à la fin de leurs mesures, sur l'horloge partagée. La chanson est dans les projets
+  (`kPj[]` « gestSong »). Test `sim_hwv2/92_gest_song`.
+- Les autres points de la fiche existaient déjà : l'horloge commune, le chaînage (DRUMS CHAIN, LIVE), les conditions et les
+  p-locks (DRUMS : pas tenu + K1-K4, conditions de TRIG), l'automation (`auto_rec.inc`).
+- La ligne DRUMS de GEST est le vrai DRUMS (MODE_DRUMS2) depuis le 2026-12-17.

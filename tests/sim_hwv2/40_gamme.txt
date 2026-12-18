@@ -2,6 +2,7 @@
 # clavier, accessible dans un menu en double cliquant sur FX »). FM1 : FX tapé deux fois ouvre le panneau, A la gamme, B la ligne, FX le
 # ferme ; dans une gamme les 16 touches sont 16 degrés à la suite (une rangée continue celle du dessous, sur plusieurs octaves), la
 # tonique déplace tout, aucune touche allumée pour la gamme (2026-12-07 : « je ne veux pas de touches allumées ou redondantes »).
+realtime on
 mode FM1
 wait 300
 fm1inst 9

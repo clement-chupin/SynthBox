@@ -1,0 +1,71 @@
+# GEST (2026-12-14, le propriétaire : "met le mode gest sur une grille 4*4 uniquement, et remplace SAMP par DX7") : les 16 touches =
+# 4 lignes (DRUM, 303S, FM1, DX7 de haut en bas) x 4 motifs, sans demi-page B1 ; la ligne du bas règle le motif de DX7 (la piste FM2),
+# un double appui y ouvre DX7. hwpad R C : la touche physique (ligne 0 en haut).
+realtime on   # (the keys run on their own thread: in real time they keep up)
+mode GEST
+wait 200
+hwpad 3 2 press
+expect gestsel == 4
+expect gestcol == 3
+expect gestdx7pat == 3
+hwpad 2 3 press
+expect gestsel == 2
+expect gestfm1pat == 4
+hwpad 0 1 press
+expect gestsel == 0
+expect gestcol == 2
+# B1 ne change plus de demi-grille : la touche de gauche reste le motif 1
+hwbtn B1 press
+wait 100
+hwpad 3 0 press
+expect gestsel == 4
+expect gestcol == 1
+expect gestdx7pat == 1
+# double appui sur la ligne DX7 : le mode DX7 (FM1 sur sa 2e piste, nommée FM2 par le testeur)
+wait 400
+hwpad 3 1 press 40
+hwpad 3 1 press 40
+wait 300
+expect mode == FM2
+expect fmed == 1
+expect gestdx7pat == 2
+# B1 maintenu dans un mode ouvert depuis GEST = le clic de l'encodeur B : retour à GEST (2026-12-16) ; un appui court garde son rôle
+# (DX7 : le motif précédent, au relâchement)
+hwbtn B1 press 100
+wait 100
+expect mode == FM2
+expect gestdx7pat == 1
+hwbtn B1 press 700
+wait 100
+expect mode == GEST
+# DRUM (ligne du haut) = le mode DRUMS lui-même et ses motifs (2026-12-17, le propriétaire : "dans GEST > DRUM, je n'accède pas
+# réellement au menu DRUMS") : la touche choisit le motif de DRUMS, le double appui ouvre DRUMS
+wait 400
+hwpad 0 2 press
+expect dxpat == 3
+wait 400
+hwpad 0 0 press 40
+hwpad 0 0 press 40
+wait 300
+expect mode == DRUMS
+expect dxpat == 1
+hwbtn B1 press 700
+wait 100
+expect mode == GEST
+# motif 2 de DRUMS (d'usine, rempli) copié sur le 1 (vide) avec B4, puis effacé par un double B4
+hwpad 0 1 press
+expect dxpat == 2
+expect dxfilled == 1
+hwfn 4 press
+wait 100
+wait 400
+hwpad 0 0 press
+expect dxpat == 1
+expect dxfilled == 0
+hwfn 4 press
+wait 100
+expect dxfilled == 1
+hwfn 4 press 40
+hwfn 4 press 40
+wait 100
+expect dxfilled == 0

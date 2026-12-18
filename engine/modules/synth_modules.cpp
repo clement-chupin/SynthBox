@@ -516,7 +516,8 @@ public:
         cut_s_ = cutoff_; cut_q_ = cutoff_ << 8;
         last_ok_ = false;
     }
-    void set_param(int idx, int32_t v) override {
+    void set_param(int idx, int32_t v) override { bm_.set(idx, v); apply_param(idx, v); }   // GrvEP-fusion: BlockMods (module.h)
+    void apply_param(int idx, int32_t v) {
         switch (idx) {
             case FLT_MODE: mode_ = v; break;
             case FLT_SECTIONS: n_ = clamp_i32(v, 1, 4); update_k(); break;
@@ -528,6 +529,7 @@ public:
         }
     }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
+        bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: the modulated parameters (BlockMods)
         const q15 *mc = p.mod[FLT_CUTOFF];
         // Knob moves: a one-pole glide of about 20 ms at any block size (a knob turns in detents; at 6 ms the steps were audible), with 8 fraction
         // bits so a slow approach does not stall. The coefficients follow it across the block (prev -> cut_s_), not in one step per block.
@@ -611,6 +613,7 @@ public:
         for (int i = 0; i < frames; i++) out[i] = svf_out_f(x[i]);
     }
 private:
+    BlockMods bm_{(1u << FLT_RES)};   // GrvEP-fusion (2026-12-15): modulatable once a block
     // The light low-passes (FLT_ALGO). Float, one coefficient per block end, interpolated.
     static float lite_coef(int algo, uint32_t inc) {
         const float x = static_cast<float>(inc) * 2.3283064e-10f;                 // cycles per sample

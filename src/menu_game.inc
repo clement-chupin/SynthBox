@@ -166,7 +166,7 @@ static void gmGlyph(MenuItem it, int cx, int cy, unsigned long t) {
             oled.drawLine(cx, cy, cx + (int)lroundf(cosf(a) * 4.0f), cy + (int)lroundf(sinf(a) * 4.0f));
             break;
         }
-        case MENU_DRUMS2: case MENU_DR2: case MENU_EUCLI:                                 // a drum
+        case MENU_DRUMS2: case MENU_DR2:                                 // a drum
             oled.drawRFrame(cx - 5, cy - 4, 11, 4, 1);
             oled.drawVLine(cx - 5, cy - 2, 5); oled.drawVLine(cx + 5, cy - 2, 5); oled.drawHLine(cx - 4, cy + 3, 9);
             break;
@@ -195,8 +195,19 @@ static void gmGlyph(MenuItem it, int cx, int cy, unsigned long t) {
             for (int y = -5; y <= 5; y++) for (int x = -5; x <= 5; x++) if (((x * 7 + y * 13 + (int)(t / 120)) * 2654435761u >> 29) & 1) oled.drawPixel(cx + x, cy + y);
             oled.drawFrame(cx - 6, cy - 6, 13, 13);
             break;
-        case MENU_MOD:                                                                    // a wave and its LFO
-            for (int x = -6; x <= 6; x++) oled.drawPixel(cx + x, cy + (int)lroundf(sinf((x + t * 0.01f) * 0.6f) * 4.0f));
+        case MENU_GENE:                                                                   // a DNA helix turning
+            for (int x = -6; x <= 6; x++) {
+                const float ph = (x + t * 0.01f) * 0.6f;
+                const int a = (int)lroundf(sinf(ph) * 4.0f), b = -a;
+                oled.drawPixel(cx + x, cy + a); oled.drawPixel(cx + x, cy + b);
+                if ((x & 3) == 0) oled.drawVLine(cx + x, cy + min(a, b), abs(a - b) + 1);
+            }
+            break;
+        case MENU_MPC:                                                                    // four pads, one struck in turn
+            for (int k = 0; k < 4; k++) {
+                const int px = cx - 6 + (k & 1) * 7, py = cy - 6 + (k >> 1) * 7;
+                if ((int)(t / 180) % 4 == k) oled.drawBox(px, py, 6, 6); else oled.drawFrame(px, py, 6, 6);
+            }
             break;
         case MENU_POLYR:                                                                  // three rings of different sizes, a dot on each
             oled.drawCircle(cx, cy, 6); oled.drawCircle(cx, cy, 4); oled.drawCircle(cx, cy, 2);

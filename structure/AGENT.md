@@ -77,7 +77,7 @@ flags, and how it differs from the ESP32 and SDL2 targets.
 
 ## 8. Historical design reasoning
 
-[prompt_claude.txt](prompt_claude.txt) — a raw, chronological log of early design
+[archive/prompt_claude.txt](archive/prompt_claude.txt) — a raw, chronological log of early design
 briefs/feature requests from the project owner. Only worth opening if the other files
 don't explain *why* something existing is shaped the way it is — check them first.
 

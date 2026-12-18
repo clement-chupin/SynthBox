@@ -28,7 +28,7 @@ a 6-LED VU meter, the ES8388 codec, a 4-bit SDMMC card. **This tree now continue
   (`build_hwv2/`), suite `tests/run_sim_tests.sh --hwv2` (`tests/sim/` then `tests/sim_hwv2/`; a screen that differs on HWV2 by design has
   its golden in `golden/hwv2/NAME`, used first by the HWV2 runner). `screen ppm FILE` (HWV2 runner): the screen in its colours.
 - **The owner's choices (2026-11-29)**: K1-K4 absolute with a **catch** (they act once they reach the value they edit: `potLive()`'s
-  value where the mode has one, else `pots[].value`; LED dim until caught; `hwv2PotsToAccum()`), **R1-R3 global macros** (R1 a DJ filter
+  value where the mode has one, else `pots[].value`; LED dim until caught; `hwv2PotsToAccum()`; **the ends** (2026-12-15, the owner: "ça bloque à 0.99"): the last 1.5 % of each end count as the end, and reaching it moves the value exactly to its end (a knob at its stop does not always read 0 / 1, and its last creep was under the movement threshold); runner / bridge `ktgt1..4`, test `sim_hwv2/81_potards_butees`), **R1-R3 global macros** (R1 a DJ filter
   on FILT: LP left / off at the centre / HP right; R2 REVERB's level; R3 DELAY's; 0 = the FX off; `hwv2MacroApply()`), VOLUME = the
   master volume where it sits (`gVolGlobal` = 2·pos², always: no catch, from the boot; 2026-12-04, the PARAM default volume no longer applies on HWV2; the runner's `vol` sets the knob); **notes in fourths** (`HWV2_LAYOUT_NOTES`, `hwv2LayoutFor()`:
   FM1 (not its kits), LPLY, I303, RACK, SYNS; the 16-step sequencers FOLD: their 16 steps; the rest COLS: the old grid's left half),
@@ -48,6 +48,7 @@ a 6-LED VU meter, the ES8388 codec, a 4-bit SDMMC card. **This tree now continue
   **FM1 / FM2 (2026-12-03**, the owner: "l'encodeur B serve à changer l'instrument, et B1-3 les patternes"): B turned = the instrument
   (`fm1InstStep()`), pushed = the next category; B1 / B2 the previous / next pattern, B3 the clear popup (`s_fm1ClearByB3`: "B3: OUI",
   B3 again clears); `hwv2Fm1Inst()`. Runner `fm1instno`, `fm1cat`; test `sim_hwv2/18_fm1_encodeur_boutons`.
+  **FM1 / DX7's joystick on HWV2 = the sound only** (2026-12-18, the owner: "je ne veux plus que le joystick serve à changer les patternes ou la longueur, on peut le faire via le menu de F2 [...] du bending"): `fm1JoyNav()` (cursor / pattern), B2 held + the joystick (pages / length) and B4 held + the joystick are HWV1 only; on HWV2 the stick always bends (+-1 semitone in FM1 and DX7 since the same day, the owner: "un demi ton, pas un ton entier") / opens the filter (`audioFeJoy()`), except in the clear popup and the bank browser. tests/sim's FM1 scripts do HWV1's joystick lines as `hwv1only` and HWV2's buttons as `hwv2only` (the runner's prefix, its twin); `70_motifs_longs` is `#@HWV1`. **GAMME / BEAT: the joystick down = the line below** (it was inverted).
   **A list on K1-K4** (a type, a wave: `potEnum()`): the knob's catch steps the value until it is the one the knob points at (2026-12-09:
   it stopped 0.65 of a value short, so FX > DELAY > K4 could not reach RESO / the last type).
   **DRUMS: several step keys held** edit together (`trHeldSet`, each step its own released-untouched-goes-off bit; P4-P6 and row 1
@@ -252,7 +253,7 @@ to the sequencers: DRUMS / 303S the same), the joystick alone bends / opens the 
 leaves the mode (to the menu; in the popup it validates). A synth's pattern notes are stored without the octave: B4's octave transposes them at playback. Mono is kept only
 for the sliding sounds (acid, REESE, SYNC BASS, leads: "GLIDE" on screen, `fe_inst_mono()`), which glide (~35 ms
 constant-time) from the note held or still ringing, one slide per pair of notes (A B C: A slides into B, C is a new
-note; `g_slid`, test `43_fm1_slide_paire`); the other basses are polyphonic (`FEP_()` overrides a factory
+note; `g_slid`, test `43_fm1_slide_paire`; since 2026-12-15 a key released back onto a held one ends the pair: A held, B tapped again and again glides each time, the owner: "si je fais 1 maintenue et 2 2 2 tapoté, on maintienne la note 1 avec des glide sur la note 2", test `88_fm1_glide_tenue`); the other basses are polyphonic (`FEP_()` overrides a factory
 preset's mono flag in `fm1_bank.inc`). OMNI's chords play FM1 instruments too (`omniFeInst`, `fePlayMode()`), loaded "held" (`audioFeLoad(i, true)`:
 full sustain, polyphonic — the omnichord's continuous chord), and its strum plate plays the same instrument
 (`omniStrumHit()`, P4 its notes' length, at most 5 held beside the chord's 3 in FM1's 8 voices). The host renders
@@ -296,7 +297,7 @@ patch sent again); Felucca's part 1 gets nothing. The bank: the 128 DX7 factory 
 B pushed the next ROM, `fm1NextCategory()`), default E.PIANO 1 (11). K1-K4 (`audioDxKnob*`, UI's `fmKnobLabel()` / `fmKnobRange()`):
 ALGO 1..32, FDBK 0..99, BRIL (-30..+30 on the modulators' levels, the carriers kept: `dx7_carrier_mask()`, GrvEP-fusion in
 dx7_voice.cpp), REL (the release times x 10..400 %); each change converts the patch again and posts it (`dxSendPatch()`). The joystick X
-bends +-2 semitones (`DX7_TUNE`, a GrvEP-fusion param of the module). Test `sim_hwv2/71_dx7_mode` (banks, BRIL, bend, release, ECO);
+bends +-1 semitone since 2026-12-18 (`DX7_TUNE`, a GrvEP-fusion param of the module). Test `sim_hwv2/71_dx7_mode` (banks, BRIL, bend, release, ECO);
 `tests/sim/71_fm2` still plays the track's patterns (level ~ FM1's).
 
 ## One button scheme for every mode (2026-11-18)
@@ -304,7 +305,7 @@ bends +-2 semitones (`DX7_TUNE`, a GrvEP-fusion param of the module). Test `sim_
 B1 play (held 600 ms: the menu, in every mode), B2 rec / the mode's 2nd action, B3 FX (punch on press), B4 pattern /
 octave / special; the joystick alone changes the sound (bend / filter in FM1, I303, 303S: `audioFeJoy()`,
 `audioT303Joy()`; the shared swing / velocity only in the rhythm modes), a held button + the joystick navigates
-(`joyUnderHold()`: B4 + JX / JY down = patterns / clear in FM1, DRUMS, 303S; EUCLI, GEN, I303's wave...; RACK's cursor is the joystick alone since 2026-11-24, B4 held still works).
+(`joyUnderHold()`: B4 + JX / JY down = patterns / clear in FM1, DRUMS, 303S; GEN, I303's wave...; RACK's cursor is the joystick alone since 2026-11-24, B4 held still works).
 Each mode's handlers keep their own button numbers: `btnMap()` maps the physical buttons onto them and
 `ctrlLabelsFor()` permutes the labels; `handleButton()` defers B1 / B2 / B4 to their release (dropped when the
 joystick was used during the hold, or when the press opened the mode from the menu). The table and what is next (the
@@ -322,9 +323,8 @@ SYNTH, PRSET, PKMN (their sounds: FM1; the Pokémon sprites stay in `src/sprites
 AMBNT (all buildable in RACK) and X0X (DRUMS2/DRUMS3) are gone from the menu, the `AppMode` / `MenuItem` enums and
 their dispatch. **What they leave unreachable stays in the tree during development** (the owner: keep a maximum of
 material until the software is closed) and is listed in `structure/CLEANUP.md` for the final clean-up — a future
-removal or merge adds its own entries there instead of deleting. The ambient engine / presets stay (NOOB2). GROOV and EUCLI merged, then GROOVE's grid page dropped (the owner: "garde
-que le mode eucli"): MENU_EUCLI is on the menu, MENU_GROOVE off; EUCLI's lanes write GROOVE's drum tracks
-(`euWriteLane()`) and GROOVE's clock plays them (`grvPlaying`), its entry hook resetting the transport and writing the
+removal or merge adds its own entries there instead of deleting. The ambient engine / presets stay (NOOB2). **GROOVE and EUCLI were deleted on 2026-12-18** (the owner: "supprime vraiment EUCLI et
+GROOVE"; EUCLI's rhythms are DRUMS's POLY K3 REMPLISSAGE; recents key "recent4"). Before that: EUCLI's lanes wrote GROOVE's drum tracks, GROOVE's clock played them, its entry hook resetting the transport and writing the
 lanes when entered from another mode. Test `33_groove_eucli`.
 
 **The sequencers' patterns** (DRUMS, 303S, SYNS, SAMPS, GEST): one bank, GEST's 8 slots (`g_*Pats`); B4 PAT/CLR in
@@ -427,7 +427,7 @@ The lower half of the screen draws the selected module with his `ui_graphs.c` (s
 default shared envelope after it, a delay's echo stopped at key release. A modulator can aim at another
 (LFO Rate / Depth, ENV / EG Depth): a marked GrvEP-fusion change in `rack_graph.cpp` (`ritual/README.md`).
 The RACK engine is rendered while a key is held, 4 s after (`kRackTailMs`) and then as long as its output is
-not silent (`kRackQuiet` / `kRackQuietMs`, 60 s at most): a fixed 4 s cut a long delay's echoes dead and froze them
+not silent (`kRackQuiet` / `kRackQuietMs`; no 60 s cap since 2026-12-15, the owner: "au bout d'un moment, le mode rack s'interrompt": a Delay at Fb >= 1 loops on purpose): a fixed 4 s cut a long delay's echoes dead and froze them
 in the line until the next note (test `40_rack_delay_queue`). Test `16_rack` (level, chord, insert/delete, OLED goldens).
 
 ## Sample playback from SD (keys, preview, MODE_DJ) — the engine's own streaming sampler
@@ -619,26 +619,126 @@ TRIG and MACHINE are deleted** (their code, menu entries, runner metrics and tes
   Overtone's MACHINEDRUM, none of its code: analog 0-7, FM 8-11, physical 12-15, `kMacGain[]`, 6 voices). Both on the DRUMS bus.
 Runner metrics `dx*` (`simtDrums2()`: `dxmod`, `dxcond1`, `dxcondskip`, `dxgroove`, `dxdrift`, `dxoff`, `dxsmps`, `dxsmpready`,
 `dxdrawing`, `dxhist`, `dxdpitch`, `dxheld`...), verbs `drumsmodel M`, `drumsfile PATH`; tests `sim_hwv2/49_drums2`, `51_drums_fusion`.
+- **POLY in DRUMS (2026-12-18**, the owner: "fusionner POLY dans DRUMS, ce sera un mode activable via le menu de F2 qui rajoutera simplement
+  une fenêtre B3. On garde l'affichage séquenceur de DRUMS actuel. On peut désactiver le mode poly [...] un drums avec poly activé est
+  considéré comme un pattern à part entière, par conséquent, le nombre de step n'a plus de réalité concrète"): a pattern's flag, the BEAT
+  panel's 5th line POLY in DRUMS (`bmPolyLine()`, `dxPolyToggle()`: on, each drum starts at the pattern's length, so it plays the same).
+  `DxPoly` (its own PSRAM block and `kPj[]` line "dxPoly": older projects keep their DRUMS) = per pattern the flag, each drum's LONGUEUR
+  1..16 (the owner, same day: "16 steps max") and BASE (`kDxPyRate[]` 1/32 .. 4 bars). B3's pages: RYTHME first (`dxRyPage()`, `dxSndReal()`: K1 LONGUEUR, K2 BASE, K3
+  REMPLISSAGE = `dxPyFill()` (EUCLI's job: one hit a detent, the steps set by hand kept), K4 ALTERATION), then the sound's. The keys /
+  screen / LEDs are DRUMS's on the picked drum's length (`dxLen()` = `dxLenOf(dxSel)`, the playhead `dxPlayedOf()`), the header "POLY N".
+  The clock: `dxPyAdvance()` (the shared clock read in 1/1024 of a 16th, from `dxStepTick()` and between the 16ths from `dxLoopTick()`;
+  the A:B conditions count bars); DRUMS's own groove (F4 + K1) does not apply, BEAT's does; `dxFire()` ignores a POLY pattern (a groove's
+  step scheduled before a switch). The pattern's length (BEAT's PAS, F2 held + JY) = "PAR DRUM" (`seqCurLen()` -1). Clear / GEST's copy
+  carry the flag. Runner / bridge metrics `dxpoly`, `dxpyrate`, `dxpyhits` (the picked drum's), `dxpystep`; test `sim_hwv2/95_drums_poly`.
+  **MODE_POLYR is off the menu** (CLEANUP 3a19).
 
-## MODE_POLYR ("POLY") — a length and a time base per drum (2026-12-09, `src/modes/polyr.inc`)
+## MODE_POLYR ("POLY") — a length and a time base per drum (2026-12-09, `src/modes/polyr.inc`; off the menu since 2026-12-18: DRUMS's POLY)
 
 The owner: "un système de drums multi tempo, que le kick soit sur 8 temps, le clap sur 7, un hihat sur 11 [...] un mode dédié, dérivé de
 DRUMS2". SEQNC tab, after DRUMS2. DRUMS2's 16 drums, keys, alterations, steps' settings, banks (F4), 8 patterns (`PyMem`, ~10 KB PSRAM, in
 `kPj[]`; `fm1ClearSi` 11); its METAL drums on the METAL engine's pads 24..31 (`METAL_ENGINE_PADS` 32). Each drum of a pattern: LONGUEUR 1..16
-(polymeter; 64 at first, the owner: "limiter [...] à 16"), BASE (`kPyRate[]`: a step's note value 1/32 1/16 1/8 1/4 1/2 1 2 4, 1 = a bar; the owner simplified it on 2026-12-09, the triplets and "N steps in M bars" went), DECALAGE (its
-steps rotated) and COUPS (k hits spread evenly: Euclidean) = B3's first page RYTHME (K1-K4), then the sound's pages. The clock: the shared
+(polymeter; 64 at first, the owner: "limiter [...] à 16"), BASE (`kPyRate[]`: a step's note value 1/32 1/16 1/8 1/4 1/2 1 2 4, 1 = a bar; the owner simplified it on 2026-12-09, the triplets and "N steps in M bars" went), REMPLISSAGE and
+ALTERATION = B3's first page RYTHME (K1-K4), then the sound's pages. **EUCLI merged here (2026-12-18**, the owner: "on supprime le réglage
+K3 décalage au profit d'un paramètre de remplissage qui placera des drums sur la grille, qu'on pourra modifier manuellement ensuite [...] On
+supprimera donc le mode EUCLI"): K3 REMPLISSAGE adds / removes one hit a detent (`pyFill()`: an added hit on the free step farthest from
+the others, ties on the Euclidean spread of the new count; a removed one the most crowded), the steps set by hand stay; K4 ALTERATION = the
+drum's NRM / 50% / RND / DBL on all its steps and the next (EUCLI's lane modifier; metric `pyalt`, was `pyrot`). DECALAGE / COUPS went
+(`pyRotate()`, `rot` unused: CLEANUP 3a18); EUCLI deleted; the same day POLY itself went into DRUMS (above), its K3 / K4 with it (SEQNC = DRUMS SAMPS SIREN GEST [MPC] MASTR, MASTER last). The clock: the shared
 one read finely (`pyAdvance()`: the position in 1/1024 of a 16th from the step block, `pyStepTick()`, and between steps from
 `drum2LastStepMs`, `pyLoopTick()`), a hit each time a drum's step index changes. Screen: the bank's 8 drums as lanes, each its cycle across
 the width; K1-K4's values on screen (no pot pop-up). Runner metrics `py*`; test `sim_hwv2/50_poly` (3 / 4 / 5 against each other over 4 bars:
 the exact hit counts).
 
-## MODE_MOD (2026-12-01, from Overtone)
+## MEDIA's photos (2026-12-17, `src/modes/photo.inc`, HWV2)
 
-**MOD** (`src/modes/mod.inc`, GENER tab): 16 recipes (`kMoRecipes[]`: an FX of the grid and an LFO on one of its parameters, in beats),
-a key toggles one (4 at once, on `gModSlots[6..9]`: `MOD_SLOT_COUNT` 10, the FX automation keeps 0-3); its FX switched on with the recipe's
-settings (refused like any FX when the CPU is short), off again with its last recipe (`s_moFxOurs`); they keep running after the mode is
-left; in phase at each bar's start. K1 depth, K2 speed (1/16 .. 4 bars), K3 shape, K4 the parameter's centre; HWV2's B1 STOP, B2 PHASE.
-Test `79_mod` (`mod*`).
+The owner: "je veux que le mode MEDIA permette de lire les .png / .jpg de la carte sd". A .jpg / .jpeg / .png picked in MEDIA's browser
+opens full screen (`phOpen()`; HWV1 keeps the old gray .bvid path): encoder B the previous / next picture of the folder, **encoder A the
+zoom** x1 .. x16 (`kPhZoom[]`, a detent a step; same day, the owner: "je veux pouvoir zoomer et faire tourner la photo"), **the joystick
+moves** a zoomed picture (the screen's way, through the turn; stops at the edges), B1 TOURNER (a quarter turn clockwise, 4 positions),
+B2 DIAPO (5 s), B3 INFO (size, place, zoom, turn, decode time), the click or leaving the mode closes it. A view = `ImgView` (zoom in 16ths,
+the centre in 1/65536 of the picture, the turn; `imgViewCrop()` the source rectangle shown, `ImgSink` the decoders' rows into it: a crop
+smaller than the screen held whole and enlarged); a change shows at once `phPreview()` (made from the picture on screen, coarse), then the
+view decoded again (JPEG at the scale its crop needs, both decoders stop below the crop). Board: a 6144 x 3456 JPEG zoomed 1.5-4 s, a
+2048 x 2048 PNG ~9 s (13.8 whole).
+**The photo layer** (`include/grv_color.h`): an RGB565 128 x 160 picture (`colPhotoShow(buf, gen)`, every frame; `colClear()` drops it)
+shown where u8g2 drew nothing and the strip's background is unset (`colPixelRgb()`, used by the display and the simulators' windows; the
+tile checksum takes `g_colPhotoGen`). **The decode** (`include/jpegdec.h`'s HWV2 part, `imgFitDecode(ImgIo, out, rot, ImgCtl*, ImgResult*)`):
+JPEG by bitbank2's JPEGDEC (lib_deps of `hwv2`; at the largest 1/2^n scale still covering the box; a progressive JPEG is its 1/8 DC
+picture), PNG streamed through the ROM's miniz `tinfl` (every type and depth but interlaced, alpha over black), both box-filtered into the
+box a few rows at a time (`include/img_fit.h`, `ImgFit`: area-weighted since 2026-12-18, the owner: "anormalement pixélisé" — a ratio between 1 and 2 put 1 pixel in a box and 2 in the next; a zoom past the picture's pixels and the instant preview `phPreview()` bilinear, not nearest); the simulator decodes with stb_image (`simulator/hal/jpegdec.h`, same signature).
+On the board it runs on its own task ("photo", 12 KB stack in PSRAM, priority 1, no core affinity), inside an `SdWriteGuard` (MEDIA leaves
+~1 KB of DMA RAM: the card's reads failed "not enough mem"), its buffers in PSRAM (the `tinfl_decompressor`, 11 KB, overflowed an 8 KB
+stack: a panic); progress and cancel through `ImgCtl`; `[PHOTO] path WxH ok in N ms` on the serial port. Board (34 files of /media): every
+JPEG 0.1-0.3 s (progressive) .. 3.8 s (6144 x 3456), PNG 1-3 s, 2048 x 2048 PNG ~12 s (a progress bar under the previous picture). Runner
+/ bridge `mediadir PATH`, metrics `photo*` (`photozoom`, `photocx`, `photocy`); test `sim_hwv2/93_media_photos`.
+
+## MODE_MPC ("MPC") — finger drumming, drum and bass (2026-12-16, `src/modes/mpc.inc`)
+
+The owner: "un mode MPC [...] le côté finger drumming de l'objet [...] tapoter afin de générer des rythmes et des FX en mode drum and bass
+[...] des touches où à l'appui et au relâchement, un son est produit" (picked: a mode of its own, beside BEAT; DRUMS's kit; a sound per
+press and per release, set per key; a row of FX held). SEQNC tab, its last item (HWV2 only in the menu), COLS layout. **The top row = 4 CHARLEYS since 2026-12-18** (the owner: "retire la ligne de FX, je veux du charley, c'est à dire une
+cymbal qui s'ouvre et qui se ferme selon l'appui de la touche"): pads 13..16 (`MP_PADS` 16, `mpIsHat()`), the press opens the hat (an
+open hat with DUREE x4), the release chokes it over JEU's K2 FERMETURE (5..150 ms, `MpMem::hatMs`, 25; K2 was ROLL) then plays its chick
+(the closed hat soft; the 4th charley closes silent); a charley's release is recorded even without a chick. The choke: drums2.inc's
+`dxChoke()` -> `audioDrum2Choke()` (the Pads engine's `PadSeqEvent` release 2, GrvEP-fusion in `sampler_modules.cpp`), `audioMetalChoke()`,
+`audioMachineChoke()` (a negative velocity in their hit rings), `audioStopKey()` for a SAMPLE drum. Runner `drumsmodel M D` (drum D's
+model). **MPC's own cymbals** (same day, the owner: "les cymbals dans MPC font trop cheap": they were DRUMS's OHH, the old cooked sample):
+`MpSnd::drum` past DRUMS's 16 = `MP_CY_*` HAT RIDE CRSH PED CHIK, SOPHIE's voices on the METAL engine's pads 16..20 (`mpCyPatch()`: the
+factory OP.HH / RIDE / CRASH / PED.HH / CL.HH without crush, the low-pass more open, a short ring; sent at the entry, `mpCySend()`);
+the charleys: HAT closed on PED, HAT +3 on CHIK, RIDE and CRSH grabbed; no B3 page for them (not DRUMS's kit). Until then: **the top row = 4 FX held**
+(applied by `loop()`: the keys only set `mpFxWant`): ROLL (the pads held, else the last struck, on the tempo's grid; JEU's K2 its rate, the
+joystick's Y up x2 / down /2; at once while stopped; recorded under REC), FILTRE (the punch's LP SWEEP, its ramp done here: the punch grid
+is not open), STUTTER (punch LOOP 1/16), STOP (TAPESTOP). **The 12 pads** (pad 1 bottom-left): each `MpSnd` at the press and one (or none)
+at the release (a drum of DRUMS's 16, played by `dxHit()`, its pitch / level / length); the factory kit is drum and bass (hats with a softer
+hat up: one finger plays 16ths, snares with a ghost up). **REC** (F2) records presses and releases on the shared clock into loop A..D
+(encoder B, queued at the bar's end; pushed: SUPPRIMER, `fm1ClearSi` 13), 1 / 2 / 4 bars (BEAT's panel, F2 twice: MESURES, since 2026-12-18; K3 on JEU too), quantized to JEU's K1 (OFF / 1/16 / 1/32;
+a release keeps its gap from its press), 384 events a loop (`MpMem` in PSRAM, a `kPj[]` line); armed while stopped, the first tap starts
+the clock on itself. Each REC pass / turn is a take, B2 undoes the last. **B3 = the drum's sound** (2026-12-18, the owner: "B3 servent à
+accéder aux paramètres du drum en cours, comme dans DRUMS"): page `MP_PG_DRUM` (3) = the picked pad's drum (its release's when B3 came
+from RELACHE, `mpDrumEd()`) on DRUMS's own sound pages (drums2.inc's `dxFmtOf()` / `dxSndEdit()` / `dxParNameOf()`: K4 the model on the
+first, METAL 5 pages, MACHINE 2), B3 again the next, past the last back to the page it came from; it edits DRUMS's kit itself. Metrics
+`mpsnd`, `mpdrum`. The keys play at once from the keys' task and queue the hit
+(`mpQ`), `mpLoopTick()` (every mode) records, plays the loops (the position from `g_seqBars` / `drum2Step` / the time since the step,
+`mpPosAt()`; an event recorded ahead of the playhead is skipped once), the roll and the FX. B1 the page: JEU (K1 QUANT, K2 ROLL, K3
+LONGUEUR, K4 NIVEAU) / APPUI / RELACHE (the last pad struck's K1 SON, K2 PITCH, K3 NIVEAU, K4 DUREE); JX bends every hit +-12; F4 the
+metronome; F2 twice: BEAT. Loop B is a factory two-step (22 hits a bar). Runner metrics `mp*` (`mploop`, `mpev`, `mphits`, `mprunhits`,
+`mprelhits`, `mprollhits`, `mpfx`, `mplastt` (ticks, 24 a 16th), `mptake`, `mppage`, `mpbars`, `mpquant`, `mprel`, `mpmetro`); test
+`sim_hwv2/91_mpc_finger_drumming`.
+
+## MODE_GENE ("GENE") — a genetic music generator (2026-12-18, `src/modes/gene.inc`)
+
+The owner: "fusionner les modes NOOB et GEN, utiliser au mieux les B1-3, utiliser les instruments de FM1 / DX7 [...] un générateur de
+musique génétique automatique. Supprime le mode MOD". **MOD is deleted** (mod.inc, test 79; `MOD_SLOT_COUNT` stays 10), GENE takes its
+place (`MODE_GENE` / `MENU_GENE`, GENER tab = GENE, EXP; **NOOB and GEN are off the menu**, their code kept: CLEANUP 3a17). A population
+of 8 genomes (`GeGene`: drum masks + a fill, a 4-bar progression, a bass on chord tones, two melody motifs A / B and a form A B A' rest,
+chord stabs, an FM1 instrument and a DX7 patch), each scored by `geEval()` (rules + the votes). On the shared clock: every DUREE (K4: 4 /
+8 / 16 bars) at a phrase's start `geEvolve()` breeds a child (a tournament, per-lane crossover, MUTATION %) that replaces the worst (never
+the current nor the best) and plays next. **GENE as GEST (same day**, the owner: "j'aimerais pouvoir accéder aux instruments en
+question. Que GENE soit interfacé avec les patterns et instruments qu'il contrôle afin de pouvoir naviguer entre eux. Ce serait très
+similaire au mode GEST"; picked: a 3 x 4 grid of its own, B1 GARDER): the current genome is WRITTEN (`geWrite()`) into DRUMS's pattern
+(drums 1 / 3 / 7 = METAL KICK SNARE CL.HH, the steps' levels / the open hat's length x4 as step locks, 64 steps), FM1's (the bass) and
+DX7's (3-note chords cut by the next stab + the mono melody, 4 notes a step), **patterns 5..8 only** (`GE_PAT0` + a column; 1..4 never
+touched), and FM1 / DX7's instruments are set to the genome's (`fmT[t].inst`). Those tracks' own sequencers play it, in any mode; the
+evolution runs only while GENE is shown (`geStepPlay()` now runs before `fmStepPlay()` in the step block, so a phrase's queue
+(`geFollowAll()`: the rows following GENE re-queued on its column at each phrase, from step 1) applies on that step). `GeMem::col` = the
+write column, `kept` the kept ones; B1 GARDER (a vote up) keeps it and moves GENE to the next free column (all kept: "GRILLE PLEINE"),
+B1 on a kept column picked = LIBERER. Keys: the top row draws a lane again (written at once), the rows below = DRUMS / FM1 / DX7 x patterns
+5..8 (a tap: that row plays it, queued at the bar; the write column: the row follows GENE again, `geFollow`), a double tap opens DRUMS /
+FM1 / DX7 on it (`gestDrillBack` = MODE_GENE: B1 held / encoder B's push come back; that push's release no longer opens the mode's clear
+popup, `s_hwv2BMenuPush`); encoder B = every row to the next column. An instrument changed in FM1 / DX7 is locked on the SONS page at the
+return. The mutes and the genome keys went (votes: GARDER +1, SUIVANT -1). Metrics `genecol`, `genekept`, `genesel`, `genefollow`,
+`genedxpat`, `genefmpat`, `genedx7pat`, `genenotes` / `genefmnotes` / `genedrums` (the write column's notes / hits). **The crackle**
+(same day, the owner: "le son qui grésille parfois quand pleins de choses sont jouées"; board, DENSITE / COMPLEXITE at 100 %: load ~1.0,
+30-60 dropouts a second; `prof`: DX7 engine ~480 us, FM1 ~360 us with 2 voices): FM1's bass is mono while GENE is shown
+(`audioFeVoiceMax(0, 1)`: a part's most voices, applied by `feVoiceGovern()`, its release tail no longer a 2nd voice; given back at
+the exit) and the chords are shell voicings of 2 notes (3rd + 5th, a seventh 3rd + 7th; the bass has the root): DX7 3 voices at most.
+After: 3 runs, load 0.80-0.96, 0 dropouts (the DX7's release changes nothing: held voices cost, ~90 us each). **Board CPU** (before) (2026-12-18): each lane alone
+drums (DRUMS's Pads sounds, flash-mapped) 364 us, bass ~100, melody 229, chords 385 of the 1451; together they thrashed (load 1.2, 135
+dropouts a second): METAL drums (core 0 under load) and the mono lanes give ~0.7-0.85, 0 dropouts. Controls (HWV2): B1 GARDER / LIBERER, B2 SUIVANT (a vote down, the next child at the phrase), B3 BOND (a child at 90 % mutation), F1 PLAY, F2 GEL (no evolution), F3 FX,
+F4 the page EVOLUTION (K1 MUTATION, K2 DENSITE, K3 COMPLEXITE, K4 DUREE) / SONS (K1 FM1 bass, K2 DX7 lead: AUTO or locked, K3 octave, K4
+the drums' level); encoder B pushed "NOUVELLE POPULATION" (`fm1ClearSi` 14); JX bends. Not in projects. Runner / bridge metrics `gene*`; test
+`sim_hwv2/94_gene`.
 
 ## MODE_DUO and the colour themes (2026-12-01)
 
@@ -736,10 +836,144 @@ held or with the joystick is F2's own hold (x2 / /2); a key, another button or a
 next one, F2 or A pushed closes it, the keys keep playing; GAMME and BEAT close each other). Lines: PAS (the mode's pattern 16 / 32 / 64,
 among 8 / 16 / 32 / 64 what the mode allows (`bmLenOk()`: DRUMS 8..64, FM1 / DX7 / RACK 16..64; SIREN / SAMPS / DRUM2 16), through `seqLenChange()` / `fm1LenChange()`, popups silenced; B pushed the next one, past the last the first), GROOVE (`kBmGrooves[]`: DROIT, SWING 16,
 SWING 8, TRIOLET, SHUFFLE, PUSH, LAZY, DILLA, SAMBA: each 16th's offset in 16ths at 100 %), SWING (how much of it, 0..100 %, default 50),
-HUMAIN (each 16th drifts +-0.12 x %, drawn again at each bar: `bmNewBar()`). Kept in `g_set.groove / .swing / .human` and in projects.
+HUMAIN (each 16th drifts +-0.12 x %, drawn again at each bar: `bmNewBar()`). **Every sequencer** (2026-12-18, the owner: "un système unifié de séquenceur,
+que tous les séquenceurs puisse se régler via le double clic de F2"): `bmMode()` = MF_SEQ + FM1 / DX7 + RACK + **BEAT** (MODE_BEAT);
+the first line is `bmLenKind()`: PAS (steps) or **MESURES** (MPC 1 / 2 / 4, BEAT 1 / 2 / 4 / 8: `btBarsStep()`), none in POLY ("PAR DRUM"),
+GEST; the groove reaches the clock that was not the shared one: BEAT's events (`btSwingOf()` + `bmOffset()`). The second tap undoes the first's job through `bmF2Undo()` (a toggle
+again; GEST's 3 play modes twice more; BEAT's REC that started the sequence stops it, `bmF2Snap()`). Kept in `g_set.groove / .swing / .human` and in projects.
 The shared clock's tick takes each 16th's length from `bmStepFactor(step, joySwing)` (the rhythm modes' joystick swing added on the odd
 16ths, as before); DRUMS's own grooves schedule with it (`dxStepTick()`). Runner metrics `bmopen`, `bmline`, `bmgroove`, `bmswing`,
 `bmhuman`, `bmlen`, `f2wait`, `bmfactor` (the bar's 1st 16th's length x 1000); test `sim_hwv2/74_beat_f2`.
+**The note keys' lighting** (2026-12-16, the owner: "supprimer le mode 303S [...] garder le mécanisme de touche qui s'illumine, réglable
+dans le menu double clic de F2 [...] nuance de vert, nuance de bleu, nuance de rouge, arc en ciel [...] entre 0 et 100% pour les notes
+actives et les notes qui vont être jouées"): 303S's keys for FM1 / DX7 (not a kit) and RACK (`noteLedMode()`, `noteKeyLeds()` in
+beat_menu.inc, before the LED switch): a key held white, the note its pattern sounds now at NOTES JOUEES %, every note the pattern holds
+at NOTES A VENIR % (a colour per note name in ARC-EN-CIEL), the rest dim. In those modes BEAT has 7 lines (`bmN()`): + TOUCHES (VERT BLEU
+ROUGE ARC-EN-CIEL), NOTES JOUEES, NOTES A VENIR (`g_set.ledCol / ledAct / ledNext`, factory BLEU 100 / 45). The strips show code (r, g, b) as (g, b, r): `noteLedColour()` writes (b, r, g) (2026-12-17: BLEU lit green, ROUGE blue, VERT red). Runner `ledcol`, `ledact`,
+`lednext`, `ledactn` / `lednextn` (the keys lit; -1 elsewhere); test `sim_hwv2/90_touches_notes`.
+
+## MODE_HPCAL ("HP") — the speaker's calibration (2026-12-14, `src/modes/hpcal.inc`, AUTRE tab, HWV2)
+
+The owner: "dans le mode DRUMS, certains éléments sonnent mal, agressent l'oreille [...] le haut parleur ne restitue pas de manière égale
+[...] un mode de réglage, où on pourra jouer des sons, et à l'aide d'un micro branché sur l'entrée du synthé, vérifier le hp, et régler si
+nécessaire un eq global pour le hp". A microphone on the input (input 1 / 2: B2, its gain: K4; no monitor, no gate). F1 MESURER: a sine
+stepped over 29 points (100 Hz .. 12.8 kHz, 1/4 octave) REPLACING the output (`audioCalTone()`, x the master volume, the EQ bypassed),
+each measured at the input by correlation (`audioCalMeasureStart()` / `Get()`: 150 ms settle, 250 ms; the floor at 1 kHz first, a point
+under floor + 10 dB is not trusted); the curve relative to its 300 Hz - 4 kHz median, then `hcFit()`: the EQ (`SPK_EQ_BANDS` 14 peaking
+biquads, Q 1.41, 125 Hz .. 11.3 kHz half an octave apart) fitted to the target (B3: PLATE, or DOUCE = -2 dB an octave above 1 kHz), cuts
+to -12 dB, boosts to +3, none under 200 Hz nor where the curve fell 10 dB (the speaker's roll-off). F4 VERIF: the same sweep through the EQ. F2 a pink
+noise, B1 the selected band's sine, the keys DRUMS's 16 drums (`dxHit()`): to listen with F3 = EQ ON / OFF (held 1 s: all at 0 dB).
+K1 the band, K2 its gain (by hand), K3 the test level. The EQ: audio_engine.cpp's "SPEAKER EQ AND CALIBRATION" section, `applyCalTone()`
+then `applySpeakerEq()` after the punch, before the limiter, on every output (one DAC) except PARAM's JACK SEUL (`audioSpkEqSpeaker()`);
+kept in the flash ("grvep"/"spkeq", `hcLoad()` at boot). Runner `spkloop DB HZ` (the output heard back through a 250 Hz high-pass and a
+resonance), metrics `hcmeas`, `hceqmin`, `hceqminhz`, `hceqon`, `hcvermax`, `hcmeasmax`, `hcstate`, `hcver`; test `sim_hwv2/79_hp_calibrage`.
+**The microphone's level is set alone** (2026-12-15, the owner: "le test est fait avec des sons bizarres, l'entrée est trop boostée"): F1
+first plays 1 kHz and moves the PGA (3 dB steps, 3 tries) until the tone sits near -20 dBFS at the input (`kHcAimDb`, `hcPga()`, state 4,
+`audioCalMeasurePeakDb()`); a point that clips is measured again 9 dB lower; the levels are stored minus the PGA's dB. The tone fades out
+and in at each new frequency (`g_calHzCur`). The simulator's PGA: `g_simPgaDb` (micro.inc's stub of `codec_es8388_input()`) scales
+`spkloop DB HZ [GAIN_DB]`'s feed. Metric `hcgain`; test `sim_hwv2/83_hp_gain_auto`.
+**The report** (2026-12-15, the owner: "que tu puisses en lire le rapport afin de comprendre quels sont les défauts de mon haut-parleur"):
+each point also gives its 2nd / 3rd harmonics and the rest (all the input but the tone: noise, harmonics, rattle), correlated in the same
+pass (`audioCalMeasureHarm()`); a sweep's end keeps the report in the flash ("grvep"/"spkrep": the last MESURE and the last VERIF, written
+only when the owner runs a sweep) and prints it as `[HPREP]` lines; **the bridge's `hcreport` prints it again, read only** (nothing
+played or written: the way to read the owner's speaker without running the sweep). Per point: the level vs the 300 Hz - 4 kHz median,
+H2 / H3 / the rest in dB under the tone; the header the test level, the volume, the PGA, the floors, the EQ.
+**The protection** (2026-12-15, from the owner's report: under ~600 Hz H2 / H3 within 0..10 dB of the tone even at -18 dBFS, the cone at
+its end; a narrow +9..+14 dB resonance at ~6.4 kHz the half-octave bands miss; +14 dB at 1.6 kHz; the measure itself weak: PGA at +24,
+ref -46.5 dBFS, points scattered +-6..10 dB between sweeps): fixed stages after the 14 bands, on / off with the EQ (F3; MESURE bypasses
+them, VERIF hears them): a 4th-order Butterworth high-pass at 480 Hz (`g_spkHpHz`), peaking cuts -8 dB Q 4 at 6.4 kHz and -6 dB Q 2 at
+1.6 kHz (audio_engine.cpp, `spkProtMake()`, `audioSpkProtResponseDb()`, included in `audioSpkEqResponseDb()`). The fit counts them and
+never undoes them (the bands give `min(c - P, max(c, 0))`), no boost under 1.25 x the high-pass; an EQ saved before (`HcSaved` ver 1)
+is fitted again at boot from the report's MESURE (ver 2). The headphones share the DAC: they lose the bass too, except with JACK SEUL.
+**PARAM's EQ SPK / EQ JACK pages** (2026-12-16, the owner: "j'ai l'impression que le paramètre n'est pas actif [...] 2 menu : EQ SPK et EQ
+JACK qui ouvriront de quoi correctement et constament régler ces sorties là"; replaced the three HP cards of 2026-12-15): each output its own
+EQ (`AudioOutEq`, `audioOutEqSet(which)`: a 4th-order high-pass, a low shelf, two peaks, a high shelf), **always on** (MODE_HPCAL's F3 now
+switches only its fitted bands; MESURE bypasses everything, `audioSpkCalBypass()`). **One DAC feeds both** (the speaker plays LOUT1, the
+headphones' left too): the speaker's EQ plays while the speaker is on (the headphones hear it then), the jack's only with SORTIES = JACK
+SEUL (`audioOutEqLive()`; the page says which plays). `src/modes/param_eq.inc` (after hpcal.inc): cards 10 / 11 open with JX right, B1 or
+encoder B pushed; the curve (the output's whole EQ), the lines (SPK: ACTIF, COUPE-BAS OFF / 60..800, MEDIUM / its Hz (1.6 k), AIGUS / its Hz
+(6.4 k), BRILLANCE 10 k, CALIBRATION = F3; JACK: ACTIF, COUPE-BAS OFF / 20..200, GRAVES 120, MEDIUM / its Hz, AIGUS 6 k), B1 back, B2 A/B
+(heard without any EQ, not kept), B3 the page's factory values, F4 the line's; the keys play DRUMS's drums. `g_set.spk*` / `jk*`; a change of
+the speaker's refits MODE_HPCAL's bands 0.8 s after (`hcProtRefit()`). Runner metrics `parhp`, `parhi`, `parmid`, `pareq`, `pareqline`,
+`pareqab`, `pareqlive`, `parspkon`, `parjkon`, `parjklo`, `parjkmid`, `parjkhi`, `parjkhp`, `parspkmidhz`, `parcal`.
+Bridge `nvsstat` (the NVS's entries, spkrep's size); test `sim_hwv2/89_hp_protection` (kick -21 dB, 1 kHz -1.3 dB, the cards).
+
+## GEST, GEST2, MIDI on HWV2, RACK's Delay (2026-12-14)
+
+**GEST** (the owner: "supprime le mode GEST2, met le mode gest sur une grille 4*4 uniquement, et remplace SAMP par DX7"): the rows are
+`kGestSi[]` = DRUMS (since 2026-12-17 the real DRUMS, MODE_DRUMS2, and its own 8 patterns: the owner, "dans GEST > DRUM, je n'accède pas réellement au menu DRUMS"; drums2.inc's `dxGestPick()` / `dxGestClear()` / `dxGestCopy()` / `dxGestLiveNext()`, main.cpp's `gestFilled()` / `gestActive()`; DRUM2's bank is no longer reached from GEST; runner `dxfilled`), SAMPS (since 2026-12-16, in 303S's place: "supprimer le mode 303S, remplacé par SAMPS dans GEST"; 303S is off the menu,
+MASTER's 303 track no longer opens it: structure/CLEANUP.md 2.9), FM1, DX7 (`SEQ_FM2`; a double tap opens it: `fmOpen(gestDrillFm)`); `gestSelRow` / `gestCopySeq` hold
+the sequencer, not the row; HWV2 shows 4 patterns a row (`gestCols()`; no B1 half page), LIVE cycles those 4. In a mode opened from GEST (a double tap), B1 held 0.5 s goes back to GEST as encoder B's push does (2026-12-16; B1 then acts at
+its release, `hwv2QuickTick()`'s `s_bhG`). GEST2 (MODE_DR2) is off
+the menu (structure/CLEANUP.md 2.6). Runner metrics `gestdx7pat`, `gestfm1pat`, `gestsel`, `gestcol`, `fmed`; test `sim_hwv2/77_gest_4x4_dx7`.
+**GEST SONG** (2026-12-17, proposition 09; the owner picked GEST for it and dropped a common sequencer model): F2 cycles LOOP / LIVE /
+SONG (`GestPlayMode`). `src/modes/gest_song.inc`: a song is at most 32 scenes (`GestSongStep`: a pattern per row, 1..16 bars). Encoder B
+moves the cursor (stopped: the scene applied at once). A key sets the scene's pattern for its row. B1 AJOUT, B2 SUPPR, B3 MESURES. While
+playing, `gestSongBar()` (the shared tick at step 0) moves on at the scene's last bar; `gestSongLoopTick()` applies the cursor's scene at
+the start. In projects (`kPj[]` "gestSong"). Runner metrics `songn`, `songcur`, `songpos`, `songbars`, `gestmode`; test
+`sim_hwv2/92_gest_song`.
+**MIDI on HWV2** (the owner: "le mode midi n'a pas le même mapping des touches", "pas de système 1/2 2/2", "B1-3", "R1-3 [...] pour le
+midi", "double clic sur F3 [...] le scaling"): the NOTES layout and the GAMME (`midiModeKeyNote()` through NoteMap, midiOctave 4 = C3 at the
+bottom-left), F keys through the normal path (F2 the CC page, F3 FX / twice GAMME), B1 / B2 the octave, B3 sustain latched
+(`midiModeBtn()`; in the CC page: B1 the line, B2 / B3 the value), R1-R3 send `midiPotCC[0..2]` (`midiRKnob()`, no catch, not the macros),
+K1-K4 `midiPotCC[3..6]`. Metrics `midisel`, `midioct`; test `sim_hwv2/78_midi_hwv2`.
+**RACK's Delay keeps the dry** (the owner: "si je mets mix à 100%, je n'entends plus le signal original"): `DLY_DRY_KEEP` (GrvEP-fusion in
+`fx_modules.*`), set by rack_graph.cpp: Mix = the echoes' level, the input always whole (the master FX DELAY keeps its crossfade). **Fb up to 1.5** (2026-12-15, the owner: "laisse moi régler le FB du delay à 1.05", then "à 1.5"): the module's feedback an int32 (`fb_`, 49151 max), past 1 the line's input soft-clipped (`fbw()`: x - 4/27 x^3): the echoes grow to a bounded level (sim: peak steady from 10 s to 40 s, no clip), the master DELAY still capped at 31000. Test
+`sim_hwv2/76_rack_delay_sec`. **DL = the engine's Delay2 since 2026-12-15** (the owner: "optimise notre delay, fait un module Delay2 optimisé afin que je puisse
+comparer les 2 modules", then "je ne vois pas la différence [...] remplacer delay par sa version optimisé"; after esp_audio_effects was
+measured and not taken: its Freeverb stereo 354 us vs our plate 193, its delay 33 us but mono, 180 KB of PSRAM, fb <= 0.95, closed binaries,
+no simulator): engine `Delay2` (`T_DELAY2` 89, GrvEP-fusion in `fx_modules.cpp`, derived from `Delay`), **the same output bit for bit**;
+while the time stands still (no glide, no Time cable) and is longer than a block, the block's reads are one contiguous span of the line
+(`DelayLine::read_span()` / `write_span()`, GrvEP-fusion) into internal RAM, Hermite computed there only on a fractional time (RACK's Time
+moves by 10 ms: whole samples, a plain copy), else Delay's own loop. Board (4 notes, a saw, the delay on row M): +550 -> +280 per 10000 of
+the block (80 -> 41 us), a fractional time 75 -> 55 us, ping-pong 113 -> 66 us. `MOD_DELAY2` ("D0", "Delay ref") = the ORIGINAL engine
+Delay, off the menu, kept for test `sim_hwv2/82_rack_delay_optimise` (DL then D0: the same measures). The master FX grid's DELAY still uses
+the original.
+**RACK's Reverb (2026-12-15**, the owner: "pareil que pour delay, je veux pouvoir régler Reverb > dec à 1.2, et faire en sorte d'optimiser
+le module"): Dec up to 1.2 (`decay_` an int32 to 39321; past 1 the tank's two feedback points soft-clipped at +-0.25 of full scale, `dm()`
+/ `fbw()`, GrvEP-fusion: a bounded drone; under 1 bit for bit as before); test `sim_hwv2/84_rack_reverb_dec`. **The cost was the flash**:
+`Reverb::tank()` (`inline`, ~4 KB) was left out of line by GCC, in the flash; now `SC_HOT` (IRAM): board, RACK, 4 voices, the reverb
++0.201 -> +0.121 of the block (Lo +0.145 -> +0.067, stereo +0.25 -> +0.15), the same output bit for bit, internal free at "I2S running"
+47.0 KB. Measured with `-DENGINE_PROFILE` (the `SEC_MARK()` counters `g_sec_prof[]`): the lines' reads by spans (as Delay2) and the
+all-passes in internal RAM changed nothing. Other engine `process()`es are still in the flash on purpose (`SC_HOT_X`, the IRAM's
+budget). Then (the owner: "optimise aussi Hadamard, Glitch et Erosion"): **Hadamard's and Erosion's `process()` in IRAM** too (board, the
+module on row M after a saw, 4 keys: HD +0.171 -> +0.06, ER +0.081 -> +0.034); Glitch (GL) and DGlitch (GX) gained 0.027 / 0.024 but
+with all four the internal heap fell to 8.8 KB in RACK / SAMPL (the zone where card writes failed): they stay in the flash (`SC_HOT_X`,
+engine/dsp/config.h's note). Internal free at "I2S running" 47.0 -> 42.2 KB, 12.6 KB in RACK / SAMPL. **Every KB of IRAM is a KB of
+heap less: read `heap` in SAMPL after such a change.** The master FX REVERB is the same module
+(`kFxCostUs[2]` 190 -> 115 us, scaled). `rack_prices.inc`'s RV scaled x0.6 by hand (rerun `tools/rack_cost/` to measure it).
+**RACK's IN (Input)** (2026-12-15, the owner: "un module Input, qui est l'entrée audio du synthé"): `MOD_INPUT` ("IN"), SOURCE family, always
+shared (like FM1): Lvl 0..2, In 1 / 2, Gain 0..24 dB (the codec's PGA). GrvEP's module `grv::InputIn` (`src/grv_input_in.h`, id 123,
+registered in RACK's engine) reads a 512-sample ring that `audioInputBlock()` fills while a rack holds an IN (`g_rackInput`; the rack is
+then rendered continuously); micro.inc's `rackInputPoll()` (from `loop()`, in RACK) sets the codec's input and PGA, no gate, no monitor,
+digital gain 1. Board: IN alone 0.45 of the block, no clip. Runner `micin`; test `sim_hwv2/85_rack_input`.
+**The automation in RACK keeps its module** (2026-12-15, the owner: "quand je fais une automation d'un paramètre pour un module, ça affecte
+les potards au global et pas le paramètre du module en question"): `AutoCtx` (src/auto_rec.inc) had no RACK selection, so a lane replayed
+on whatever module was selected. It now holds the module's id (`rkId_`: found again at each replay, so inserting / deleting others does
+not move it; deleted: nothing edited), its page, LIER, and the cursor (the FM / STRINGS cell); a replay does not light the screen's K cell.
+Test `sim_hwv2/86_rack_automation_module` (it fails without the fix).
+**More modulation targets** (2026-12-15, the owner: "les modules de RACK ne peuvent pas moduler certains paramètres, comme LFO > Glitch
+density"): FL Res, TR Dpth, EQ Mid, RG Freq, CP Thr were listed as targets and did nothing (no engine cable there); now realised, and added:
+TR Rate, EQ Low / High, PH / FG Rate Dpth Fb, DL Time Fb, RV Dec Size Damp, HD Dec Damp, ER Freq Wdth, GX Dens (rack.c's `info[]` lists, 4
+at most a module; `rack_depth_unit()`: a rate / frequency in octaves, the rest in %; rack_graph.cpp's `depth_target()`). The engine reads
+them once a block: `BlockMods` (engine/core/module.h, GrvEP-fusion): a module's `set_param()` keeps the base, `apply_param()` is its old
+setter, `bm_.run()` at the top of `process()` adds the cable's last sample (full scale = the parameter's whole range) and calls the setter
+only when the value moves; no cable, bit for bit as before. DL Time uses the engine's own per-sample modulation (`DLY_TIME_MOD` = its time,
+200 ms at most). RV Damp's cable is inverted (the knob darkens). `run()` is `noinline` (it and the setters stay in the flash): inlined into the IRAM `process()`es they took ~9 KB of IRAM, the board's heap fell to 9 KB in RACK / SAMPL (43.2 KB at "I2S running" and 13.7 KB there with it). Test `sim_hwv2/87_rack_modulation_cibles` (each target without / with a
+slow square LFO).
+
+## Crash log, watchdog, dropped commands (2026-12-17, proposition 13)
+
+`src/crash_log.inc`: `crashLogBoot()` (end of `setup()`). After a PANIC / INT_WDT / TASK_WDT / WDT / BROWNOUT reset it reads the
+framework's core dump summary (ELF in the `coredump` partition), prints `[CRASH]` lines, writes `/CRASH/CRASHnnn.txt` (SdWriteGuard),
+erases the dump and shows "CRASH PRECEDENT". DIAG shows `CRASH:` and `DROP:`. The bridge's `crashtest` aborts on purpose; that crash
+(an RTC_NOINIT marker) is printed but never written to the card. The audio task is on the task watchdog (`esp_task_wdt_add()`, reset
+each block, 5 s, panics). `audioCmdDrops()` counts failed posts (`padsSetBlob()` / `padsSetParam()`, a full FM queue); bridge metric
+`cmddrops`. Not yet tried on the board.
+**The speaker EQ's cost** (same day): the bridge's `prof` showed the render's `tail` at ~207 us a block, mostly `applySpeakerEq()`.
+Its `eqRun()` now runs stereo-interleaved in 128-frame chunks, in IRAM on the board (`noinline IRAM_ATTR`), same arithmetic
+(tests 79 / 83 / 89 unchanged). `rack_prices.inc`'s modules were remeasured on the board the same day, before that fix (so `kRkIdle` keeps its 2026-12-12 value, put back by hand): rerun
+`tools/rack_cost/` (or at least the EMPTY idle, `kRkIdle`) once it is flashed.
 
 ## MIDI: USB and HWV2's jacks (2026-12-04)
 
@@ -783,7 +1017,7 @@ ALEA / SIREN / METAL / MACHINE's, the automation lanes, RACK's `rack_t`): a load
 rest (a struct that changed keeps its value). `pjGather()` before a save (the live patterns stored, FX, FM knobs from the host, SAMPL's
 paths), `pjApply()` after a load (FX chain, mixer, FM instruments then their knobs after the mode's entry, pads, ALEA / SAMPL files) then
 the saved mode. **Adding a mode's state to projects = a line in `kPj[]`.** Not saved yet: DJ / LOOP's files and
-windows (SLICER's are: below), EUCLI / GROOVE / DR2 / I303's own state. MODE_LOAD (AUTRE tab, after PARAM): the projects newest first, B turned / the keys pick,
+windows (SLICER's are: below), DR2 / I303's own state. MODE_LOAD (AUTRE tab, after PARAM): the projects newest first, B turned / the keys pick,
 B pushed / B1 load, the saved screen shown at a third. Runner metrics `pjopen`, `pjcount`, `pjnum`, `pjcfg`, `pjshot`, `pjrec`, `pjaudio`,
 `pjknob1`; test `sim_hwv2/28_rec_load`. HWV1: LOAD only (no chord). On the owner's failing card (2026-12-04) the writes fail: the panel says "CARTE: ECRITURE REFUSEE" (`s_pjErr`; it said "PAS DE CARTE SD" for any failure). **The panel's 4th choice** (2026-12-05, the owner: "une 4ème option de load config"): encoder B turned / pushed or F4 shows the projects in the panel (`s_pjList`, LOAD's list), B turned picks, B pushed or B1 loads, B3 / F4 back (`pjEnc()`, `pjPushB()`, `pjFnKey()`).
 **LOAD = the presets' manager (2026-12-08**, the owner: "un mode de gestion des preset enregistré, permettant de les charger / supprimer /
@@ -828,7 +1062,7 @@ to the script), metrics `menutabs`, `menucols`, `themesprites`; test `sim_hwv2/3
 **The website** (2026-12-08, the owner: "faire le site web, hébergé par github"): GitHub Pages from `main` / `docs/` (`docs/.nojekyll`).
 `docs/index.html` = the GRV-mini site (French, no build step: hero = the press kit's 3D render (`docs/site/rendu-3d.jpg`, its black blended with `mix-blend-mode: lighten`), the controls, the modes' screens from
 `docs/livret/images/`, the web simulator `docs/grvmini/`, the videos with posters in `docs/site/`, downloads, docs, licence);
-the APK / .exe are NOT in the repo (the owner: "le repo le plus léger possible"): the buttons point to `releases/latest/download/GRV-mini.apk` / `.exe`, files to attach to a GitHub Release (`docs/telecharger/` is gitignored, a local copy); the friend's technical drawings in the instrument section ("Sous le capot": `docs/site/plan_*.png`, light lines on the site's dark panel, made from his `drawingsgrvmini` captures / front view SVG; the booklet's page 6 has the black-on-white `docs/livret/images/eclate_*.png`); the first board's page moved to
+the APK / .exe are NOT in the repo (the owner: "le repo le plus léger possible"): the buttons point to `releases/latest/download/GRV-mini.apk` / `.exe`, files a GitHub Release gets from `.github/workflows/release.yml` (2026-12-17, proposition 16: a tag `v*` builds `GRV-mini-firmware.bin` = HWV2's `firmware.factory.bin`, `GRV-mini.exe`, `GRV-mini.apk`; not yet run) (`docs/telecharger/` is gitignored, a local copy); `old_project/`, `releases/`, `tools/gifs/`, AMY and every built binary left the tree AND the git history on 2026-12-17 (history rewritten, force-pushed: 319 -> 45 MB; the local tag `grvep-original` = the first GrvEP without AMY; never commit binaries / builds again); the Pokémon sprites / data are behind `GRVEP_PKMN`, which no build defines (proposition 15); the friend's technical drawings in the instrument section ("Sous le capot": `docs/site/plan_*.png`, light lines on the site's dark panel, made from his `drawingsgrvmini` captures / front view SVG; the booklet's page 6 has the black-on-white `docs/livret/images/eclate_*.png`); the first board's page moved to
 `docs/grvep-v1.html` (its simulator `docs/grvep.js` / `.wasm` where they were). The simulator needs cross-origin isolation:
 `docs/coi-serviceworker.js` (first script of `web/grvmini/shell.html`).
 

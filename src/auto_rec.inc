@@ -20,6 +20,10 @@ struct AutoCtx {
     uint8_t pySel_, pyPage_, pySnd_; uint64_t pyHeld_, pyHeldEdit_;
     uint8_t srSel_, srPage_;
     uint8_t ss2Sel_; int8_t d2Sel_, d2Held_; bool d2HeldEdit_;
+    // RACK (2026-12-15, the owner: "quand je fais une automation d'un paramètre pour un module, ça affecte les potards au global et pas le
+    // paramètre du module en question"): the module by its id (stable while it exists: inserting / deleting others moves its column), its
+    // page, LIER; the cursor's row / column for the FM / STRINGS cell and the "+" cells
+    int8_t rkRow_, rkCol_; uint8_t rkPage_, rkId_; bool rkLink_;
 };
 struct AutoLane {
     bool used, abs, rec;
@@ -42,6 +46,8 @@ static void autoCtxGet(AutoCtx& c) {
     c.pySel_ = pySel; c.pyPage_ = pyPage; c.pySnd_ = pySnd; c.pyHeld_ = pyHeld; c.pyHeldEdit_ = pyHeldEdit;
     c.srSel_ = srSel; c.srPage_ = srPage;
     c.ss2Sel_ = ss2SelSlot; c.d2Sel_ = drum2SelPad; c.d2Held_ = drum2Held; c.d2HeldEdit_ = drum2HeldEdit;
+    c.rkRow_ = rackRow; c.rkCol_ = rackCol; c.rkPage_ = rackPage; c.rkLink_ = rackLinking; c.rkId_ = 0;
+    if (const rack_t* r = audioRack()) { const int sl = rackSelSlot(r); if (sl != RACK_NONE) c.rkId_ = r->slot[sl].id; }
 }
 static void autoCtxSet(const AutoCtx& c) {
     currentMode = c.mode; s_overlay = c.ov; fxSelected = c.fx; fmEd = c.fm;
@@ -49,6 +55,16 @@ static void autoCtxSet(const AutoCtx& c) {
     pySel = c.pySel_; pyPage = c.pyPage_; pySnd = c.pySnd_; pyHeld = c.pyHeld_; pyHeldEdit = c.pyHeldEdit_;
     srSel = c.srSel_; srPage = c.srPage_;
     ss2SelSlot = c.ss2Sel_; drum2SelPad = c.d2Sel_; drum2Held = c.d2Held_; drum2HeldEdit = c.d2HeldEdit_;
+    rackRow = c.rkRow_; rackCol = c.rkCol_; rackPage = c.rkPage_; rackLinking = c.rkLink_;
+    const rack_t* r = audioRack();
+    if (r && c.rkId_) {   // the module where it is now; gone: the row's "+" cell (nothing edited)
+        const int at = rack_find(r, c.rkId_);
+        if (at >= 0 && at != RACK_NONE) {
+            int sl[RACK_MAX]; const int n = rackRowSlots(r, r->slot[at].row, sl);
+            rackRow = (int8_t)r->slot[at].row;
+            for (int j = 0; j < n; j++) if (sl[j] == at) rackCol = (int8_t)j;
+        } else { int sl[RACK_MAX]; rackCol = (int8_t)rackRowSlots(r, rackRow, sl); }
+    }
 }
 // The same parameter: the same mode, overlay, FX / track, and what picks it in that mode (a held step: its own p-lock).
 static bool autoCtxSame(const AutoCtx& a, const AutoCtx& b) {
@@ -61,6 +77,8 @@ static bool autoCtxSame(const AutoCtx& a, const AutoCtx& b) {
         case MODE_SS2:     return a.ss2Sel_ == b.ss2Sel_;
         case MODE_DRUM2:   return a.d2Sel_ == b.d2Sel_ && a.d2Held_ == b.d2Held_;
         case MODE_FELUCA:  return a.fm == b.fm;
+        case MODE_RACK:    return a.rkId_ == b.rkId_ && a.rkPage_ == b.rkPage_ && a.rkLink_ == b.rkLink_ &&
+                                  (a.rkId_ || (a.rkRow_ == b.rkRow_ && a.rkCol_ == b.rkCol_));
         default:           return true;
     }
 }

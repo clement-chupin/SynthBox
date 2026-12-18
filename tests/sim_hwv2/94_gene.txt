@@ -1,0 +1,147 @@
+# GENE (src/modes/gene.inc): an automatic genetic music generator, written into real patterns (2026-12-18, the owner: "Que GENE soit
+# interfacé avec les patterns et instruments qu'il contrôle afin de pouvoir naviguer entre eux. Ce serait très similaire au mode GEST").
+# 8 genomes; the current one is written into DRUMS / FM1 / DX7's pattern 5..8 (the write column), each phrase's end (DUREE) breeds a child.
+# The grid: hwpad row 1 DRUMS, row 2 FM1, row 3 DX7, columns 1..4 = patterns 5..8; the top row draws a lane again.
+bpm 120
+mode FM1
+wait 200
+fm1inst 5
+wait 100
+mode GENE
+wait 300
+expect mode == GENE
+expect genefit >= 1
+# the first entry: every track on pattern 5, the genome written there, the instruments the genome's
+expect genecol == 1
+expect genefollow == 7
+expect genedxpat == 5
+expect genefmpat == 5
+expect genedx7pat == 5
+expect genedrums > 10
+expect genenotes > 10
+expect genefmnotes > 3
+# DUREE (K4) down to 4 bars: an evolution every 8 s at 120
+knob K4 0.5
+wait 100
+knob K4 0.0
+wait 100
+# PLAY: DRUMS / FM1 / DX7's own sequencers play it
+hwfn 1 press
+measure
+wait 6000
+expect rms > 300
+expect clip == 0
+# FM1's bass mono while GENE is shown (the board crackled: its tail a 2nd voice next to the DX7's)
+expect fecap1 == 1
+# past 4 bars: a child was born, written in the same column
+wait 5000
+expect genechild >= 1
+expect genegen >= 1
+expect genedx7pat == 5
+# B1 GARDER: pattern 5 kept (a vote up), GENE writes into 6, the rows there at the phrase
+hwbtn B1 press
+wait 100
+expect genekept == 1
+expect genecol == 2
+expect genevotes >= 1
+expect genesel == 2
+wait 8500
+expect genedxpat == 6
+expect genefmpat == 6
+expect genedx7pat == 6
+expect genefollow == 7
+# F2 GEL: no more evolution
+hwfn 2 press
+wait 100
+expect genegel == 1
+measure
+wait 9000
+expect genechild == 2
+hwfn 2 press
+wait 100
+expect genegel == 0
+# a cell: DRUMS on the kept pattern 5 (at the bar), no longer following GENE; back on 6: following again
+hwpad 1 0 press
+wait 2500
+expect genedxpat == 5
+expect genefollow == 6
+expect genefmpat == 6
+hwpad 1 1 press
+wait 2500
+expect genedxpat == 6
+expect genefollow == 7
+# B1 on a kept column picked: LIBERER
+hwpad 2 0 press
+wait 100
+expect genesel == 1
+hwbtn B1 press
+wait 100
+expect genekept == 0
+hwpad 2 1 press
+wait 2500
+expect genefmpat == 6
+# the top row draws a lane again (written at once)
+hwpad 0 0 press
+wait 100
+expect genedrums > 5
+# a double tap on DX7's row: DX7 opens on that pattern; B1 held: back to GENE
+hwpad 3 1 press 40
+wait 60
+hwpad 3 1 press 40
+wait 300
+expect mode == FM2
+expect fmed == 1
+hwbtn B1 press 700
+wait 300
+expect mode == GENE
+# a double tap on FM1's row: FM1; an instrument changed there stays GENE's (locked; fm1inst is 1-based, genefm 0-based)
+hwpad 2 1 press 40
+wait 60
+hwpad 2 1 press 40
+wait 300
+expect mode == FM1
+expect fecap1 > 1
+fm1inst 7
+wait 200
+encpush B
+wait 300
+expect mode == GENE
+expect genefm == 6
+# the DRUMS row: DRUMS, encoder B's push back
+hwpad 1 1 press 40
+wait 60
+hwpad 1 1 press 40
+wait 300
+expect mode == DRUMS
+encpush B
+wait 300
+expect mode == GENE
+# a phrase later (an evolution): FM1's instrument still the one picked
+wait 9000
+expect genechild >= 2
+expect genefm == 6
+# encoder B: every row to pattern 7 (not followed), then back
+enc B 1
+wait 2500
+expect genesel == 3
+expect genefollow == 0
+expect genedxpat == 7
+enc B -1
+wait 2500
+expect genefollow == 7
+expect genedxpat == 6
+# encoder B pushed: a new population (asked, then confirmed)
+encpush B
+wait 100
+expect clearask >= 1
+encpush B
+wait 100
+expect clearask == 0
+expect genegen == 0
+# F4: the SONS page
+hwfn 4 press
+wait 100
+expect genepage == 1
+measure
+wait 2000
+expect clip == 0

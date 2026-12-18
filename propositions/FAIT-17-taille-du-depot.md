@@ -1,6 +1,6 @@
 # 17 — Taille du dépôt : `old_project/`, binaires, `lib/`
 
-**Statut** : idée · **Priorité** : basse · **Effort** : S
+**Statut** : faite (close le 2026-12-17) · **Priorité** : basse · **Effort** : S
 
 ## Constat (mesuré par `du -sh` le 2026-10-29)
 
@@ -33,3 +33,14 @@ Chaque clone télécharge tout cela, et le sous-dossier `old_project/` pollue au
 
 - Supprimer `old_project/` alors qu'un outil ou un script y fait référence : faire un
   `grep -rn old_project` avant.
+
+## Clôture (2026-12-17)
+
+- `old_project/` (187 Mo, 938 fichiers) et `releases/` (62 Mo, 3 binaires) sont retirés de l'arbre. Rien ne s'y référait,
+  sauf un commentaire de main.cpp et THIRD_PARTY_NOTICES, tous deux corrigés. L'ancien projet reste consultable par le tag
+  local `grvep-original` (= `70da6a0^`), à pousser avec `git push origin grvep-original`, ou par `git show 70da6a0^:CHEMIN`.
+- `.gitignore` : `*.exe`, `*.elf`, `GRV-mini-firmware.bin`, `releases/`, `old_project/` (`*.apk` y était déjà). Les binaires
+  passent par les GitHub Releases (proposition 16).
+- `lib/` : 49 Mo, rien que U8g2 depuis le retrait d'AMY.
+- **Historique non purgé** (décision du propriétaire, avec réécriture et force-push) : le clone garde ~250 Mo d'objets
+  anciens tant qu'aucun `git filter-repo` n'est passé.

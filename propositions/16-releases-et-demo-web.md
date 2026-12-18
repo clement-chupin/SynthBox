@@ -1,6 +1,6 @@
 # 16 — Releases automatisées et démo web publique
 
-**Statut** : idée · **Priorité** : basse · **Effort** : S (après **04** et **15**)
+**Statut** : en cours (workflow de release écrit, pas encore lancé, 2026-12-17) · **Priorité** : basse · **Effort** : S (après **04** et **15**)
 
 ## Constat
 
@@ -34,3 +34,15 @@
 Ajouter à la CI (`.github/workflows/ci.yml`) les builds **Web** (emsdk), **Windows** (cross-compile
 MinGW, `simulator/build_windows.sh`) et **APK**, en job manuel ou nocturne pour l'APK (lent). Les
 releases de cette fiche s'appuieront dessus.
+
+## Avancement (2026-12-17)
+
+- Fait : `.github/workflows/release.yml`. Un tag `v*` construit `GRV-mini-firmware.bin` (image HWV2 fusionnée, le
+  `firmware.factory.bin` de PlatformIO : bootloader + partitions + appli, à flasher en 0), `GRV-mini.exe` et `GRV-mini.apk`
+  (signé debug), puis les joint à une GitHub Release. Ce sont les noms que visent les boutons du site et le README. Lancé à la
+  main (workflow_dispatch), il garde ces fichiers comme artefacts du run, sans release.
+- **Pas encore exécuté** : le premier tag `v*` à pousser (décision du propriétaire) le testera. Le job APK suppose que le SDK du
+  runner contient les cmdline-tools (lien `~/android-sdk`) ; c'est le point le plus fragile.
+- Fait (17) : `releases/` sort du dépôt (FAIT-17).
+- La démo web reste servie depuis `docs/` (GitHub Pages, construite à la main avec `web/grvmini/build.sh`).
+- Pas faits, jugés secondaires : ESP Web Tools (flash depuis le navigateur), numéro de version dans le firmware.

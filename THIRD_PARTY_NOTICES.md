@@ -13,6 +13,8 @@ it here and keep its original notice in the source.
 | Mutable Instruments DSP (Braids, Plaits, stmlib) | `engine/mi/` | Émilie Gillet | MIT, `engine/mi/LICENSE` |
 | SOPHIE metallic FM percussion, ported (METAL mode) | `src/metal_sophie.inc` | Matt Estela; digisophie contributors | MIT, notice in the file |
 | U8g2 display library | `lib/U8g2/` (simulator), PlatformIO dependency (firmware) | Oliver Kraus | BSD 2-clause, `lib/U8g2/LICENSE` |
+| JPEGDEC (JPEG decoding on the board, MEDIA's photos) | PlatformIO dependency (`hwv2`) | Larry Bank (bitbank2) | Apache 2.0 |
+| stb_image (images in the simulators) | `simulator/hal/stb_image.h` | Sean Barrett | public domain or MIT, in the file |
 | miniaudio | `simulator/third_party/miniaudio/` | David Reid | public domain or MIT-0, in the file |
 | FastLED | PlatformIO dependency | FastLED contributors | MIT |
 | Adafruit TCA8418, Adafruit BusIO | PlatformIO dependencies (first board) | Adafruit Industries | BSD / MIT |
@@ -43,6 +45,6 @@ not be redistributed:
 
 | What | Where |
 |---|---|
-| Pokémon sprites (Nintendo / Game Freak / Creatures) | `src/sprites/pokemon_sprites.h`, `tools/gen_pokemon_sprites.py`, and their copies in `old_project/` |
-| GIF animations collected from the web | `tools/gifs/`, `old_project/tools/gifs/` |
-| The old project and its AMY library, sounds and samples | `old_project/` (AMY: MIT, Brian Whitman and Dan Ellis; its sample sources have their own origins) |
+| Pokémon sprites (Nintendo / Game Freak / Creatures) | `src/sprites/pokemon_sprites.h`, `tools/gen_pokemon_sprites.py` (kept out of every build: `GRVEP_PKMN`) |
+| GIF animations collected from the web | removed from the tree and the git history on 2026-12-17 (they were `tools/gifs/`) |
+| The old project and its AMY library, sounds and samples | removed from the tree and the git history on 2026-12-17 (the local tag `grvep-original` keeps the first GrvEP without AMY; AMY: MIT, Brian Whitman and Dan Ellis) |

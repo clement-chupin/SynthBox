@@ -80,11 +80,12 @@ knob K1 0.8
 wait 300
 expect pylen >= 12
 expect pylen <= 14
-knob K4 0.0
+# K3 REMPLISSAGE (EUCLI's job since 2026-12-18): from 0, then to ~5 hits
+knob K3 0.0
 wait 100
-knob K4 0.4
+knob K3 0.4
 wait 300
-knob K4 0.4
+knob K3 0.4
 wait 300
 expect pyhitsn >= 4
 expect pyhitsn <= 6
@@ -95,13 +96,17 @@ wait 300
 knob K2 0.75
 wait 300
 expect pyrate == 5
-knob K3 0.0
+# K4 ALTERATION: every hit of the drum
+knob K4 0.0
 wait 100
-knob K3 0.25
+knob K4 0.7
 wait 300
-expect pyrot >= 2
+expect pyalt == 2
 expect pyhitsn >= 4
 expect pyhitsn <= 6
+knob K4 0.0
+wait 300
+expect pyalt == 0
 screen check golden/poly_rythme.pbm
 # B3 : RYTHME puis les 5 pages du son (METAL)
 hwbtn B3 press

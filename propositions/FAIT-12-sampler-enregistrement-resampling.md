@@ -1,6 +1,17 @@
 # 12 — Sampler : enregistrement, resampling, préconversion de la bibliothèque
 
-**Statut** : idée · **Priorité** : basse · **Effort** : M
+**Statut** : faite (close le 2026-12-17) · **Priorité** : basse · **Effort** : M
+
+## Clôture (2026-12-17)
+
+L'essentiel est fait, autrement que prévu (HWV2 a une entrée audio, le codec ES8388) :
+- **Entrée micro / ligne** : MODE_MICRO devenu SAMPL (prises sur les 16 touches, jouables dès l'arrêt, `SmpLiveWriter`),
+  « ENREGISTRER L'ENTREE » dans chaque navigateur (`inrec.inc`), SLICER, GRANU, LOOP, BEAT, DUO.
+- **Resampling** : LOOP enregistre la sortie (`audioRecSource(1)`) en boucle jouable ; le panneau REC (B1 + B3) enregistre
+  l'audio du master dans le projet ; DJ enregistre son mix (F4).
+- Non fait, abandonné : l'outil PC de préconversion `tools/to_smp.py` et la conversion en tâche de fond (HWV2 lit la carte
+  ~3x plus vite, proposition 21 ; un WAV se joue pendant sa conversion), l'USB audio dans le sens hôte -> carte (la carte son USB
+  casse le MIDI USB, CLAUDE.md).
 
 ## Constat
 

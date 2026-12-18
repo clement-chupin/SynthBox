@@ -1,6 +1,6 @@
 # 13 — Robustesse : watchdog, codes retour, journal de crash
 
-**Statut** : idée · **Priorité** : moyenne · **Effort** : S
+**Statut** : en cours (tout est codé, reste l'essai sur la carte, 2026-12-17) · **Priorité** : moyenne · **Effort** : S
 
 ## Constat
 
@@ -33,3 +33,24 @@
 
 - Provoquer volontairement un échec d'allocation donne un message lisible à l'écran.
 - Provoquer un `abort()` donne, au reboot suivant, un fichier dans `/grvep/crash/`.
+
+## Avancement (2026-12-17)
+
+- **Journal de crash** (`src/crash_log.inc`, appelé au boot). Le framework garde déjà un core dump en flash (ELF, partition
+  `coredump` de 64 Ko dans `GrvEP_16MB.csv`). Après un reset PANIC, INT_WDT, TASK_WDT, WDT ou BROWNOUT, le boot :
+  - lit le résumé du dump (tâche, PC, cause, adresse, backtrace) ;
+  - l'imprime en lignes `[CRASH]` ;
+  - l'écrit dans `/CRASH/CRASHnnn.txt` (sous `SdWriteGuard`) ;
+  - efface le dump et affiche « CRASH PRECEDENT ».
+  DIAG montre la dernière ligne et le compteur de commandes perdues.
+- **Watchdog** : la tâche audio est inscrite au task watchdog (`esp_task_wdt_add()`, remis à zéro à chaque bloc, 5 s, panique).
+  Un blocage donne donc un reboot et un journal. IDLE0 était déjà surveillée. La tâche d'affichage ne l'est pas : elle attend
+  légitimement le bus du TFT.
+- **Commandes perdues** : `audioCmdDrops()` compte les échecs de `padsSetBlob()` / `padsSetParam()` et les files FM pleines.
+  On le lit dans DIAG (DROP) et avec la métrique `cmddrops` du pont.
+- Les échecs d'allocation et de tâche au boot avaient déjà leur message (`[BOOT] FAILED`, popup, DIAG).
+- Le chemin du fichier est `/CRASH/` (pas `/grvep/crash/`).
+- **Reste : l'essai sur la carte.** Le verbe `crashtest` du pont provoque un `abort()`. Au boot suivant, on doit voir les lignes
+  `[CRASH]`. Le fichier n'est **pas** écrit dans ce cas, pour ne pas toucher la carte SD du propriétaire. Un vrai crash, lui,
+  l'écrit.
+- Point 5 (stubs « sûrs ») : sans objet depuis le retrait d'AMY, il n'y a plus de stubs générés.

@@ -40,7 +40,8 @@ public:
     }
     bool init(Memory &) override { a4_ = inc_a4(); one_hz_ = hz_to_inc(1.0f); return true; }
     void reset() override { std::memset(zl_, 0, sizeof zl_); std::memset(zr_, 0, sizeof zr_); fl_ = fr_ = 0; ph_ = 0; }
-    void set_param(int idx, int32_t v) override {
+    void set_param(int idx, int32_t v) override { bm_.set(idx, v); apply_param(idx, v); }   // GrvEP-fusion: BlockMods (module.h)
+    void apply_param(int idx, int32_t v) {
         switch (idx) {
             case PHS_RATE: rate_ = v; break;
             case PHS_DEPTH: depth_ = static_cast<q15>(v); break;
@@ -51,6 +52,7 @@ public:
         }
     }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {   // GrvEP-fusion: SC_HOT (IRAM), a master FX
+        bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: the modulated parameters (BlockMods)
         const uint32_t inc = lfo_inc(rate_, one_hz_);
         const int n = ctx.frames;
         const int32_t tl = tri_q15(ph_), tr = tri_q15(ph_ + 0x40000000u);
@@ -67,6 +69,7 @@ public:
         ph_ += inc * static_cast<uint32_t>(n);
     }
 private:
+    BlockMods bm_{(1u << PHS_RATE) | (1u << PHS_DEPTH) | (1u << PHS_FEEDBACK)};   // GrvEP-fusion (2026-12-15): modulatable once a block
     // first-order all-pass H = (a + z^-1) / (1 + a z^-1) with its 90 degree point at f: a = (g - 1) / (g + 1), g = tan(pi f / fs) (Q28); returned as Q30
     // (g >= 0: a is in [-2^30, 2^30), an int32, so each stage's products are 32 x 32 -> 64 multiplies, not 64 x 64)
     int32_t coef(int32_t pitch) const {
@@ -111,7 +114,8 @@ public:
         return l_.init(*m.fast, room) && (CH == 1 || r_.init(*m.fast, room));
     }
     void reset() override { l_.clear(); if constexpr (CH == 2) r_.clear(); ph_ = 0; fl_ = fr_ = 0; }
-    void set_param(int idx, int32_t v) override {
+    void set_param(int idx, int32_t v) override { bm_.set(idx, v); apply_param(idx, v); }   // GrvEP-fusion: BlockMods (module.h)
+    void apply_param(int idx, int32_t v) {
         switch (idx) {
             case FLG_RATE: rate_ = v; break;
             case FLG_DEPTH: depth_ = static_cast<q15>(v); break;
@@ -121,6 +125,7 @@ public:
         }
     }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {   // GrvEP-fusion: SC_HOT (IRAM), a master FX
+        bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: the modulated parameters (BlockMods)
         const uint32_t inc = lfo_inc(rate_, one_hz_);
         const int64_t centre = (static_cast<int64_t>(delay_) * kSampleRate / 16000) << 16;             // Q16 samples
         int32_t mv, ms;                                                                         // the mix, a line over the block
@@ -152,6 +157,7 @@ public:
         }
     }
 private:
+    BlockMods bm_{(1u << FLG_RATE) | (1u << FLG_DEPTH) | (1u << FLG_FEEDBACK)};   // GrvEP-fusion (2026-12-15): modulatable once a block
     DelayLine l_, r_;
     int32_t rate_ = -12 * kSemi, delay_ = 32, fl_ = 0, fr_ = 0;
     q15 depth_ = 20000, fb_ = 16000, mix_ = 20000;
@@ -171,7 +177,8 @@ public:
     }
     bool init(Memory &) override { one_hz_ = hz_to_inc(1.0f); return true; }
     void reset() override { ph_ = 0; }
-    void set_param(int idx, int32_t v) override {
+    void set_param(int idx, int32_t v) override { bm_.set(idx, v); apply_param(idx, v); }   // GrvEP-fusion: BlockMods (module.h)
+    void apply_param(int idx, int32_t v) {
         switch (idx) {
             case TRM_RATE: rate_ = v; break;
             case TRM_DEPTH: depth_ = static_cast<q15>(v); break;
@@ -180,6 +187,7 @@ public:
         }
     }
     void process(const ProcessCtx &ctx, const Ports &p) override {
+        bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: the modulated parameters (BlockMods)
         const uint32_t inc = lfo_inc(rate_, one_hz_);
         for (int i = 0; i < ctx.frames; i++) {
             ph_ += inc;
@@ -197,6 +205,7 @@ public:
         }
     }
 private:
+    BlockMods bm_{(1u << TRM_RATE) | (1u << TRM_DEPTH)};   // GrvEP-fusion (2026-12-15): modulatable once a block
     int32_t rate_ = 2 * 12 * kSemi + 3 * kSemi, shape_ = 0, mode_ = 0;
     q15 depth_ = 20000;
     uint32_t one_hz_ = 0, ph_ = 0;
@@ -228,7 +237,8 @@ public:
     }
     bool init(Memory &) override { update(); return true; }
     void reset() override { env_ = 0; }
-    void set_param(int idx, int32_t v) override {
+    void set_param(int idx, int32_t v) override { bm_.set(idx, v); apply_param(idx, v); }   // GrvEP-fusion: BlockMods (module.h)
+    void apply_param(int idx, int32_t v) {
         switch (idx) {
             case CMP_THRESH: thr_db_ = v; break;
             case CMP_RATIO: ratio10_ = v; break;
@@ -240,6 +250,7 @@ public:
         update();
     }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {   // GrvEP-fusion: SC_HOT (IRAM), a master FX
+        bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: the modulated parameters (BlockMods)
         for (int i = 0; i < ctx.frames; i++) {
             const q15 l = p.in[0][i], r = CH == 2 ? p.in[1][i] : l;
             const int32_t a = (l < 0 ? -static_cast<int32_t>(l) : l), b = (r < 0 ? -static_cast<int32_t>(r) : r);
@@ -256,6 +267,7 @@ public:
         }
     }
 private:
+    BlockMods bm_{(1u << CMP_THRESH)};   // GrvEP-fusion (2026-12-15): modulatable once a block
     void update() {
         // (single precision: it runs on the audio thread when a value changes)
         thr_ = static_cast<int32_t>(std::lroundf((31.0f + static_cast<float>(thr_db_) / 6.0206f) * 65536.0f));
@@ -384,7 +396,8 @@ public:
     }
     bool init(Memory &) override { update(); return true; }
     void reset() override { for (auto &b : bq_) b.reset(); for (auto &b : hi_) b.reset(); for (auto &b : lo_) b.reset(); for (auto &b : pk_) b.reset(); }
-    void set_param(int idx, int32_t v) override {
+    void set_param(int idx, int32_t v) override { bm_.set(idx, v); apply_param(idx, v); }   // GrvEP-fusion: BlockMods (module.h)
+    void apply_param(int idx, int32_t v) {
         switch (idx) {
             case EQ_LOW: low_ = v; break;
             case EQ_MID: mid_ = v; break;
@@ -394,6 +407,7 @@ public:
         update();
     }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
+        bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: the modulated parameters (BlockMods)
 #if ENGINE_EQ_EXACT
         if constexpr (CH == 1) {
             for (int i = 0; i < ctx.frames; i++) {
@@ -426,6 +440,7 @@ public:
 #endif
     }
 private:
+    BlockMods bm_{(1u << EQ_LOW) | (1u << EQ_MID) | (1u << EQ_HIGH)};   // GrvEP-fusion (2026-12-15): modulatable once a block
     void update() {
 #if ENGINE_EQ_EXACT
         const double fm = 440.0 * std::pow(2.0, (midf_ / 256.0 - 69.0) / 12.0);
@@ -473,7 +488,8 @@ public:
         return true;
     }
     void reset() override { std::memset(st_, 0, sizeof st_); ph_ = 0; d1_[0] = d1_[1] = 0; }
-    void set_param(int idx, int32_t v) override {
+    void set_param(int idx, int32_t v) override { bm_.set(idx, v); apply_param(idx, v); }   // GrvEP-fusion: BlockMods (module.h)
+    void apply_param(int idx, int32_t v) {
         switch (idx) {
             case SFT_MODE: mode_ = v; break;
             case SFT_FREQ: freq_ = v; break;
@@ -481,6 +497,7 @@ public:
         }
     }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {   // GrvEP-fusion: SC_HOT (IRAM), a master FX
+        bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: the modulated parameters (BlockMods)
         const uint32_t inc = exp2_scale(one_hz_, clampi(freq_, -6 * 12 * kSemi, 14 * 12 * kSemi) * 256 / 12);
         int32_t mv, ms;                                                          // the mix, a line over the block (a cable moves it)
         ml_.begin(p.mod[SFT_MIX], mix_, ctx.frames, &mv, &ms);
@@ -504,6 +521,7 @@ public:
         }
     }
 private:
+    BlockMods bm_{(1u << SFT_FREQ)};   // GrvEP-fusion (2026-12-15): modulatable once a block
     // four second-order all-pass sections in z^-2: y[n] = k (x[n] + y[n-2]) - x[n-2]
     static int32_t chain(const int64_t *k, int32_t (*st)[4], int32_t x) {
         int32_t v = x << 4;
@@ -974,7 +992,8 @@ public:
         for (q15 *b : buf_) if (b) std::memset(b, 0, sizeof(q15) * kLen);
         w_ = 0; ev_ = false; env_ = 0; cnt_ = 0; ml_ = ModLine{};
     }
-    void set_param(int idx, int32_t v) override {
+    void set_param(int idx, int32_t v) override { bm_.set(idx, v); apply_param(idx, v); }   // GrvEP-fusion: BlockMods (module.h)
+    void apply_param(int idx, int32_t v) {
         switch (idx) {
             case DGL_TYPE: type_ = clampi(v, 0, DGT_ALL); break;
             case DGL_DENSITY: dens_ = clampi(v, 0, kUnity); break;
@@ -983,6 +1002,7 @@ public:
         }
     }
     SC_HOT_X void process(const ProcessCtx &ctx, const Ports &p) override {
+        bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: the modulated parameters (BlockMods)
         const int n = ctx.frames;
         const q15 *md = p.mod[DGL_DESTROY];
         d_ = static_cast<float>(clampi(dest_ + (md ? md[n - 1] : 0), 0, kUnity)) / kUnity;
@@ -1005,6 +1025,7 @@ public:
         }
     }
 private:
+    BlockMods bm_{(1u << DGL_DENSITY)};   // GrvEP-fusion (2026-12-15): modulatable once a block
     static constexpr int kLen = 8192, kMask = kLen - 1, kRamp = 24;        // the history (~186 ms at 44.1 kHz), the accidents' fade
     uint32_t rnd() { rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5; return rng_; }
     float frand() { return static_cast<float>(rnd() >> 8) * (1.0f / 16777216.0f); }
@@ -1101,7 +1122,8 @@ public:
         std::memset(line_, 0, sizeof line_);
         w_ = 0; ph_ = 0; ic_[0][0] = ic_[0][1] = ic_[1][0] = ic_[1][1] = 0.0f; ml_ = ModLine{};
     }
-    void set_param(int idx, int32_t v) override {
+    void set_param(int idx, int32_t v) override { bm_.set(idx, v); apply_param(idx, v); }   // GrvEP-fusion: BlockMods (module.h)
+    void apply_param(int idx, int32_t v) {
         switch (idx) {
             case ERO_MODE: mode_ = clampi(v, 0, EROM_WIDE); break;
             case ERO_FREQ: freq_ = v; break;
@@ -1110,7 +1132,8 @@ public:
             case ERO_MIX: mix_ = clampi(v, 0, kUnity); break;
         }
     }
-    SC_HOT_X void process(const ProcessCtx &ctx, const Ports &p) override {
+    SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
+        bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: the modulated parameters (BlockMods)
         const int n = ctx.frames;
         const float sr = static_cast<float>(kSampleRate);
         // the block's values: the frequency (Hz), the amount (its cable added at the block's end), the deviation in samples
@@ -1167,6 +1190,7 @@ public:
         dev_ = tgt;
     }
 private:
+    BlockMods bm_{(1u << ERO_FREQ) | (1u << ERO_WIDTH)};   // GrvEP-fusion (2026-12-15): modulatable once a block
     static constexpr int kLen = 128, kMask = kLen - 1, kBase = 48;          // the line; the centre tap (~1.1 ms at 44.1 kHz)
     static constexpr float kMaxDev = 40.0f;                                  // the deepest deviation, samples at 44.1 kHz (~0.9 ms)
     float white() { rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5; return static_cast<float>(static_cast<int32_t>(rng_)) * (1.0f / 2147483648.0f); }

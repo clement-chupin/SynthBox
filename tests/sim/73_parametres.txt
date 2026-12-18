@@ -132,7 +132,7 @@ wait 600
 expect menuitem == 1
 expect menu == 1
 oled check golden/jeu_village.pbm
-# deux maisons à droite, une en bas : la 6e (SS2 ... dans SEQNC : DRUMS DR2 303S2 / FM1 FM2 SS2 / SIREN POLY GEST ...)
+# deux maisons à droite, une en bas : la 6e (HWV2 : DRUMS SAMPS SIREN / GEST MPC MASTR ; HWV1 sans MPC : la 5e, MASTR)
 joy 1 0
 wait 100
 joy 0 0
@@ -145,7 +145,8 @@ joy 0 -1
 wait 100
 joy 0 0
 wait 250
-expect menuitem == 6
+hwv1only expect menuitem == 5
+hwv2only expect menuitem == 6
 # en haut deux fois : la 1re rangée, puis la carte
 joy 0 1
 wait 100
@@ -157,7 +158,7 @@ joy 0 0
 wait 250
 expect menuitem == 0
 expect menutab == 4
-# entrer, la 7e maison (GEST : 1re de la 3e rangée depuis FM1 / FM2 retirés de SEQNC, 2026-12-11), l'ouvrir
+# entrer, la dernière maison (MASTER : la 5e sur HWV1, la 6e sur HWV2 après MPC ; EUCLI et POLY sont dans DRUMS depuis le 2026-12-18), l'ouvrir
 click
 wait 300
 joy 0 -1
@@ -168,10 +169,19 @@ joy 0 -1
 wait 100
 joy 0 0
 wait 250
-expect menuitem == 7
+joy 1 0
+wait 100
+joy 0 0
+wait 250
+hwv2only joy 1 0
+hwv2only wait 100
+hwv2only joy 0 0
+hwv2only wait 250
+hwv1only expect menuitem == 5
+hwv2only expect menuitem == 6
 click
 wait 300
-expect mode == GEST
+expect mode == MASTER
 expect menu == 0
 # l'interface classique revient (pas enregistrée)
 ui classic

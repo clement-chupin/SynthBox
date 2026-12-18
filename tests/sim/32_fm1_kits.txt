@@ -72,21 +72,24 @@ key 3 5 up
 # le motif enregistre un kit comme des notes : deux coups, rejoués sans toucher aux touches
 fm1inst 129
 bpm 120
-btn 4 down
-joy 1 0
+hwv1only btn 4 down
+hwv1only joy 1 0
 wait 50
-joy 0 0
-btn 4 up
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B2 press
 wait 50
-btn 4 down
-joy 0 -1
+hwv1only btn 4 down
+hwv1only joy 0 -1
 wait 700
-joy 0 0
-btn 4 up
-joy -1 0
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B3 press
+hwv1only joy -1 0
 wait 50
-joy 0 0
-click
+hwv1only joy 0 0
+hwv1only click
+hwv2only hwbtn B3 press
 wait 50
 btn 2 press
 btn 1 press

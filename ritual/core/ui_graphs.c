@@ -542,7 +542,7 @@ void draw_fx_module(u8g2_t *g, gui_rect_t box, const rack_slot_t *ms) {
     const int pct = 100;
     switch (ms->type) {
         case MOD_CHORUS: draw_chorus_graph(g, box, (int)v[MP_CH_MODE], (int)lroundf(v[MP_CH_MIX] * pct)); return;
-        case MOD_DELAY:  draw_delay_graph(g, box, (int)lroundf(v[MP_DL_MIX] * pct), (int)v[MP_DL_TIME], (int)lroundf(v[MP_DL_FB] * pct)); return;
+        case MOD_DELAY: case MOD_DELAY2:  draw_delay_graph(g, box, (int)lroundf(v[MP_DL_MIX] * pct), (int)v[MP_DL_TIME], (int)lroundf(v[MP_DL_FB] * pct)); return;
         case MOD_REVERB: draw_reverb_graph(g, box, (int)lroundf(v[MP_RV_MIX] * pct), (int)lroundf(v[MP_RV_DEC] * pct), (int)lroundf(v[MP_RV_SIZE] * pct),
                                            (int)lroundf(v[MP_RV_DAMP] * pct)); return;
         case MOD_FOLLOW: draw_follow_graph(g, box, v[MP_EF_ATK], v[MP_EF_REL], v[MP_EF_GAIN]); return;

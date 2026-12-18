@@ -34,9 +34,9 @@ class Delay : public Module {
 public:
     const ModuleInfo &info() const override {
         static const ModuleInfo i = {"Delay", Scope::Global, 2, 2, DLY_N, false, {"L", "R"}, {"L", "R"},
-            {{"time", 350 * 16, 2 * 16, ENGINE_DELAY_MAX_MS * 16}, {"feedback", 12000, 0, 31000},
+            {{"time", 350 * 16, 2 * 16, ENGINE_DELAY_MAX_MS * 16}, {"feedback", 12000, 0, 49151},
              {"damp", 110 * kSemi, 30 * kSemi, 135 * kSemi}, {"mix", 16384, 0, kUnity}, {"pingpong", 0, 0, 1},
-             {"time_mod", 8 * 16, 0, 200 * 16}}};
+             {"time_mod", 8 * 16, 0, 200 * 16}, {"dry_keep", 0, 0, 1}}};   // (dry_keep, feedback up to 49151 = 1.5 (was 31000): GrvEP-fusion)
         return i;
     }
     bool init(Memory &m) override {
@@ -44,10 +44,11 @@ public:
         return l_.init(*m.bulk, max_samples) && (ENGINE_FX_MONO || r_.init(*m.bulk, max_samples));      // (mono: one line)
     }
     void reset() override { l_.clear(); r_.clear(); lpl_ = lpr_ = 0; cur_ = target_; }
-    void set_param(int idx, int32_t v) override {
+    void set_param(int idx, int32_t v) override { bm_.set(idx, v); apply_param(idx, v); }   // GrvEP-fusion: BlockMods (module.h)
+    void apply_param(int idx, int32_t v) {
         switch (idx) {
             case DLY_TIME: target_ = to_samples(v); break;
-            case DLY_FEEDBACK: fb_ = static_cast<q15>(v); break;
+            case DLY_FEEDBACK: fb_ = v < 0 ? 0 : v; fb2_ = fbm(fb_, fb_); over_ = fb_ > 32767; break;   // GrvEP-fusion: past 1.0 (49151 = 1.5)
             case DLY_DAMP: {
                 const float fc = 440.0f * std::exp2f(static_cast<float>(v - 69 * kSemi) / (12.0f * kSemi));
                 damp_ = q31_from_f(-std::expm1f(-6.2831853f * fc / static_cast<float>(kSampleRate)));
@@ -56,9 +57,11 @@ public:
             case DLY_MIX: mix_ = static_cast<q15>(v); break;
             case DLY_PINGPONG: pingpong_ = v != 0; break;
             case DLY_TIME_MOD: tmod_ = to_samples(v); break;
+            case DLY_DRY_KEEP: dry_keep_ = v != 0; break;   // GrvEP-fusion
         }
     }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
+        bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: the modulated parameters (BlockMods)
         int32_t mv, ms;                                                      // the mix, a line over the block (a cable moves it)
         if (!ml_.begin(p.mod[DLY_MIX], mix_, ctx.frames, &mv, &ms) && mix_ == 0) {   // no wet signal reaches the output: skip the whole loop (bit-identical)
             if (!idle_) { l_.clear(); r_.clear(); lpl_ = lpr_ = 0; idle_ = true; }     // the lines are emptied once, so a later switch-on does not replay an old tail (the delay time is left alone)
@@ -95,12 +98,12 @@ public:
                 yl = l_.read_hermite(dq);
                 const q15 y2 = l_.read_hermite(static_cast<uint32_t>(e));
                 lpr_ = lp(lpr_, y2);
-                l_.write(sat16(((inl + inr) >> 1) + mul15(to15(lpr_), mul15(fb_, fb_))));
-                yr = mul15(y2, fb_);
+                l_.write(fbw(((inl + inr) >> 1) + fbm(to15(lpr_), fb2_)));
+                yr = sat16(fbm(y2, fb_));
             } else {
                 yl = yr = l_.read_hermite(dq);
                 lpl_ = lp(lpl_, yl);
-                l_.write(sat16(((inl + inr) >> 1) + mul15(to15(lpl_), fb_)));
+                l_.write(fbw(((inl + inr) >> 1) + fbm(to15(lpl_), fb_)));
             }
 #else
             const q15 yl = l_.read_hermite(dq), yr = r_.read_hermite(dq);
@@ -108,30 +111,126 @@ public:
             lpl_ = lp(lpl_, yl);
             lpr_ = lp(lpr_, yr);
             if (pingpong_) {
-                l_.write(sat16(((inl + inr) >> 1) + mul15(to15(lpr_), fb_)));
-                r_.write(mul15(to15(lpl_), fb_));
+                l_.write(fbw(((inl + inr) >> 1) + fbm(to15(lpr_), fb_)));
+                r_.write(fbw(fbm(to15(lpl_), fb_)));
             } else {
-                l_.write(sat16(inl + mul15(to15(lpl_), fb_)));
-                r_.write(sat16(inr + mul15(to15(lpr_), fb_)));
+                l_.write(fbw(inl + fbm(to15(lpl_), fb_)));
+                r_.write(fbw(inr + fbm(to15(lpr_), fb_)));
             }
 #endif
             SEC_MARK(10);                                                                 // low-pass + writes
+            if (dry_keep_) {                                                              // GrvEP-fusion: the dry kept whole, the echoes added
+                p.out[0][i] = sat16(inl + ((static_cast<int32_t>(yl) * m) >> 15));
+                p.out[1][i] = sat16(inr + ((static_cast<int32_t>(yr) * m) >> 15));
+            } else {
             p.out[0][i] = sat16(inl + (((static_cast<int32_t>(yl) - inl) * m) >> 15));
             p.out[1][i] = sat16(inr + (((static_cast<int32_t>(yr) - inr) * m) >> 15));
+            }
             SEC_MARK(11);                                                                 // dry/wet
         }
     }
-private:
+protected:   // GrvEP-fusion: (was private) Delay2 below reuses the state
+    BlockMods bm_{1u << DLY_FEEDBACK};   // GrvEP-fusion (2026-12-15): modulatable once a block
     static constexpr int kBlockLog2 = (kBlock == 8 ? 3 : kBlock == 16 ? 4 : kBlock == 32 ? 5 : kBlock == 64 ? 6 : kBlock == 128 ? 7 : 8);
     static int64_t to_samples(int32_t sixteenth_ms) { return static_cast<int64_t>(sixteenth_ms) * kSampleRate * 65536 / 16000; }
     q31 lp(q31 state, q15 y) const { return state + shl_sat(mulh((to31(y) >> 1) - (state >> 1), damp_), 2); }     // one pole: state += (y - state) * coef, in 32 bits
     DelayLine l_, r_;
     int64_t cur_ = to_samples(350 * 16), target_ = to_samples(350 * 16), tmod_ = to_samples(8 * 16);
-    q15 fb_ = 12000, mix_ = 16384;
+    // GrvEP-fusion: the feedback past 1.0 (the owner, 2026-12-15: "laisse moi régler le FB du delay à 1.05", then "à 1.5"): an int32 gain, and past
+    // unity the line's input goes through a soft clip (a cubic, x - 4/27 x^3 over +-1.5 of full scale: the echoes grow to a bounded,
+    // rounded level instead of a hard-clipped square)
+    static int32_t fbm(int32_t x, int32_t g) { return static_cast<int32_t>((static_cast<int64_t>(x) * g + (1 << 14)) >> 15); }   // (mul15's rounding)
+    q15 fbw(int32_t s) const {
+        if (!over_) return sat16(s);
+        float f = static_cast<float>(s) * (1.0f / 32768.0f);
+        f = f > 1.5f ? 1.5f : (f < -1.5f ? -1.5f : f);
+        return sat16(static_cast<int32_t>((f - 0.148148f * f * f * f) * 32767.0f));
+    }
+    int32_t fb_ = 12000, fb2_ = (12000 * 12000 + (1 << 14)) >> 15;
+    bool over_ = false;
+    q15 mix_ = 16384;
     ModLine ml_;
     q31 damp_ = kQ31Max / 2, lpl_ = 0, lpr_ = 0;
     bool pingpong_ = false;
+    bool dry_keep_ = false;   // GrvEP-fusion
     bool idle_ = false;
+};
+
+/* ------------------------------------------------------------------ Delay2 (GrvEP-fusion) */
+
+// GrvEP-fusion (2026-12-15, the owner: "optimise notre delay, fait un module Delay2 optimisé afin que je puisse comparer les 2 modules"):
+// Delay's sound, bit for bit, cheaper while its time stands still (no glide, no time cable) and is at least a block long: the block's
+// reads come from what was written before it, so the line is read as one contiguous span (two at the ring's seam) into internal RAM and
+// the block's writes go back as one span. Delay reads four scattered PSRAM samples a sample (Hermite) and writes one. The Hermite is
+// still computed on the span when the time has a fraction (an integer time: a plain copy, which is what Hermite gives at fraction 0).
+// Moving times, a time cable, a stereo build: Delay's own loop.
+class Delay2 : public Delay {
+public:
+    const ModuleInfo &info() const override {
+        static const ModuleInfo i = {"Delay2", Scope::Global, 2, 2, DLY_N, false, {"L", "R"}, {"L", "R"},
+            {{"time", 350 * 16, 2 * 16, ENGINE_DELAY_MAX_MS * 16}, {"feedback", 12000, 0, 49151},
+             {"damp", 110 * kSemi, 30 * kSemi, 135 * kSemi}, {"mix", 16384, 0, kUnity}, {"pingpong", 0, 0, 1},
+             {"time_mod", 8 * 16, 0, 200 * 16}, {"dry_keep", 0, 0, 1}}};
+        return i;
+    }
+    SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
+        bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: (Delay::process runs it again: no change)
+#if ENGINE_FX_MONO
+        const int n = ctx.frames;
+        const int64_t lo = 2ll << 16, hi = static_cast<int64_t>(l_.max_delay()) << 16;
+        const int64_t d = cur_ < lo ? lo : (cur_ > hi ? hi : cur_);
+        const int64_t e = d * 2 > hi ? hi : d * 2;                                  // (the ping-pong's 2T)
+        const int di = static_cast<int>(d >> 16);
+        if (cur_ != target_ || p.mod[DLY_TIME] || n > kBlock || di < n + 1) { Delay::process(ctx, p); return; }
+        int32_t mv, ms;
+        if (!ml_.begin(p.mod[DLY_MIX], mix_, n, &mv, &ms) && mix_ == 0) {
+            if (!idle_) { l_.clear(); r_.clear(); lpl_ = lpr_ = 0; idle_ = true; }
+            for (int i = 0; i < n; i++) { p.out[0][i] = p.in[0][i]; p.out[1][i] = p.in[1][i]; }
+            return;
+        }
+        idle_ = false;
+        q15 a[kBlock + 3], b[kBlock + 3], w[kBlock], ya[kBlock], yb[kBlock];
+        const uint32_t fa = static_cast<uint32_t>(d) & 0xFFFFu;
+        l_.read_span(di + 2, a, n + 3);                                               // a[k] = read(di + 2) at sample k: Hermite's oldest
+        if (fa) for (int k = 0; k < n; k++) ya[k] = hermite15(a[k + 3], a[k + 2], a[k + 1], a[k], fa);
+        else for (int k = 0; k < n; k++) ya[k] = a[k + 2];
+        if (pingpong_) {
+            const int ei = static_cast<int>(e >> 16);
+            const uint32_t fe = static_cast<uint32_t>(e) & 0xFFFFu;
+            l_.read_span(ei + 2, b, n + 3);
+            if (fe) for (int k = 0; k < n; k++) yb[k] = hermite15(b[k + 3], b[k + 2], b[k + 1], b[k], fe);
+            else for (int k = 0; k < n; k++) yb[k] = b[k + 2];
+        }
+        const q15 *inl = p.in[0], *inr = p.in[1];
+        q15 *ol = p.out[0], *orr = p.out[1];
+        for (int i = 0; i < n; i++) {
+            const q15 x = inl[i], xr = inr[i];
+            const int32_t m = mv >> 8;
+            mv += ms;
+            q15 yl, yr;
+            if (pingpong_) {
+                yl = ya[i];
+                lpr_ = lp(lpr_, yb[i]);
+                w[i] = fbw(((x + xr) >> 1) + fbm(to15(lpr_), fb2_));
+                yr = sat16(fbm(yb[i], fb_));
+            } else {
+                yl = yr = ya[i];
+                lpl_ = lp(lpl_, yl);
+                w[i] = fbw(((x + xr) >> 1) + fbm(to15(lpl_), fb_));
+            }
+            if (dry_keep_) {
+                ol[i] = sat16(x + ((static_cast<int32_t>(yl) * m) >> 15));
+                orr[i] = sat16(xr + ((static_cast<int32_t>(yr) * m) >> 15));
+            } else {
+                ol[i] = sat16(x + (((static_cast<int32_t>(yl) - x) * m) >> 15));
+                orr[i] = sat16(xr + (((static_cast<int32_t>(yr) - xr) * m) >> 15));
+            }
+        }
+        l_.write_span(w, n);
+#else
+        Delay::process(ctx, p);
+#endif
+    }
 };
 
 /* ------------------------------------------------------------------ SpectralFx */
@@ -458,7 +557,7 @@ class Reverb : public Module {
 public:
     const ModuleInfo &info() const override {
         static const ModuleInfo i = {"Reverb", Scope::Global, 2, 2, RVB_N, false, {"L", "R"}, {"L", "R"},
-            {{"predelay", 20, 0, 200}, {"decay", 26000, 0, 32400}, {"damp", 100 * kSemi, 30 * kSemi, 135 * kSemi},
+            {{"predelay", 20, 0, 200}, {"decay", 26000, 0, 39321}, {"damp", 100 * kSemi, 30 * kSemi, 135 * kSemi},
              {"bandwidth", 130 * kSemi, 30 * kSemi, 135 * kSemi}, {"size", 21845, 0, kUnity}, {"mod", 12000, 0, kUnity}, {"mix", 12000, 0, kUnity},
              {"quality", 0, 0, 1}, {"stereo", ENGINE_FX_MONO ? 0 : 1, 0, 1}}};
         return i;
@@ -500,10 +599,11 @@ public:
         dn1_ = Down2{}; dn2_ = Down2{};
         upl1_ = upl2_ = upr1_ = upr2_ = Up2{};
     }
-    void set_param(int idx, int32_t v) override {
+    void set_param(int idx, int32_t v) override { bm_.set(idx, v); apply_param(idx, v); }   // GrvEP-fusion: BlockMods (module.h)
+    void apply_param(int idx, int32_t v) {
         switch (idx) {
             case RVB_PREDELAY: pre_ms_ = v; pre_samples_ = v * tank_sr_ / 1000; break;
-            case RVB_DECAY: decay_ = static_cast<q15>(v); update_decay(); break;
+            case RVB_DECAY: decay_ = v < 0 ? 0 : (v > 39321 ? 39321 : v); over_ = decay_ > 32767; update_decay(); break;   // GrvEP-fusion: up to 1.2 (was 32400)
             case RVB_DAMP: damp_pitch_ = v; damp_ = cutoff_coef(v); break;
             case RVB_BANDWIDTH: bw_pitch_ = v; bw_coef_ = cutoff_coef(v); break;
             case RVB_SIZE: size_tgt_ = 32768 + ((static_cast<int64_t>(v) * 49152) >> 15) - 16384; break;   // 0.5 .. 1.25 in Q16
@@ -518,6 +618,7 @@ public:
         }
     }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
+        bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: the modulated parameters (BlockMods)
         int32_t mv, ms;                                                      // the mix, a line over the block (a cable moves it)
         const bool moved = ml_.begin(p.mod[RVB_MIX], mix_, ctx.frames, &mv, &ms);
         if (!moved && mix_ == 0) {                                           // dry only: skip the tank (bit-identical output)
@@ -588,8 +689,12 @@ public:
         if (gliding) for (int k = 0; k < kPos; k++) off_[k] = offt_[k];                 // land exactly on the target
     }
 private:
+    BlockMods bm_{(1u << RVB_DECAY) | (1u << RVB_SIZE) | (1u << RVB_DAMP)};   // GrvEP-fusion (2026-12-15): modulatable once a block
     // One step of the tank at the tank rate: input (q15) -> the two wet outputs (before the dry/wet mix).
-    inline void tank(q15 xin, bool gliding, int32_t exc, int32_t &wl, int32_t &wr) {
+    // GrvEP-fusion (2026-12-15, the owner: "faire en sorte d'optimiser le module"): in IRAM. `inline` alone, GCC kept it out of line (~4 KB)
+    // and in the flash: run from there, its instruction-cache misses at each block were ~30 % of the reverb (board, RACK, 4 voices:
+    // 55 -> 37 M cycles a second). Reading the lines by spans (as Delay2) changed nothing: not the PSRAM's cost.
+    SC_HOT void tank(q15 xin, bool gliding, int32_t exc, int32_t &wl, int32_t &wr) {
         if (gliding) for (int k = 0; k < kPos; k++) off_[k] += pstep_[k];
         SEC_BEGIN();
         const uint32_t len_l1 = pos(0), len_l2 = pos(1), len_r1 = pos(2), len_r2 = pos(3);
@@ -607,13 +712,13 @@ private:
 
         SEC_MARK(1);                                                                  // modulation (2 sines)
         // figure-8 tank: each half is fed by the input plus the decayed end of the other half
-        const q15 in_l = sat16(x + mul15n(er_, decay_)), in_r = sat16(x + mul15n(el_, decay_));
+        const q15 in_l = fbw(x + dm(er_)), in_r = fbw(x + dm(el_));                // (GrvEP-fusion: dm / fbw, a decay up to 1.2)
         // left half
         const q15 a_l = apl1_.process_mod(in_l, m1);
-        const q15 d1_l = dcl_.process(dl1_.read_lerp(len_l1));                       // the DC blocker stops rounding bias from piling up in the loop
+        const q15 d1_l = dcl_.process(dl1_.read_lerp(len_l1));                          // the DC blocker stops rounding bias from piling up in the loop
         dl1_.write(a_l);
         dampl_ = lp(dampl_, d1_l, damp_);
-        const q15 c_l = apl2_.process(mul15n(to15(dampl_), decay_));
+        const q15 c_l = apl2_.process(fbw(dm(to15(dampl_))));
         el_ = dl2_.read_lerp(len_l2);
         dl2_.write(c_l);
         SEC_MARK(2);                                                                  // left half
@@ -622,7 +727,7 @@ private:
         const q15 d1_r = dcr_.process(dr1_.read_lerp(len_r1));
         dr1_.write(a_r);
         dampr_ = lp(dampr_, d1_r, damp_);
-        const q15 c_r = apr2_.process(mul15n(to15(dampr_), decay_));
+        const q15 c_r = apr2_.process(fbw(dm(to15(dampr_))));
         er_ = dr2_.read_lerp(len_r2);
         dr2_.write(c_r);
         SEC_MARK(3);                                                                  // right half
@@ -640,6 +745,18 @@ private:
         }
         SEC_MARK(4);                                                                  // output taps + DC blockers
     }
+    // GrvEP-fusion (2026-12-15, the owner: "je veux pouvoir régler Reverb > dec à 1.2"): the decay an int32 up to 39321 (1.2); past 1 the
+    // tank's two feedback points go through a soft clip (a cubic at +-kOverLvl of full scale): the tail grows to a bounded drone. Under 1
+    // dm() is mul15n() and fbw() sat16(): bit-identical.
+    static constexpr float kOverLvl = 0.25f;
+    int32_t dm(q15 x) const { return (static_cast<int32_t>(x) * decay_ + (1 << 14)) >> 15; }
+    q15 fbw(int32_t s) const {
+        if (!over_) return sat16(s);
+        float f = static_cast<float>(s) * (1.0f / (32768.0f * kOverLvl));
+        f = f > 1.5f ? 1.5f : (f < -1.5f ? -1.5f : f);
+        return sat16(static_cast<int32_t>((f - 0.148148f * f * f * f) * (32767.0f * kOverLvl)));
+    }
+    bool over_ = false;
     static constexpr int kDecim0 = ENGINE_REVERB_HALF ? 2 : 1;                      // the build's tank rate: kSampleRate / kDecim0 (quality 0)
     static int base_sr() { return kSampleRate / kDecim0; }                          // GrvEP-fusion: the run-time rate (was a constexpr kBaseSR)
     static constexpr int kRefRate = 29761;                        // Dattorro's reference sample rate
@@ -704,7 +821,8 @@ private:
     uint32_t ph1_ = 0, ph2_ = 0, inc1_ = 0, inc2_ = 0;
     q31 bw_ = 0, dampl_ = 0, dampr_ = 0, damp_ = 0, bw_coef_ = 0;
     ModLine ml_;
-    q15 el_ = 0, er_ = 0, decay_ = 26000, mod_ = 12000, mix_ = 12000;
+    q15 el_ = 0, er_ = 0, mod_ = 12000, mix_ = 12000;
+    int32_t decay_ = 26000;   // GrvEP-fusion: an int32 (up to 1.2)
     int q_ = 0, decim_ = kDecim0, tank_sr_ = base_sr();
     bool stereo_ = !ENGINE_FX_MONO;
     int32_t pre_ms_ = 20, damp_pitch_ = 100 * kSemi, bw_pitch_ = 130 * kSemi;
@@ -721,6 +839,7 @@ ModuleType type_of() { return module_type_of<T>(); }
 
 void register_fx_modules(Registry &r) {
     r.add(T_DELAY, type_of<Delay>());
+    r.add(T_DELAY2, type_of<Delay2>());   // GrvEP-fusion
     r.add(T_SPECTRAL, type_of<SpectralFx>());
     r.add(T_VOCODER, type_of<Vocoder>());
     r.add(T_CHORUS, type_of<Chorus>());

@@ -1,6 +1,6 @@
 # 15 — Licences et mentions tierces
 
-**Statut** : idée · **Priorité** : haute avant toute diffusion publique (release, démo web, APK) · **Effort** : S
+**Statut** : en cours (tout fait sauf l'accord écrit de sevenist, 2026-12-17) · **Priorité** : haute avant toute diffusion publique (release, démo web, APK) · **Effort** : S
 
 ## Constat
 
@@ -36,3 +36,15 @@
 
 - Chaque répertoire tiers a une licence identifiée dans `THIRD_PARTY_NOTICES.md`, et la racine a un
   `LICENSE` approuvé par les deux auteurs.
+
+## Avancement (2026-12-17)
+
+- Fait : `LICENSE` (CC BY-NC-SA 4.0 + deux permissions, choisie le 2026-12-07) et `THIRD_PARTY_NOTICES.md` à la racine.
+- Fait : les sprites et les données Pokémon ne sont plus dans aucun build. `pokemon_sprites.h`, `kPokemon[]` et `pkmnApply()` sont
+  derrière `#if defined(GRVEP_PKMN)`, qu'aucun build ne définit. Ce code est mort depuis le retrait du mode PKMN et listé dans
+  `structure/CLEANUP.md` 3a14.
+- Fait : les mentions sont en pied de page du site. Le simulateur web a un bouton « Licences » (PC) et un lien dans le menu ☰
+  (téléphone) ; les deux mènent à THIRD_PARTY_NOTICES.md.
+- **Reste, hors de notre main : l'accord écrit de sevenist** sur la licence de `engine/` et `ritual/` (son code, sans fichier
+  LICENSE). Une fois l'accord obtenu : un `LICENSE` dans `engine/` et dans `ritual/`, puis clore.
+- Reste, mineur : une ligne « À propos » dans l'APK (son menu n'a pas d'écran d'information).

@@ -11,8 +11,8 @@
 // load reads the entries it knows whose size has not changed and skips the others (a later firmware reads an older file, a struct
 // that grew is left at its value). After the load, the engines are told (FX chain, mixer, FM instruments and knobs, METAL / MACHINE /
 // SIREN pads, the sequencers' live patterns, ALEA / SAMPS / SAMPL's files) and the saved mode is entered.
-// Not saved: what lives on the card (MICRO's /REC/MICKEYS.TXT already is), DJ's files and windows (SLICER's are, 2026-12-10), EUCLI /
-// GROOVE / DR2 / I303's own state, the settings (PARAM: flash).
+// Not saved: what lives on the card (MICRO's /REC/MICKEYS.TXT already is), DJ's files and windows (SLICER's are, 2026-12-10), DR2 /
+// I303's own state, the settings (PARAM: flash).
 
 #define PJ_DIR "/PROJETS"
 static int      s_pjNum = -1;                  // the panel's folder (-1: none made yet this time)
@@ -78,7 +78,9 @@ static const PjVar kPj[] = {
     PJV(srCur), PJV(srDlyMs), PJV(srFb), PJV(srTone), PJV(srRvb),
     PJM("dxMem", if (ld) dxEnsure(); return dxMem;, sizeof(DxMem)),
     PJV(dxCur),
+    PJM("dxPoly", if (ld) dxEnsure(); return dxPy;, sizeof(DxPoly)),   // DRUMS's POLY (2026-12-18)
     PJM("pyMem", if (ld) pyEnsure(); return pyMem;, sizeof(PyMem)),   // POLY (2026-12-09)
+    PJM("mpMem", if (ld) mpEnsure(); return mpMem;, sizeof(MpMem)),   // MPC (2026-12-16)
     PJV(pyCur),
     PJM("btMem", if (ld) btEnsure(); return btMem;, sizeof(BtMem)),   // BEAT (2026-12-08)
     PJM("slicer", if (ld) s_pjSlGot = true; return (void*)&pjSlicer;, sizeof(SlSaved)),   // SLICER (2026-12-10)
@@ -89,6 +91,7 @@ static const PjVar kPj[] = {
     PJM("auto", if (ld && !s_auto && (s_auto = (AutoLane*)audioModeMem(sizeof(AutoLane) * AUTO_LANES))) memset(s_auto, 0, sizeof(AutoLane) * AUTO_LANES);
                 return s_auto;, sizeof(AutoLane) * AUTO_LANES),
     PJV(s_autoOrder),
+    PJV(gestSong),   // GEST's SONG (2026-12-17)
     PJM("rack", if (ld) audioRackEnter(); return audioRack();, sizeof(rack_t)),
     PJM("rackpar", if (ld) audioRackEnter(); return audioRack() ? (void*)audioRackParams() : nullptr;, sizeof(synth_params_t)),
     PJM("rkSeq", if (ld) rkEnsure(); return rkSeq;, sizeof(RkSeq)),   // RACK's patterns (2026-12-10, src/modes/rack_seq.inc)

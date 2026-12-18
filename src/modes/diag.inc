@@ -76,11 +76,13 @@ static void diagDraw(char* buf, size_t bufN) {
     oled.drawStr(0,80,buf);
     snprintf(buf,bufN,"ERR:%s",bootError()[0]?bootError():"none");
     oled.drawStr(0,88,buf);
-    oled.drawStr(0,96,"======================");
+    snprintf(buf,bufN,"CRASH:%s DROP:%u",crashLastLine()[0]?crashLastLine():"none",(unsigned)audioCmdDrops());   // (proposition 13)
+    oled.drawStr(0,96,buf);
+    oled.drawStr(0,104,"======================");
     static bool blink2=false; static uint32_t lastBlink2=0;
     if(millis()-lastBlink2>500){blink2=!blink2;lastBlink2=millis();}
     snprintf(buf,bufN,"> UP:%lus%s",(unsigned long)(millis()/1000),blink2?" _":"");
-    oled.drawStr(0,104,buf);
+    oled.drawStr(0,112,buf);
     oled.setFont(u8g2_font_5x7_tf);
     oled.drawStr(20,127,"Click = menu");
 }

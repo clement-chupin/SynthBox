@@ -32,6 +32,7 @@
 #include "engine/modules/mi_osc.h"
 #include "core/rack.h"
 #include "grv_ext_in.h"        // GrvEP's ExtIn: FM1 into RACK's graph (2026-12-11)
+#include "grv_input_in.h"      // GrvEP's Input: the audio input into RACK's graph (2026-12-15)
 #include "grv_exciter.h"       // GrvEP's exciter: the source of a RACK row without one (2026-12-12)
 #include "grv_pitch_shift.h"   // GrvEP's pitch shifter: the Pads' bus C (MICRO's keys, 2026-12-05)
 #include "core/synth_params.h"
@@ -377,7 +378,7 @@ int32_t hzToPitchUnits(float hz) {
 // ---- T303 (TB-303-style voice) ----
 // audioT303*/audioI303* were pure no-op stubs since Phase 1 (Phase 5 of the fusion plan,
 // never done) — confirmed directly: "la 303S ne fait pas de sons". These facade calls are
-// shared by every mode that drives a 303 lane (303S/303S2/SS2/GEST/GROOVE and DRUM2's own
+// shared by every mode that drives a 303 lane (303S/303S2/SS2/GEST and DRUM2's own
 // T303 track all call the same audioT303NoteOn/Off/Params/PitchBend), so fixing them here
 // fixes all of them at once, not just MODE_303S specifically.
 // Design: T_OSC (wave mapped from AMY's own wave ids, see audioT303Wave)->T_FILTER_V
@@ -1518,13 +1519,20 @@ bool initPadsEngine() {
 // (ENGINE_CMD_RING=32 in platformio.ini, to save internal RAM) and a full queue DROPS the
 // command silently (push() returns false): callers must not burst dozens at once.
 static std::mutex g_padsCtl;
+// The commands a full queue dropped (2026-12-17, proposition 13: the Pads' posts and FM's queue): DIAG shows them, the bridge's
+// "cmddrops"; one that moves in normal use = ENGINE_CMD_RING too small.
+static std::atomic<uint32_t> g_cmdDrops{0};
 static bool padsSetBlob(const void *data, size_t bytes) {
     std::lock_guard<std::mutex> lk(g_padsCtl);
-    return g_padsEngine.set_blob(PD_PADS, data, bytes);
+    const bool ok = g_padsEngine.set_blob(PD_PADS, data, bytes);
+    if (!ok) g_cmdDrops.fetch_add(1, std::memory_order_relaxed);
+    return ok;
 }
 static bool padsSetParam(int idx, int32_t v) {
     std::lock_guard<std::mutex> lk(g_padsCtl);
-    return g_padsEngine.set_param(PD_PADS, idx, v);
+    const bool ok = g_padsEngine.set_param(PD_PADS, idx, v);
+    if (!ok) g_cmdDrops.fetch_add(1, std::memory_order_relaxed);
+    return ok;
 }
 
 // pad: 0..15 — 0..7 is DRUM2's own convention (KK1/SN1/HHC/CLP/BNG/OHH/CHH/RDE), 8..15 is
@@ -2621,6 +2629,7 @@ void audioFxBenchRun(int blocks, uint32_t *avgUs, uint32_t *worstUs) {
         applyMasterFx(buf, 64);
         const uint32_t dt = micros() - t0;
         total += dt; if (dt > worst) worst = dt;
+        if ((b & 31) == 31) vTaskDelay(1);   // (outside the timing) setup() runs on core 0 since loop() moved there: IDLE0 must run or the task watchdog reboots
     }
     *avgUs = (uint32_t)(total / (uint64_t)(blocks > 0 ? blocks : 1)); *worstUs = worst;
 }
@@ -3203,7 +3212,7 @@ constexpr float kFeRackLevel = 3.6f;   // RACK's F1 into its graph (then its Lvl
 bool fePush(FeCmd c) {
     std::lock_guard<std::mutex> lk(g_feMux);
     const uint32_t h = g_feHead.load(std::memory_order_relaxed), t = g_feTail.load(std::memory_order_acquire);
-    if (h - t >= kFeQueue) return false;    // full: dropped (64 deep: a chord and a few knob moves per block at most)
+    if (h - t >= kFeQueue) { g_cmdDrops.fetch_add(1, std::memory_order_relaxed); return false; }    // full: dropped (64 deep: a chord and a few knob moves per block at most)
     g_feQ[h % kFeQueue] = c;
     g_feHead.store(h + 1, std::memory_order_release);
     return true;
@@ -3358,9 +3367,9 @@ void dxAllOff() {
     g_dxHeld = 0;
     g_dxUntilMs.store(millis() + 300);
 }
-void dxJoy(float x) {   // X bends +-2 semitones (posted only when it moves)
+void dxJoy(float x) {   // X bends +-1 semitone (posted only when it moves; +-2 until 2026-12-18)
     if (!g_dxRole.ready) return;
-    const int32_t t = (int32_t)lroundf(x * 2.0f * 256.0f);
+    const int32_t t = (int32_t)lroundf(x * 256.0f);
     std::lock_guard<std::mutex> lk(g_dxCtl);
     if (t == g_dxTune) return;
     g_dxTune = t;
@@ -3422,7 +3431,7 @@ void audioFeJoy(float x, float y, int part) {
     auto dz = [](float v) { return fabsf(v) < 0.08f ? 0.0f : (v > 0 ? v - 0.08f : v + 0.08f) / 0.92f; };
     if (part == kFeDxPart) { dxJoy(dz(x)); return; }
     const uint8_t pt = fePart(part);   // (the host's part is the audio thread's: applied there, before the render)
-    g_feJoyBend[pt].store((int32_t)lroundf(dz(x) * 32.0f), std::memory_order_relaxed);
+    g_feJoyBend[pt].store((int32_t)lroundf(dz(x) * 16.0f), std::memory_order_relaxed);   // (16 = a semitone: +-1, the owner 2026-12-18 "un demi ton, pas un ton entier")
     g_feJoyCut[pt].store((int32_t)lroundf(-dz(y) * 40.0f * 256.0f), std::memory_order_relaxed);
 }
 
@@ -3456,7 +3465,9 @@ constexpr uint32_t kRackTailMs = 4000;        // after the last note-off: releas
 // kRackQuiet for kRackQuietMs (more than the longest delay time, the gap between two echoes), kRackTailMaxMs at most.
 constexpr int      kRackQuiet = 8;            // peak, raw engine output (q15): ~-72 dBFS
 constexpr uint32_t kRackQuietMs = 1300;       // > the delay line's 1 s
-constexpr uint32_t kRackTailMaxMs = 60000;    // a feedback that never dies out (limit cycle) still stops
+// No limit any more (2026-12-15, the owner: "au bout d'un moment, le mode rack s'interrompt"): a Delay's Fb at 1..1.5 keeps a loop
+// going on purpose, and the 60 s cap cut it dead (its line frozen until the next note). RACK renders as long as it is audible.
+constexpr uint32_t kRackTailMaxMs = 0xFFFFFFFFu;
 std::atomic<uint32_t> g_rackLoudMs{0};        // last block whose peak passed kRackQuiet (audio thread)
 std::atomic<uint32_t> g_rackOffMs{0};         // last note-off that left no key held
 // The demo rack at full cfg.volume measured 9435 RMS for one note (SYNTH's shapes: 450-1550, tests 02/16):
@@ -3477,6 +3488,12 @@ static int g_rackTrBpm = 0;
 std::mutex g_rackCtl;                         // the engine has one control thread; loop() and audioHandlerTask both post
 std::atomic<bool> g_rackReady{false};
 std::atomic<int> g_rackHeld{0};
+// RACK's IN (the audio input as a source, 2026-12-15): set by audioRackApply(); the rack then renders all the time, the input is pushed to
+// its ring (grv_input_in.h), and main.cpp's rackInputPoll() sets the codec's input / PGA from In / Gain
+}  // namespace (these three are read by main.cpp)
+std::atomic<bool> g_rackInput{false};
+std::atomic<int> g_rackInSel{1}, g_rackInGain{12};
+namespace {
 std::atomic<uint32_t> g_rackUntilMs{0};
 bool g_rackDirty = false;                     // a reload was refused (the previous one not swapped in yet): retried by audioRackTick()
 bool g_rackFlushed = false;
@@ -3595,6 +3612,7 @@ bool rackInit() {
     register_para_modules(reg);
     register_dx7_module(reg);
     grv::registerGrvExtIn(reg);   // FM1 as a rack source (F1, 2026-12-11)
+    grv::registerGrvInput(reg);   // the audio input as a rack source (IN, 2026-12-15)
     grv::registerGrvExciter(reg);   // a row without a source (2026-12-12)
     register_motion_module(reg);
     register_osc_engines(reg);
@@ -3668,6 +3686,16 @@ bool audioRackApply() {
     std::lock_guard<std::mutex> lk(g_rackCtl);
     if (!rack_graph_build(g_rk->rack, g_rk->params, g_rackEng->registry(), g_rk->cur)) return false;   // over the graph limits: keep the old sound
     rackF1Sync();
+    {   // the IN module (the first one): the input pushed, the rack rendered all the time, the codec's input / PGA
+        const rack_t &r = g_rk->rack;
+        int sl = -1;
+        for (int i = 0; i < r.count && sl < 0; i++) if (r.slot[i].type == MOD_INPUT && !r.slot[i].cut) sl = i;
+        if (sl >= 0) {
+            g_rackInSel.store(r.slot[sl].v[MP_IN_SEL] > 0.5f ? 2 : 1, std::memory_order_relaxed);
+            g_rackInGain.store((int)lroundf(r.slot[sl].v[MP_IN_GAIN]), std::memory_order_relaxed);
+        }
+        g_rackInput.store(sl >= 0, std::memory_order_release);
+    }
     if (rackUpdateInPlace()) return true;
     return rackLoad();
 }
@@ -4060,7 +4088,309 @@ bool audioDuoHist(int c, float seconds, uint8_t* out, int bins) {   // the last 
 int  audioDuoPeak(int c) { return c < 0 || c > 1 ? 0 : (int)g_duoPk[c].exchange(0, std::memory_order_relaxed); }
 
 void grnRecBlock(const int16_t* in, int n);   // GRANU (below)
+
+// ==================== SPEAKER EQ AND CALIBRATION (2026-12-14, MODE_HPCAL: src/modes/hpcal.inc) ====================
+// GrvEP's own DSP. The EQ: SPK_EQ_BANDS peaking biquads (RBJ's cookbook, Q 1.41: an octave wide, half an octave apart, 125 Hz .. 11.3 kHz)
+// on both channels at the end of the render, before the limiter; a band at 0 dB is skipped; the whole EQ is skipped with PARAM's JACK
+// SEUL (the speaker off, audioSpkEqSpeaker()). The UI posts the gains (audioSpkEqSet()); the audio task makes the coefficients when they
+// changed or the rate did (ECO). The calibration's signals REPLACE the output (audioCalTone(): a sine or a pink noise, x the master
+// volume, its level glided: no click at a step), and audioInputBlock() correlates the input with a sine at the frequency measured
+// (audioCalMeasure*(): the tone's own level, the rest of what the microphone hears rejected).
+static constexpr float kSpkQ = 1.41f;
+static float g_spkEqDbPost[SPK_EQ_BANDS];             // the UI's gains (read by the audio task when g_spkEqGen moves)
+static std::atomic<uint32_t> g_spkEqGen{1};
+static std::atomic<bool> g_spkEqOn{false}, g_spkEqSpeaker{true};
+static uint32_t g_spkEqGenUsed = 0;
+static float g_spkEqRateUsed = 0.0f;
+struct SpkBq { float b0, b1, b2, a1, a2; bool on; };
+static constexpr int kOutEqStages = 6;                 // an output's own EQ (PARAM's EQ HP / EQ JACK): HP x2, low shelf, two peaks, high shelf
+static constexpr int kSpkStages = SPK_EQ_BANDS + kOutEqStages;   // the speaker: the calibration's bands, then its own EQ
+static SpkBq g_spkBq[kSpkStages];
+static float g_spkZ[kSpkStages][2][2];                 // the stages' states, per channel (transposed direct form II)
+static SpkBq g_jackBq[kOutEqStages];
+static float g_jackZ[kOutEqStages][2][2];
+static std::atomic<bool> g_spkCalBypass{false};        // MODE_HPCAL's MESURE: the bare speaker (every stage off)
+static std::atomic<bool> g_outEqAB{false};             // PARAM's A/B: heard without any EQ while set
+static std::atomic<bool> g_outEqTestOff{false};        // the simulator's runner: the tests measure the synth, not the speaker ("outeq on")
+void audioOutEqTestOff(bool off) { g_outEqTestOff.store(off, std::memory_order_relaxed); }
+
+// THE OUTPUTS' EQ (2026-12-16, the owner: "dans les param tu va faire 2 menu : EQ SPK et EQ JACK qui ouvriront de quoi correctement et
+// constament régler ces sorties là"). Each output its own EQ, always on (no longer with MODE_HPCAL's F3, which switches only its fitted
+// bands): 0 = the speaker's (was the protection of 2026-12-15, from the owner's speaker report: under ~600 Hz H2 / H3 within 0..10 dB of
+// the tone, a narrow +9..+14 dB resonance at ~6.4 kHz, +14 dB at 1.6 kHz), 1 = the jack's. ONE DAC feeds both (the speaker plays LOUT1,
+// the headphones' left channel too): the speaker's EQ plays while the speaker is on (SORTIES HP + JACK, HP SEUL: the headphones hear it
+// then), the jack's with SORTIES = JACK SEUL. Stages: a 4th-order Butterworth high-pass (hpHz, 0 off), a low shelf, two peaks (their
+// own Q), a high shelf (RBJ's shelves, slope 1); a gain at 0 skips its stage.
+static AudioOutEq g_outEq[2] = {
+    {true, 480.0f, 0.0f, 120.0f, -6.0f, 1600.0f, 2.0f, -8.0f, 6400.0f, 4.0f, 0.0f, 10000.0f},
+    {true, 0.0f,   0.0f, 120.0f,  0.0f, 1000.0f, 0.9f,  0.0f, 6400.0f, 4.0f, 0.0f, 6000.0f},
+};
+float audioSpkEqBandHz(int b) { return 125.0f * powf(2.0f, (float)b * 0.5f); }
+static SpkBq spkBqMake(float db, float hz, float fs) {
+    SpkBq q{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, false};
+    if (fabsf(db) < 0.05f || hz >= 0.45f * fs) return q;
+    const float A = powf(10.0f, db / 40.0f), w = 6.2831853f * hz / fs, cw = cosf(w), al = sinf(w) / (2.0f * kSpkQ);
+    const float a0 = 1.0f + al / A;
+    q.b0 = (1.0f + al * A) / a0; q.b1 = -2.0f * cw / a0; q.b2 = (1.0f - al * A) / a0;
+    q.a1 = -2.0f * cw / a0;      q.a2 = (1.0f - al / A) / a0;
+    q.on = true;
+    return q;
+}
+static SpkBq spkBqPeak(float db, float hz, float Q, float fs) {   // a peaking band of its own Q
+    SpkBq q{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, false};
+    if (fabsf(db) < 0.05f || hz >= 0.45f * fs) return q;
+    const float A = powf(10.0f, db / 40.0f), w = 6.2831853f * hz / fs, cw = cosf(w), al = sinf(w) / (2.0f * Q);
+    const float a0 = 1.0f + al / A;
+    q.b0 = (1.0f + al * A) / a0; q.b1 = -2.0f * cw / a0; q.b2 = (1.0f - al * A) / a0;
+    q.a1 = -2.0f * cw / a0;      q.a2 = (1.0f - al / A) / a0;
+    q.on = true;
+    return q;
+}
+static SpkBq spkBqShelf(float db, float hz, bool high, float fs) {   // RBJ's shelves, S = 1
+    SpkBq q{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, false};
+    if (fabsf(db) < 0.05f) return q;
+    if (hz > 0.45f * fs) hz = 0.45f * fs;
+    const float A = powf(10.0f, db / 40.0f), w = 6.2831853f * hz / fs, cw = cosf(w), sw = sinf(w);
+    const float al = sw * 0.5f * sqrtf(2.0f), sA = 2.0f * sqrtf(A) * al;
+    float b0, b1, b2, a0, a1, a2;
+    if (!high) {
+        b0 = A * ((A + 1) - (A - 1) * cw + sA); b1 = 2 * A * ((A - 1) - (A + 1) * cw); b2 = A * ((A + 1) - (A - 1) * cw - sA);
+        a0 = (A + 1) + (A - 1) * cw + sA;       a1 = -2 * ((A - 1) + (A + 1) * cw);    a2 = (A + 1) + (A - 1) * cw - sA;
+    } else {
+        b0 = A * ((A + 1) + (A - 1) * cw + sA); b1 = -2 * A * ((A - 1) + (A + 1) * cw); b2 = A * ((A + 1) + (A - 1) * cw - sA);
+        a0 = (A + 1) - (A - 1) * cw + sA;       a1 = 2 * ((A - 1) - (A + 1) * cw);      a2 = (A + 1) - (A - 1) * cw - sA;
+    }
+    q.b0 = b0 / a0; q.b1 = b1 / a0; q.b2 = b2 / a0; q.a1 = a1 / a0; q.a2 = a2 / a0; q.on = true;
+    return q;
+}
+static SpkBq spkBqHp(float hz, float Q, float fs) {   // RBJ's high-pass
+    SpkBq q{};
+    const float w = 6.2831853f * hz / fs, cw = cosf(w), al = sinf(w) / (2.0f * Q), a0 = 1.0f + al;
+    q.b0 = (1.0f + cw) * 0.5f / a0; q.b1 = -(1.0f + cw) / a0; q.b2 = q.b0;
+    q.a1 = -2.0f * cw / a0;         q.a2 = (1.0f - al) / a0;
+    q.on = true;
+    return q;
+}
+static SpkBq outEqMake(const AudioOutEq& e, int k, float fs) {   // stage k of an output's EQ (off: an identity marked off)
+    const SpkBq off{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, false};
+    if (!e.on) return off;
+    switch (k) {
+        case 0: case 1: return e.hpHz < 20.0f ? off : spkBqHp(e.hpHz, k == 0 ? 0.5412f : 1.3066f, fs);   // (a 4th order's two Qs)
+        case 2:  return spkBqShelf(e.loDb, e.loHz, false, fs);
+        case 3:  return spkBqPeak(e.midDb, e.midHz, e.midQ, fs);
+        case 4:  return spkBqPeak(e.hiDb, e.hiHz, e.hiQ, fs);
+        default: return spkBqShelf(e.shDb, e.shHz, true, fs);
+    }
+}
+void audioOutEqSet(int which, const AudioOutEq& e) {   // (the UI's thread; the audio task makes the coefficients at the next block)
+    g_outEq[which & 1] = e;
+    g_spkEqGen.fetch_add(1, std::memory_order_release);
+}
+void audioOutEqAB(bool bypass) { g_outEqAB.store(bypass, std::memory_order_relaxed); }
+bool audioOutEqABOn() { return g_outEqAB.load(std::memory_order_relaxed); }
+int  audioOutEqLive() {   // which output's EQ plays now: 0 the speaker's, 1 the jack's
+    return g_spkEqSpeaker.load(std::memory_order_relaxed) ? 0 : 1;
+}
+void audioSpkCalBypass(bool on) { g_spkCalBypass.store(on, std::memory_order_relaxed); }
+float audioSpkProtHpHz() { return g_outEq[0].on ? g_outEq[0].hpHz : 0.0f; }
+static float spkBqDb(const SpkBq& q, float c1, float s1, float c2, float s2) {
+    const float nr = q.b0 + q.b1 * c1 + q.b2 * c2, ni = -(q.b1 * s1 + q.b2 * s2);
+    const float dr = 1.0f + q.a1 * c1 + q.a2 * c2, di = -(q.a1 * s1 + q.a2 * s2);
+    return 10.0f * log10f((nr * nr + ni * ni) / (dr * dr + di * di));
+}
+float audioOutEqResponseDb(int which, float hz) {   // an output's own EQ at hz
+    const float fs = (float)kSampleRate, w = 6.2831853f * hz / fs;
+    const float c1 = cosf(w), s1 = sinf(w), c2 = cosf(2.0f * w), s2 = sinf(2.0f * w);
+    float out = 0.0f;
+    for (int k = 0; k < kOutEqStages; k++) { const SpkBq q = outEqMake(g_outEq[which & 1], k, fs); if (q.on) out += spkBqDb(q, c1, s1, c2, s2); }
+    return out;
+}
+float audioSpkProtResponseDb(float hz) { return audioOutEqResponseDb(0, hz); }   // the speaker's own EQ (MODE_HPCAL's fit counts it)
+float audioSpkEqResponseDb(const float* db, float hz) {   // the speaker's whole EQ at hz (the UI's fit and its curve), the same filters
+    const float fs = (float)kSampleRate, w = 6.2831853f * hz / fs;
+    const float c1 = cosf(w), s1 = sinf(w), c2 = cosf(2.0f * w), s2 = sinf(2.0f * w);
+    float out = audioSpkProtResponseDb(hz);
+    for (int b = 0; b < SPK_EQ_BANDS; b++) {
+        const SpkBq q = spkBqMake(db[b], audioSpkEqBandHz(b), fs);
+        if (q.on) out += spkBqDb(q, c1, s1, c2, s2);
+    }
+    return out;
+}
+void audioSpkEqSet(const float* db, bool on) {
+    for (int b = 0; b < SPK_EQ_BANDS; b++) g_spkEqDbPost[b] = db[b];
+    g_spkEqGen.fetch_add(1, std::memory_order_release);
+    g_spkEqOn.store(on, std::memory_order_relaxed);
+}
+void audioSpkEqSpeaker(bool speakerOn) { g_spkEqSpeaker.store(speakerOn, std::memory_order_relaxed); }
+// In IRAM, both channels in one pass (2026-12-17: from the flash, one channel at a time, ~20 stages cost ~190 us a block on the board,
+// in every mode; the same arithmetic per channel, so the same output)
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+__attribute__((noinline)) IRAM_ATTR
+#endif
+static void eqRun(int16_t *stereo, int frames, SpkBq* bq, float (*z)[2][2], int n0, int nst) {   // the stages n0..nst-1 that are on
+    bool any = false;
+    for (int b = n0; b < nst; b++) any |= bq[b].on;
+    if (!any) return;
+    float x[2 * 128];
+    for (int i0 = 0; i0 < frames; i0 += 128) {
+        const int n = frames - i0 < 128 ? frames - i0 : 128;
+        const int16_t *src = stereo + 2 * i0;
+        for (int i = 0; i < 2 * n; i++) x[i] = (float)src[i];
+        for (int b = n0; b < nst; b++) {
+            const SpkBq &q = bq[b];
+            if (!q.on) continue;
+            const float b0 = q.b0, b1 = q.b1, b2 = q.b2, a1 = q.a1, a2 = q.a2;
+            float l1 = z[b][0][0], l2 = z[b][0][1], r1 = z[b][1][0], r2 = z[b][1][1];
+            for (int i = 0; i < 2 * n; i += 2) {
+                const float il = x[i], yl = b0 * il + l1;
+                l1 = b1 * il - a1 * yl + l2;
+                l2 = b2 * il - a2 * yl;
+                x[i] = yl;
+                const float ir = x[i + 1], yr = b0 * ir + r1;
+                r1 = b1 * ir - a1 * yr + r2;
+                r2 = b2 * ir - a2 * yr;
+                x[i + 1] = yr;
+            }
+            z[b][0][0] = l1; z[b][0][1] = l2; z[b][1][0] = r1; z[b][1][1] = r2;
+        }
+        int16_t *dst = stereo + 2 * i0;
+        for (int i = 0; i < 2 * n; i++) { const float v = x[i]; dst[i] = (int16_t)(v > 32767.0f ? 32767.0f : (v < -32768.0f ? -32768.0f : v)); }
+    }
+}
+static void applySpeakerEq(int16_t *stereo, int frames) {
+    const uint32_t gen = g_spkEqGen.load(std::memory_order_acquire);
+    if (gen != g_spkEqGenUsed || g_spkEqRateUsed != (float)kSampleRate) {
+        g_spkEqGenUsed = gen; g_spkEqRateUsed = (float)kSampleRate;
+        const float fs = (float)kSampleRate;
+        auto put = [](SpkBq& d, float (*zz)[2], const SpkBq& s) { const bool was = d.on; d = s; if (!was && d.on) memset(zz, 0, sizeof(float) * 4); };
+        for (int b = 0; b < SPK_EQ_BANDS; b++) put(g_spkBq[b], g_spkZ[b], spkBqMake(g_spkEqDbPost[b], audioSpkEqBandHz(b), fs));
+        for (int k = 0; k < kOutEqStages; k++) {
+            put(g_spkBq[SPK_EQ_BANDS + k], g_spkZ[SPK_EQ_BANDS + k], outEqMake(g_outEq[0], k, fs));
+            put(g_jackBq[k], g_jackZ[k], outEqMake(g_outEq[1], k, fs));
+        }
+    }
+    if (g_spkCalBypass.load(std::memory_order_relaxed) || g_outEqAB.load(std::memory_order_relaxed) || g_outEqTestOff.load(std::memory_order_relaxed)) return;
+    if (!g_spkEqSpeaker.load(std::memory_order_relaxed)) { eqRun(stereo, frames, g_jackBq, g_jackZ, 0, kOutEqStages); return; }   // JACK SEUL
+    eqRun(stereo, frames, g_spkBq, g_spkZ, g_spkEqOn.load(std::memory_order_relaxed) ? 0 : SPK_EQ_BANDS, kSpkStages);
+}
+
+// the calibration's signals
+static std::atomic<int> g_calKind{0};                  // 0 none, 1 a sine, 2 a pink noise
+static std::atomic<float> g_calHz{1000.0f}, g_calDb{-18.0f};
+static float g_calPh = 0.0f, g_calCur = 0.0f;          // the sine's phase, the level glided to
+static float g_calHzCur = 0.0f;                        // the sine's frequency now: a new one waits until the level has faded out (2026-12-15)
+static float g_calPk[7] = {};                          // the pink noise's filter (Paul Kellet's)
+static uint32_t g_calRng = 22222u;
+void audioCalTone(int kind, float hz, float dbfs) {
+    g_calHz.store(hz, std::memory_order_relaxed);
+    g_calDb.store(dbfs, std::memory_order_relaxed);
+    g_calKind.store(kind, std::memory_order_release);
+}
+static void applyCalTone(int16_t *stereo, int frames) {
+    const int kind = g_calKind.load(std::memory_order_acquire);
+    if (!kind && g_calCur < 1.0f) return;
+    const float vol = g_masterVolume * (1.0f / 0.7f);
+    const float target = kind ? 32767.0f * powf(10.0f, g_calDb.load(std::memory_order_relaxed) / 20.0f) * (vol > 2.0f ? 2.0f : vol) : 0.0f;
+    // a new frequency (the sweep's next point): the tone fades out, changes, fades in, a clean beep each (2026-12-15, the owner: "le test
+    // est fait avec des sons bizarres": the sine jumped from one point to the next while sounding)
+    const float hzReq = g_calHz.load(std::memory_order_relaxed);
+    if (kind != 1 || g_calCur < 2.0f) { if (g_calHzCur != hzReq) g_calPh = 0.0f; g_calHzCur = hzReq; }
+    const bool swap = kind == 1 && g_calHzCur != hzReq;
+    const float inc = g_calHzCur / (float)kSampleRate;
+    const float glide = 1.0f - expf(-1.0f / (0.005f * (float)kSampleRate));   // 5 ms
+    for (int i = 0; i < frames; i++) {
+        g_calCur += ((swap ? 0.0f : target) - g_calCur) * glide;
+        float v;
+        if (kind == 2) {
+            g_calRng = g_calRng * 1664525u + 1013904223u;
+            const float w = ((float)(int32_t)g_calRng) * (1.0f / 2147483648.0f);
+            float *b = g_calPk;
+            b[0] = 0.99886f * b[0] + w * 0.0555179f; b[1] = 0.99332f * b[1] + w * 0.0750759f; b[2] = 0.96900f * b[2] + w * 0.1538520f;
+            b[3] = 0.86650f * b[3] + w * 0.3104856f; b[4] = 0.55000f * b[4] + w * 0.5329522f; b[5] = -0.7616f * b[5] - w * 0.0168980f;
+            v = (b[0] + b[1] + b[2] + b[3] + b[4] + b[5] + b[6] + w * 0.5362f) * 0.11f;   // (~ the sine's RMS at the same level)
+            b[6] = w * 0.115926f;
+        } else {
+            v = sinf(6.2831853f * g_calPh);
+            g_calPh += inc; if (g_calPh >= 1.0f) g_calPh -= 1.0f;
+        }
+        const float s = v * g_calCur;
+        const int16_t o = (int16_t)(s > 32767.0f ? 32767.0f : (s < -32768.0f ? -32768.0f : s));
+        stereo[2 * i] = stereo[2 * i + 1] = o;
+    }
+}
+
+// the measure at the input
+static std::atomic<uint32_t> g_calMReq{0};
+static uint32_t g_calMSeen = 0;
+static float g_calMHz = 1000.0f; static int g_calMSettleMs = 150;
+static double g_calMI = 0, g_calMQ = 0, g_calMSq = 0, g_calMPh = 0;
+// the 2nd and 3rd harmonics, correlated in the same pass (2026-12-15, the owner wants the report read: a speaker that buzzes or distorts)
+static double g_calMI2 = 0, g_calMQ2 = 0, g_calMI3 = 0, g_calMQ3 = 0;
+static float g_calMH2 = -120.0f, g_calMH3 = -120.0f, g_calMRes = -120.0f;   // dBFS, dBFS, the rest (all but the tone) in dBFS
+static int g_calMSkip = 0, g_calMN = 0, g_calMLen = 0;
+static std::atomic<bool> g_calMDone{false}, g_calMActive{false};
+static float g_calMTone = -120.0f, g_calMRms = -120.0f;
+static int32_t g_calMPk = 0; static float g_calMPkDb = -120.0f;   // the input's peak over the measure (an overload, 2026-12-15)
+float audioCalMeasurePeakDb() { return g_calMPkDb; }
+void audioCalMeasureHarm(float *h2Db, float *h3Db, float *restDb) { *h2Db = g_calMH2; *h3Db = g_calMH3; *restDb = g_calMRes; }
+void audioCalMeasureStart(float hz, int settleMs) {
+    g_calMDone.store(false, std::memory_order_relaxed);
+    g_calMHz = hz; g_calMSettleMs = settleMs;
+    g_calMActive.store(true, std::memory_order_relaxed);
+    g_calMReq.fetch_add(1, std::memory_order_release);
+}
+bool audioCalMeasureGet(float *toneDb, float *rmsDb) {
+    if (!g_calMDone.load(std::memory_order_acquire)) return false;
+    *toneDb = g_calMTone; *rmsDb = g_calMRms;
+    return true;
+}
+static void calMeasureBlock(const int16_t *in, int frames) {   // from audioInputBlock()
+    if (!g_calMActive.load(std::memory_order_relaxed)) return;
+    const uint32_t req = g_calMReq.load(std::memory_order_acquire);
+    if (req != g_calMSeen) {
+        g_calMSeen = req;
+        g_calMI = g_calMQ = g_calMSq = g_calMPh = 0; g_calMN = 0; g_calMPk = 0;
+        g_calMI2 = g_calMQ2 = g_calMI3 = g_calMQ3 = 0;
+        g_calMSkip = g_calMSettleMs * kSampleRate / 1000;
+        g_calMLen = kSampleRate / 4;                                    // 250 ms
+    }
+    if (g_calMDone.load(std::memory_order_relaxed)) return;
+    const double inc = 6.283185307179586 * (double)g_calMHz / (double)kSampleRate;
+    for (int i = 0; i < frames; i++) {
+        if (g_calMSkip > 0) { g_calMSkip--; continue; }
+        const double x = 0.5 * ((double)in[2 * i] + (double)in[2 * i + 1]);
+        { const int32_t a = in[2 * i] < 0 ? -in[2 * i] : in[2 * i], b = in[2 * i + 1] < 0 ? -in[2 * i + 1] : in[2 * i + 1]; if (a > g_calMPk) g_calMPk = a; if (b > g_calMPk) g_calMPk = b; }
+        const double c1 = cos(g_calMPh), s1 = sin(g_calMPh);
+        g_calMI += x * c1; g_calMQ += x * s1; g_calMSq += x * x;
+        const double c2 = c1 * c1 - s1 * s1, s2 = 2.0 * s1 * c1;           // 2 ph, 3 ph from ph (no more cos / sin)
+        g_calMI2 += x * c2; g_calMQ2 += x * s2;
+        g_calMI3 += x * (c2 * c1 - s2 * s1); g_calMQ3 += x * (s2 * c1 + c2 * s1);
+        g_calMPh += inc; if (g_calMPh > 6.283185307179586) g_calMPh -= 6.283185307179586;
+        if (++g_calMN >= g_calMLen) {
+            const double amp = 2.0 * sqrt(g_calMI * g_calMI + g_calMQ * g_calMQ) / g_calMN;
+            const double rms = sqrt(g_calMSq / g_calMN);
+            g_calMTone = amp > 0.01 ? (float)(20.0 * log10(amp / 32768.0)) : -120.0f;
+            g_calMRms = rms > 0.01 ? (float)(20.0 * log10(rms / 32768.0)) : -120.0f;
+            g_calMPkDb = g_calMPk > 0 ? (float)(20.0 * log10(g_calMPk / 32768.0)) : -120.0f;
+            auto hdb = [](double i, double q, int n, bool ok) {
+                const double a = 2.0 * sqrt(i * i + q * q) / n;
+                return ok && a > 0.01 ? (float)(20.0 * log10(a / 32768.0)) : -120.0f;
+            };
+            g_calMH2 = hdb(g_calMI2, g_calMQ2, g_calMN, 2.0 * g_calMHz < 0.45 * kSampleRate);
+            g_calMH3 = hdb(g_calMI3, g_calMQ3, g_calMN, 3.0 * g_calMHz < 0.45 * kSampleRate);
+            {   // the rest: the whole power minus the tone's (a sine's power = amp^2 / 2): noise, harmonics, rattle
+                const double rest = g_calMSq / g_calMN - 0.5 * amp * amp;
+                g_calMRes = rest > 1e-4 ? (float)(10.0 * log10(rest / (32768.0 * 32768.0))) : -120.0f;
+            }
+            g_calMActive.store(false, std::memory_order_relaxed);
+            g_calMDone.store(true, std::memory_order_release);
+            return;
+        }
+    }
+}
+
 extern "C" void audioInputBlock(const int16_t *in, int frames) {
+    calMeasureBlock(in, frames > 256 ? 256 : frames);   // (MODE_HPCAL's measure)
     PR_BEGIN;
     struct PrEnd { uint32_t &t; ~PrEnd() { g_prCyc[PR_IN] += prNow() - t; } } prEnd{prT};
     if (frames > 256) frames = 256;
@@ -4146,6 +4476,7 @@ extern "C" void audioInputBlock(const int16_t *in, int frames) {
     }
     g_inFrames = frames;
     grnRecBlock(g_inBlk, frames);   // GRANU: the input into its buffer (REC)
+    if (g_rackInput.load(std::memory_order_relaxed)) grv::grvInputPush(g_inBlk, frames);   // RACK's IN
     g_scopeW.store(sw + (uint32_t)frames, std::memory_order_release);
     g_inPeak.store(pk, std::memory_order_relaxed);
     if (rec) g_recHead.store(h, std::memory_order_release);
@@ -4414,6 +4745,11 @@ static void feFinish(bool side) {
 // side render on / off (g_sideOn). The simulator renders far faster than real time: its runner can force a load (audioFeGovernTestLoad()).
 static int g_feGovTestPm = -1;
 void audioFeGovernTestLoad(int pm) { g_feGovTestPm = pm; }
+// A part's most voices, whatever the load (GENE, 2026-12-18: FM1's bass mono, its release tail no longer a 2nd voice next to the DX7's;
+// the owner: "le son qui grésille parfois quand pleins de choses sont jouées"). Applied by the governor, on the audio task.
+static std::atomic<uint8_t> g_feCapMax[FE_PARTS] = {};
+void audioFeVoiceMax(int part, int n) { if (part >= 0 && part < FE_PARTS) g_feCapMax[part].store((uint8_t)(n <= 0 || n > FE_NVOICE ? 0 : n), std::memory_order_relaxed); }
+static inline int feCapMax(int pt) { const int m = g_feCapMax[pt].load(std::memory_order_relaxed); return m ? m : FE_NVOICE; }
 static void feVoiceGovern(uint32_t us, int frames) {
     const float perPm = 1000.0f * (float)kSampleRate / (1e6f * (float)frames);
     const int pm = g_feGovTestPm >= 0 ? g_feGovTestPm : (int)((float)us * perPm);
@@ -4425,6 +4761,7 @@ static void feVoiceGovern(uint32_t us, int frames) {
         else low = 0;
     }
     if (!g_feOpen.load(std::memory_order_acquire)) return;
+    for (int pt = 0; pt < FE_PARTS; pt++) if (fe_voice_cap_of(pt) > feCapMax(pt)) { fe_part(pt); fe_set_voice_cap(feCapMax(pt)); fe_part(0); }
     static uint8_t over = 0;
     static uint32_t lastUp = 0;
     const uint32_t now = millis();
@@ -4440,7 +4777,7 @@ static void feVoiceGovern(uint32_t us, int frames) {
     over = 0;
     if (pm < 550 && sidePm < 450 && now - lastUp >= 400) {
         lastUp = now;
-        for (int pt = 0; pt < FE_PARTS; pt++) { fe_part(pt); if (fe_voice_cap() < FE_NVOICE) fe_set_voice_cap(fe_voice_cap() + 1); }
+        for (int pt = 0; pt < FE_PARTS; pt++) { fe_part(pt); if (fe_voice_cap() < feCapMax(pt)) fe_set_voice_cap(fe_voice_cap() + 1); }
         fe_part(0);
     }
 }
@@ -4541,7 +4878,7 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
             // and while a reloaded graph waits (switching()): the swap only happens in render(), so an edit made in
             // silence used to wait for the next note, which then started on the old graph (a deleted OSC still played).
             if (g_rackReady.load(std::memory_order_acquire) &&
-                (g_rackHeld.load() > 0 || now < g_rackUntilMs.load() || g_rackEng->switching() || g_rackEng->commands_pending() ||
+                (g_rackHeld.load() > 0 || g_rackInput.load(std::memory_order_relaxed) || now < g_rackUntilMs.load() || g_rackEng->switching() || g_rackEng->commands_pending() ||
                  (now - g_rackLoudMs.load() < kRackQuietMs && now - g_rackOffMs.load() < kRackTailMaxMs))) {
                 g_rackEng->render(rkL, rkR);
                 int pk = 0;
@@ -4596,6 +4933,8 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
     PR_MARK(PR_FX);
     applyPunch(stereo, frames);
     PR_MARK(PR_PUNCH);
+    applyCalTone(stereo, frames);     // (MODE_HPCAL: its signals replace the output)
+    applySpeakerEq(stereo, frames);   // (the speaker's EQ, MODE_HPCAL)
     applyMasterLimiter(stereo, frames);
     recOutput(stereo, frames);
     applyOutputGate(stereo, frames);
@@ -4970,7 +5309,7 @@ void audioSetDelayType(float level, float delay_ms, float feedback, uint8_t type
     // the tempo)
     m->set_param(DLY_TIME, (int32_t)(delay_ms * 16.0f));
     m->set_param(DLY_PINGPONG, type == 3 ? 1 : 0);
-    m->set_param(DLY_FEEDBACK, (int32_t)(constrain(fb, 0.0f, 0.985f) * 32767.0f));
+    m->set_param(DLY_FEEDBACK, std::min<int32_t>((int32_t)(constrain(fb, 0.0f, 0.985f) * 32767.0f), 31000)   /* the master DELAY as before (the module now takes up to 32767) */);
     m->set_param(DLY_DAMP, (int32_t)((69.0f + 12.0f * log2f(hz / 440.0f)) * 256.0f));
     m->set_param(DLY_TIME_MOD, (int32_t)(tmod * 16.0f));
 }
@@ -5427,6 +5766,12 @@ void audioSW2SetBlend(float p2) {
 void audioDrum2Hit(uint8_t padIdx, float vel, uint8_t midiNote, float decayMs) {
     int pad = padIdx < 8 ? padIdx : 0;
     triggerPadTuned(pad, vel, (int32_t)midiNote - (int32_t)kPadNeutralPitch[pad], decayMs);
+}
+// The pad's sound cut over fadeMs (MPC's charley: the hat closed at the key's release, 2026-12-18)
+void audioDrum2Choke(uint8_t padIdx, uint8_t fadeMs) {
+    if (!g_padsReady || padIdx >= 8) return;
+    PadSeqEvent ev; ev.pad = padIdx; ev.level = fadeMs ? fadeMs : 1; ev.release = 2;
+    padsSetBlob(&ev, sizeof(ev));
 }
 
 // pad is DRUMS2/3's own convention (config.h's DRUMS_BD/SD/LT/HT/RS/CP/CH/OH) — pad-blob
@@ -8042,3 +8387,5 @@ bool audioSetSampleRate(int sr) {
     g_rateHold.store(false, std::memory_order_release);
     return ok;
 }
+
+uint32_t audioCmdDrops() { return g_cmdDrops.load(std::memory_order_relaxed); }   // (proposition 13; g_cmdDrops: beside padsSetBlob())

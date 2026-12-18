@@ -14,15 +14,28 @@
 // volume now, B4 puts the card's factory value back. Saved 0.8 s after the last change, and when the mode is left.
 
 // ==================== PARAM STATE ====================
+// the EQ SPK / EQ JACK pages (src/modes/param_eq.inc, included after hpcal.inc)
+static bool peIsOpen();
+static void peOpen(int which);
+static void peClose();
+static void peFactory(int which, int line);
+static void peStep(int d);
+static void peLineStep(int d);
+static void peKey(uint8_t row, uint8_t col, bool pressed);
+static void peDraw(char* buf, size_t bufN);
+static uint32_t peMetric(int k);
+static int8_t  s_peWhich = -1;                         // -1: the cards; 0 EQ SPK, 1 EQ JACK
+static uint8_t s_peLine = 0;
 static uint8_t parSel = 0;                       // the card picked: 0 BPM 1 VOLUME 2 QUALITE 3 THEME 4 SCREEN 5 KEYS' LEDS 6 KNOBS' LEDS 7 LANGUE
                                                  // 8 SORTIES 9 BOOST JACK (HWV2, 2026-12-02)
+                                                 // 10 EQ SPK 11 EQ JACK (HWV2, 2026-12-16: each opens its page, below)
 #ifdef GRVEP_HWV2
-#define PAR_N 10
+#define PAR_N 12
 #else
 #define PAR_N 8
 #endif
-static const char* const kParName[10]  = {"BPM PAR DEFAUT", "VOLUME PAR DEFAUT", "QUALITE AUDIO", "THEME", "LUM ECRAN", "LED TOUCHES",
-                                          "LED POTARDS", "LANGUE", "SORTIES", "BOOST JACK"};
+static const char* const kParName[12]  = {"BPM PAR DEFAUT", "VOLUME PAR DEFAUT", "QUALITE AUDIO", "THEME", "LUM ECRAN", "LED TOUCHES",
+                                          "LED POTARDS", "LANGUE", "SORTIES", "BOOST JACK", "EQ SPK", "EQ JACK"};
 static const char* const kParOut[3]   = {"HP + JACK", "JACK SEUL", "HP SEUL"};
 static const char* const kParLang[2]  = {"FR", "EN"};
 static const char* const kParQual[3]  = {"ECO", "NORMAL", "HAUTE"};
@@ -43,6 +56,7 @@ static void parFmt(int k, char* o, size_t n) {
         case 6: snprintf(o, n, "%d%%", grvBrightPotsPct()); break;
         case 8: snprintf(o, n, "%s", kParOut[grvOutMode()]); break;
         case 9: snprintf(o, n, "+%d dB", grvJackBoost()); break;
+        case 10: case 11: snprintf(o, n, "%s >", (k == 10 ? g_set.spkOn : g_set.jkOn) ? "ON" : "OFF"); break;
         default: snprintf(o, n, "%s", kParLang[g_set.lang & 1]); break;
     }
 }
@@ -69,6 +83,7 @@ static void parStep(int d, bool big) {
         case 6: g_set.brightPots = (uint8_t)constrain(grvBrightPotsPct() + d * 10, 10, 100); grvSettingsApplyBright(); break;
         case 8: g_set.pad[0] = (uint8_t)constrain((int)grvOutMode() + d, 0, 2); grvSettingsApplyOutputs(); break;
         case 9: g_set.pad[1] = (uint8_t)constrain((int)grvJackBoost() + d * 3, 0, 12); grvSettingsApplyOutputs(); break;
+        case 10: case 11: if (d > 0) peOpen(parSel - 10); return;   // (JX right: the page)
         default: g_set.lang = (uint8_t)constrain((int)g_set.lang + d, 0, 1); grvSettingsApplyBright(); break;
     }
     (void)big;
@@ -82,13 +97,14 @@ static CtrlLabels parLabels() {
     return {"CHOIX", "VALEUR", "-", "-", "-", "-", parSel < 2 ? "APPLIQ" : "-", "-", "USINE"};
 }
 static void parEnter(uint8_t prev) { (void)prev; grvThemeScan(); }
-static void parExit(uint8_t next) { (void)next; if (g_setSaveAt) grvSettingsSave(); }
+static void parExit(uint8_t next) { (void)next; peClose(); if (g_setSaveAt) grvSettingsSave(); }
 static void parButton(uint8_t btn, bool pressed) {
     if (!pressed) return;
     if (btn == 1) {                                // B2: the BPM / the volume now
         if (parSel == 0) { bpm = g_set.bpm; pots[2].value = bpmToPot(bpm); msgShow("BPM", "APPLIQUE"); }
         else if (parSel == 1) { gVolGlobal = kVolUnity * (float)g_set.volPct / 100.0f; msgShow("VOLUME", "APPLIQUE"); }
     }
+    if (btn == 3 && peIsOpen()) { peFactory(s_peWhich, s_peLine); msgShow(s_peWhich == 0 ? "EQ SPK" : "EQ JACK", "LIGNE: USINE"); return; }
     if (btn == 3) {                                // B4: the card's factory value
         switch (parSel) {
             case 0: g_set.bpm = kSetFactory.bpm; break;
@@ -100,18 +116,25 @@ static void parButton(uint8_t btn, bool pressed) {
             case 6: g_set.brightPots = kSetFactory.brightPots; grvSettingsApplyBright(); break;
             case 8: g_set.pad[0] = 0; grvSettingsApplyOutputs(); break;
             case 9: g_set.pad[1] = 0; grvSettingsApplyOutputs(); break;
+            case 10: case 11: peFactory(parSel - 10, -1); break;
             default: g_set.lang = kSetFactory.lang; grvSettingsApplyBright(); break;
         }
         grvSettingsChanged();
         msgShow(kParName[parSel], "USINE");
     }
 }
-static void parKey(uint8_t row, uint8_t col, bool pressed) { (void)row; (void)col; (void)pressed; }   // (no sound here)
+static void parKey(uint8_t row, uint8_t col, bool pressed) { if (peIsOpen()) peKey(row, col, pressed); }   // (no sound here, but in the EQ pages)
 static void parPots() {
     static float acc[2] = {0.0f, 0.0f};
     acc[0] += pots[1].rawDelta * 8.0f;             // P2: the card, 1/8 of a turn each
+    if (peIsOpen()) {                              // the EQ pages: P2 the line, P4 the value
+        if (fabsf(acc[0]) >= 1.0f) { const int m = (int)acc[0]; acc[0] -= (float)m; peLineStep(m); }
+        acc[1] += pots[3].rawDelta * 12.0f;
+        while (fabsf(acc[1]) >= 1.0f) { const int d = acc[1] > 0 ? 1 : -1; acc[1] -= (float)d; peStep(d); }
+        return;
+    }
     if (fabsf(acc[0]) >= 1.0f) { const int m = (int)acc[0]; acc[0] -= (float)m; parSel = (uint8_t)constrain((int)parSel + m, 0, PAR_N - 1); }
-    static const float kPerTurn[10] = {120.0f, 40.0f, 8.0f, 8.0f, 9.0f, 9.0f, 9.0f, 4.0f, 6.0f, 8.0f};   // P4: a turn = 120 BPM / 200 % / 8 choices / 10..100 %
+    static const float kPerTurn[12] = {120.0f, 40.0f, 8.0f, 8.0f, 9.0f, 9.0f, 9.0f, 4.0f, 6.0f, 8.0f, 4.0f, 4.0f};   // P4: a turn = 120 BPM / 200 % / 8 choices / 10..100 %
     acc[1] += pots[3].rawDelta * kPerTurn[parSel];
     while (fabsf(acc[1]) >= 1.0f) { const int d = acc[1] > 0 ? 1 : -1; acc[1] -= (float)d; parStep(d, false); }
 }
@@ -121,12 +144,21 @@ static void parTick() {
     const unsigned long now = millis();
     const float jx = cachedJoyX / 64.0f, jy = cachedJoyY / 64.0f;
     const int dy = jy > 0.5f ? 1 : (jy < -0.5f ? -1 : 0), dx = jx > 0.5f ? 1 : (jx < -0.5f ? -1 : 0);
+#ifdef GRVEP_HWV2
+    {   // encoder B pushed: an EQ card's page opened / the page closed (the click chain leaves B's push to the mode)
+        static bool bWas = false;
+        const bool b = hwv2EncPushHeld(1) && !hwv2JoyPushHeld() && !menuOpen;
+        if (b && !bWas) { if (peIsOpen()) peClose(); else if (parSel == 10 || parSel == 11) peOpen(parSel - 10); }
+        bWas = b;
+    }
+#endif
+    const bool pe = peIsOpen();
     if (!dy) nextY = 0;
-    else if (!nextY || (long)(now - nextY) >= 0) { parSel = (uint8_t)constrain((int)parSel + dy, 0, PAR_N - 1); nextY = now + (nextY ? 180 : 400); }
+    else if (!nextY || (long)(now - nextY) >= 0) { if (pe) peLineStep(dy); else parSel = (uint8_t)constrain((int)parSel + dy, 0, PAR_N - 1); nextY = now + (nextY ? 180 : 400); }
     if (!dx) { nextX = 0; sinceX = 0; }
     else if (!nextX || (long)(now - nextX) >= 0) {
         if (!sinceX) sinceX = now;
-        parStep(dx, now - sinceX > 1000);
+        if (pe) peStep(dx); else parStep(dx, now - sinceX > 1000);
         nextX = now + (nextX ? 120 : 400);
     }
     grvSettingsTick();
@@ -168,6 +200,12 @@ static void parIcon(int k, int x, int y) {
             oled.drawLine(x + 8, y + 8, x + 8 + (int)lroundf(sinf(a) * 5), y + 8 - (int)lroundf(cosf(a) * 5));
             break;
         }
+        case 10: case 11: {   // a speaker / a jack's plug, and an EQ's curve
+            if (k == 10) { oled.drawBox(x, y + 6, 2, 4); oled.drawTriangle(x + 2, y + 8, x + 5, y + 4, x + 5, y + 12); }
+            else { oled.drawBox(x + 1, y + 3, 3, 6); oled.drawBox(x + 2, y + 9, 1, 5); }
+            oled.drawLine(x + 7, y + 13, x + 9, y + 7); oled.drawLine(x + 9, y + 7, x + 12, y + 9); oled.drawLine(x + 12, y + 9, x + 15, y + 5);
+            break;
+        }
         case 8: case 9: {   // a speaker and a jack's plug, the one off crossed (SORTIES) / the plug's waves (BOOST)
             oled.drawBox(x + 1, y + 5, 3, 6); oled.drawTriangle(x + 4, y + 8, x + 8, y + 3, x + 8, y + 13);
             oled.drawBox(x + 11, y + 2, 3, 6); oled.drawBox(x + 12, y + 8, 1, 6);
@@ -205,6 +243,7 @@ static void parIcon(int k, int x, int y) {
     }
 }
 static void parDraw(char* buf, size_t bufN) {
+    if (peIsOpen()) { peDraw(buf, bufN); return; }
     oled.setFont(u8g2_font_5x7_tf);
     oled.drawStr(0, 7, "PARAMETRES");
     oled.drawHLine(0, 9, 128);
@@ -228,17 +267,18 @@ static void parDraw(char* buf, size_t bufN) {
         if (sel) {                                 // the arrows: where JX can still go
             const bool lo = (k == 0 && g_set.bpm <= 40) || (k == 1 && g_set.volPct == 0) || (k == 2 && g_set.quality == 0) || (k == 3 && parThemeIdx() == 0)
                             || (k == 4 && grvBrightPct() <= 10) || (k == 5 && grvBrightKeysPct() <= 10) || (k == 6 && grvBrightPotsPct() <= 10)
-                            || (k == 7 && g_set.lang == 0) || (k == 8 && grvOutMode() == 0) || (k == 9 && grvJackBoost() == 0);
+                            || (k == 7 && g_set.lang == 0) || (k == 8 && grvOutMode() == 0) || (k == 9 && grvJackBoost() == 0)
+                            || k == 10 || k == 11;
             const bool hi = (k == 0 && g_set.bpm >= 300) || (k == 1 && g_set.volPct >= 200) || (k == 2 && g_set.quality == 2) || (k == 3 && parThemeIdx() >= parThemeN() - 1)
                             || (k == 4 && grvBrightPct() >= 100) || (k == 5 && grvBrightKeysPct() >= 100) || (k == 6 && grvBrightPotsPct() >= 100)
                             || (k == 7 && g_set.lang == 1) || (k == 8 && grvOutMode() == 2) || (k == 9 && grvJackBoost() >= 12);
             if (!lo) oled.drawTriangle(124 - w - 16, ay, 124 - w - 12, ay - 3, 124 - w - 12, ay + 3);
-            if (!hi) oled.drawTriangle(124, ay, 120, ay - 3, 120, ay + 3);
+            if (!hi && k < 10) oled.drawTriangle(124, ay, 120, ay - 3, 120, ay + 3);
         }
         oled.setDrawColor(1);
     }
     // what the picked card does
-    static const char* const kDesc[10][2] = {
+    static const char* const kDesc[12][2] = {
         {"LE TEMPO AU DEMARRAGE", "B2: TOUT DE SUITE  B4: USINE"},
         {"LE VOLUME AU DEMARRAGE", "B2: TOUT DE SUITE  B4: USINE"},
         {nullptr, nullptr}, {nullptr, nullptr},
@@ -248,6 +288,8 @@ static void parDraw(char* buf, size_t bufN) {
         {"FRANCAIS / ENGLISH, DE SUITE", "B4: USINE (FR)"},
         {nullptr, nullptr},
         {"PLUS FORT, PLUS COMPRESSE A FOND;", "LE HP AUSSI S'IL EST ALLUME"},
+        {"L'EQ DU HAUT-PARLEUR, TOUJOURS", "ACTIF: DROITE OU B POUSSE: OUVRIR"},
+        {"L'EQ DU CASQUE (SORTIES:", "JACK SEUL): DROITE: OUVRIR"},
     };
     static const char* const kOutDesc[3][2] = {
         {"LE HAUT-PARLEUR ET LE JACK", "B4: USINE"},
@@ -301,8 +343,11 @@ uint32_t simtParam(int k) {
         case 17: return (uint32_t)menuCols();
         case 14: return grvOutMode();
         case 15: return grvJackBoost();
+        case 18: return g_set.spkHp * 10u;
+        case 19: return (uint32_t)(int32_t)g_set.spkHi;
+        case 20: return (uint32_t)(int32_t)g_set.spkMid;
     }
-    return 0;
+    return peMetric(k);
 }
 void simtSettingsReload() { grvSettingsLoad(true); }
 void simtSetUi(int ui) { g_set.ui = (uint8_t)(ui >= 0 && ui < UI_COUNT ? ui : UI_CLASSIC); g_set.theme[0] = 0; grvThemeApply(g_set.theme); }

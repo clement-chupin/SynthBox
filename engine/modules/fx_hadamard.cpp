@@ -124,7 +124,8 @@ public:
         for (auto &v : yr_) v = 0.f;
         w_ = 0;
     }
-    void set_param(int idx, int32_t v) override {
+    void set_param(int idx, int32_t v) override { bm_.set(idx, v); apply_param(idx, v); }   // GrvEP-fusion: BlockMods (module.h)
+    void apply_param(int idx, int32_t v) {
         switch (idx) {
             case HDM_DECAY: if (v != decay_ms_) { decay_ms_ = v < 100 ? 100 : v; update_gains(); } break;
             case HDM_SIZE:  if (v != size_) { size_ = v; update_lengths(); update_gains(); } break;
@@ -134,7 +135,8 @@ public:
             case HDM_MIX:   mix_q_ = v; mix_ = static_cast<float>(v) * (1.f / 32767.f); break;
         }
     }
-    SC_HOT_X void process(const ProcessCtx &ctx, const Ports &p) override {
+    SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
+        bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: the modulated parameters (BlockMods)
         int32_t mv, ms;                                          // the mix, a line over the block (a cable moves it): set per pass
         const bool moved = ml_.begin(p.mod[HDM_MIX], mix_q_, ctx.frames, &mv, &ms);
         if (!moved && mix_q_ <= 0) {                             // dry only: the tank skipped, emptied once
@@ -167,6 +169,7 @@ public:
     }
 
 private:
+    BlockMods bm_{(1u << HDM_DECAY) | (1u << HDM_DAMP)};   // GrvEP-fusion (2026-12-15): modulatable once a block
     // 2:1: the half-band FIR (-1 0 9 16 9 0 -1) / 32 centred two inputs back (h = the five inputs before this pair), scaled to the network's
     // units (kStore) and the input gain. The 1e-20 keeps the all-passes' float state out of the denormals in silence (it is
     // below the int16 lines' last bit: the network never sees it).

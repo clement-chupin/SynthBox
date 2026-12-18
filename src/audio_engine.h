@@ -34,6 +34,7 @@ bool audioSideActive();   // the side render is in use now (on past 50 % of the 
 void audioSideLoadTake(int* avgPm, int* maxPm);
 unsigned audioSideStackFree();                     // the 2nd core's task: stack bytes never used
 float audioSideLoad();                             // the 2nd core's render, 0..1 of a block, over the last second   // the 2nd core's render per mille of a block, its average and worst since the last call
+void audioFeVoiceMax(int part, int n);              // a part's most voices whatever the load (0: no limit; GENE's mono bass)
 int  audioFeVoiceCap(int part);                   // FM1 (0) / FM2 (1): the voices it may sound now (lowered under load, up to 8)
 void audioFeGovernTestLoad(int pm);               // tests: the load the voice governor sees, per mille (-1: measured)
 void audioHeapReport();   // [HEAP] lines: every engine heap's use, high water and size
@@ -43,7 +44,7 @@ void audioSetVolume(float vol);
 // ==================== MASTER mode's mixer ====================
 // Each sound source's own gain (main.cpp's MODE_MASTER), on top of its fixed make-up (kRackGain, kFm1Level...) and of
 // the volumes. SYNTH = the main engine, the ambient / modular voice and the strum plucks; DRUMS = the drum pads (DRUMS,
-// EUCLI, OMNI's beat, FM1's generated kits); SAMPLES = every SD sample (SAMPL, SAMPS, STONE, GRANU, BREAK, DJ, FM1's
+// OMNI's beat, FM1's generated kits); SAMPLES = every SD sample (SAMPL, SAMPS, STONE, GRANU, BREAK, DJ, FM1's
 // SD kits). DRUMS and SAMPLES share the Pads engine: their gain goes into the pads' own gains (a ringing sample
 // follows at its next re-send), the others are scaled after their render.
 // FM2 (2026-11-27): the Felucca host's second part; SIREN: MODE_SIREN's dub siren and its own delay / reverb.
@@ -77,7 +78,7 @@ int  audioSirenSounding();                                             // voices
 // SOPHIE, a metallic FM percussion synth (Matt Estela's Sophie for Schwung, MIT, src/metal_sophie.inc): 16 pads, each its patch,
 // 6 voices; on the DRUMS bus. Fields and ranges as the original's.
 #define METAL_PADS 16
-#define METAL_ENGINE_PADS 32   // + DRUMS2's 8 METAL pads (16..23) and POLY's (24..31), played as pads 0..7: their own patches, METAL's kept
+#define METAL_ENGINE_PADS 32   // + MPC's cymbals (16..20) and POLY's (24..31), played as pads 0..7: their own patches, METAL's kept
 enum MetalModel : uint8_t { METAL_FUSE, METAL_STACK, METAL_SPLIT, METAL_SHARD, METAL_PIPE, METAL_BOOM, METAL_KICK, METAL_MODELS };
 struct MetalPatch {
     int   model;                     // MetalModel
@@ -97,6 +98,7 @@ struct MetalPatch {
 };
 void audioMetalSetPad(uint8_t pad, const MetalPatch &p);              // a pad's patch (a ringing LIVE tail follows it)
 void audioMetalHit(uint8_t pad, float velocity, float tuneOfs = 0.0f, float decayMul = 1.0f);   // a hit (note 36 + pad)
+void audioMetalChoke(uint8_t pad, float fadeMs);   // the pad's sounding voice faded out over fadeMs (a hi-hat closed)
 int  audioMetalSounding();                                            // voices sounding (tests)
 // ==================== MACHINE (MODE_MACHINE) ====================
 // Drums synthesized from scratch (src/machine_dsp.inc): 16 models in three families (analog, FM, physical), 16 pads, 6 voices; DRUMS bus.
@@ -111,6 +113,7 @@ struct MachinePatch {
 };
 void audioMachineSetPad(uint8_t pad, const MachinePatch &p);
 void audioMachineHit(uint8_t pad, float velocity, float tuneOfs = 0.0f, float decayMul = 1.0f);
+void audioMachineChoke(uint8_t pad, float fadeMs);
 int  audioMachineSounding();
 // ==================== FELUCCA / BAUD ====================
 // MODE_FELUCA ("FM1": the Felucca-Engines, felucca/, Baud Girl's VA presets and GrvEP's own, src/fm1_bank.inc): one host,
@@ -316,6 +319,29 @@ uint32_t audioDuoShiftLost(int c);                 // the input lost (the write 
 bool audioDuoHist(int c, float seconds, uint8_t* out, int bins);   // the screen's scrolling view: the last seconds, 0..255 = -48..0 dB
 void audioInputScope(int16_t *out, int n);   // MICRO's oscilloscope: the input's last n samples (n <= 2048), oldest first
 int      audioInputPeak();                    // 0..32767 since the last call
+// The speaker's EQ and its calibration (MODE_HPCAL, 2026-12-14): SPK_EQ_BANDS peaking bands 125 Hz .. 11.3 kHz half an octave apart
+#define SPK_EQ_BANDS 14
+float audioSpkEqBandHz(int b);
+float audioSpkEqResponseDb(const float* db, float hz);   // the EQ's response (dB) with those gains, at hz
+void  audioSpkEqSet(const float* db, bool on);           // the bands' gains (dB), on / off
+void  audioSpkEqSpeaker(bool speakerOn);
+// Each output's own EQ (2026-12-16, PARAM's EQ HP / EQ JACK; was the speaker's "protection" of 2026-12-15), always on: 0 the speaker's
+// (while the speaker plays: the headphones hear it too, one DAC), 1 the jack's (SORTIES = JACK SEUL). A gain at 0 / hpHz under 20: that
+// stage off. MODE_HPCAL's fit counts the speaker's (audioSpkProtResponseDb(), included in audioSpkEqResponseDb()).
+struct AudioOutEq { bool on; float hpHz, loDb, loHz, midDb, midHz, midQ, hiDb, hiHz, hiQ, shDb, shHz; };
+void  audioOutEqSet(int which, const AudioOutEq& e);
+float audioOutEqResponseDb(int which, float hz);
+void  audioOutEqAB(bool bypass);                          // heard without any EQ (PARAM's A/B), not kept
+bool  audioOutEqABOn();
+int   audioOutEqLive();                                   // the EQ playing now: 0 the speaker's, 1 the jack's
+void  audioSpkCalBypass(bool on);                         // MODE_HPCAL's MESURE: every stage off
+float audioSpkProtResponseDb(float hz);                   // the speaker's own EQ at hz
+float audioSpkProtHpHz();                                 // its high-pass (0: none)
+void  audioCalTone(int kind, float hz, float dbfs);      // 0 none, 1 a sine at hz, 2 a pink noise: REPLACES the output (x the volume)
+void  audioCalMeasureStart(float hz, int settleMs);      // the input correlated with a sine at hz, from settleMs on, over 250 ms
+bool  audioCalMeasureGet(float* toneDb, float* rmsDb);   // false: not done yet; else the tone's level and the whole RMS, dBFS
+float audioCalMeasurePeakDb();                           // the last measure's input peak, dBFS (0: clipped)
+void  audioCalMeasureHarm(float* h2Db, float* h3Db, float* restDb);   // the last measure's 2nd / 3rd harmonics and the rest (all but the tone), dBFS
 bool     audioRecStart();                     // the input into the ring (false: no memory)
 void     audioRecStop();
 void     audioRecSource(uint8_t src);         // 0 the input (MICRO), 1 the output after the FX and the limiter (LOOP)
@@ -607,6 +633,7 @@ void audioSW2SetBlend(float p2);                         // update a/b from P2
 // ==================== DRUM2 (TR-808 style per-pad control) ====================
 // Like audioPlayDrumPad but with per-pad pitch (midiNote) and optional EG decay override.
 void audioDrum2Hit(uint8_t padIdx, float vel, uint8_t midiNote, float decayMs);
+void audioDrum2Choke(uint8_t padIdx, uint8_t fadeMs);   // its sound cut over fadeMs (a hi-hat closed)
 // FM1's kits / OMNI's rhythm: a hit on the DRUM2 pads' layout before 2026-11-25 (0 KK1 1 SN1 2 ZAP 3 CLP 4 BNG 5 OHH 6 CHH
 // 7 SWP), note in that layout's pitch (audioDrumLegacyNeutral() = the pad's own).
 void audioDrumLegacyHit(uint8_t oldPad, float vel, uint8_t note, float decayMs);
@@ -652,3 +679,4 @@ void audioTestMute(bool on);
 bool audioTestMuted();
 void audioTestMeasure();
 void audioTestStatsGet(AudioTestStats* out);
+uint32_t audioCmdDrops();   // the engine commands a full queue dropped since boot (proposition 13)

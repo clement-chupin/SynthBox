@@ -32,7 +32,7 @@ try:
 except ImportError:
     sys.exit("pyserial missing: run with ~/.platformio/penv/bin/python tools/hw_test.py ...")
 
-SIM_ONLY = {"sdgen", "sdmp3", "wav", "sdlatency", "arenahold", "realtime"}
+SIM_ONLY = {"sdgen", "sdmp3", "wav", "sdlatency", "arenahold", "realtime", "outboost"}   # outboost: the board has its own +10 dB
 
 
 def find_port():
@@ -208,6 +208,13 @@ class Runner:
                     print("       " + l[3:])
             b.log[n0:] = [l for l in b.log[n0:] if not l.startswith("T~ ")]
             print("  ..   l.%-3d %s: %s entries" % (no, a[1], total))
+        elif c in ("hcreport", "nvsstat"):     # HP's speaker report, from the board's flash (read only: nothing played)
+            n0 = len(b.log)
+            b.cmd(text, timeout=10.0)
+            for l in b.log[n0:]:
+                if l.startswith("T~ "):
+                    print("       " + l[3:])
+            b.log[n0:] = [l for l in b.log[n0:] if not l.startswith("T~ ")]
         elif c == "rate":                       # rate 32000|44100|0: the audio's rate live (ECO); the measures follow it
             r = b.cmd(text, timeout=10.0)
             try:

@@ -92,7 +92,7 @@ struct PadHitChunk {                    // hits first .. first + count - 1 of a 
     PadHit hit[kPadSeqChunk];
 };
 static_assert(sizeof(PadHitChunk) <= kCmdBlobMax, "a chunk of hits must fit in one command");
-struct PadSeqEvent { uint8_t pad, level, release; };    // a push at a level 0..15, or the pad let go
+struct PadSeqEvent { uint8_t pad, level, release; };    // a push at a level 0..15, or the pad let go (GrvEP-fusion: release 2 = a choke, level its fade in ms)
 
 // The time of step slot k of a run that started at `base` (beats Q32): k steps later, the odd ones late by the swing.
 uint64_t seq_slot_time(uint64_t base, uint32_t k, int steps_per_beat, int swing);

@@ -11,11 +11,12 @@ wait 100
 expect mode == FM2
 expect fm1pat == 1
 expect fm1notes == 0
-btn 4 down
-joy 1 0
+hwv1only btn 4 down
+hwv1only joy 1 0
 wait 100
-joy 0 0
-btn 4 up
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B2 press
 wait 100
 expect fm1pat == 2
 expect fm1notes == 6
@@ -37,11 +38,12 @@ wait 2000
 show fm2_derriere
 expect rms > 300
 # les deux ensemble : FM1 sur son arpège (motif 2), plus fort que FM2 seul
-btn 4 down
-joy 1 0
+hwv1only btn 4 down
+hwv1only joy 1 0
 wait 100
-joy 0 0
-btn 4 up
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B2 press
 wait 2200
 expect fm1pat == 2
 measure

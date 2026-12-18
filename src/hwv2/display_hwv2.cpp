@@ -25,6 +25,7 @@ uint32_t (*shownAttr)[kTilesX] = nullptr;       // ...and in which colours (a ch
 uint32_t (*shownBg)[kTilesX] = nullptr;         // ...and its canvas (a checksum a tile; 0: no canvas)
 void* psCalloc(size_t n) { void* p = heap_caps_calloc(1, n, MALLOC_CAP_SPIRAM); return p ? p : calloc(1, n); }
 uint32_t bgSum(int tx, int ty) {
+    if (g_colPhotoOn) return ((g_colPhotoGen * 2654435761u) ^ (uint32_t)(ty * 16 + tx) * 40503u) | 1;   // (MEDIA's photo)
     const uint8_t* src = g_colBgOn ? g_colBg : g_colThemeBg;
     if (!src) return 0;
     uint32_t h = 2166136261u;
@@ -69,6 +70,20 @@ void sendTiles(const uint8_t* frame, int tx, int ty, int count) {
     }
     const uint8_t* src = frame + ty * kW + tx * 8;
     uint16_t* out = pixels;
+    if (g_colPhotoOn) {                         // a photo under the drawing (MEDIA): its pixels where nothing is drawn
+        for (int bit = 0; bit < 8; bit++)
+            for (int x = 0; x < count * 8; x++) {
+                const int px = tx * 8 + x, py = ty * 8 + bit;
+                const bool on = (src[x] >> bit) & 1;
+                if (on || (colAttr(px, py) >> 4)) { *out++ = pal[colPixel(px, py, on)]; continue; }
+                uint16_t p = g_colPhoto[py * kW + px];
+                if (pct < 100) {
+                    const uint32_t r = ((p >> 11) & 31) * pct / 100, g = ((p >> 5) & 63) * pct / 100, b = (p & 31) * pct / 100;
+                    p = (uint16_t)(r << 11 | g << 5 | b);
+                }
+                *out++ = __builtin_bswap16(p);
+            }
+    } else
     for (int bit = 0; bit < 8; bit++)           // each pixel's colour: its tile's, the canvas's (include/grv_color.h, colPixel())
         for (int x = 0; x < count * 8; x++) *out++ = pal[colPixel(tx * 8 + x, ty * 8 + bit, (src[x] >> bit) & 1)];
     send(pixels, (size_t)(count * 8 * 8) * sizeof pixels[0]);

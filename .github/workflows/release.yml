@@ -1,0 +1,85 @@
+# Releases (proposition 16): a tag v* builds what the site's download buttons point to and attaches it to a GitHub Release:
+#  - GRV-mini-firmware.bin: HWV2's merged image (bootloader + partitions + app; PlatformIO's firmware.factory.bin),
+#    flashed at 0: esptool.py --chip esp32s3 write_flash 0x0 GRV-mini-firmware.bin
+#  - GRV-mini.exe: the Windows simulator (MinGW, static)
+#  - GRV-mini.apk: the Android simulator (debug-signed)
+# Manual run (workflow_dispatch): the same builds, kept as the run's artifacts, no release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('platformio.ini') }}
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Build HWV2 firmware
+        run: |
+          # First build after a cold cache can hit a transient SCons error (CLAUDE.md): retry once.
+          pio run -e hwv2 || pio run -e hwv2
+          cp .pio/build/hwv2/firmware.factory.bin GRV-mini-firmware.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: GRV-mini-firmware.bin
+
+  windows:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Windows simulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake
+          cd simulator && ./build_windows.sh hwv2
+          cp GRV-mini.exe ../GRV-mini.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: GRV-mini.exe
+
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the APK
+        run: |
+          # setup_android.sh wants the SDK in ~/android-sdk: the runner's own one (it has the cmdline-tools);
+          # it downloads its JDK 21, installs the NDK, fetches SDL2 and builds the debug APK.
+          ln -s "$ANDROID_SDK_ROOT" "$HOME/android-sdk"
+          android-native/setup_android.sh
+          cp android-native/app/build/outputs/apk/debug/app-debug.apk GRV-mini.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: GRV-mini.apk
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [firmware, windows, android]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            GRV-mini-firmware.bin
+            GRV-mini.exe
+            GRV-mini.apk

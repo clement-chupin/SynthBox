@@ -1,3 +1,4 @@
+#@HWV1 (B2 held + the joystick: the length; HWV2 sets it in F2's BEAT panel, its joystick bends: sim_hwv2/74)
 # 70 — les motifs longs (2026-11-25, le propriétaire : « une drum sur 16 pas et une FM1 sur 64 ou 128 », un workflow
 # ergonomique inspiré des machines existantes ; le changement de motif à la fin de la mesure, DRUMS jusqu'à 64 pas).
 # Dans FM1 et DRUMS, B2 tenu + le joystick : en haut x2 (la 2e moitié = une copie de la 1re, comme le « duplicate »

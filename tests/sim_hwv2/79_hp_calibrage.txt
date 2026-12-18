@@ -1,0 +1,41 @@
+# HP : le calibrage du haut-parleur (2026-12-14, le propriétaire : "un mode de réglage, où on pourra jouer des sons, et à l'aide d'un
+# micro branché sur l'entrée du synthé, vérifier le hp, et régler si nécessaire un eq global pour le hp"). Le testeur renvoie la sortie
+# à l'entrée à travers un haut-parleur simulé (spkloop DB HZ : un passe-haut à 250 Hz et une résonance de DB à HZ). F1 = la mesure (29
+# points de 100 Hz à 12,8 kHz), l'EQ calculé : une coupe à la résonance, pas de relèvement sous 250 Hz ; F4 = la vérification à travers
+# l'EQ : la courbe redevient plate (à +-3 dB entre 400 Hz et 6 kHz).
+outeq on   # (the outputs' EQ: the speaker's tests hear it, the others not)
+spkloop 10 3000
+mode HP
+wait 300
+expect hcmeas == 0
+hwfn 1 press
+wait 500
+expect hcstate >= 1
+wait 13000
+expect hcstate == 0
+expect hcmeas == 1
+expect hceqon == 1
+show mesure
+expect hcmeasmax >= 80
+expect hceqmin <= -60
+expect hceqminhz >= 2000
+expect hceqminhz <= 4500
+hwfn 4 press
+wait 13500
+expect hcver == 1
+expect hcvermax <= 30
+# F3 : l'EQ coupé, puis remis ; une touche joue un son de DRUMS
+hwfn 3 press
+wait 100
+expect hceqon == 0
+hwfn 3 press
+wait 100
+expect hceqon == 1
+spkloop 0 0
+measure
+hwpad 0 0 press
+wait 300
+expect rms > 100
+expect clip == 0
+# le rapport (hcreport : celui que le pont lit sur la carte)
+hcreport

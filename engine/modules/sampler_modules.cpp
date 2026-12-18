@@ -680,6 +680,11 @@ public:
             std::memcpy(&e, data, sizeof e);
             if (e.pad >= kPadCount) return;
             if (!e.release) { want_[e.pad] = 0; start(e.pad, false, true, e.level); return; }
+            if (e.release == 2) {                                                // GrvEP-fusion: a choke, any mode (a hi-hat closed by its key: level = the fade in ms)
+                want_[e.pad] = 0;
+                if (Voice *x = sounding(e.pad)) stop(*x, (int32_t)(e.level ? e.level : 20) * kSampleRate / 1000);
+                return;
+            }
             if (pads_[e.pad].mode == PADM_ONESHOT) return;
             if (Voice *x = sounding(e.pad)) stop(*x, pads_[e.pad].tail);
             return;

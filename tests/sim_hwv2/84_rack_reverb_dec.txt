@@ -1,0 +1,53 @@
+# RACK : la Reverb, Dec jusqu'à 1,2 (2026-12-15, le propriétaire : "pareil que pour delay, je veux pouvoir régler Reverb > dec à 1.2, et
+# faire en sorte d'optimiser le module"). Au-delà de 1 la queue grandit jusqu'à un niveau borné (un écrêtage doux dans la boucle du
+# réservoir), sans saturer la sortie ; redescendue à 0,5 elle s'éteint. L'optimisation (les lignes lues par blocs) ne change pas le son :
+# vérifié au bit près contre l'ancien moteur. Ordre des valeurs (rack.c, rv_mp) : Mix Dec Size Damp Qual Out.
+realtime off
+mode RACK
+wait 300
+rackadd 2 RV
+wait 300
+rackval RV 0 0.6
+rackval RV 1 0.9
+key 1 0 down
+wait 300
+key 1 0 up
+wait 4000
+measure
+wait 500
+show dec090_4s
+expect rms < 150
+rackval RV 1 1.2
+key 1 0 down
+wait 300
+key 1 0 up
+wait 8000
+measure
+wait 1000
+show dec120_8s
+expect rms > 300
+expect clip == 0
+wait 20000
+measure
+wait 1000
+show dec120_30s
+expect rms > 300
+expect clip == 0
+# (Out changé vide le réservoir : une note le relance)
+rackval RV 5 1
+wait 100
+key 1 0 down
+wait 300
+key 1 0 up
+wait 8000
+measure
+wait 1000
+show dec120_stereo
+expect rms > 300
+expect clip == 0
+rackval RV 1 0.5
+wait 6000
+measure
+wait 500
+show redescendu
+expect rms < 150

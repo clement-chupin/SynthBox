@@ -1,0 +1,70 @@
+# GEST : le mode SONG (2026-12-17, proposition 09 ; le propriétaire : "Dans GEST") : F2 (LOOP) fait LOOP -> LIVE -> SONG ; une chanson =
+# des scènes (un motif par ligne : DRUMS, SAMPS, FM1, DX7) et leur nombre de mesures ; B1 AJOUT, B2 SUPPR, B3 MESURES, l'encodeur B
+# le curseur, une touche de la grille = le motif de la scène sous le curseur. hwpad R C : la touche physique (ligne 0 en haut).
+realtime on
+bpm 120
+mode GEST
+wait 200
+expect gestmode == 0
+hwfn 2 press
+wait 500
+hwfn 2 press
+wait 500
+expect gestmode == 2
+expect songn == 0
+# B1 : la première scène = les motifs qui jouent
+hwbtn B1 press
+wait 100
+expect songn == 1
+expect songcur == 1
+expect songbars == 1
+# la touche DRUMS 2 : la scène 1 la prend
+hwpad 0 1 press
+expect dxpat == 2
+# B1 : la scène 2 = une copie de la 1 ; DRUMS 3 dedans, 2 mesures
+hwbtn B1 press
+wait 100
+expect songn == 2
+expect songcur == 2
+hwpad 0 2 press
+expect dxpat == 3
+hwbtn B3 press
+wait 100
+expect songbars == 2
+# l'encodeur B : le curseur ; à l'arrêt la scène est jouée tout de suite
+enc B -1
+wait 100
+expect songcur == 1
+expect dxpat == 2
+expect songbars == 1
+# lecture depuis le curseur : la scène 1 une mesure (2 s à 120 BPM), puis la 2 deux mesures, puis la 1 à nouveau
+hwfn 1 press
+wait 300
+expect playing == 1
+expect songpos == 1
+expect dxpat == 2
+wait 2000
+expect songpos == 2
+expect dxpat == 3
+wait 2000
+expect songpos == 2
+wait 2000
+expect songpos == 1
+expect dxpat == 2
+hwfn 1 press
+wait 300
+expect songpos == 0
+# B2 : la scène sous le curseur supprimée
+hwbtn B2 press
+wait 100
+expect songn == 1
+expect songcur == 1
+expect dxpat == 3
+# F2 encore : LOOP ; B1 n'ajoute plus rien
+wait 500
+hwfn 2 press
+wait 500
+expect gestmode == 0
+hwbtn B1 press
+wait 100
+expect songn == 1

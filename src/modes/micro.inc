@@ -77,8 +77,28 @@ static const char* micFilePath(int k) { return s_micPath ? s_micPath[k] : ""; }
 #if defined(GRVEP_HWV2) && !defined(SIMULATOR)
 void codec_es8388_input(int sel, int gainDb);
 #else
-static void codec_es8388_input(int, int) {}
+int g_simPgaDb = 24;   // the simulator's input: the PGA's gain, 3 dB steps (its spkloop is scaled by it, 2026-12-15)
+static void codec_es8388_input(int, int gainDb) { g_simPgaDb = (gainDb < 0 ? 0 : gainDb > 24 ? 24 : gainDb) / 3 * 3; }
 #endif
+
+// RACK's IN (2026-12-15, the audio input as a rack source, src/grv_input_in.h): while RACK holds one, the codec's input and PGA from its In /
+// Gain (audio_engine.cpp's g_rackInSel / g_rackInGain), MICRO's path with no digital gain, no gate, no monitor (the rack plays it); set
+// again at each change and each entry into RACK (another mode may have set the input its way)
+#include <atomic>
+extern std::atomic<bool> g_rackInput;
+extern std::atomic<int> g_rackInSel, g_rackInGain;
+static void rackInputPoll() {
+    static int last = -1;
+    if (currentMode != MODE_RACK || !g_rackInput.load(std::memory_order_acquire)) { last = -1; return; }
+    const int sel = g_rackInSel.load(std::memory_order_relaxed), g = g_rackInGain.load(std::memory_order_relaxed);
+    if (sel * 100 + g == last) return;
+    last = sel * 100 + g;
+    codec_es8388_input(sel, g);
+    audioInputSetGain(1.0f);
+    audioInputSetChannel(2);
+    audioInputSetMonitor(0.0f);
+    audioInputSetGate(0.0f, 1.0f); audioInputSetGateAuto(0.0f);
+}
 
 static const char* const kMicMode[4] = {"UNE FOIS", "ARRIERE", "BOUCLE", "BOUCLE ARR"};
 static void micTakePath(int n, char* out, size_t sz) { snprintf(out, sz, "/REC/MIC%03d.wav", n + 1); }

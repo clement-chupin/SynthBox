@@ -62,6 +62,8 @@ typedef enum {
     MOD_DGLITCH,                                                                              // GrvEP-fusion: FX, always shared: digital accidents at random (2026-12-11)
     MOD_DX7, MOD_STRSRC,                                                                      // GrvEP-fusion: sources like an OSC: a DX7 voice, a Strings voice (2026-12-11)
     MOD_FM1SRC,                                                                               // GrvEP-fusion: FM1 (the Felucca host) as a shared source (2026-12-11)
+    MOD_DELAY2,                                                                               // GrvEP-fusion (2026-12-15): the ORIGINAL engine Delay, off the menu (DL plays Delay2 since the same day); DL's parameters
+    MOD_INPUT,                                                                                // GrvEP-fusion: the device's audio input as a shared source (GrvEP's Input module) (2026-12-15)
     MOD_TYPE_COUNT
 } module_type_t;
 
@@ -119,6 +121,7 @@ enum { MP_DX_PATCH, MP_DX_ALGO, MP_DX_FB, MP_DX_LVL };
 // ST (Strings as a source, GrvEP-fusion): the Strings voice's values (the STRINGS type's page), its own ADSR and one-pole low-pass.
 enum { MP_SS_WAVE, MP_SS_OSC, MP_SS_DET, MP_SS_MIX, MP_SS_PW, MP_SS_LVL, MP_SS_A, MP_SS_D, MP_SS_S, MP_SS_R, MP_SS_LP, MP_SS_LPCUT,
        MP_SS_LPENV, MP_SS_LPKEY };
+enum { MP_IN_LVL, MP_IN_SEL, MP_IN_GAIN };   // GrvEP-fusion: IN, the audio input: its level (0..2), the codec's input 1 / 2, the PGA (0..24 dB)
 enum { MP_F1_INST, MP_F1_K1, MP_F1_K2, MP_F1_K3, MP_F1_K4, MP_F1_LVL };   // GrvEP-fusion: FM1's instrument (1..128), its four knobs (0..1 of their range)
 // SM (sampler): File = catalog index + 1 (0 = none), Slc 0 = whole sample / n = slice n, Out values are indexes of the enums in rack.c
 enum { MP_SM_FILE, MP_SM_LEVEL, MP_SM_COARSE, MP_SM_FINE, MP_SM_LOOP, MP_SM_REV, MP_SM_START, MP_SM_TRACK, MP_SM_SLICE, MP_SM_SMODE };    // MS: index into rack_t.ms (not editable)

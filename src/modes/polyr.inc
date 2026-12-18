@@ -6,8 +6,12 @@
 // steps' own settings, banks (F4), patterns (encoder B), REC. What is new: each drum of a pattern has
 //   - its LENGTH, 1..16 steps: it loops on it alone (polymeter: 8 against 7 against 11 meet again after 616 steps);
 //   - its BASE, a step's note value: 1/32 1/16 1/8 1/4 1/2, or 1 / 2 / 4 bars a step (the owner simplified the list on 2026-12-09);
-//   - DECALAGE (its steps rotated, their settings with them) and COUPS (k hits spread evenly over its N steps: a Euclidean rhythm).
-// B3's first sound page is RYTHME (K1 LONGUEUR, K2 BASE, K3 DECALAGE, K4 COUPS), then the drum's sound pages (METAL's five / DRUMS's SON).
+//   - REMPLISSAGE (2026-12-18, EUCLI merged here, the owner: "on supprime le réglage K3 décalage au profit d'un paramètre de remplissage
+//     qui placera des drums sur la grille, qu'on pourra modifier manuellement ensuite, si on retouche à K3 ça viendra ajouter ou supprimer
+//     des drums"): each detent adds / removes one hit toward the Euclidean spread of that count (pyFill()), the steps set by hand kept;
+//   - ALTERATION: the drum's alteration (NRM 50% RND DBL: EUCLI's lane modifier) on all its steps and the next ones.
+// B3's first sound page is RYTHME (K1 LONGUEUR, K2 BASE, K3 REMPLISSAGE, K4 ALTERATION), then the drum's sound pages (METAL's five / DRUMS's SON).
+// (DECALAGE and COUPS until 2026-12-18: pyRotate(), `rot`, kept unused; structure/CLEANUP.md 3a18.)
 // Every drum's position is the shared clock's, read finely: the step block (pyStepTick(), exact on the 16ths) and loop() between them
 // (pyLoopTick(): the 16th's fraction from drum2LastStepMs), a hit each time a drum's step index changes. A pattern change (at the bar's end
 // while playing) starts every drum from its step 1.
@@ -56,7 +60,7 @@ static float   pyDblVel[PY_PADS], pyDblSemi[PY_PADS], pyDblDec[PY_PADS];
 static float   pyJoyTune = 0.0f, pyJoyDecay = 1.0f, pyLkAcc[3] = {};
 static uint64_t pyHeld = 0, pyHeldEdit = 0, pyHeldWasOn = 0;
 static uint32_t pyPressMs[PY_STEPS], pyPressMoves[PY_STEPS];
-static const char* const kPyRyName[4] = {"LONGUEUR", "BASE", "DECALAGE", "COUPS"};
+static const char* const kPyRyName[4] = {"LONGUEUR", "BASE", "REMPLISSAGE", "ALTERATION"};
 
 static inline bool pyIsMetal(uint8_t pad) { return pad < PY_MT; }
 static inline bool pyOn(uint8_t pat, uint8_t pad, uint8_t s) { return pyMem->st[pat][pad][s] & PY_ON; }
@@ -220,7 +224,7 @@ static int pyFirstHeld() { for (int s = 0; s < PY_STEPS; s++) if (pyHeld >> s & 
 
 // ==================== POLY: the rhythm page ====================
 // a drum's steps (and their settings) rotated by m within its length
-static void pyRotate(uint8_t pad, int m) {
+[[maybe_unused]] static void pyRotate(uint8_t pad, int m) {
     const int n = pyLenOf(pad);
     m = ((m % n) + n) % n;
     if (!m) return;
@@ -228,13 +232,51 @@ static void pyRotate(uint8_t pad, int m) {
     memcpy(st, pyMem->st[pyCur][pad], sizeof st); memcpy(lk, pyMem->lk[pyCur][pad], sizeof lk);
     for (int s = 0; s < n; s++) { pyMem->st[pyCur][pad][(s + m) % n] = st[s]; memcpy(pyMem->lk[pyCur][pad][(s + m) % n], lk[s], 3); }
 }
+// REMPLISSAGE: the drum's hits brought to `target` one at a time, the steps set by hand left where they are. An added hit goes on the
+// free step farthest from the others (ties: where the Euclidean spread of the new count has one, then the first); a removed one is the
+// most crowded hit (ties: one that spread has not, then the last). From an empty drum: 16 steps, 4 hits = 1 5 9 13.
+static void pyFill(uint8_t pad, int target) {
+    const int n = pyLenOf(pad);
+    target = grvClamp(target, 0, n);
+    uint8_t* st = pyMem->st[pyCur][pad];
+    int c = pyEucCount(pyCur, pad);
+    auto euc = [n](int k, int s) { return k > 0 && (s * k) % n < k; };
+    auto gap = [&](int s) {   // the distance to the nearest other hit (around the loop)
+        int d = n;
+        for (int t = 0; t < n; t++) if (t != s && (st[t] & PY_ON)) { const int a = abs(t - s), w = min(a, n - a); if (w < d) d = w; }
+        return d;
+    };
+    while (c < target) {
+        int pick = -1, bestKey = -1;
+        for (int s = 0; s < n; s++) {
+            if (st[s] & PY_ON) continue;
+            const int key = gap(s) * 2 + (euc(target, s) ? 1 : 0);
+            if (key > bestKey) { bestKey = key; pick = s; }
+        }
+        if (pick < 0) break;
+        st[pick] = (uint8_t)(PY_ON | (pyMem->arm[pad] << 1));
+        for (int k = 0; k < 3; k++) pyMem->lk[pyCur][pad][pick][k] = PY_NOLOCK;
+        c++;
+    }
+    while (c > target) {
+        int pick = -1, bestKey = -1;
+        for (int s = 0; s < n; s++) {
+            if (!(st[s] & PY_ON)) continue;
+            const int key = (n - gap(s)) * 2 + (euc(target, s) ? 0 : 1);
+            if (key >= bestKey) { bestKey = key; pick = s; }
+        }
+        if (pick < 0) break;
+        st[pick] = 0;
+        c--;
+    }
+}
 static void pyRyFmt(int k, char* o, size_t n, float* norm) {
     const uint8_t pad = pySel, L = pyLenOf(pad);
     switch (k) {
         case 0: snprintf(o, n, "%d PAS", L); *norm = (L - 1) / (float)(PY_STEPS - 1); potEnum(PY_STEPS); break;
         case 1: { const uint8_t r = pyMem->rate[pyCur][pad] % PY_RATES; snprintf(o, n, "%s", kPyRate[r].name); *norm = r / (float)(PY_RATES - 1); potEnum(PY_RATES); break; }
-        case 2: { const int r = pyMem->rot[pyCur][pad] % L; snprintf(o, n, "+%d", r); *norm = L > 1 ? r / (float)(L - 1) : 0.0f; if (L > 1) potEnum(L); break; }
-        default: { const int c = pyEucCount(pyCur, pad); snprintf(o, n, "%d / %d", c, L); *norm = c / (float)L; potEnum(L + 1); break; }
+        case 2: { const int c = pyEucCount(pyCur, pad); snprintf(o, n, "%d / %d", c, L); *norm = c / (float)L; potEnum(L + 1); break; }
+        default: { const uint8_t a = pyMem->arm[pad] & 3; snprintf(o, n, "%s", kDxAltName[a]); *norm = a / 3.0f; potEnum(4); break; }
     }
 }
 static void pyRyEdit(int k, int m) {
@@ -245,9 +287,13 @@ static void pyRyEdit(int k, int m) {
                 if (pyPage >= pyPages()) pyPage = (uint8_t)(pyPages() - 1);
                 break;
         case 1: pyMem->rate[pyCur][pad] = (uint8_t)grvClamp(pyMem->rate[pyCur][pad] + m, 0, PY_RATES - 1); break;
-        case 2: { const int r = grvClamp((int)pyMem->rot[pyCur][pad] + m, 0, L - 1);
-                  pyRotate(pad, r - pyMem->rot[pyCur][pad]); pyMem->rot[pyCur][pad] = (uint8_t)r; break; }
-        default: pyEuclid(pyCur, pad, grvClamp(pyEucCount(pyCur, pad) + m, 0, (int)L), pyMem->rot[pyCur][pad]); break;
+        case 2: pyFill(pad, pyEucCount(pyCur, pad) + m); break;
+        default: {
+            const uint8_t a = (uint8_t)grvClamp((int)(pyMem->arm[pad] & 3) + m, 0, 3);
+            pyMem->arm[pad] = a;
+            for (int s = 0; s < L; s++) if (pyOn(pyCur, pad, (uint8_t)s)) pySetAlt(pyCur, pad, (uint8_t)s, a);
+            break;
+        }
     }
     if ((k == 0 || k == 1) && pyRun) pyLastIdx[pad] = pyIdx(pad, pyPos(0));   // (a new scale of index: no hit until its next step)
 }
@@ -558,7 +604,7 @@ static void pyLeds() {
     }
 }
 // The runner's metrics: 0 the pattern (1-based), 1 the picked drum (1-based), 2 its steps on, 3 its length, 4 its base (kPyRate's index),
-// 5 its DECALAGE, 6 the sound's page (0 RYTHME), 7 hits since the start, 8 the keys' page (1-based), 9 REC, 10 the picked drum's hits
+// 5 its alteration (ALTERATION, 0..3; DECALAGE until 2026-12-18), 6 the sound's page (0 RYTHME), 7 hits since the start, 8 the keys' page (1-based), 9 REC, 10 the picked drum's hits
 // (counted per drum), 11 the picked drum's step playing (1-based)
 uint32_t simtPoly(int k) {
     if (!pyMem) pyEnsure();
@@ -569,7 +615,7 @@ uint32_t simtPoly(int k) {
         case 2: return (uint32_t)pyEucCount(pyCur, pySel);
         case 3: return pyLen();
         case 4: return pyMem->rate[pyCur][pySel];
-        case 5: return pyMem->rot[pyCur][pySel];
+        case 5: return pyMem->arm[pySel] & 3u;
         case 6: return pySnd;
         case 7: return pyHits;
         case 8: return pyPage + 1u;

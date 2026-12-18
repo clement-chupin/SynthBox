@@ -1,0 +1,113 @@
+# DRUMS's POLY (2026-12-18, the owner: "fusionner POLY dans DRUMS, ce sera un mode activable via le menu de F2 qui rajoutera simplement une
+# fenêtre B3 [...] un drums avec poly activé est considéré comme un pattern à part entière, par conséquent, le nombre de step n'a plus de
+# réalité concrète"): the BEAT panel's line POLY; B3's first page RYTHME (K1 LONGUEUR, K2 BASE, K3 REMPLISSAGE, K4 ALTERATION);
+# each drum loops on its own length.
+bpm 120
+mode DRUMS
+wait 300
+expect dxpoly == 0
+expect dxlen == 8
+# F2 twice: the panel; line 5 POLY, A turned: on
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+expect bmopen == 1
+enc B 4
+wait 50
+expect bmline == 4
+enc A 1
+wait 100
+expect dxpoly == 1
+expect bmlen == -1
+encpush A
+wait 100
+expect bmopen == 0
+# the page RYTHME first, each drum at the pattern's 8 steps
+expect dxsnd == 0
+expect dxlen == 8
+# KICK (drum 1): 1 step of 1/4; SNARE (drum 3): 1 step of 1/8 (K1 at its stop: 1 step)
+hwpad 2 0 press 60
+wait 150
+expect dxsel == 1
+knob K1 0.47
+wait 100
+knob K1 0.0
+wait 300
+expect dxlen == 1
+knob K2 0.14
+wait 100
+knob K2 0.43
+wait 500
+expect dxpyrate == 3
+hwpad 0 0 press
+wait 50
+expect dxsteps == 1
+hwpad 2 2 press 60
+wait 150
+expect dxsel == 3
+expect dxlen == 8
+knob K1 0.47
+wait 100
+knob K1 0.0
+wait 300
+expect dxlen == 1
+knob K2 0.14
+wait 100
+knob K2 0.29
+wait 500
+expect dxpyrate == 2
+hwpad 0 0 press
+wait 50
+expect dxsteps == 1
+# 4 bars: the snare on every 1/8 (32), the kick on every 1/4 (16)
+hwfn 1 press
+wait 8050
+hwfn 1 press
+wait 200
+expect dxpyhits >= 31
+expect dxpyhits <= 33
+hwpad 2 0 press 60
+wait 150
+expect dxpyhits >= 15
+expect dxpyhits <= 17
+# K1 at its end: 16 steps at most in POLY. K3 REMPLISSAGE: from the hand-set hit to 4 = 1 5 9 13 (the first kept)
+knob K1 0.0
+wait 100
+knob K1 1.0
+wait 300
+expect dxlen == 16
+knob K3 0.02
+wait 100
+knob K3 0.22
+wait 500
+expect dxsteps == 4
+# K4 ALTERATION: every hit of the drum
+knob K4 0.0
+wait 100
+knob K4 0.7
+wait 200
+expect dxarm == 2
+# B3: the sound's pages after RYTHME, back to RYTHME
+hwbtn B3 press
+wait 50
+expect dxsnd == 1
+# POLY off: the classic sequencer at its 8 steps
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+enc B 4
+wait 50
+enc A -1
+wait 100
+expect dxpoly == 0
+expect bmlen == 8
+encpush A
+wait 100
+expect dxlen == 8
+measure
+hwfn 1 press
+wait 2000
+hwfn 1 press
+expect clip == 0

@@ -142,6 +142,32 @@ struct Ports {
 
 #define SC_MOD_RATES 1                  // (ADR-050 step 1 is in: Ports::mod_slow / in_slow, ModuleInfo::rate)
 inline bool slow_mod(const Ports &p, int j) { return (p.mod_slow >> j) & 1u; }
+
+// GrvEP-fusion (2026-12-15, the owner: "les modules de RACK ne peuvent pas moduler certains paramètres, comme LFO > Glitch density"):
+// parameters a module reads no cable on, modulated once a block. Each keeps its base (set_param's value); run() adds the cable's last sample
+// scaled to the parameter's span (a full-scale cable = its whole range, clamped to it) and calls the module's own setter only when the value
+// moves: its coefficients at most once a block, nothing at all without a cable.
+struct BlockMods {
+    uint16_t mask;
+    int32_t base[kMaxParams] = {}, cur[kMaxParams] = {};
+    explicit BlockMods(uint16_t m) : mask(m) {}
+    void set(int j, int32_t v) { if (j >= 0 && j < kMaxParams) base[j] = cur[j] = v; }
+    // noinline: run() and the setter it calls (the lambda) stay in the flash; a process() in IRAM only calls it (inlined, the
+    // setters' switches grew the IRAM by ~8 KB, i.e. the internal heap: 9 KB left in RACK / SAMPL on the board).
+    template <class F> __attribute__((noinline)) void run(const Ports &p, int frames, const ModuleInfo &mi, F &&apply) {
+        if (frames <= 0) return;
+        for (uint32_t m = mask; m; m &= m - 1) {
+            const int j = __builtin_ctz(m);
+            int32_t v = base[j];
+            if (p.mod[j]) {
+                const ParamDesc &d = mi.param[j];
+                const int64_t r = v + ((static_cast<int64_t>(p.mod[j][frames - 1]) * (static_cast<int64_t>(d.max) - d.min)) >> 15);
+                v = static_cast<int32_t>(r < d.min ? d.min : (r > d.max ? d.max : r));
+            }
+            if (v != cur[j]) { cur[j] = v; apply(j, v); }
+        }
+    }
+};
 inline bool slow_in(const Ports &p, int k) { return (p.in_slow >> k) & 1u; }
 
 // A slow modulation read once per block, as a straight line from where the previous block ended to this block's last sample: exact at

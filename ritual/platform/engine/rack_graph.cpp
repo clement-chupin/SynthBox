@@ -59,6 +59,7 @@ struct B {
     void cable(int src, int sp, int dst, Dst kind, int dp, q15 depth = kUnity, bool delayed = false) { if (!g.connect(src, sp, dst, kind, dp, depth, delayed)) ok = false; }
 };
 
+constexpr int kGrvInput = 123;   // GrvEP-fusion: GrvEP's Input module (src/grv_input_in.h's T_GRV_INPUT): the audio input (2026-12-15)
 constexpr int kGrvExtIn = 121;   // GrvEP-fusion: GrvEP's ExtIn module (src/grv_ext_in.h's T_GRV_EXTIN), registered by audio_engine.cpp
 
 int node_of(int rack_id) { return RN_MODULES + 2 * (rack_id % 100); }
@@ -80,7 +81,7 @@ struct DepthTarget { int dst; double range; };
 int mix_dst(int type) {                                                       // the engine node's Mix parameter
     switch (type) {
         case MOD_SAT: return SHP_MIX;       case MOD_COMB: return CMB_MIX;      case MOD_RING: return SFT_MIX;
-        case MOD_PHASER: return PHS_MIX;    case MOD_FLANGER: return FLG_MIX;   case MOD_DELAY: return DLY_MIX;
+        case MOD_PHASER: return PHS_MIX;    case MOD_FLANGER: return FLG_MIX;   case MOD_DELAY: case MOD_DELAY2: return DLY_MIX;   /* (DELAY2: GrvEP-fusion) */
         case MOD_REVERB: return RVB_MIX;    case MOD_CHORUS: return CHR_MIX;    case MOD_SPECTRAL: return SPX_MIX;
         case MOD_CAB: return CNV_MIX;       case MOD_ENSEMBLE: return ENS_MIX;  case MOD_HADAMARD: return HDM_MIX;
         case MOD_GLITCH: return GLT_MIX;
@@ -110,7 +111,19 @@ bool depth_target(const rack_slot_t &t, int param, bool supported, DepthTarget &
             out = param == 0 ? DepthTarget{OSC_PITCH, 96.0} : (param == 1 ? DepthTarget{OSC_LEVEL, 100.0} : DepthTarget{OSC_PW, 100.0});
             return param < 3;
         case MOD_SAMPLER: out = DepthTarget{SMPR_TUNE, 96.0}; return param == 0;
-        case MOD_FILTER:  out = DepthTarget{FLT_CUTOFF, 8.0}; return param == 0;
+        case MOD_FILTER:  out = param == 0 ? DepthTarget{FLT_CUTOFF, 8.0} : DepthTarget{FLT_RES, 100.0}; return param < 2;   // (Res: GrvEP-fusion)
+        // GrvEP-fusion (2026-12-15): the targets the engine modules now take once a block (BlockMods, engine/core/module.h): a full-scale
+        // cable = the parameter's whole range, so a rate / a frequency's range is its span in octaves, the rest 100 (% of it)
+        case MOD_TREM:    out = param == 0 ? DepthTarget{TRM_DEPTH, 100.0} : DepthTarget{TRM_RATE, 14.0}; return param < 2;
+        case MOD_EQ: {    static const int dst[3] = {EQ_MID, EQ_LOW, EQ_HIGH}; out = DepthTarget{dst[param < 0 ? 0 : param % 3], 100.0}; return param >= 0 && param < 3; }
+        case MOD_RING:    out = DepthTarget{SFT_FREQ, 20.0}; return param == 0;
+        case MOD_PHASER:  out = param == 1 ? DepthTarget{PHS_RATE, 14.0} : (param == 2 ? DepthTarget{PHS_DEPTH, 100.0} : DepthTarget{PHS_FEEDBACK, 100.0}); return param >= 1 && param < 4;
+        case MOD_FLANGER: out = param == 1 ? DepthTarget{FLG_RATE, 14.0} : (param == 2 ? DepthTarget{FLG_DEPTH, 100.0} : DepthTarget{FLG_FEEDBACK, 100.0}); return param >= 1 && param < 4;
+        case MOD_COMP:    out = DepthTarget{CMP_THRESH, 100.0}; return param == 0;
+        // the delay's Time: the engine's own per-sample modulation, +-DLY_TIME_MOD at full scale (its time, 200 ms at most: delay_params())
+        case MOD_DELAY: case MOD_DELAY2: out = param == 1 ? DepthTarget{DLY_TIME, 100.0} : DepthTarget{DLY_FEEDBACK, 100.0}; return param == 1 || param == 2;
+        case MOD_REVERB:  out = param == 1 ? DepthTarget{RVB_DECAY, 100.0} : (param == 2 ? DepthTarget{RVB_SIZE, 100.0} : DepthTarget{RVB_DAMP, -140.0}); return param >= 1 && param < 4;   // (Damp: the engine's cutoff, 75 of its 105 semitones the knob's range, the other way)
+        case MOD_HADAMARD: out = param == 1 ? DepthTarget{HDM_DECAY, 100.0} : DepthTarget{HDM_DAMP, 100.0}; return param == 1 || param == 2;
         case MOD_SAT:     out = DepthTarget{SHP_DRIVE, 4.0}; return param == 0;
         // GrvEP-fusion: modulators as targets (see the modulator passes in rack_graph_build). Rate in octaves (the
         // LFO node's LFO_RATE_MOD is set to 8 octaves), Depth as a fraction of the modulator's own (its VCA's level).
@@ -118,8 +131,8 @@ bool depth_target(const rack_slot_t &t, int param, bool supported, DepthTarget &
         case MOD_ENV: case MOD_EG: out = DepthTarget{VCA_LEVEL, 1.0}; return param == 0;
         case MOD_GAIN:    out = DepthTarget{GAIN_LEVEL, 100.0}; return param == 0;
         case MOD_GLITCH:  out = DepthTarget{GLT_ACT, 100.0}; return param == 0;
-        case MOD_EROSION: out = DepthTarget{ERO_AMOUNT, 100.0}; return param == 0;   // GrvEP-fusion
-        case MOD_DGLITCH: out = DepthTarget{DGL_DESTROY, 100.0}; return param == 0;  // GrvEP-fusion
+        case MOD_EROSION: out = param == 0 ? DepthTarget{ERO_AMOUNT, 100.0} : (param == 2 ? DepthTarget{ERO_FREQ, 11.0} : DepthTarget{ERO_WIDTH, 100.0}); return param == 0 || param == 2 || param == 3;   // GrvEP-fusion
+        case MOD_DGLITCH: out = param == 0 ? DepthTarget{DGL_DESTROY, 100.0} : DepthTarget{DGL_DENSITY, 100.0}; return param == 0 || param == 2;  // GrvEP-fusion
         default:          return false;
     }
 }
@@ -160,7 +173,7 @@ int fx_type(int mod, bool voice) {
         case MOD_PHASER:   return voice ? T_PHASER_V : T_PHASER;
         case MOD_FLANGER:  return voice ? T_FLANGER_V : T_FLANGER;
         case MOD_COMP:     return voice ? T_COMP_V : T_COMP;
-        case MOD_DELAY:    return voice ? -1 : T_DELAY;
+        case MOD_DELAY:    return voice ? -1 : T_DELAY2;   // GrvEP-fusion (2026-12-15, the owner: "remplace delay par sa version optimisée"): the same sound, cheaper
         case MOD_REVERB:   return voice ? -1 : T_REVERB;
         case MOD_CHORUS:   return voice ? -1 : T_CHORUS;
         case MOD_SPECTRAL: return voice ? -1 : T_SPECTRAL;
@@ -171,6 +184,7 @@ int fx_type(int mod, bool voice) {
         case MOD_GLITCH:   return voice ? -1 : T_GLITCH;
         case MOD_EROSION:  return voice ? -1 : T_EROSION;   // GrvEP-fusion
         case MOD_DGLITCH:  return voice ? -1 : T_DGLITCH;   // GrvEP-fusion
+        case MOD_DELAY2:   return voice ? -1 : T_DELAY;     // GrvEP-fusion: the original Delay, off the menu (test 82 compares them)
         default:           return -1;
     }
 }
@@ -204,15 +218,17 @@ void fx_params(NodeDesc *n, const rack_slot_t &s) {
         case MOD_RING:
             n->param[SFT_MODE] = static_cast<int32_t>(v[MP_RG_MODE]); n->param[SFT_FREQ] = fx_rate(v[MP_RG_FREQ]); n->param[SFT_MIX] = q(v[MP_RG_MIX]);
             break;
-        case MOD_DELAY:
+        case MOD_DELAY: case MOD_DELAY2:   // (DELAY2: GrvEP-fusion, the same parameters)
             n->param[DLY_TIME] = static_cast<int32_t>(std::lround(v[MP_DL_TIME])) * 16;
-            n->param[DLY_FEEDBACK] = std::min<int32_t>(q(v[MP_DL_FB]), 31000);
+            n->param[DLY_FEEDBACK] = static_cast<int32_t>(std::lround(std::fmax(0.0, std::fmin(1.5, (double)v[MP_DL_FB])) * 32767.0));   // GrvEP-fusion: up to 1.5 (was 31000; q() stops at 1.0)
             n->param[DLY_MIX] = q(v[MP_DL_MIX]);
             n->param[DLY_PINGPONG] = static_cast<int32_t>(v[MP_DL_PONG]);
+            n->param[DLY_TIME_MOD] = static_cast<int32_t>(std::lround(std::fmin(200.0, (double)v[MP_DL_TIME]))) * 16;   // GrvEP-fusion: a Time cable's full scale (2026-12-15)
+            n->param[DLY_DRY_KEEP] = 1;   // GrvEP-fusion: the dry always heard, Mix = the echoes' level (the owner, 2026-12-14)
             break;
         case MOD_REVERB:
             n->param[RVB_MIX] = q(v[MP_RV_MIX]);
-            n->param[RVB_DECAY] = std::min<int32_t>(q(v[MP_RV_DEC]), 32400);
+            n->param[RVB_DECAY] = static_cast<int32_t>(std::lround(std::fmax(0.0, std::fmin(1.2, (double)v[MP_RV_DEC])) * 32767.0));   // GrvEP-fusion: up to 1.2 (was 32400)
             n->param[RVB_SIZE] = q(v[MP_RV_SIZE]);
             n->param[RVB_DAMP] = 130 * kSemi - static_cast<int32_t>(std::lround(v[MP_RV_DAMP] * 75.0 * kSemi));
             n->param[RVB_PREDELAY] = 20;
@@ -389,11 +405,12 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
     auto shared = [&](int i, Run2 &r, int gport) {
         const rack_slot_t &s = rack.slot[i];
         const int id = node_of(s.id);
-        if (s.type == MOD_FM1SRC) {                                  // GrvEP-fusion: FM1 (the host's block, GrvEP's ExtIn) added to the running signal
+        if (s.type == MOD_FM1SRC || s.type == MOD_INPUT) {           // GrvEP-fusion: FM1 (the host's block, GrvEP's ExtIn) / the audio input (Input) added to the running signal
             if (s.cut) return;
-            NodeDesc *x = b.add(id, kGrvExtIn);
+            const bool in = s.type == MOD_INPUT;
+            NodeDesc *x = b.add(id, in ? kGrvInput : kGrvExtIn);
             if (!x) return;
-            x->param[0] = q(s.v[MP_F1_LVL]);
+            x->param[0] = in ? static_cast<int32_t>(std::lround(std::fmax(0.0, std::fmin(1.99, (double)s.v[MP_IN_LVL])) * 16384.0)) : q(s.v[MP_F1_LVL]);
             outp[i] = Out{true, true, false, true, id, 0, id, 1, 0};
             if (r.n == 0) { r.set_stereo(id, 0, id, 1); return; }
             NodeDesc *sum = b.add(id + 1, T_GAIN);                   // the running signal + FM1 in one stereo node (the branch's end takes one)
@@ -526,7 +543,7 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
                 // GrvEP-fusion: an OSC on Mul after a source multiplies the sum (it adds no level of its own)
                 if ((rack.slot[i].type == MOD_OSC && !(n_sources && rack.slot[i].v[MP_OC_COMB] > 0.5f)) || rack.slot[i].type == MOD_SAMPLER) { n_sources++; own_env = false; }
                 else if (rack.slot[i].type == MOD_DX7 || rack.slot[i].type == MOD_STRSRC) n_sources++;   // GrvEP-fusion: their own envelopes
-                else if (rack.slot[i].type == MOD_FM1SRC) fed = true;   // GrvEP-fusion: FM1 alone builds the branch (its shared part)
+                else if (rack.slot[i].type == MOD_FM1SRC || rack.slot[i].type == MOD_INPUT) fed = true;   // GrvEP-fusion: FM1 / IN alone builds the branch (its shared part)
                 else if (rack_slot_is_audio(&rack, i) && cable_in(i)) fed = true;
             }
             if (n_sources == 0) own_env = false;

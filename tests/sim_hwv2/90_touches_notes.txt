@@ -1,0 +1,68 @@
+# L'éclairage des touches de notes (2026-12-16, le propriétaire : "supprimer le mode 303S [...] mais garder le mécanisme de touche qui
+# s'illumine, réglable dans le menu double clic de F2 [...] la couleur en (nuance de vert, nuance de bleu, nuance de rouge, arc en ciel),
+# et réglage de illumination entre 0 et 100% pour les notes actives et les notes qui vont être jouées"). FM1 / DX7 / RACK : les notes du
+# motif (A VENIR), la note jouée (JOUEES) ; le panneau BEAT (F2 deux fois) a 3 lignes de plus : TOUCHES, NOTES JOUEES, NOTES A VENIR.
+realtime on
+mode FM1
+wait 300
+fm1inst 1
+wait 100
+# le motif 1 est vide : aucune touche du motif
+wait 100
+expect lednextn == 0
+# le motif 2 (usine, la mineur) : ses notes s'allument
+hwbtn B2 press
+wait 200
+expect fm1pat == 2
+show touches_motif
+expect lednextn > 1
+expect ledactn == 0
+# en lecture : la note jouée plus forte
+hwfn 1 press
+wait 1500
+show touches_lecture
+expect ledactn > 0
+# BEAT : 7 lignes ici
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 150
+expect bmopen == 1
+expect ledcol == 1
+expect ledact == 100
+expect lednext == 45
+enc B 4
+wait 100
+expect bmline == 4
+enc A 1
+wait 100
+expect ledcol == 2
+enc A 1
+wait 100
+expect ledcol == 3
+screen ppm /tmp/claude-1000/s/937078520698/scratchpad/beat7.ppm
+# NOTES A VENIR à 0 : les touches du motif éteintes
+enc B 2
+wait 100
+expect bmline == 6
+enc A -9
+wait 200
+expect lednext == 0
+wait 100
+expect lednextn == 0
+# remis : 45 %
+enc A 9
+wait 200
+expect lednext == 45
+enc A -1
+wait 100
+encpush B
+wait 100
+hwfn 2 press 60
+wait 300
+hwfn 1 press
+wait 200
+# DRUMS : pas de lignes de touches (4 lignes, pas un mode de notes)
+mode DRUMS
+wait 300
+expect lednextn == -1

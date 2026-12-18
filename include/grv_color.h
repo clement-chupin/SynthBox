@@ -89,6 +89,14 @@ void colBgRRect(int x, int y, int w, int h, int r, uint8_t c);           // a ro
 void colBgDither(int x, int y, int w, int h, uint8_t c, int level);      // c on 1 pixel in `level` (2, 4: a 50 % / 25 % checker)
 void colBgVGrad(int x, int y, int w, int h, uint8_t top, uint8_t bot);   // top to bottom through a dithered middle
 void colBgSprite(int x, int y, const char* const* rows, int n, const uint8_t* pal);   // rows of characters: '.' clear, 'a'.. = pal[0]..
+// ---- the photo (2026-12-17, the owner: "le mode MEDIA permette de lire les .png / .jpg de la carte sd"): a true-colour 128 x 160 RGB565
+// picture (40 KB of PSRAM, MEDIA's while it shows one) under the 1-bit drawing, in place of the canvas and the tiles' background: a pixel
+// u8g2 left off shows the photo, unless its strip has a background of its own (a band, a popup: opaque over it). colClear() turns it off each frame, colPhotoShow() each frame it is wanted; g_colPhotoGen changes with
+// the picture (the display then sends what changed).
+extern const uint16_t* g_colPhoto;
+extern bool g_colPhotoOn;
+extern volatile uint32_t g_colPhotoGen;
+static inline void colPhotoShow(const uint16_t* rgb565, uint32_t gen) { g_colPhoto = rgb565; g_colPhotoGen = gen; g_colPhotoOn = rgb565 != nullptr; }
 // The colour a pixel is shown in (the board's panel, the simulator's window, the runner's "screen ppm").
 static inline uint8_t colPixel(int x, int y, bool on) {
     const uint8_t a = colAttr(x, y);            // (unset counts as white on black)
@@ -99,6 +107,15 @@ static inline uint8_t colPixel(int x, int y, bool on) {
     if (!g_colBgOn && (a >> 4)) return bg;
     const uint8_t c = colBgGet(x, y);
     return c ? c : bg;
+}
+static inline uint32_t colRgb565To888(uint16_t p) {
+    const uint32_t r = (p >> 11) & 31, g = (p >> 5) & 63, b = p & 31;
+    return ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) | (b << 3 | b >> 2);
+}
+// The same as 0xRRGGBB, the photo included.
+static inline uint32_t colPixelRgb(int x, int y, bool on) {
+    if (!on && g_colPhotoOn && (unsigned)x < 128 && (unsigned)y < 160 && !(colAttr(x, y) >> 4)) return colRgb565To888(g_colPhoto[y * 128 + x]);
+    return g_grvPal[colPixel(x, y, on)] & 0xFFFFFF;
 }
 #else
 static inline void colClear() {}
@@ -112,4 +129,5 @@ static inline void colBgRRect(int, int, int, int, int, uint8_t) {}
 static inline void colBgDither(int, int, int, int, uint8_t, int) {}
 static inline void colBgVGrad(int, int, int, int, uint8_t, uint8_t) {}
 static inline void colBgSprite(int, int, const char* const*, int, const uint8_t*) {}
+static inline void colPhotoShow(const uint16_t*, uint32_t) {}
 #endif

@@ -1,6 +1,17 @@
 # 11 — Chaîne master : gain staging, limiteur, mixage des deux moteurs
 
-**Statut** : idée · **Priorité** : moyenne · **Effort** : S
+**Statut** : faite (close le 2026-12-17) · **Priorité** : moyenne · **Effort** : S
+
+## Clôture (2026-12-17)
+
+Faite par d'autres chantiers :
+- **Un seul point de mixage** : AMY retiré (proposition 02), tout passe par `audioEngineRenderBlock()` (CLAUDE.md, « One synth
+  engine, one render point »), en float jusqu'au limiteur.
+- **Limiteur master** toujours actif, doux, à la fin de la chaîne (`audio_engine.cpp`, « Master limiter ») ; il tient tout pic
+  au-dessus de 0,98 ; sur HWV2 un gain numérique de +10 dB avant lui (`HWV2_DIGITAL_DB`).
+- **Gain staging par source** : MODE_MASTER, un gain par bus (-36..+12 dB) et son crête-mètre (`audioBusPeak()`) ; les
+  niveaux de FM1 (`tools/fm1_levels.py`), RACK, SIREN, DX7 alignés.
+- **VU-mètre** : les 6 LED de HWV2 ; les tests (`tests/sim`, `tests/sim_hwv2`) vérifient `clip == 0` et les niveaux.
 
 ## Constat
 

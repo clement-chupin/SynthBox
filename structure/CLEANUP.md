@@ -240,6 +240,33 @@ RES and RESECHO became DELAY's types, REP DRIVE's FOLD, BITCRS was replaced by C
 - **Why dead:** no `fxList[]` slot maps to those stages any more (`kFxIdxToStage[]`). **Keep** `ST_FOLD` and
   `audioSetWavefold()`: the 303's patches and the EXP modes still fold through them.
 
+### 2.6 GEST2 (MODE_DR2) off the menu on 2026-12-14 (the owner: "supprime le mode GEST2")
+
+MENU_DR2 left SEQNC's list (`kMenuCatSeq[]`); the mode itself is still built and reachable only by the runner's `mode GEST2`.
+To delete: `MODE_DR2` / `MENU_DR2` (config.h, mode_table.inc's "GEST2" line, the `case MENU_DR2` in `selectMenuItem()`,
+menu_game.inc's drum icon case), every `case MODE_DR2` in main.cpp (button maps, labels, enter / exit, seqIsPlaying, B1's live
+record, draw ("GEST2 ..." header), LEDs, keys, pots, the joystick's rhythm / 303 slot branches) and its `dr2*` state
+(main.cpp ~631-890: `dr2Instrument`, `dr2Vel`, `dr2Mod`, `dr2Playing`, `dr2RecArmed`, `dr2Sel*`, `DR2H_*`). Keep `DR2_STEPS`
+(DRUM2's step count) and `DRUM2_PADS`.
+
+### 2.7 SAMPS off GEST's grid (2026-12-14: its 4th row is DX7, `kGestSi[]`) — back on 303S's row on 2026-12-16 (2.9): reached again
+
+### 2.9 303S (MODE_303S2) off the menu on 2026-12-16 (the owner: "supprimer le mode 303S, remplacé par SAMPS dans GEST")
+
+MENU_303S2 left SEQNC's list (`kMenuCatSeq[]`), GEST's row 2 is SAMPS (`kGestSi[]` {0, 3, 2, SEQ_FM2}), MASTER's 303 track no longer
+opens it (its gain / meter / pattern still work: the T303 bus). Its key lighting lives on in the note modes (`noteKeyLeds()`, beat_menu.inc).
+Still built, reached by the runner's `mode 303S` (tests sim/01, 28, 31, 41, sim_hwv2/01, 25, 43). To delete: `MODE_303S2` / `MENU_303S2`
+(config.h, mode_table.inc's "303S" line, `case MENU_303S2`), every `case MODE_303S2` in main.cpp (button maps, labels, enter / exit, draw,
+its LED case, keys, pots, joystick, the shared tick's 303S playback and its `s303s2*` ring), GEST's sequencer 1 branches (LIVE's
+`gestSave303`, B4's clear / paste), `g_303sPats`, MASTER's 303 track (kMixSeq / kMixMenu / MIX_303) if no other mode uses the T303 engine,
+hwv2PatSi's case, those tests.
+
+### 2.8 RACK's original Delay (2026-12-15: DL plays the engine's Delay2, the same sound cheaper)
+
+`MOD_DELAY2` ("D0", "Delay ref": rack.h / rack.c, rack_graph.cpp's node type T_DELAY, rack_prices.inc's two lines, tools/rack_cost's "D0")
+is off RACK's menu; only test `sim_hwv2/82_rack_delay_optimise` adds it (to compare with DL bit for bit). The engine's `Delay` itself
+stays (the master FX DELAY and Delay2's base). Removing `MOD_DELAY2` shifts no saved rack (it is the last type) but drops that test.
+
 ## 3. Older dead code (found on 2026-11-13, not caused by the removals)
 
 - **MODE_303S, the original 303 step sequencer:**
@@ -345,6 +372,50 @@ the Pads' `kPadStone` voices), MODE_GRAIN (`src/modes/grain.inc`: its UI only; t
 
 `simulator/sim_window_hwv2_plain.cpp.old` (not built): the HWV2 desktop window drawn in flat shapes, before the window took the
 videos' habillage (`simulator/sim_window_hwv2.cpp`, `simulator/skin/`). Delete it once the skin window has served a while.
+
+## 3a13. GEST's DRUM2 row, replaced by DRUMS on 2026-12-17
+
+GEST's top row now picks / copies / clears / cycles MODE_DRUMS2's own patterns. Left unreachable in main.cpp's GEST B4 handler:
+the two `} else if (false) {` branches (clear and paste of `g_drumPats[]` for sequencer 0), and in the LIVE block the
+`gestSaveDrum` lambda and the `si==0` branches after `if (si == 0) { dxGestLiveNext(...); continue; }`. DRUM2 itself (MODE_DRUM2,
+`g_drumPats`) still plays in the background on the shared clock with its active pattern (slot 1, empty by default).
+
+## 3a14. The Pokémon data, out of every build since 2026-12-17
+
+`src/sprites/pokemon_sprites.h` (from `tools/gen_pokemon_sprites.py`) and main.cpp's `PokemonType` / `kPokemon[]` / `pkmnApply()`:
+nothing calls them since the PKMN mode went (2026-11-13). Content under Nintendo / The Pokémon Company's rights (proposition 15):
+behind `#if defined(GRVEP_PKMN)`, which no build defines. Delete them at the final clean-up.
+
+## 3a15. MPC's B3 "N MES", replaced on 2026-12-18
+
+`mpLenNext()` (src/modes/mpc.inc, `[[maybe_unused]]`): B3 cycled the loop's bars 1 / 2 / 4 with a popup. B3 is now the drum's sound
+pages; the bars are BEAT's panel (F2 twice, MESURES) and K3 on the JEU page.
+
+## 3a16. MPC's FX row, replaced by the charleys on 2026-12-18
+
+src/modes/mpc.inc: `kMpFxName` / `kMpFxCol` / `kMpFxHue` (`[[maybe_unused]]`), `mpFxWant` (never set now), `mpFxSet()` / `mpFxSync()`,
+ROLL (`mpRollTick()`, `kMpRollName` / `kMpRollTicks`, `MpMem::roll`, `mpRollDiv` from the joystick's Y), the metric `mpfx` /
+`mprollhits` (always 0). The keys no longer reach them (the top row = the charleys).
+
+## 3a17. NOOB, NOOB2 and GEN, off the menu since 2026-12-18 (GENE)
+
+The GENER tab is GENE and EXP: MENU_NOOB / MENU_GEN are no longer listed (`kMenuCatGener`); their modes, code and tests stay
+(`mode NOOB` / `mode GEN` in the runner still reach them). GENE (src/modes/gene.inc) replaces them; MOD was deleted outright (the owner).
+
+## 3a18. EUCLI and GROOVE: DELETED (2026-12-18)
+
+The owner: "supprime vraiment EUCLI et GROOVE". MODE_EUCLI / MODE_GROOVE, MENU_EUCLI / MENU_GROOVE, the GRV_* defines, main.cpp's
+"GROOVE STATE" / "EUCLI STATE" blocks and every case of theirs (keys, pots, draw, LEDs, joystick, transport, GROOVE's clock and 303
+slide), `drum2PitchRandAmt`, `kDrum2DefaultVolume`, test sim/33 and its golden are gone (not kept: the owner asked "vraiment"). The
+recents key is "recent4". Still unused: polyr.inc's `pyRotate()` and `PyMem::rot` (POLY's DECALAGE; the field kept for the projects'
+size).
+
+## 3a19. POLY (MODE_POLYR), off the menu since 2026-12-18 (merged into DRUMS)
+
+DRUMS's POLY (src/modes/drums2.inc, `DxPoly`) does what POLY did, on DRUMS's own patterns. MENU_POLYR is no longer in `kMenuCatSeq`;
+src/modes/polyr.inc stays whole (`PyMem` and its `kPj[]` line "pyMem", `fm1ClearSi` 11, the METAL engine's pads 24..31 it uses,
+`METAL_ENGINE_PADS` 32, the runner's `py*` metrics, test sim_hwv2/50_poly, `mode POLY` in the runner; the CHATEAU theme's ONGLET still
+names it). Remove it together with those.
 
 ## 3b. Already deleted before this rule (recoverable from git `HEAD`, commit 0e77086)
 

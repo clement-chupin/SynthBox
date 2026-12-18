@@ -70,6 +70,10 @@ static_assert(ENGINE_PADSEQ_HITS > 0 && ENGINE_PADSEQ_HITS <= 255, "ENGINE_PADSE
 // coefficient paths and Engine::run / render / transport_block (in flash before the merge too), and OscEngines and the Shaper (in
 // IRAM before, their code grew by 10 KB: not in every patch; Osc, the Filter and the envelopes stay). SC_INLINE is a plain inline.
 // GRVEP_FUSION_IRAM_ALL gives back his placements.
+// 2026-12-15 (the owner: "optimise aussi Hadamard, Glitch et Erosion"): Hadamard's process() back in IRAM (SC_HOT), with GrvEP's Erosion:
+// run from the flash, their instruction-cache misses at each block cost as much as their work (board: HD +0.171 -> +0.063 of the block,
+// ER +0.081 -> +0.034). Glitch (GL) and DGlitch (GX) gained 0.027 / 0.024 for 3.7 KB of internal RAM: left in the flash (the heap fell to
+// 8.8 KB with all four).
 #ifdef GRVEP_FUSION_IRAM_ALL
 #define SC_HOT_X SC_HOT
 #else

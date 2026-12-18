@@ -3494,17 +3494,19 @@ wait 300
 expect rms < 50
 # B4 tenu + JY bas (depuis le 2026-11-18 ; B2 + B3 tenus avant) : « Effacer PAT ? OK <-> ANNULER », ANNULER d'abord ;
 # JX à gauche = OK, le clic valide : effacé, puis rejoué : silence
-btn 4 down
-joy 0 -1
+hwv1only btn 4 down
+hwv1only joy 0 -1
 wait 50
-joy 0 0
-btn 4 up
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B3 press
 expect playing == 0
-oled check golden/fm1_clear_ask.pbm
-joy -1 0
+hwv1only oled check golden/fm1_clear_ask.pbm
+hwv1only joy -1 0
 wait 50
-joy 0 0
-click
+hwv1only joy 0 0
+hwv1only click
+hwv2only hwbtn B3 press
 wait 50
 expect menu == 0
 btn 1 press
@@ -3517,49 +3519,55 @@ wait 300
 
 # ---- les 4 motifs (l'owner, 2026-11-13 : le joystick pour le séquenceur) : JX change de motif, le 2 d'usine joue ;
 # JY bas tenu l'efface ; le 1 effacé plus haut l'est resté ----
-btn 4 down
-joy 1 0
+hwv1only btn 4 down
+hwv1only joy 1 0
 wait 50
-joy 0 0
-btn 4 up
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B2 press
 btn 1 press
 wait 100
 measure
 wait 2000
 expect rms > 100
-btn 4 down
-joy 0 -1
+hwv1only btn 4 down
+hwv1only joy 0 -1
 wait 700
-joy 0 0
-btn 4 up
-joy -1 0
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B3 press
+hwv1only joy -1 0
 wait 50
-joy 0 0
-click
+hwv1only joy 0 0
+hwv1only click
+hwv2only hwbtn B3 press
 wait 300
 measure
 wait 1500
 expect rms < 50
-btn 4 down
-joy -1 0
+hwv1only btn 4 down
+hwv1only joy -1 0
 wait 50
-joy 0 0
-btn 4 up
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B1 press
 measure
 wait 2000
 expect rms < 50
 # le motif 3 d'usine, intact
-btn 4 down
-joy 1 0
+hwv1only btn 4 down
+hwv1only joy 1 0
 wait 50
-joy 0 0
-btn 4 up
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B2 press
 wait 50
-btn 4 down
-joy 1 0
+hwv1only btn 4 down
+hwv1only joy 1 0
 wait 50
-joy 0 0
-btn 4 up
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B2 press
 wait 100
 measure
 wait 2000
@@ -3570,12 +3578,14 @@ wait 2500
 # ---- la fenêtre d'effacement : ANNULER par défaut (le clic garde le motif), un autre bouton annule aussi ----
 btn 1 press
 wait 100
-btn 4 down
-joy 0 -1
+hwv1only btn 4 down
+hwv1only joy 0 -1
 wait 700
-joy 0 0
-btn 4 up
-click
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B3 press
+hwv1only click
+hwv2only hwbtn B1 press
 wait 50
 expect menu == 0
 measure
@@ -3585,21 +3595,24 @@ btn 1 press
 wait 2500
 
 # ---- REC à l'arrêt : chaque note s'enregistre sur le pas suivant (pas à pas), puis Play la rejoue ----
-btn 4 down
-joy 1 0
+hwv1only btn 4 down
+hwv1only joy 1 0
 wait 50
-joy 0 0
-btn 4 up
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B2 press
 wait 50
-btn 4 down
-joy 0 -1
+hwv1only btn 4 down
+hwv1only joy 0 -1
 wait 700
-joy 0 0
-btn 4 up
-joy -1 0
+hwv1only joy 0 0
+hwv1only btn 4 up
+hwv2only hwbtn B3 press
+hwv1only joy -1 0
 wait 50
-joy 0 0
-click
+hwv1only joy 0 0
+hwv1only click
+hwv2only hwbtn B3 press
 wait 50
 btn 2 press
 expect playing == 0

@@ -1,0 +1,152 @@
+# MEDIA : les photos en couleur (le propriétaire, 2026-12-17 : « je veux que le mode MEDIA permette de lire les .png / .jpg de la carte
+# sd »). Le poussoir B ouvre l'image (plein écran, 128 x 160, proportions gardées), B tourné l'image suivante / précédente du dossier,
+# A tourné le zoom, le joystick la déplace, B1 tourne d'un quart (4 positions), B2 le diaporama (5 s), B3 les infos, B poussé revient à la liste. Un JPEG progressif se lit (la carte : sa
+# vignette au 1/8, JPEGDEC ; le simulateur : stb_image).
+sdcopy assets/photos /PHOTOS
+mode MEDIA
+wait 300
+mediadir /PHOTOS/
+wait 100
+expect photoon == 0
+# la 1re ligne est ".." : B d'un cran, poussé = a_paysage.jpg
+enc B 1
+wait 100
+encpush B
+wait 300
+expect photoon == 1
+expect photook == 1
+expect photow == 400
+expect photoh == 300
+expect photoidx == 1
+# (le centre : l'ellipse blanche)
+expect photopx > 60000
+# le zoom (2026-12-17, « je veux pouvoir zoomer et faire tourner la photo ») : A tourné, x1 .. x16, le centre gardé
+expect photozoom == 16
+enc A 2
+wait 20
+# (tout de suite l'aperçu fait de l'image affichée, puis l'image décodée de nouveau, nette)
+expect photozoom == 32
+wait 300
+expect photook == 1
+expect photocx == 32768
+expect photopx > 60000
+# le joystick la déplace (à droite : le centre vers la droite de l'image), puis s'arrête au bord
+joy 1 0
+wait 300
+joy 0 0
+wait 300
+expect photocx > 40000
+expect photocx < 49152
+joy 1 0
+wait 3000
+joy 0 0
+wait 300
+expect photocx == 49152
+expect photook == 1
+# tournée, le joystick suit l'écran : un quart de tour, puis le joystick vers le haut = vers la droite de l'image ; elle reste x2
+hwbtn B1 press
+wait 300
+expect photorot == 1
+expect photozoom == 32
+joy 0 -1
+wait 3000
+joy 0 0
+wait 300
+expect photocx == 49152
+joy 0 1
+wait 400
+joy 0 0
+wait 300
+expect photocx < 45000
+hwbtn B1 press
+hwbtn B1 press
+hwbtn B1 press
+wait 300
+expect photorot == 0
+# A en arrière : x1 de nouveau (le centre revient au milieu, l'image entière)
+enc A -8
+wait 300
+expect photozoom == 16
+expect photocx == 32768
+expect photook == 1
+# jusqu'à x16, au-delà des pixels de l'image (agrandie)
+enc A 20
+wait 300
+expect photozoom == 256
+expect photook == 1
+expect photopx > 60000
+# l'image suivante revient à x1
+# B tourné : la suivante (PNG portrait)
+enc B 1
+wait 300
+expect photook == 1
+expect photow == 240
+expect photoh == 320
+expect photoidx == 2
+expect photozoom == 16
+# B1 : un quart de tour dans le sens horaire, 4 positions
+hwbtn B1 press
+wait 300
+expect photorot == 1
+expect photook == 1
+hwbtn B1 press
+wait 300
+expect photorot == 2
+hwbtn B1 press
+wait 300
+expect photorot == 3
+hwbtn B1 press
+wait 300
+expect photorot == 0
+# une petite image (agrandie), un JPEG progressif, un PNG transparent (le fond noir, le carré rouge au centre), une palette
+enc B 1
+wait 300
+expect photow == 40
+expect photook == 1
+enc B 1
+wait 300
+expect photook == 1
+expect photow == 400
+enc B 1
+wait 300
+expect photow == 200
+expect photopx == 63488
+enc B 1
+wait 300
+expect photow == 300
+expect photook == 1
+# un fichier cassé : refusé, l'écran le dit
+enc B 1
+wait 300
+expect photook == 0
+# B tourné au-delà de la dernière : la première ; en arrière : la dernière
+enc B 1
+wait 300
+expect photoidx == 1
+enc B -1
+wait 300
+expect photoidx == 7
+# B2 : le diaporama, une image toutes les 5 s (de la dernière à la première)
+hwbtn B2 press
+wait 100
+expect photoslide == 1
+wait 5300
+expect photoidx == 1
+wait 5000
+expect photoidx == 2
+hwbtn B2 press
+wait 100
+expect photoslide == 0
+# B poussé : la liste
+encpush B
+wait 200
+expect photoon == 0
+# une photo ouverte, quitter le mode la ferme
+encpush B
+wait 300
+expect photoon == 1
+mode DRUMS
+wait 200
+mode MEDIA
+wait 300
+expect photoon == 0

@@ -38,6 +38,15 @@ struct ModeDesc {
 };
 
 // ---- the hooks of the modes in src/modes/ ----
+static void phTick();                                                              // photo.inc (MEDIA)
+static void phExit(uint8_t next);
+static bool phShowing();   // MEDIA's photos (src/modes/photo.inc, 2026-12-17)
+static bool phEnc(int ea, int eb);
+static bool phModeBtn(int i, char* lbl, size_t n, bool act);
+static bool phDraw();
+static void phClose();
+static void phOpen(const String& path);
+
 static void battDraw(char* buf, size_t bufN);                                       // diag.inc
 static void diagDraw(char* buf, size_t bufN);
 static CtrlLabels lanimLabels();                                                   // lanim.inc
@@ -109,6 +118,25 @@ static void ldPots();
 static void ldTick();
 static void ldDraw(char* buf, size_t bufN);
 static void ldLeds();
+static CtrlLabels hcLabels();                                                      // hpcal.inc
+static void hcEnter(uint8_t prev);
+static void hcExit(uint8_t next);
+static void hcPlay();
+static void hcButton(uint8_t btn, bool pressed);
+static void hcKey(uint8_t row, uint8_t col, bool pressed);
+static void hcPots();
+static void hcTick();
+static void hcDraw(char* buf, size_t bufN);
+static void hcLeds();
+static CtrlLabels mpLabels();                                                      // mpc.inc
+static void mpEnter(uint8_t prev);
+static void mpExit(uint8_t next);
+static void mpButton(uint8_t btn, bool pressed);
+static void mpKey(uint8_t row, uint8_t col, bool pressed);
+static void mpPots();
+static void mpTick();
+static void mpDraw(char* buf, size_t bufN);
+static void mpLeds();
 static CtrlLabels noLabels();                                                      // noise.inc
 static void noEnter(uint8_t prev);
 static void noButton(uint8_t btn, bool pressed);
@@ -176,14 +204,15 @@ static void djPots();
 static void djTick();
 static void djDraw(char* buf, size_t bufN);
 static void djLeds();
-static CtrlLabels moLabels();                                                      // mod.inc
-static void moEnter(uint8_t prev);
-static void moButton(uint8_t btn, bool pressed);
-static void moKey(uint8_t row, uint8_t col, bool pressed);
-static void moPots();
-static void moTick();
-static void moDraw(char* buf, size_t bufN);
-static void moLeds();
+static CtrlLabels geLabels();                                                      // gene.inc
+static void geEnter(uint8_t prev);
+static void geExit(uint8_t next);
+static void geButton(uint8_t btn, bool pressed);
+static void geKey(uint8_t row, uint8_t col, bool pressed);
+static void gePots();
+static void geTick();
+static void geDraw(char* buf, size_t bufN);
+static void geLeds();
 
 #define MODE_ONLY(id, name, flags) {id, name, flags, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr}
 static constexpr ModeDesc kModes[] = {
@@ -199,7 +228,7 @@ static constexpr ModeDesc kModes[] = {
     MODE_ONLY(MODE_303S,      "303S",    MF_SEQ),
     MODE_ONLY(MODE_SS2,       "SAMPS",   MF_SEQ),
     MODE_ONLY(MODE_ANIM,      "ANIM",    0),
-    MODE_ONLY(MODE_VID,       "MEDIA",   0),
+    {MODE_VID, "MEDIA", 0, nullptr, phExit, nullptr, nullptr, nullptr, nullptr, phTick, nullptr, nullptr, nullptr},   // (its photos: photo.inc)
     {MODE_LANIM, "LANIM", 0, nullptr, nullptr, nullptr, lanimButton, lanimKey, nullptr, nullptr, lanimDraw, lanimLeds, lanimLabels},
     MODE_ONLY(MODE_EXP,       "EXP",     0),
     MODE_ONLY(MODE_303S2,     "303S",    MF_SEQ),   // shown as 303S too (simtModeName() tells them apart)
@@ -211,9 +240,7 @@ static constexpr ModeDesc kModes[] = {
     MODE_ONLY(MODE_IMPORT,    "IMPORT",  0),
     MODE_ONLY(MODE_GEN,       "GEN",     0),
     {MODE_DJ, "DJ", 0, djEnter, djExit, djPlay, djButton, djKey, djPots, djTick, djDraw, djLeds, djLabels},
-    MODE_ONLY(MODE_GROOVE,    "GRV",     MF_SEQ),
     MODE_ONLY(MODE_NOOB,      "NOOB",    0),
-    MODE_ONLY(MODE_EUCLI,     "EUCLI",   MF_SEQ),
     MODE_ONLY(MODE_NOOB2,     "NOOB2",   0),         // played instruments, not sequencers
     MODE_ONLY(MODE_BREAK,     "BREAK",   MF_SEQ),    // its own transport / clock (breakPlaying)
     MODE_ONLY(MODE_RACK,      "RACK",    0),
@@ -225,7 +252,7 @@ static constexpr ModeDesc kModes[] = {
     {MODE_MICRO, "MICRO", 0, micEnter, micExit, micPlay, micButton, micKey, micPots, micTick, micDraw, micLeds, micLabels},
     {MODE_LOOP, "LOOP", 0, lpEnter, lpExit, lpPlay, lpButton, lpKey, lpPots, lpTick, lpDraw, lpLeds, lpLabels},
     {MODE_DUO, "DUO", 0, duoEnter, duoExit, duoPlay, duoButton, duoKey, duoPots, duoTick, duoDraw, duoLeds, duoLabels},
-    {MODE_MOD, "MOD", 0, moEnter, nullptr, nullptr, moButton, moKey, moPots, moTick, moDraw, moLeds, moLabels},
+    {MODE_GENE, "GENE", MF_SEQ, geEnter, geExit, nullptr, geButton, geKey, gePots, geTick, geDraw, geLeds, geLabels},   // (MOD's place, 2026-12-18)
     {MODE_NOISE, "NOISE", 0, noEnter, nullptr, nullptr, noButton, noKey, noPots, noTick, noDraw, noLeds, noLabels},
     {MODE_SLICER, "SLICER", 0, slEnter, slExit, slPlayBtn, slButton, slKey, slPots, slTick, slDraw, slLeds, slLabels},
     {MODE_LOAD, "LOAD", 0, ldEnter, nullptr, nullptr, ldButton, ldKey, ldPots, ldTick, ldDraw, ldLeds, ldLabels},
@@ -233,6 +260,8 @@ static constexpr ModeDesc kModes[] = {
     {MODE_BEAT, "BEAT", 0, btEnter, btExit, btPlayBtn, btButton, btKey, btPots, btTick, btDraw, btLeds, btLabels},
     {MODE_DRUMS2, "DRUMS", MF_SEQ, dxEnter, dxExit, nullptr, dxButton, dxKey, dxPots, dxTick, dxDraw, dxLeds, dxLabels},
     {MODE_POLYR, "POLY", MF_SEQ, pyEnter, pyExit, nullptr, pyButton, pyKey, pyPots, pyTick, pyDraw, pyLeds, pyLabels},
+    {MODE_HPCAL, "HP", 0, hcEnter, hcExit, hcPlay, hcButton, hcKey, hcPots, hcTick, hcDraw, hcLeds, hcLabels},
+    {MODE_MPC, "MPC", MF_SEQ, mpEnter, mpExit, nullptr, mpButton, mpKey, mpPots, mpTick, mpDraw, mpLeds, mpLabels},
 };
 #undef MODE_ONLY
 static constexpr bool kModesInOrder() {

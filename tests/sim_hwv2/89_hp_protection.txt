@@ -1,0 +1,198 @@
+# HP : la protection du haut-parleur (2026-12-15, d'après le rapport du HP du propriétaire : sous ~600 Hz H2 / H3 à 0..10 dB du son, une
+# résonance étroite vers 6,4 kHz, une bosse vers 1,6 kHz). Avec l'EQ (F3 on / off) : un passe-haut d'ordre 4 à 480 Hz et deux coupes
+# fixes (-8 dB à 6,4 kHz, -6 dB à 1,6 kHz). Bandes à 0 dB : la protection seule. Un kick perd ses graves, le 1 kHz passe, le bruit rose
+# perd ses graves et un peu d'aigus.
+outeq on   # (the outputs' EQ: the speaker's tests hear it, the others not)
+mode HP
+wait 500
+hcset -1 0
+expect hceqon == 1
+# le kick (pad 0 0) : avec / sans la protection
+measure
+hwpad 0 0 press
+wait 250
+show kick_protege
+expect clip == 0
+expect rms < 500
+# F3 ne coupe que les bandes mesurées : l'EQ du HP reste (2026-12-16, PARAM > EQ SPK, toujours actif)
+hwfn 3 press
+wait 200
+expect hceqon == 0
+measure
+hwpad 0 0 press
+wait 250
+show kick_f3_off
+expect rms < 500
+hwfn 3 press
+wait 200
+expect hceqon == 1
+# le ton de la bande 1 kHz (B1)
+hwbtn B1 press
+wait 300
+measure
+wait 500
+show ton_1k_protege
+expect rms > 2200
+expect rms < 2800
+expect hz > 990
+hwbtn B1 press
+wait 200
+# le bruit rose (F2)
+hwfn 2 press
+wait 300
+measure
+wait 500
+show rose_protege
+expect rms < 550
+expect bright > 0.85
+hwfn 2 press
+wait 200
+# PARAM > EQ SPK / EQ JACK (2026-12-16, le propriétaire : "2 menu : EQ SPK et EQ JACK qui ouvriront de quoi correctement et constament
+# régler ces sorties là") : la carte 11 ouvre la page du HP (B1), ses lignes au joystick, les touches jouent les drums pour écouter.
+mode PARAM
+wait 300
+expect parhp == 480
+expect parhi == -8
+expect parmid == -6
+joy 0 -1
+wait 2000
+joy 0 0
+wait 200
+expect parsel == 11
+hwbtn B1 press
+wait 200
+expect pareq == 1
+expect pareqline == 0
+expect pareqlive == 0
+# ACTIF sur OFF : le kick retrouve ses graves
+joy -1 0
+wait 100
+joy 0 0
+wait 300
+expect parspkon == 0
+measure
+hwpad 0 0 press
+wait 250
+show page_kick_sans_eq
+expect rms > 1500
+joy 1 0
+wait 100
+joy 0 0
+wait 300
+expect parspkon == 1
+measure
+hwpad 0 0 press
+wait 250
+show page_kick_eq
+expect rms < 500
+# B2 = A/B : entendu sans EQ, puis de nouveau avec
+hwbtn B2 press
+wait 200
+expect pareqab == 1
+measure
+hwpad 0 0 press
+wait 250
+expect rms > 1500
+hwbtn B2 press
+wait 200
+expect pareqab == 0
+# COUPE-BAS (ligne 2) jusqu'à OFF, F4 = sa valeur d'usine
+joy 0 -1
+wait 100
+joy 0 0
+wait 200
+expect pareqline == 1
+joy -1 0
+wait 3000
+joy 0 0
+wait 300
+expect parhp == 0
+btn 4 press
+wait 300
+expect parhp == 480
+# MEDIUM FREQ (ligne 4)
+joy 0 -1
+wait 450
+joy 0 0
+wait 200
+expect pareqline == 3
+joy 1 0
+wait 100
+joy 0 0
+wait 300
+expect parspkmidhz == 1700
+screen ppm /tmp/claude-1000/s/937078520698/scratchpad/eqspk.ppm
+# retour aux cartes (B1), EQ JACK : inactif tant que SORTIES n'est pas JACK SEUL
+hwbtn B1 press
+wait 200
+expect pareq == 0
+btn 4 press
+wait 300
+joy 0 -1
+wait 100
+joy 0 0
+wait 200
+expect parsel == 12
+hwbtn B1 press
+wait 200
+expect pareq == 2
+expect pareqlive == 0
+hwbtn B1 press
+wait 200
+# SORTIES (carte 9) = JACK SEUL : l'EQ du jack joue, plat d'usine (le kick entier)
+joy 0 1
+wait 650
+joy 0 0
+wait 200
+expect parsel == 9
+joy 1 0
+wait 100
+joy 0 0
+wait 300
+expect parout == 1
+expect pareqlive == 1
+# EQ JACK : plat d'usine (le kick entier), puis GRAVES (ligne 3) à -12 : le kick perd des graves
+joy 0 -1
+wait 650
+joy 0 0
+wait 200
+expect parsel == 12
+hwbtn B1 press
+wait 200
+measure
+hwpad 0 0 press
+wait 250
+show jack_kick_plat
+expect rms > 1500
+joy 0 -1
+wait 450
+joy 0 0
+wait 200
+expect pareqline == 2
+joy -1 0
+wait 2500
+joy 0 0
+wait 300
+expect parjklo == -12
+measure
+hwpad 0 0 press
+wait 250
+show jack_kick_graves_moins
+expect rms < 1200
+screen ppm /tmp/claude-1000/s/937078520698/scratchpad/eqjack.ppm
+hwbtn B3 press
+wait 300
+expect parjklo == 0
+hwbtn B1 press
+wait 200
+# SORTIES remise à HP + JACK
+joy 0 1
+wait 650
+joy 0 0
+wait 200
+expect parsel == 9
+joy -1 0
+wait 100
+joy 0 0
+wait 300
+expect parout == 0
