@@ -151,7 +151,7 @@
   @media (max-width: 760px) { .vid { grid-template-columns: minmax(0, 1fr); } .vlist { flex-direction: row; overflow-x: auto; max-height: none; order: 2; } .vlist button { flex: none; } .vlist .sep { display: none; } }
 
   /* downloads + docs */
-  .dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .dl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
   .dl .tile { gap: 8px; }
   .dl .tile .btn { align-self: flex-start; margin-top: auto; }
   .dl h3 { font-size: 16px; }
@@ -316,8 +316,12 @@
 
 <section class="block" id="telecharger">
   <div class="wrap">
-    <div class="head"><h2>Télécharger.</h2><p>Le même simulateur sur votre machine.</p></div>
+    <div class="head"><h2>Télécharger.</h2><p>Le firmware pour votre GRV-mini, le même simulateur sur votre machine.</p></div>
     <div class="dl">
+      <div class="tile" style="--c:var(--red)">
+        <h3>Firmware</h3><p>Installer ou mettre à jour le GRV-mini depuis le navigateur, par USB (Chrome, Edge).</p>
+        <a class="btn go sm" href="flasher/">Mettre à jour</a>
+      </div>
       <div class="tile" style="--c:var(--green)">
         <h3>Android</h3><p>Portrait, plein écran, micro et musiques du téléphone.</p>
         <a class="btn go sm" href="https://github.com/clement-chupin/SynthBox/releases/latest/download/GRV-mini.apk">GRV-mini.apk</a>

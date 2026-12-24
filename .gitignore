@@ -62,3 +62,7 @@ tests/sim_hwv2/golden/**/*.board.pbm
 docs/telecharger/
 *.apk
 simulator/GRV-mini.exe
+
+# the site flasher's firmware: made by .github/workflows/pages.yml from the latest release, never committed
+docs/flasher/manifest.json
+docs/flasher/firmware/

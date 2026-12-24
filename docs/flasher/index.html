@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRV-mini — mettre à jour le firmware</title>
+<meta name="description" content="Installer ou mettre à jour le firmware du GRV-mini depuis le navigateur, par USB.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%2323252f'/><rect x='3' y='3' width='4' height='4' rx='1' fill='%23ff5a6e'/><rect x='9' y='3' width='4' height='4' rx='1' fill='%23ffc94a'/><rect x='3' y='9' width='4' height='4' rx='1' fill='%234ade80'/><rect x='9' y='9' width='4' height='4' rx='1' fill='%235aa9ff'/></svg>">
+<!-- The flashing itself: ESP Web Tools (Apache-2.0, esphome/esp-web-tools: esptool-js over the browser's Web Serial).
+     manifest.json and firmware/ are not in the repo: the Pages workflow (.github/workflows/pages.yml) cuts them out of the latest
+     release's GRV-mini-firmware.bin with tools/flash_parts.py (parts that leave the NVS, so the settings, alone). -->
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+<style>
+  :root {
+    --bg: #0c0d12; --panel: #161821; --panel2: #1c1f2a; --line: #272b37;
+    --text: #eef0f5; --dim: #959baa;
+    --red: #ff5a6e; --yellow: #ffc94a; --green: #4ade80; --blue: #5aa9ff; --cyan: #4fd8e8;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15.5px/1.6 var(--sans); }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 20px; }
+  header { border-bottom: 1px solid var(--line); }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; height: 54px; }
+  .brand { font: 800 17px/1 var(--mono); letter-spacing: .08em; color: var(--text); }
+  h1 { font-size: clamp(26px, 4vw, 36px); letter-spacing: -.02em; margin: 34px 0 6px; }
+  h2 { font-size: 18px; margin: 0 0 10px; }
+  .lead { color: var(--dim); margin: 0 0 22px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin-bottom: 14px; }
+  .install { text-align: center; padding: 30px 22px; }
+  .version { font: 600 13px/1 var(--mono); color: var(--dim); margin-top: 14px; }
+  button.go { font: 700 16px/1 var(--sans); padding: 15px 26px; border-radius: 14px; border: 0; background: var(--green); color: #07130b; cursor: pointer; }
+  button.go:hover { filter: brightness(1.08); }
+  .warn { color: var(--yellow); }
+  .err { color: var(--red); }
+  ol, ul { margin: 0; padding-left: 22px; }
+  li + li { margin-top: 6px; }
+  b { font-weight: 650; }
+  code { font: 13px var(--mono); background: #0a0b0f; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+  footer { color: var(--dim); font-size: 13px; padding: 20px 0 34px; }
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="../">GRV-mini</a><a href="../#telecharger">← le site</a></div></header>
+<main class="wrap">
+  <h1>Mettre à jour le firmware</h1>
+  <p class="lead">Le firmware du GRV-mini s'installe directement depuis cette page, par un câble USB : aucun logiciel à installer.</p>
+
+  <div class="card install">
+    <esp-web-install-button manifest="manifest.json">
+      <button slot="activate" class="go">Connecter le GRV-mini et installer</button>
+      <span slot="unsupported" class="err">Ce navigateur ne sait pas parler au port USB. Utilisez <b>Chrome</b>, <b>Edge</b> ou <b>Opera</b>
+        sur ordinateur (pas Firefox, pas Safari, pas un téléphone).</span>
+      <span slot="not-allowed" class="err">La page doit être ouverte en HTTPS.</span>
+    </esp-web-install-button>
+    <div class="version" id="version">&nbsp;</div>
+  </div>
+
+  <div class="card">
+    <h2>Comment faire</h2>
+    <ol>
+      <li>Allumez le GRV-mini et branchez-le à l'ordinateur sur son <b>port USB série</b> (celui de la puce CH343, pas celui du
+        module ESP32 : sous notre firmware, ce dernier est un appareil MIDI).</li>
+      <li>Cliquez sur le bouton, choisissez le port dans la liste (<i>USB Single Serial</i>, <i>CH343</i> ou <i>wchusbserial</i>), puis
+        <b>Installer</b>.</li>
+      <li>À la question « effacer l'appareil », <b>laissez la case décochée</b> pour garder vos réglages (volume, mixeur, égaliseur du
+        haut-parleur, thème). Cochez-la seulement pour repartir des réglages d'usine.</li>
+      <li>Attendez la fin (quelques minutes : ~3,6 Mo à écrire), sans débrancher. Le GRV-mini redémarre tout seul.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>Ce qui est écrit</h2>
+    <ul>
+      <li>Le synthé (la dernière version publiée) et le firmware de transfert Wi-Fi (mode WIFI).</li>
+      <li>Vos projets, vos samples et tout ce qui est sur la carte SD ne sont jamais touchés.</li>
+      <li>Les batteries précalculées sont recopiées en mémoire au premier démarrage si besoin (un démarrage un peu plus long).</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Si ça ne marche pas</h2>
+    <ul>
+      <li><b>Aucun port dans la liste</b> : essayez un autre câble (certains ne font que charger) ou l'autre port USB du GRV-mini. Sous
+        Windows, installez le pilote <i>CH343SER</i> de WCH. Sous Linux, ajoutez-vous au groupe <code>dialout</code> puis reconnectez-vous.</li>
+      <li><b>« Failed to connect »</b> : fermez tout autre programme qui utilise le port (moniteur série, PlatformIO, l'outil de test),
+        débranchez, rebranchez et recommencez.</li>
+      <li><b>Le GRV-mini ne redémarre pas</b> : éteignez-le et rallumez-le.</li>
+    </ul>
+    <p style="margin-top:12px;color:var(--dim)">À la main : <code>esptool.py --chip esp32s3 write_flash 0x0 GRV-mini-firmware.bin</code>
+      avec le fichier de la <a href="https://github.com/clement-chupin/SynthBox/releases/latest">dernière version</a> (celui-ci efface
+      les réglages).</p>
+  </div>
+</main>
+<footer class="wrap">L'installation passe par <a href="https://github.com/esphome/esp-web-tools">ESP Web Tools</a> (Apache-2.0).
+  Firmware GRV-mini sous licence CC BY-NC-SA 4.0.</footer>
+<script>
+  fetch("manifest.json", { cache: "no-store" }).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(m => {
+    document.getElementById("version").textContent = "Version " + m.version;
+  }).catch(() => {
+    const v = document.getElementById("version");
+    v.className = "version warn";
+    v.textContent = "Firmware pas encore publié sur ce site : réessayez plus tard.";
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+# The site (GitHub Pages) deployed by a workflow (2026-12-24, the owner: "upload le code sur l'esp32 depuis le site web"): docs/ as it
+# is, plus the flasher's firmware (docs/flasher/: manifest.json + firmware/*.bin) cut out of the latest release's GRV-mini-firmware.bin
+# by tools/flash_parts.py. The binaries are never committed (the repo stays light), and a browser cannot fetch a release's assets
+# itself (no CORS on release-assets.githubusercontent.com): they have to be on the site's own origin.
+# Needs Settings > Pages > Source = "GitHub Actions" (instead of "Deploy from a branch").
+# Runs on a push to main touching docs/, by hand, and from release.yml once a release is published (a release made with the
+# GITHUB_TOKEN triggers no other workflow by itself).
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "tools/flash_parts.py", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The site and the flasher's firmware
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _site
+          cp -r docs/. _site/
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName || true)
+          if [ -n "$tag" ]; then
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern GRV-mini-firmware.bin --dir /tmp/rel
+            python3 tools/flash_parts.py /tmp/rel/GRV-mini-firmware.bin _site/flasher/firmware "${tag#v}"
+          else
+            echo "::warning::no release yet: the flasher has no firmware"
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

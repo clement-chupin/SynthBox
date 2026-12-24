@@ -1430,6 +1430,14 @@ the APK / .exe are NOT in the repo (the owner: "le repo le plus léger possible"
 `docs/grvep-v1.html` (its simulator `docs/grvep.js` / `.wasm` where they were). The simulator needs cross-origin isolation:
 `docs/coi-serviceworker.js` (first script of `web/grvmini/shell.html`).
 
+**The flasher** (2026-12-24, the owner: "upload le code sur l'esp32 depuis le site web"): `docs/flasher/index.html` (French) = ESP Web
+Tools 10.5.2 (from unpkg; esptool-js over Web Serial: Chrome / Edge / Opera on a computer, the board's CH343 port). Its `manifest.json`
+and `firmware/*.bin` are NOT in the repo (gitignored): `.github/workflows/pages.yml` deploys the site (docs/ + them) and makes them from
+the latest release's GRV-mini-firmware.bin with `tools/flash_parts.py` (bootloader 0x0, partitions 0x8000, otadata 0xE000, synth 0x10000,
+transfer 0x310000: the merged image written at 0 fills the NVS with 0xFF, so the settings / speaker EQ would go; `new_install_prompt_erase`:
+ESP Web Tools erases a non-Improv board whole by default). A browser cannot fetch a release asset (no CORS): the parts must be on the
+site's origin. release.yml calls pages.yml after a release. **Needs Settings > Pages > Source = GitHub Actions** (was main / docs/).
+
 **The quick tutorial** `docs/tuto/TUTO.md` -> `TUTO.pdf` (`docs/tuto/build_pdf.py`, needs `sudo apt install python3-markdown weasyprint`, or a venv): the screens in `docs/tuto/img/` from the HWV2 runner's `screen ppm` (2x), the board from `docs/hwv2_agencement.svg`.
 
 ## The presentation videos (2026-12-05, `tools/anim/`)

@@ -3,6 +3,7 @@
 #    flashed at 0: esptool.py --chip esp32s3 write_flash 0x0 GRV-mini-firmware.bin
 #  - GRV-mini.exe: the Windows simulator (MinGW, static)
 #  - GRV-mini.apk: the Android simulator (debug-signed)
+# Then the site is deployed again (pages.yml): its flasher (docs/flasher/) takes the new firmware.
 # Manual run (workflow_dispatch): the same builds, kept as the run's artifacts, no release.
 name: Release
 
@@ -83,3 +84,12 @@ jobs:
             GRV-mini-firmware.bin
             GRV-mini.exe
             GRV-mini.apk
+
+  pages:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [release]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
