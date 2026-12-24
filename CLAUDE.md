@@ -1447,7 +1447,7 @@ and `firmware/*.bin` are NOT in the repo (gitignored): `.github/workflows/pages.
 the latest release's GRV-mini-firmware.bin with `tools/flash_parts.py` (bootloader 0x0, partitions 0x8000, otadata 0xE000, synth 0x10000,
 transfer 0x310000: the merged image written at 0 fills the NVS with 0xFF, so the settings / speaker EQ would go; `new_install_prompt_erase`:
 ESP Web Tools erases a non-Improv board whole by default). A browser cannot fetch a release asset (no CORS): the parts must be on the
-site's origin. release.yml calls pages.yml after a release. **Needs Settings > Pages > Source = GitHub Actions** (was main / docs/).
+site's origin. pages.yml runs again once a Release run succeeded (workflow_run: the github-pages environment deploys from main only). **Needs Settings > Pages > Source = GitHub Actions** (was main / docs/).
 
 **The quick tutorial** `docs/tuto/TUTO.md` -> `TUTO.pdf` (`docs/tuto/build_pdf.py`, needs `sudo apt install python3-markdown weasyprint`, or a venv): the screens in `docs/tuto/img/` from the HWV2 runner's `screen ppm` (2x), the board from `docs/hwv2_agencement.svg`.
 

@@ -3,8 +3,9 @@
 # by tools/flash_parts.py. The binaries are never committed (the repo stays light), and a browser cannot fetch a release's assets
 # itself (no CORS on release-assets.githubusercontent.com): they have to be on the site's own origin.
 # Needs Settings > Pages > Source = "GitHub Actions" (instead of "Deploy from a branch").
-# Runs on a push to main touching docs/, by hand, and from release.yml once a release is published (a release made with the
-# GITHUB_TOKEN triggers no other workflow by itself).
+# Runs on a push to main touching docs/, by hand, and once a Release run succeeded (workflow_run: on main, so the github-pages
+# environment's rule, main only, lets it deploy; called from the tag's run, it was refused; a release made with the GITHUB_TOKEN
+# triggers no `release` event).
 name: Pages
 
 on:
@@ -12,7 +13,9 @@ on:
     branches: [main]
     paths: ["docs/**", "tools/flash_parts.py", ".github/workflows/pages.yml"]
   workflow_dispatch:
-  workflow_call:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
 
 permissions:
   contents: read
@@ -25,6 +28,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
