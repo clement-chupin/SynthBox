@@ -277,7 +277,7 @@ void fx_params(NodeDesc *n, const rack_slot_t &s) {
             break;
         case MOD_DRIVE:                                                      // GrvEP-fusion (2026-12-23): src/grv_drive.h's parameters
             n->param[0] = static_cast<int32_t>(v[MP_DV_TYPE]); n->param[1] = q(v[MP_DV_DRIVE]);
-            n->param[2] = static_cast<int32_t>(std::lround(v[MP_DV_TONE])); n->param[3] = q(v[MP_DV_LVL] * 0.5);
+            n->param[2] = static_cast<int32_t>(std::lround(v[MP_DV_TONE]));
             break;
         case MOD_EROSION:                                                    // GrvEP-fusion
             n->param[ERO_MODE] = static_cast<int32_t>(v[MP_ER_MODE]); n->param[ERO_FREQ] = fx_rate(v[MP_ER_FREQ]);

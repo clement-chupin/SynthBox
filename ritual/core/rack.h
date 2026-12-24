@@ -132,7 +132,7 @@ enum { MP_SL_DIV, MP_SL_PAT, MP_SL_DEPTH, MP_SL_LEN };
 enum { MP_DK_DIV, MP_DK_DEPTH, MP_DK_REL };
 enum { MP_CR_BITS, MP_CR_DOWN, MP_CR_MIX };
 // GrvEP-fusion (2026-12-23): DRIVE (DV: OVRD / DIST / FUZZ / FOLD, the loudness kept), RAND (RH: Prob / Ampl, read by GrvEP's modes).
-enum { MP_DV_TYPE, MP_DV_DRIVE, MP_DV_TONE, MP_DV_LVL };
+enum { MP_DV_TYPE, MP_DV_DRIVE, MP_DV_TONE };   // (no level since 2026-12-24: the output follows the input's loudness)
 enum { MP_RH_PROB, MP_RH_AMPL };
 // GrvEP-fusion (2026-12-19): a GrvEP mode as a module (FM1, DX7, DRUMS, MPC, SIREN): the mode itself (its sound, patterns, sequencer), its
 // output taken into the rack's shared chain instead of the master mix; F4 opens its interface. Lvl 0..2.

@@ -8719,7 +8719,7 @@ static const int8_t kOctOpts[] = {-2, -1, 0, 1};
 // In fxList[]'s order: measured on the board on 2026-11-17 (the audio load each FX added, one after the other, under a
 // held FM1 chord, the DAC muted), +10 %; never under the silent benchmark's (build flag GRVEP_FX_BENCH, fxBenchRun():
 // each FX alone, warm cache). With the FX chain and its engine modules in IRAM, 13 FX fit under 70 %.
-static const uint16_t kFxCostUs[] = {83, 120, 115, 112, 96, 60, 64, 112, 35, 145, 35, 35, 50, 25, 25, 112,
+static const uint16_t kFxCostUs[] = {83, 320, 115, 112, 96, 60, 64, 112, 35, 145, 35, 35, 50, 25, 25, 112,
                                      0,     // RAND: no audio
                                      // the rack's modules, from RACK's measures (rack_prices.inc: row M after a saw), to measure on the master chain
                                      260, 120, 90, 45, 50, 45,

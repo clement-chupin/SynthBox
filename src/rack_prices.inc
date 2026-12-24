@@ -45,7 +45,7 @@ static const uint16_t kRkTypeCost[][2][2] = {   // [type, rack.h's order][rate][
     {{0, 40}, {0, 30}},   // MOD_MDRUMS
     {{0, 40}, {0, 30}},   // MOD_MMPC
     {{0, 40}, {0, 30}},   // MOD_MSIREN
-    {{0, 700}, {0, 520}},   // MOD_DRIVE (2026-12-23: the master DRIVE's kFxCostUs, 120 us; not measured in RACK)
+    {{0, 2200}, {0, 1600}},   // MOD_DRIVE (2026-12-24: oversampled x2, ~320 us a block on the master, board; not measured in RACK)
     {{0, 0}, {0, 0}},   // MOD_RANDHIT (no audio)
 };
 static_assert(sizeof(kRkTypeCost) / sizeof(kRkTypeCost[0]) == MOD_TYPE_COUNT, "a cost a module type (tools/rack_cost/parse.py)");

@@ -311,12 +311,11 @@ static const mp_t cr_mp[] = {                                            // GrvE
     [MP_CR_DOWN] = {"Down", 1, 32, 4, "", PARAM_LIN, NULL, 1, 0, PARAM_TEXT_FIXED},
     [MP_CR_MIX]  = {"Mix", 0, 1, 1, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
 };
-static const char *const dv_types[] = {"Ovrd", "Dist", "Fuzz", "Fold"};   // GrvEP-fusion: DRIVE
+static const char *const dv_types[] = {"Ovrd", "Dist", "Fuzz", "Fold", "Tube", "Tape"};   // GrvEP-fusion: DRIVE (Tube / Tape 2026-12-24)
 static const mp_t dv_mp[] = {
-    [MP_DV_TYPE]  = {"Type", 0, 3, 0, "", PARAM_ENUM, dv_types, 1, 0, PARAM_TEXT_FIXED},
+    [MP_DV_TYPE]  = {"Type", 0, 5, 0, "", PARAM_ENUM, dv_types, 1, 0, PARAM_TEXT_FIXED},
     [MP_DV_DRIVE] = {"Drv", 0, 1, 0.4f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
     [MP_DV_TONE]  = {"Tone", 700, 17500, 7600, "Hz", PARAM_LOG, NULL, 1.12f, 0, PARAM_TEXT_FIXED},
-    [MP_DV_LVL]   = {"Lvl", 0, 2, 1, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
 };
 static const mp_t rh_mp[] = {                                            // GrvEP-fusion: RAND
     [MP_RH_PROB] = {"Prob", 0, 1, 0.5f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},

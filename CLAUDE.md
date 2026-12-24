@@ -611,6 +611,17 @@ RAND in RACK too). Replaces the section above's split between the old FX and the
 - **The built-in FX stay** as `fxSys[17]` (the old 16 + RAND; `applyFxSys()`, `fxSysToggle()`) for the punch, R1-R3's macros, EXP, MPC's
   FILTRE, the BPM resync; never in F3's grid.
 - **DRIVE in RACK**: `MOD_DRIVE` ("DV", EFFET family, shared), GrvEP's module `src/grv_drive.h` (`T_GRV_DRIVE` 118: the master's
+  **Redone on 2026-12-24** (the owner: "je ne veux pas de paramètre de Lvl, je veux que le volume soit à peu près constant [...] le son
+  original quand le Drv est à 0.0 [...] les différents types de saturation manquent de caractère et de profondeur, inspire-toi d'autres
+  projets"): no Lvl (`MP_DV_TYPE / DRIVE / TONE`, rack.c's `dv_mp`), six types after the published analyses of classic circuits (GrvEP's
+  own code): OVRD Tube Screamer, DIST RAT (gain x2..x800, GBW, rails, slew, hard diodes), FUZZ Big Muff (two stages, mid scoop), FOLD,
+  TUBE (two triode stages, the grid's bias shift), TAPE (pre / de-emphasis, head bump). The voicing runs at **x2** (Kaiser halfbands, 15
+  taps; the dry delayed alike), the input over its slow peak (1.5 s), the output matched to the input's weighted loudness on the mid (L +
+  R); **Drv 0 copies the input**, the first tenth of the knob crossfades. The old version's gain floor (0.02) left a quiet input up to
+  +8 dB louder: 1e-4 now. **Board cost: ~320 us a 64-frame block on the master (0.22; the old 0.08)**, `kFxCostUs[1]` 320, its price
+  2200 / 1600: under an FM1 chord at load 0.55, F3's budget (0.85) may refuse it. What did not help (measured): the loop in IRAM (+5.3 KB),
+  the reciprocal's bit trick; what did: by chunks of 16 on the stack, both channels in one loop, a polynomial soft clip (no division).
+  Test `sim_hwv2/111_drive_caractere` (six types, Drv 0, volume 30 %).
   `driveShape()` OVRD / DIST / FUZZ / FOLD, peak normalisation, the weighted loudness match, the tone low-pass), registered in RACK's and
   the FX's registries. **RAND in RACK**: `MOD_RANDHIT` ("RH", MODUL family, no audio): `fxRandSource()` = the punch's RAND, else the first
   RAND cell on, else the current rack's RH. Prices: `rack_prices.inc` (estimated, rerun `tools/rack_cost/`).

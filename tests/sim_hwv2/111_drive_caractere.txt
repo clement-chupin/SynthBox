@@ -2,7 +2,10 @@
 # n'impacte pas le volume du son, et que les différents type d'overdrive aient bien plus de caractère »). Un accord FM1 (RMS 1000 sec) :
 # chaque type, Drv 0.5 et 1, reste à +-2.5 dB (le niveau comparé pondéré comme l'oreille : les aigus ajoutés comptent plus) et
 # s'éclaircit (brillance 0.08 sec) ; FOLD à fond le plus riche.
-# (2026-12-23: DRIVE is a RACK module, fxparam takes its values in rack.c's order: 0 Type, 1 Drv, 2 Tone, 3 Lvl)
+# (2026-12-23: DRIVE is a RACK module, fxparam takes its values in rack.c's order: 0 Type, 1 Drv, 2 Tone)
+# (2026-12-24, le propriétaire : « je ne veux pas de paramètre de Lvl [...] que ce soit le son original quand le Drv est à 0.0 [...] les
+# différents types manquent de caractère et de profondeur » : six types (OVRD DIST FUZZ FOLD TUBE TAPE), plus de Lvl ; à Drv 0 le son
+# passe tel quel (l'orgue bouge seul de +-6 % : la plage du sec) ; TAPE assombrit (la désaccentuation) : sa brillance reste basse.)
 bpm 120
 mode FM1
 wait 100
@@ -15,6 +18,15 @@ wait 600
 expect rms > 950
 expect rms < 1050
 fx DRIVE on
+fxparam DRIVE 0 1
+fxparam DRIVE 1 0
+wait 400
+measure
+wait 600
+expect rms > 880
+expect rms < 1050
+expect bright < 0.1
+fx DRIVE on
 fxparam DRIVE 0 0
 fxparam DRIVE 1 0.5
 wait 400
@@ -23,6 +35,7 @@ wait 600
 expect rms > 750
 expect rms < 1330
 expect clip == 0
+expect peak < 3000
 expect bright > 0.115
 fx DRIVE on
 fxparam DRIVE 0 0
@@ -33,8 +46,8 @@ wait 600
 expect rms > 750
 expect rms < 1330
 expect clip == 0
-expect bright > 0.115
 expect peak < 3000
+expect bright > 0.13
 fx DRIVE off
 wait 200
 fx DRIVE on
@@ -46,6 +59,7 @@ wait 600
 expect rms > 750
 expect rms < 1330
 expect clip == 0
+expect peak < 3000
 expect bright > 0.115
 fx DRIVE on
 fxparam DRIVE 0 1
@@ -56,8 +70,8 @@ wait 600
 expect rms > 750
 expect rms < 1330
 expect clip == 0
-expect bright > 0.115
 expect peak < 3000
+expect bright > 0.13
 fx DRIVE off
 wait 200
 fx DRIVE on
@@ -69,6 +83,7 @@ wait 600
 expect rms > 750
 expect rms < 1330
 expect clip == 0
+expect peak < 3000
 expect bright > 0.115
 fx DRIVE on
 fxparam DRIVE 0 2
@@ -79,8 +94,8 @@ wait 600
 expect rms > 750
 expect rms < 1330
 expect clip == 0
-expect bright > 0.115
 expect peak < 3000
+expect bright > 0.13
 fx DRIVE off
 wait 200
 fx DRIVE on
@@ -92,6 +107,7 @@ wait 600
 expect rms > 750
 expect rms < 1330
 expect clip == 0
+expect peak < 3000
 expect bright > 0.115
 fx DRIVE on
 fxparam DRIVE 0 3
@@ -102,8 +118,80 @@ wait 600
 expect rms > 750
 expect rms < 1330
 expect clip == 0
-expect bright > 0.115
+expect peak < 3000
 expect bright > 0.25
+fx DRIVE off
+wait 200
+fx DRIVE on
+fxparam DRIVE 0 4
+fxparam DRIVE 1 0.5
+wait 400
+measure
+wait 600
+expect rms > 750
+expect rms < 1330
+expect clip == 0
+expect peak < 3000
+expect bright > 0.115
+fx DRIVE on
+fxparam DRIVE 0 4
+fxparam DRIVE 1 1.0
+wait 400
+measure
+wait 600
+expect rms > 750
+expect rms < 1330
+expect clip == 0
+expect peak < 3000
+expect bright > 0.115
+fx DRIVE off
+wait 200
+fx DRIVE on
+fxparam DRIVE 0 5
+fxparam DRIVE 1 0.5
+wait 400
+measure
+wait 600
+expect rms > 750
+expect rms < 1330
+expect clip == 0
+expect peak < 3000
+expect bright > 0.08
+fx DRIVE on
+fxparam DRIVE 0 5
+fxparam DRIVE 1 1.0
+wait 400
+measure
+wait 600
+expect rms > 750
+expect rms < 1330
+expect clip == 0
+expect peak < 3000
+expect bright > 0.09
+fx DRIVE off
+wait 200
+# Le volume bas (2026-12-24) : le gain de compensation s'arrêtait à 0.02, une entrée douce sortait jusqu'à +8 dB plus fort ; DIST et
+# TUBE à fond restent à +-2.5 dB du sec à 30 % du volume
+vol 0.3
+wait 300
+measure
+wait 600
+expect rms > 270
+expect rms < 330
+fx DRIVE on
+fxparam DRIVE 0 1
+fxparam DRIVE 1 1.0
+wait 400
+measure
+wait 600
+expect rms > 225
+expect rms < 400
+fxparam DRIVE 0 4
+wait 400
+measure
+wait 600
+expect rms > 225
+expect rms < 400
 fx DRIVE off
 wait 200
 key 1 3 up
