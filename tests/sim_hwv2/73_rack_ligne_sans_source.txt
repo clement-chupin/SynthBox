@@ -78,6 +78,6 @@ rackadd 2 HD
 rackadd 2 RV
 rackadd 0 FL
 expect rackselprice >= 0
-rate 32000
+rate 16000
 expect rackprice >= 1
 rate 0

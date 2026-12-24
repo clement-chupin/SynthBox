@@ -1,0 +1,53 @@
+# 119 — WIFI : la carte par une page web (2026-12-23, le propriétaire : « un mode transfert, une page web permettant de recevoir et envoyer
+# des samples »). Le simulateur n'a pas de Wi-Fi : on teste la partie carte telle que le serveur de la carte l'appelle (lister un dossier,
+# recevoir un fichier en morceaux, l'envoyer, le supprimer, créer un dossier ; un envoi coupé ne laisse pas de fichier ; les chemins
+# dangereux refusés), et l'écran du mode.
+mode WIFI
+wait 300
+expect mode == WIFI
+expect xfon == 0
+# les chemins
+xfok /SAMPLES/kick.wav
+expect xfpathok == 1
+xfok /SAMPLES/../x
+expect xfpathok == 0
+xfok SAMPLES/x
+expect xfpathok == 0
+xfok /a:b
+expect xfpathok == 0
+# un dossier créé, deux fichiers reçus, un troisième coupé en route
+xfmk /XFTEST
+xfput /XFTEST/un.wav 25000
+xfput /XFTEST/deux|mots.wav 1500
+xfput /XFTEST/coupe.wav -9000
+expect xfup == 2
+expect xferr == 1
+xfls /XFTEST
+expect xfdirs == 0
+expect xffiles == 2
+xfls /
+expect xfdirs == 5
+# le fichier renvoyé : tous ses octets
+xfget /XFTEST/un.wav
+expect xfgot == 25000
+expect xfdl == 1
+xfget /XFTEST/absent.wav
+expect xfgot == -1
+# un fichier remplacé par un nouvel envoi du même nom
+xfput /XFTEST/un.wav 3000
+xfget /XFTEST/un.wav
+expect xfgot == 3000
+# un dossier non vide n'est pas supprimé ; vidé, il l'est
+xfrm /XFTEST
+xfls /XFTEST
+expect xffiles == 2
+xfrm /XFTEST/un.wav
+xfrm /XFTEST/deux|mots.wav
+xfrm /XFTEST
+xfls /
+expect xfdirs == 4
+oled check golden/wifi_simulateur.pbm
+# l'écran allumé (comme sur la carte : réseau, mot de passe, adresse, un envoi en cours)
+xfdemo
+wait 100
+oled check golden/wifi_allume.pbm

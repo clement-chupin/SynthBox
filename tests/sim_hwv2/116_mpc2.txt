@@ -1,0 +1,64 @@
+# 116 — MPC2 (2026-12-23, le propriétaire : « je veux un MPC2 se basant sur les drums réalistes de DRUMS2 ») : MPC compilé une seconde fois
+# dans DRUMS2 (mpc.inc dans namespace dx2) : ses pads jouent le kit acoustique de DRUMS2, ses charleys les charleys / ride / crash de
+# DRUMS2 (pas de cymbales METAL), ses propres boucles, son kit et son état.
+bpm 120
+mode MPC2
+wait 300
+expect mode == MPC2
+expect mploop == 1
+expect mpev == 0
+# le pad 1 : KICK à l'appui (une voix ACOUSTIC), le pad 2 : SNARE puis sa ghost au relâchement
+measure
+hwpad 3 0 press
+wait 200
+expect mphits == 1
+expect acvoices >= 1
+expect metvoices == 0
+hwpad 3 1 press
+wait 300
+expect mphits == 3
+expect mprelhits == 1
+expect rms > 300
+expect clip == 0
+# le charley 13 (en haut à gauche) : la charleston ouverte tenue sonne ; relâchée, elle se ferme (le pied) : le son ouvert s'arrête vite
+wait 1500
+hwpad 0 0 down
+wait 200
+measure
+wait 200
+expect rms > 100
+expect metvoices == 0
+hwpad 0 0 up
+wait 400
+measure
+wait 200
+expect rms < 60
+# le charley 16 : la crash ; relâchée, saisie
+hwpad 0 3 down
+wait 300
+measure
+wait 150
+expect rms > 100
+hwpad 0 3 up
+wait 300
+measure
+wait 150
+expect rms < 60
+# ses boucles sont les siennes : un coup enregistré dans MPC2 n'est pas dans MPC
+hwfn 2 press 60
+wait 100
+expect mprec == 1
+hwpad 3 0 press
+wait 300
+expect mpev >= 1
+hwfn 1 press 60
+wait 300
+hwfn 2 press 60
+mode MPC
+wait 300
+expect mode == MPC
+expect mpev == 0
+mode MPC2
+wait 300
+expect mpev >= 1
+oled check golden/mpc2.pbm

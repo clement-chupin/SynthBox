@@ -54,6 +54,9 @@ enum RackNode : int {
 // each other); `cfg` gives the master's volume and Mono. An empty chain passes its input on.
 enum PadsNode : int { RP_PADS = 1, RP_MASTER = 2, RP_MODULES = 300 };    // module nodes: RP_MODULES + 2 * (rack id % 100) (+1: the right channel of a pair)
 bool pads_graph_build(const rack_t &fx, const synth_config_t &cfg, const Registry &reg, RackGraph &out);
+// GrvEP-fusion (2026-12-19): an FX module's stereo engine type (-1 none) and its parameters into `n` (those the rack sets only)
+int rack_fx_node(const rack_slot_t &s, NodeDesc *n);
+int rack_fx_node_mono(const rack_slot_t &s, NodeDesc *n);   // GrvEP-fusion (2026-12-23): FILTER / SAT / COMB, one channel
 
 // `reg` supplies the default parameters of each module type. Returns false if the graph does not fit the limits.
 // `slot_of_file[i]` is the sample-bank slot of catalog file i (-1 = not loaded), `n_files` its length (may be null / 0).

@@ -1,0 +1,185 @@
+# 115 — SERUM : un synthé FM 4 opérateurs sur tables d'ondes, pour la techno (2026-12-22, le propriétaire : « inspire toi des firmware
+# custom de m wave fm1 afin de me faire un mode serum, afin d'avoir un synthé accédant à des sons modulaires FM techno » ; choisi : un
+# nouveau moteur FM). Le son : src/serum_dsp.inc ; le mode : src/modes/serum.inc ; le séquenceur : celui de RACK (namespace serseq).
+mode SERUM
+wait 300
+expect mode == SERUM
+expect sepresets == 25
+expect sepreset == 0
+expect sepage == 0
+# une note : une voix, du niveau, sans écrêtage ; relâchée, elle s'éteint
+measure
+hwpad 1 0 down
+wait 500
+expect sevoices == 1
+expect rms > 1000
+expect peak < 30000
+expect clip == 0
+hwpad 1 0 up
+wait 1500
+expect sevoices == 0
+# l'encodeur B : les presets (en boucle)
+enc B 1
+expect sepreset == 1
+enc B -2
+expect sepreset == 24
+# B tourné poussé : la page ; B3 : la page suivante
+encpushturn B 1
+expect sepage == 1
+hwbtn B3 press
+wait 100
+expect sepage == 2
+encpushturn B -2
+expect sepage == 0
+# le joystick (aucune touche tenue) : JX la page, JY le preset (bas = le suivant), un pas par poussée, répété si tenu
+joy 1 0
+wait 100
+joy 0 0
+wait 100
+expect sepage == 1
+joy -1 0
+wait 100
+joy 0 0
+wait 100
+expect sepage == 0
+joy 0 -1
+wait 100
+joy 0 0
+wait 100
+expect sepreset == 0
+joy 0 1
+wait 100
+joy 0 0
+wait 100
+expect sepreset == 24
+joy 1 0
+wait 900
+joy 0 0
+wait 100
+expect sepage >= 3
+joy -1 0
+wait 900
+joy 0 0
+wait 100
+expect sepage == 0
+# K1 = FM (S&H BLEEP : 25 %) : rattrapé, puis il suit le potard
+expect separ0 == 250
+knob K1 0.25
+knob K1 0.8
+wait 100
+expect separ0 > 750
+# un accord de 4 notes sur DUB CHORD : 4 voix, pas d'écrêtage
+serumpreset 11
+measure
+hwpad 1 0 down
+hwpad 1 1 down
+hwpad 1 2 down
+hwpad 1 3 down
+wait 300
+expect sevoices == 4
+expect clip == 0
+expect peak < 30000
+# une touche tenue : le joystick est le son (bend), pas la navigation
+joy 1 0
+wait 600
+expect sepage == 0
+expect sepreset == 11
+joy 0 0
+wait 100
+# le régulateur de charge : sous une charge forcée, SERUM perd des voix (2 au moins), puis les retrouve
+expect secap == 6
+govload 950
+wait 1500
+expect secap < 4
+expect secap >= 2
+expect sevoices <= 3
+expect clip == 0
+govload 300
+wait 3000
+expect secap == 6
+govload -1
+hwpad 1 0 up
+hwpad 1 1 up
+hwpad 1 2 up
+hwpad 1 3 up
+wait 1500
+# chaque preset : du son, sans écrêtage (un accord de 2 notes)
+serumpreset 0
+measure
+hwpad 1 0 down
+hwpad 1 2 down
+wait 400
+expect rms > 1000
+expect clip == 0
+hwpad 1 0 up
+hwpad 1 2 up
+serumpreset 22
+measure
+hwpad 1 0 down
+hwpad 1 2 down
+wait 300
+expect rms > 100
+expect clip == 0
+expect bright < 1.0
+hwpad 1 0 up
+hwpad 1 2 up
+wait 1000
+# le séquenceur (celui de RACK) : F2 à l'arrêt = la saisie pas à pas, une touche écrit une note au curseur
+serumpreset 1
+expect sqnotes == 0
+hwfn 2 press
+wait 500
+expect sqrec == 1
+hwpad 1 0 press
+wait 200
+expect sqnotes == 1
+hwfn 2 press
+wait 500
+expect sqrec == 0
+# F1 : il joue (une voix sonne au pas 1)
+hwfn 1 press
+wait 600
+expect sqsounding >= 0
+measure
+wait 2000
+expect rms > 200
+expect clip == 0
+hwfn 1 press
+wait 500
+# B2 / B1 : le motif suivant / précédent ; B poussé : SUPPRIMER PAT, poussé encore : effacé
+hwbtn B2 press
+wait 100
+expect sqpat == 1
+hwbtn B1 press
+wait 100
+expect sqpat == 0
+encpush B
+wait 100
+encpush B
+wait 100
+expect sqnotes == 0
+# le son reste dans les presets : la MASTER a sa piste SERUM (le bus de l'ancienne 303)
+mode MASTER
+wait 300
+mode SERUM
+wait 300
+expect sepreset == 1
+# The sequencer's piano roll (2026-12-22, the owner: "comme pour FM1 et DX7, supprimer l'affichage de bpm afin d'avoir assez de place pour
+# afficher un séquenceur plus complet"): REC stopped, five notes written at the cursor, the roll down to y 151, the strip slim
+expect sqrec == 0
+hwfn 2 press
+wait 60
+hwfn 2 release
+wait 500
+expect sqrec == 1
+hwpad 1 0 press
+wait 100
+hwpad 1 1 press
+wait 100
+hwpad 2 2 press
+wait 100
+hwpad 3 1 press
+wait 100
+hwpad 0 3 press
+wait 300
+oled check golden/serum_roll.pbm

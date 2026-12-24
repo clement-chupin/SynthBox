@@ -1,0 +1,34 @@
+# SIREN (le propriétaire, 2026-12-22) : « je veux utiliser F4 pour PAD 1-8 / 9-16, et B1-3 comme dans FM1 / DX7 » : B1 / B2 le motif
+# précédent / suivant, B3 la question SUPPRIMER (B3 encore : effacé), F4 les pads 9-16, l'encodeur B les pas 9-16.
+mode SIREN
+wait 300
+expect sirenpat == 1
+hwbtn B2 press
+wait 100
+expect sirenpat == 2
+hwbtn B2 press
+wait 100
+expect sirenpat == 3
+hwbtn B1 press
+wait 100
+expect sirenpat == 2
+# F4 : les pads 9-16 (la page de la grille), encore : 1-8
+expect page == 1
+hwfn 4 press
+wait 100
+expect page == 3
+hwfn 4 press
+wait 100
+expect page == 1
+# B3 : la question (ouverte par B3), B3 encore efface le motif 2 (d'usine) ; un pas posé ensuite
+hwbtn B3 press
+wait 100
+expect clearask == 2
+hwbtn B3 press
+wait 100
+expect clearask == 0
+expect sirensteps == 0
+expect sirenpat == 2
+hwpad 0 0 press
+wait 100
+expect sirensteps == 1

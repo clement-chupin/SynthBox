@@ -69,7 +69,9 @@ void audioSirenSet(uint8_t voice, const SirenParams &p, bool gate, bool trigger 
 void audioSirenJoy(float bendSemis, float lfoMul);                     // the joystick: a bend of every voice, the LFOs' speed
 void audioSirenFx(float delayMs, float feedback, float tone, float reverb);   // the bus's delay (20..990 ms, feedback 0..1.1), tone 0..1, reverb 0..1
 void audioSetQuality(uint8_t q);                                      // 0 ECO 1 NORMAL 2 HAUTE (MODE_PARAM): ECO drops the siren's reverb
-// The audio's rate (2026-12-07): 44100, or 32000 for ECO (main.cpp's qSampleRate()). Before audioInit() it only notes the rate to
+// ECO's rate: 16 kHz since 2026-12-20 (the owner: "je veux que le paramètre de qualité ECO soit à environ 16 kHz"; 32 kHz before)
+#define GRV_ECO_SR 16000
+// The audio's rate (2026-12-07): 44100, or GRV_ECO_SR for ECO (main.cpp's qSampleRate()). Before audioInit() it only notes the rate to
 // start at; after, every engine is reloaded at it (~0.1 s of silence; false: a part failed to load). audioSampleRate(): the current one.
 bool audioSetSampleRate(int sr);
 int audioSampleRate();
@@ -78,7 +80,8 @@ int  audioSirenSounding();                                             // voices
 // SOPHIE, a metallic FM percussion synth (Matt Estela's Sophie for Schwung, MIT, src/metal_sophie.inc): 16 pads, each its patch,
 // 6 voices; on the DRUMS bus. Fields and ranges as the original's.
 #define METAL_PADS 16
-#define METAL_ENGINE_PADS 32   // + MPC's cymbals (16..20) and POLY's (24..31), played as pads 0..7: their own patches, METAL's kept
+#define METAL_ENGINE_PADS 56   // + MPC's cymbals (16..20, their damped 21..23), POLY's (24..31), played as pads 0..7: their own patches, METAL's kept;
+                               // MPC's 4 charleys' own (32..43: each its open, release and damped sound, independent of the others), MPC's 2nd cymbal set (48..51, damped 52..55)
 enum MetalModel : uint8_t { METAL_FUSE, METAL_STACK, METAL_SPLIT, METAL_SHARD, METAL_PIPE, METAL_BOOM, METAL_KICK, METAL_MODELS };
 struct MetalPatch {
     int   model;                     // MetalModel
@@ -98,8 +101,10 @@ struct MetalPatch {
 };
 void audioMetalSetPad(uint8_t pad, const MetalPatch &p);              // a pad's patch (a ringing LIVE tail follows it)
 void audioMetalHit(uint8_t pad, float velocity, float tuneOfs = 0.0f, float decayMul = 1.0f);   // a hit (note 36 + pad)
+void audioMetalSetPadHold(uint8_t pad, float sus, float sec, bool keep = false);   // a pad's voices stop falling at sus (0 off), then fade over sec; its choke ends them; keep: given up last until then
 void audioMetalChoke(uint8_t pad, float fadeMs);   // the pad's sounding voice faded out over fadeMs (a hi-hat closed)
 int  audioMetalSounding();                                            // voices sounding (tests)
+float audioMetalPadAmp(uint8_t pad);                                  // the loudest envelope sounding that engine pad (tests)
 // ==================== MACHINE (MODE_MACHINE) ====================
 // Drums synthesized from scratch (src/machine_dsp.inc): 16 models in three families (analog, FM, physical), 16 pads, 6 voices; DRUMS bus.
 #define MACHINE_PADS 16
@@ -115,6 +120,27 @@ void audioMachineSetPad(uint8_t pad, const MachinePatch &p);
 void audioMachineHit(uint8_t pad, float velocity, float tuneOfs = 0.0f, float decayMul = 1.0f);
 void audioMachineChoke(uint8_t pad, float fadeMs);
 int  audioMachineSounding();
+// ACOUSTIC (src/acoustic_dsp.inc, 2026-12-22): DRUMS2's realistic drums, modal synthesis; a patch is a MachinePatch (its fields' meaning:
+// the .inc's header). Pads 0..15 DRUMS's, 16..31 DRUMS2's.
+#define ACOU_PADS 32
+#define ACOU_MODELS 12
+void audioAcouSetPad(uint8_t pad, const MachinePatch &p);
+void audioAcouHit(uint8_t pad, float velocity, float tuneOfs = 0.0f, float decayMul = 1.0f);
+void audioAcouChoke(uint8_t pad, float fadeMs);
+int  audioAcouSounding();
+// SERUM (src/serum_dsp.inc): its notes, its patch (SE_NP values 0..1, src/serum_params.h), the joystick (bend in semitones, wheel 0..1)
+void audioSerumNote(uint8_t note, uint8_t vel, bool on);
+void audioSerumAllOff();
+void audioSerumSetPatch(const float *p);
+void audioSerumSetParam(int i, float v);
+void audioSerumJoy(float bendSemis, float wheel);
+int  audioSerumSounding();
+void audioSerumSetCap(int n);   // the load governor (feVoiceGovern(): 2 at least; the quietest voices past it fade out)
+int  audioSerumCap();
+int  audioSerumMaxVoices();
+int  audioAcouCostUs();    // (ACOUSTIC's render, us a block since the last call: the bridge's accost; 0 off the board)
+int  audioSerumCostUs();   // (its render's cost, us a block since the last call: the bridge's secost; 0 off the board)
+void audioAcouSetCap(int n); int audioAcouCap(); int audioAcouMaxVoices();   // the load governor's (feVoiceGovern())
 // ==================== FELUCCA / BAUD ====================
 // MODE_FELUCA ("FM1": the Felucca-Engines, felucca/, Baud Girl's VA presets and GrvEP's own, src/fm1_bank.inc): one host,
 // felucca_host.h for the bank and knob descriptors (read-only there); these post to it (audio thread).
@@ -126,6 +152,7 @@ void audioFeNoteOff(uint8_t note, int part = 0);
 void audioFeAllOff(int part = 0);               // -1: both parts
 void audioFeKnob(int k, int value, int part = 0);   // knob 0..3, in its own range (fe_knob_range)
 int  audioFeKnobValue(int k, int part = 0);
+void audioFeKnobsPlay(const int v[4], bool on, int part = 0);   // RAND: these K1-K4 played, the knobs' values kept; false: back to them
 void audioFeJoy(float x, float y, int part = 0);
 // FM2 = DX7 (2026-12-11): part 1 of the audioFe*() calls plays the DX7 engine; the bank and K1-K4's names for the UI.
 int  audioDxCount();
@@ -197,6 +224,9 @@ uint32_t audioClockMs();
 // Order the master FX chain runs in: fxList[] indices, first-activated first (main.cpp's
 // fxOrderList[]). An active FX missing from the list still runs, after the listed ones.
 void audioSetFxOrder(const uint8_t *fxIdx, uint8_t count);
+// The FX library (2026-12-19): rack FX module k (rack.h's MOD_*) on GrvEP's master chain, the rack's values v[0..nv); false: no room
+size_t audioArenaLargestFree();   // the engines' shared arena: its largest free block (bytes)
+bool audioLibFxSet(int k, int rackType, const float *v, int nv, bool on);
 
 // ---- The FX grid's 4x4 (2026-11-16, audio_engine.cpp "Master FX chain, part 3") ----
 // The tempo the synced FX (TREMOLO, SLICER, DUCK) follow, and the shared sequencer's step (0..15) they re-align on.
@@ -229,11 +259,16 @@ void audioLoadAndPlay(const char* path, uint16_t preset, float vel);
 #define KEY_ERR_ALLOC   1   // pcm_load / ps_malloc returned NULL → PSRAM exhausted
 #define KEY_ERR_FORMAT  2   // unsupported or corrupt file format
 #define KEY_ERR_IO      3   // SD open / read failure
+#define KEY_ERR_EMPTY   4   // the file holds no audio (0 bytes, or a WAV header alone: a recording never closed)
 
 // Per-key RAM sample assignment for polyphonic playback.
 // audioLoadKey: background load into key's dedicated preset (no autoplay).
 // audioPlayKey: trigger playback on key's own oscillator (call after loaded).
 // audioKeyLoaded: true once the background load completed successfully.
+// audioKeyLoadStage: where the key's load is: KLS_NONE (no file asked), KLS_WAIT (not claimed yet), KLS_QUEUED (waits for another
+// file's conversion), KLS_CONVERT (*pct 0..99), KLS_LOAD (its start read into memory), KLS_READY, KLS_FAILED (*err KEY_ERR_*).
+enum : uint8_t { KLS_NONE, KLS_WAIT, KLS_QUEUED, KLS_CONVERT, KLS_LOAD, KLS_READY, KLS_FAILED };
+uint8_t audioKeyLoadStage(uint8_t keyIdx, uint8_t* pct, uint8_t* err);
 // audioKeyError: non-zero (KEY_ERR_*) if the last load for this key failed.
 void audioLoadKey(const char* path, uint8_t keyIdx);
 void audioPlayKey(uint8_t keyIdx, float vel);
@@ -285,6 +320,7 @@ synth_params_t *audioRackParams();    // the Strings type's sound (P_STR_*, the 
 bool     audioRackApply();
 void     audioRackTick();             // from loop(): retries a refused reload, frees swapped-out graphs
 bool     audioRackTakeFull();         // a deferred reload found no room (the rack stays silent): once per failure
+uint8_t  audioRackRoute();   // the GrvEP modes placed in the rack: their buses out of the master mix (bit 0 FM1, 1 DX7, 2 DRUMS, 3 SIREN)
 void     audioRackNoteOn(uint8_t note, float vel);
 void     audioRackNoteOff(uint8_t note);
 void     audioRackAllNotesOff();
@@ -292,6 +328,10 @@ void     audioRackGraphStats(int *nodes, int *edges);
 
 // ==================== MICRO: the device's input (src/modes/micro.inc) ====================
 extern "C" void audioInputBlock(const int16_t *stereo, int frames);   // the audio task: the codec's block, before rendering it
+int      audioDxVoicesActive();               // the DX7 engine's voices sounding
+int      audioDxVoiceCap();                   // its voices allowed now (audioDxVoiceMax(), lowered by the load governor)
+void     audioDxVoiceMax(int n);              // the DX7's most voices (0: all), a new note stealing past it
+void     audioInputUse(bool on);              // the UI: a mode / a recording uses the input now (else not processed, unless monitored / recorded)
 void     audioInputSetMonitor(float gain);    // the input heard through the master FX (0 = off)
 void     audioInputSetChannel(uint8_t ch);    // 0 left, 1 right, 2 both
 void     audioInputSetTone(float hz);         // the monitor's low-pass against feedback (not on the recording), 0 = off
@@ -337,6 +377,7 @@ int   audioOutEqLive();                                   // the EQ playing now:
 void  audioSpkCalBypass(bool on);                         // MODE_HPCAL's MESURE: every stage off
 float audioSpkProtResponseDb(float hz);                   // the speaker's own EQ at hz
 float audioSpkProtHpHz();                                 // its high-pass (0: none)
+void  audioMetroClick(float level, bool one);          // the metronome's click, level 0..1 (one: the bar's 1, higher)
 void  audioCalTone(int kind, float hz, float dbfs);      // 0 none, 1 a sine at hz, 2 a pink noise: REPLACES the output (x the volume)
 void  audioCalMeasureStart(float hz, int settleMs);      // the input correlated with a sine at hz, from settleMs on, over 250 ms
 bool  audioCalMeasureGet(float* toneDb, float* rmsDb);   // false: not done yet; else the tone's level and the whole RMS, dBFS
@@ -346,7 +387,16 @@ bool     audioRecStart();                     // the input into the ring (false:
 void     audioRecStop();
 void     audioRecSource(uint8_t src);         // 0 the input (MICRO), 1 the output after the FX and the limiter (LOOP)
 int      audioRecTake(int16_t *out, int max); // loop(): what was recorded since the last call, mono
-uint32_t audioRecLost();                      // samples the ring had no room for since the start (the card too slow)
+// A loop's tracks (2026-12-24, REC's one loop): MASTER's buses written with the output's recording, at the same indexes
+uint8_t  audioRecStemActive(uint32_t withinMs);      // the buses heard in the last withinMs (bit = MixBus)
+int      audioRecStemsStart(uint8_t mask);           // the tracks of mask from now (0: none / no memory); their count
+void     audioRecStemsStop();
+int      audioRecStemBus(int i);                     // track i's MixBus (-1: none)
+int      audioRecStemPeak(int i);                    // its peak since the start / the reset
+void     audioRecStemPeakReset();
+int      audioRecTakeStems(int16_t *out, int16_t *stems, int max);   // as audioRecTake(), the tracks [frame][track] too
+uint32_t audioRecLost();
+float audioRecReplayBoost();   // a sample key's boost that plays an output take (REC) at the level it was heard                      // samples the ring had no room for since the start (the card too slow)
 
 // ==================== STONE (sample tone) ====================
 // One SD sample played pitched across the keyboard, like a normal synth voice. Polyphony
@@ -568,6 +618,7 @@ void audioGrainLoad(const char* path, float from = 0.0f, float to = 1.0f, bool f
 uint32_t audioGrainDiv();   // the file's frames a buffer frame (1, 2 LONG, more fitted)
 //   // a card's file into the buffer (its .smp: converted once); from / to: a part of it (SLICER's window)
 float audioGrainFrom();                           // the buffer's start, fraction of the file (the part's start, rounded down to a block)
+void audioGrainDroneParts(const float* a, const float* b, int n);   // the drone (voice 6) spread over n parts [a, b) of the buffer (0: POSITION)
 void audioGrainNotePos(int voice, int semis, float pos);   // a voice at its own place (0..1 of the buffer; < 0: POSITION's) (SLICER's keys)
 void audioGrainLong(bool on);                     // LONG: the buffer at half the rate (twice the time), for the next load / REC
 bool audioGrainIsLong();
@@ -597,7 +648,7 @@ SampleLoadState audioGranular2LoadInfo(uint8_t sampleIdx, float* decodedSec, uin
 SampleLoadState audioStoneLoadInfo(float* decodedSec, uint8_t* err);
 // The waveform of [f0, f1] (fractions of the file) in 128 columns, for a view zoomed on the edited window: from the
 // file's block peaks (~46 ms each at 44.1 kHz), or the stretched overview for a cache converted before they existed.
-bool audioGranular2ViewWave(uint8_t sampleIdx, float f0, float f1, uint8_t* out128);
+bool audioGranular2ViewWave(uint8_t sampleIdx, float f0, float f1, uint8_t* out128, uint8_t* avg128 = nullptr);   // avg128: each column's mean level (or null)
 bool audioStoneViewWave(float f0, float f1, uint8_t* out128);
 uint32_t audioStoneLengthMs();   // 0 if not loaded
 void audioUnloadGranular2Slot(uint8_t sampleIdx);  // free one slot's presets and PSRAM

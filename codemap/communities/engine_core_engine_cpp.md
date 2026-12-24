@@ -4,7 +4,7 @@ engine/core/engine.cpp, lines 10-717, 36 functions (vendored: keep changes minim
 
 Calls into: [engine/dsp/block.h](./engine_dsp_block_h.md) (10), [engine/dsp/q.h](./engine_dsp_q_h.md) (7), [engine/core/plan.cpp](./engine_core_plan_cpp.md) (6), [src/hw_test.cpp](./src_hw_test_cpp.md) (3), [engine/modules/builtin.cpp](./engine_modules_builtin_cpp.md) (1), [engine/core/module.h](./engine_core_module_h.md) (1), [engine/dsp/phase.h](./engine_dsp_phase_h.md) (1)
 
-Called from: [engine/core/module.h](./engine_core_module_h.md) (3), [engine/modules/mi_osc.cpp](./engine_modules_mi_osc_cpp.md) (2), [src/felucca_host.c](./src_felucca_host_c.md) (1), [engine/modules/motion_seq.cpp](./engine_modules_motion_seq_cpp.md) (1)
+Called from: [engine/core/module.h](./engine_core_module_h.md) (4), [src/grv_input_in.h](./src_grv_input_in_h.md) (2), [engine/modules/mi_osc.cpp](./engine_modules_mi_osc_cpp.md) (2), [src/felucca_host.c](./src_felucca_host_c.md) (1), [engine/modules/motion_seq.cpp](./engine_modules_motion_seq_cpp.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

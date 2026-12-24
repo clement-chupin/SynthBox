@@ -6,7 +6,7 @@ simulator/audio_out_web.c, lines 34-111, 10 functions.
 
 Calls into: [engine/modules/mi_osc.cpp](./engine_modules_mi_osc_cpp.md) (1)
 
-Called from: [src/audio_engine.cpp](./src_audio_engine_cpp.md) (2), [src/audio_engine.cpp § THE RATE AT RUN TIME (ECO = 32 kHz, 2026-12-07)](./src_audio_engine_cpp_THE_RATE_AT_RUN_TIME_ECO_32_kHz_2026_12_07.md) (1)
+Called from: [src/audio_engine.cpp](./src_audio_engine_cpp.md) (2), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

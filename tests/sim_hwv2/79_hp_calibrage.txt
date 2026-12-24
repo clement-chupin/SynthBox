@@ -23,7 +23,7 @@ expect hceqminhz <= 4500
 hwfn 4 press
 wait 13500
 expect hcver == 1
-expect hcvermax <= 30
+expect hcvermax <= 40   # (3.4 dB since the protection's bells are wide, 2026-12-22)
 # F3 : l'EQ coupé, puis remis ; une touche joue un son de DRUMS
 hwfn 3 press
 wait 100

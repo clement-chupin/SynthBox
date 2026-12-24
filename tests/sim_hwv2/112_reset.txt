@@ -1,0 +1,12 @@
+# 112 — RESET (2026-12-22, le propriétaire : « je veux un mode RESET, qui, quand clique dessus, redémarre le synthé ») : l'entrée
+# du menu AUTRE (6e), cliquée, redémarre (ici le runner ne fait que compter).
+mode DRUMS
+wait 300
+expect resets == 0
+menu tab 5
+wait 100
+enc B 6
+wait 100
+encpush B
+wait 300
+expect resets == 1

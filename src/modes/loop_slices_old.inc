@@ -231,7 +231,7 @@ static void lpLeds() {
     const unsigned long now = millis();
     for (int r = 0; r < KBD_NOTE_ROWS; r++) for (int c = 0; c < KBD_COLS; c++) {
         int gr = KBD_ROWS - 1 - r, gc = KBD_COLS - 1 - c, idx = gr * KBD_COLS + gc;
-        if (idx < 0 || idx >= NUM_LEDS + 4) continue;
+        if (idx < 0 || idx >= KBD_GRID_IDX) continue;
         int li = crdToIdx(idx, 0);
         if (li < 0 || li >= NUM_LEDS) continue;
         const uint8_t col7 = (uint8_t)(KBD_COLS - 1 - c);

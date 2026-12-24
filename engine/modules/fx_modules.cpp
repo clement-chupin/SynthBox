@@ -36,7 +36,7 @@ public:
         static const ModuleInfo i = {"Delay", Scope::Global, 2, 2, DLY_N, false, {"L", "R"}, {"L", "R"},
             {{"time", 350 * 16, 2 * 16, ENGINE_DELAY_MAX_MS * 16}, {"feedback", 12000, 0, 49151},
              {"damp", 110 * kSemi, 30 * kSemi, 135 * kSemi}, {"mix", 16384, 0, kUnity}, {"pingpong", 0, 0, 1},
-             {"time_mod", 8 * 16, 0, 200 * 16}, {"dry_keep", 0, 0, 1}}};   // (dry_keep, feedback up to 49151 = 1.5 (was 31000): GrvEP-fusion)
+             {"time_mod", 8 * 16, 0, 200 * 16}, {"dry_keep", 0, 0, 1}, {"sync", 0, 0, 96 * 16}}};   // (sync: GrvEP-fusion)   // (dry_keep, feedback up to 49151 = 1.5 (was 31000): GrvEP-fusion)
         return i;
     }
     bool init(Memory &m) override {
@@ -47,7 +47,7 @@ public:
     void set_param(int idx, int32_t v) override { bm_.set(idx, v); apply_param(idx, v); }   // GrvEP-fusion: BlockMods (module.h)
     void apply_param(int idx, int32_t v) {
         switch (idx) {
-            case DLY_TIME: target_ = to_samples(v); break;
+            case DLY_TIME: time_ = v; if (!sync_) target_ = to_samples(v); break;   // (time_, sync_: GrvEP-fusion)
             case DLY_FEEDBACK: fb_ = v < 0 ? 0 : v; fb2_ = fbm(fb_, fb_); over_ = fb_ > 32767; break;   // GrvEP-fusion: past 1.0 (49151 = 1.5)
             case DLY_DAMP: {
                 const float fc = 440.0f * std::exp2f(static_cast<float>(v - 69 * kSemi) / (12.0f * kSemi));
@@ -58,10 +58,25 @@ public:
             case DLY_PINGPONG: pingpong_ = v != 0; break;
             case DLY_TIME_MOD: tmod_ = to_samples(v); break;
             case DLY_DRY_KEEP: dry_keep_ = v != 0; break;   // GrvEP-fusion
+            case DLY_SYNC: sync_ = v < 0 ? 0 : v; sync_bpm_ = 0; if (!sync_) target_ = to_samples(time_); break;   // GrvEP-fusion
         }
+    }
+    // GrvEP-fusion (2026-12-23, the owner: "la synchro au BPM au module Delay, mais toujours avec la possibilité de régler manuellement le
+    // temps"): synced, the time follows the transport's tempo (read at each block; the glide below carries a tempo change), the line's
+    // length its limit; DLY_TIME is kept for when the sync is off again.
+    void sync_tick(const ProcessCtx &ctx) {
+        if (!sync_) return;
+        const int32_t bpm = ctx.transport && ctx.transport->bpm > 0 ? ctx.transport->bpm : 120;
+        if (bpm == sync_bpm_) return;
+        sync_bpm_ = bpm;
+        int64_t ms16 = static_cast<int64_t>(sync_) * 60000 * 16 / (96 * static_cast<int64_t>(bpm));
+        if (ms16 > ENGINE_DELAY_MAX_MS * 16) ms16 = ENGINE_DELAY_MAX_MS * 16;
+        if (ms16 < 2 * 16) ms16 = 2 * 16;
+        target_ = to_samples(static_cast<int32_t>(ms16));
     }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
         bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: the modulated parameters (BlockMods)
+        sync_tick(ctx);   // GrvEP-fusion
         int32_t mv, ms;                                                      // the mix, a line over the block (a cable moves it)
         if (!ml_.begin(p.mod[DLY_MIX], mix_, ctx.frames, &mv, &ms) && mix_ == 0) {   // no wet signal reaches the output: skip the whole loop (bit-identical)
             if (!idle_) { l_.clear(); r_.clear(); lpl_ = lpr_ = 0; idle_ = true; }     // the lines are emptied once, so a later switch-on does not replay an old tail (the delay time is left alone)
@@ -153,6 +168,7 @@ protected:   // GrvEP-fusion: (was private) Delay2 below reuses the state
     q31 damp_ = kQ31Max / 2, lpl_ = 0, lpr_ = 0;
     bool pingpong_ = false;
     bool dry_keep_ = false;   // GrvEP-fusion
+    int32_t time_ = 350 * 16, sync_ = 0, sync_bpm_ = 0;   // GrvEP-fusion: the manual time, the sync (96ths of a beat), the tempo it was set for
     bool idle_ = false;
 };
 
@@ -170,11 +186,12 @@ public:
         static const ModuleInfo i = {"Delay2", Scope::Global, 2, 2, DLY_N, false, {"L", "R"}, {"L", "R"},
             {{"time", 350 * 16, 2 * 16, ENGINE_DELAY_MAX_MS * 16}, {"feedback", 12000, 0, 49151},
              {"damp", 110 * kSemi, 30 * kSemi, 135 * kSemi}, {"mix", 16384, 0, kUnity}, {"pingpong", 0, 0, 1},
-             {"time_mod", 8 * 16, 0, 200 * 16}, {"dry_keep", 0, 0, 1}}};
+             {"time_mod", 8 * 16, 0, 200 * 16}, {"dry_keep", 0, 0, 1}, {"sync", 0, 0, 96 * 16}}};   // (sync: GrvEP-fusion)
         return i;
     }
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
         bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: (Delay::process runs it again: no change)
+        sync_tick(ctx);   // GrvEP-fusion
 #if ENGINE_FX_MONO
         const int n = ctx.frames;
         const int64_t lo = 2ll << 16, hi = static_cast<int64_t>(l_.max_delay()) << 16;

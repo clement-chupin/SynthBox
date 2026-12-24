@@ -158,6 +158,7 @@ bool SmpImporter::begin(const char* src, const char* cache, bool normalize) {
     srcFile_ = new (std::nothrow) File(SD.open(src, FILE_READ));
     if (!srcFile_ || !asFile(srcFile_)) { Serial.printf("smp: %s: cannot open the source\n", src); fail(KEY_ERR_IO); return false; }
     srcSize_ = asFile(srcFile_).size();
+    if (srcSize_ <= 44) { Serial.printf("smp: %s: empty (%u bytes)\n", src, (unsigned)srcSize_); fail(KEY_ERR_EMPTY); return false; }
     mp3_ = endsWithNoCase(src, ".mp3");
     if (!(mp3_ ? openMp3() : openWav())) { fail(err_); return false; }
 
@@ -170,6 +171,20 @@ bool SmpImporter::begin(const char* src, const char* cache, bool normalize) {
     if (asFile(dstFile_).write(reinterpret_cast<const uint8_t*>(out_), kSmpBlockBytes) != kSmpBlockBytes) { Serial.printf("smp: %s: first write failed\n", tmp_); fail(KEY_ERR_IO); return false; }
     phase_ = DECODE;
     return true;
+}
+
+// The share done: the source's bytes read while decoding (95 % of the bar), the normalisation pass after it (the last 4 %).
+uint8_t SmpImporter::percent() const {
+    switch (phase_) {
+        case DECODE: {
+            if (!srcFile_ || !srcSize_) return 0;
+            const uint32_t pos = asFile(srcFile_).position();
+            return static_cast<uint8_t>(pos >= srcSize_ ? 95 : (uint64_t)pos * 95u / srcSize_);
+        }
+        case NORMALIZE: return static_cast<uint8_t>(95 + (blocks_ ? (uint64_t)normBlk_ * 4u / blocks_ : 0));
+        case FINISH:    return 99;
+        default:        return 0;
+    }
 }
 
 bool SmpImporter::openWav() {

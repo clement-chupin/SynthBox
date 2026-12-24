@@ -6,7 +6,7 @@ mode MICRO
 wait 200
 # une prise de 3 s d'un sinus à 440 Hz
 micin 440 0.3
-hwfn 2 press
+micarmtog
 hwpad 3 3 down
 wait 3000
 hwpad 3 3 up

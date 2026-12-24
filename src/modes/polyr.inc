@@ -572,7 +572,7 @@ static void pyLeds() {
     const unsigned long now = millis();
     for (int r = 0; r < KBD_NOTE_ROWS; r++) for (int c = 0; c < KBD_COLS; c++) {
         int gr = KBD_ROWS - 1 - r, gc = KBD_COLS - 1 - c, idx = gr * KBD_COLS + gc;
-        if (idx < 0 || idx >= NUM_LEDS + 4) continue;
+        if (idx < 0 || idx >= KBD_GRID_IDX) continue;
         int li = crdToIdx(idx, 0);
         if (li < 0 || li >= NUM_LEDS) continue;
         if (!pyMem) { leds[li] = CHSV(0, 0, 0); continue; }
@@ -598,7 +598,7 @@ static void pyLeds() {
             if (keyState[r][c] || now - pyFlashMs[pad] < 80) leds[li] = CHSV(hue, 180, 255);
             else if (pyMem->mute[pad]) leds[li] = CHSV(0, 255, 20);
             else if (pad == pySel) leds[li] = CHSV(hue, 200, 120);
-            else if (pyPadUsed(pad)) leds[li] = CHSV(hue, 220, 40);
+            else if (pyPadUsed(pad)) leds[li] = CHSV(hue, 220, 70); // (70, not 40: FastLED squares the value on the board, 40 -> 6 on one channel for a pure hue (pads 1 / 7 / 11) but 3 + 3 for the others: those three stood out, 2026-12-23)
             else                   leds[li] = CHSV(0, 0, 0);
         }
     }

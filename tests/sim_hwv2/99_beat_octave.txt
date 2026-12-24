@@ -1,0 +1,36 @@
+# OCTAVE (2026-12-19, le propriétaire : « on intégrera la fonctionnalité d'octave dans F2 > Beat menu ») : l'avant-dernière ligne dans les modes à notes
+mode FM1
+wait 300
+hwfn 2 press
+wait 100
+hwfn 2 press
+wait 400
+expect bmopen == 1
+enc B 7
+wait 100
+expect bmline == 7
+expect octave == -1
+enc A 1
+wait 100
+expect octave == 0
+enc A 5
+wait 100
+expect octave == 1
+enc A -4
+wait 100
+expect octave == -2
+encpush B
+wait 100
+expect octave == -1
+mode RACK
+wait 300
+hwfn 2 press
+wait 100
+hwfn 2 press
+wait 400
+expect bmopen == 1
+enc B 7
+wait 100
+enc A 1
+wait 100
+expect octave == 0

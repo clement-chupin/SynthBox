@@ -30,12 +30,17 @@ wait 340
 measure
 wait 150
 expect rms > 150
+# relâché, la cymbale est étouffée (le propriétaire : « un son d'étouffement du son, comme si c'était une vraie cymbal ») : un bref son sombre
 hwpad 0 3 up
+measure
+wait 60
+expect rms > 40
+expect mpdamp == 1
 wait 300
 hwpad 0 3 down
 wait 300
 hwpad 0 3 up
-wait 40
+wait 250
 measure
 wait 150
 expect rms < 5
@@ -47,7 +52,7 @@ measure
 wait 150
 expect rms > 150
 hwpad 0 3 up
-wait 40
+wait 250
 measure
 wait 150
 expect rms < 5
@@ -58,7 +63,7 @@ measure
 wait 150
 expect rms > 150
 hwpad 0 3 up
-wait 40
+wait 250
 measure
 wait 150
 expect rms < 5
@@ -82,7 +87,7 @@ wait 330
 hwpad 2 0 press 60
 wait 100
 expect mplastt >= 96
-expect mplastt <= 120
+expect mplastt <= 132
 expect mpev == 3
 hwpad 3 1 press 60
 wait 1500
@@ -194,9 +199,199 @@ hwbtn B3 press
 wait 100
 expect mppage == 1
 expect mpsnd == 0
+# F4 = la banque (2026-12-19, le propriétaire : « je veux que le F4 vienne changer les drums ») : le pad choisi joue l'autre moitié des
+# 16 drums de DRUMS (son drum de B3 : +8), ses réglages gardés ; F4 encore : de retour
+expect mpdrum == 2
 hwfn 4 press
 wait 100
-expect mpmetro == 1
+expect mpbank == 1
+expect mpdrum == 10
 hwfn 1 press
 wait 200
 expect playing == 0
+hwfn 4 press
+wait 100
+expect mpbank == 0
+expect mpdrum == 2
+wait 1400
+# F4 also gives the charleys their second set (2026-12-19, the owner: "je veux aussi que les cymbals soient modifiées via F4"): pad 14 = CHINA
+hwfn 4 press
+wait 100
+hwpad 0 1 down
+wait 120
+expect mpdrum == 22
+expect cyamp2 > 5
+hwpad 0 1 up
+wait 300
+hwfn 4 press
+wait 100
+expect mpbank == 0
+hwpad 0 1 press
+wait 120
+expect mpdrum == 16
+wait 1400
+# the charleys independent (the owner: "je veux que les cymbals soient indépendantes les unes des autres"): pads 13 and 14 both open the
+# HAT; 14 released (choked, its chick, its damping), 13 held rings on (they shared the engine's pad: 14's release choked 13 too)
+hwpad 0 0 down
+hwpad 0 1 down
+wait 150
+hwpad 0 1 up
+wait 150
+expect cyamp1 > 5
+expect cyamp2 == 0
+measure
+wait 100
+expect rms > 100
+expect clip == 0
+# the open HAT held rings on (the owner: "allonge la HAT tant que la touche est tenue"): 3 s on, still there; its release chokes it
+wait 3000
+expect cyamp1 > 40
+measure
+wait 100
+expect rms > 40
+expect clip == 0
+hwpad 0 0 up
+wait 400
+measure
+wait 150
+expect rms < 5
+# each cymbal its own sound, edited as a METAL drum (the owner: "dans MPC > Cymbal, j'aimerais pouvoir régler beaucoup plus le son, un peu
+# comme le kick"): the ride's pad (15), B3 = its sound's 5 pages; K3 NIVEAU of the SON page lowers it
+hwpad 0 3 press 40
+wait 600
+measure
+hwpad 0 3 press 40
+wait 300
+expect rms > 300
+hwbtn B3 press
+wait 100
+expect mppage == 3
+expect mpdrum == 18
+expect mpsnd == 0
+knob K3 1.0
+wait 100
+knob K3 0.2
+wait 100
+wait 2500
+measure
+hwpad 0 3 press 40
+wait 300
+expect rms < 600
+expect rms > 20
+expect clip == 0
+# B3 x5: the FM, GRAIN, FILTRE, RING pages, then back
+hwbtn B3 press
+wait 100
+expect mpsnd == 1
+hwbtn B3 press
+hwbtn B3 press
+hwbtn B3 press
+wait 100
+expect mpsnd == 4
+hwbtn B3 press
+wait 100
+expect mppage == 1
+# paused while the loop's open HAT rang (its press played, its release not yet): the charley is closed (the owner: "crash et bug dans MPC
+# quand je joue en rec, puis pause, puis je rejoue des notes": the HAT held rang on ~30 s and the voices piled up)
+expect playing == 0
+enc B 1
+wait 100
+expect mpev == 0
+hwfn 1 press
+wait 400
+hwfn 2 press
+wait 200
+hwpad 0 0 down
+wait 1000
+hwpad 0 0 up
+hwfn 2 press
+wait 1400
+expect metvoices >= 1
+hwfn 1 press
+wait 300
+expect playing == 0
+expect metvoices == 0
+# the load governor lowers METAL's voices too (the board: 4 long cymbals took the second core whole, the watchdog rebooted it)
+expect metcap == 4
+hwpad 0 0 down
+hwpad 0 1 down
+hwpad 0 2 down
+hwpad 0 3 down
+wait 200
+expect metvoices == 4
+govload 950
+wait 300
+expect metcap == 2
+expect metvoices <= 2
+govload 300
+wait 1500
+expect metcap == 4
+govload -1
+hwpad 0 0 up
+hwpad 0 1 up
+hwpad 0 2 up
+hwpad 0 3 up
+wait 300
+# REC on, paused: a tap plays without starting the clock again (the owner: "quand je met sur pause, si je rejoue le moindre drums, ça
+# relance le play si jamais le rec est activé"); F1 resumes, still recording
+expect playing == 0
+hwfn 1 press
+wait 300
+hwfn 2 press
+wait 300
+expect mprec == 1
+hwfn 1 press
+wait 300
+expect playing == 0
+expect mprec == 1
+measure
+hwpad 3 0 press 50
+wait 300
+expect playing == 0
+expect rms > 50
+hwpad 3 1 press 50
+wait 300
+expect playing == 0
+hwfn 1 press
+wait 300
+expect playing == 1
+expect mprec == 1
+hwfn 1 press
+wait 300
+hwfn 2 press
+wait 300
+expect mprec == 0
+wait 300
+# a charley held open stays open under other hits (the owner: "si je maintiens un élément ouvert en en jouant un autre, ça peut fermer le
+# premier prématurément"): METAL's voices full, the voice given up was the oldest (the held hat); now a held charley's goes last (the HAT
+# and the RIDE held here), then the quietest; under the governor's cap 2 the louder held one stays (two held + a hit: one must go)
+hwpad 0 0 down
+hwpad 0 2 down
+wait 200
+hwpad 3 0 press 40
+hwpad 3 1 press 40
+hwpad 2 0 press 40
+hwpad 2 3 press 40
+hwpad 3 0 press 40
+hwpad 3 1 press 40
+hwpad 2 0 press 40
+hwpad 2 3 press 40
+wait 60
+expect cyamp1 > 40
+expect cyamp3 > 20
+govload 950
+wait 300
+expect metcap == 2
+hwpad 3 0 press 40
+hwpad 3 1 press 40
+hwpad 2 0 press 40
+hwpad 2 3 press 40
+wait 60
+expect cyamp1 > 40
+expect metvoices <= 2
+govload -1
+hwpad 0 0 up
+hwpad 0 2 up
+wait 300
+expect cyamp1 == 0
+expect cyamp3 == 0

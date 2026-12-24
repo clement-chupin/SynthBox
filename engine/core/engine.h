@@ -97,6 +97,10 @@ public:
 
     void render(q15 *l, q15 *r);                        // [AUDIO] exactly kBlock frames
     int active_voices() const;
+    // GrvEP-fusion: [AUDIO] the voice cap set from the audio thread, between two renders (GrvEP's load governor: a voice less under
+    // overload, without a command); the next set_voice_mode() replaces it. The voices past it end as they would.
+    void audio_voice_cap(int n) { voice_cap_ = n < 0 ? 0 : n; }
+    int audio_voice_cap() const { return voice_cap_ > 0 && voice_cap_ < nvoices_ ? voice_cap_ : nvoices_; }
 
 #ifdef ENGINE_PROFILE
     // Optional profiler (-DENGINE_PROFILE): CPU cycles spent in each module type, summed over voices. Read and reset it from the audio thread.

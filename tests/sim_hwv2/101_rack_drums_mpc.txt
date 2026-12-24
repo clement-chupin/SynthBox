@@ -1,0 +1,56 @@
+# RACK : jouer et régler DRUMS et MPC depuis le rack (2026-12-20, le propriétaire : « dans RACK, je veux pouvoir jouer et régler le module
+# DRUMS et MPC »). Le curseur sur le module : les 16 touches = ses pads (DRUMS : ses 16 drums depuis le bas à gauche ; MPC : ses pads et
+# charleys), B3 = les pages : le Lvl du module, puis les pages de son du drum frappé en dernier, K1-K4 les règlent.
+mode RACK
+wait 300
+rackclear
+wait 200
+rackadd 2 MD
+wait 300
+rackcur 2 0
+wait 100
+# le 2e pad de la 3e rangée en partant du bas = le drum 10 (DRUMS : 9-16 = ses sons ; dxsel compte depuis 1)
+measure
+hwpad 1 1 press
+wait 400
+expect dxsel == 10
+show drums_pad
+expect rms > 100
+expect clip == 0
+# B3 : la page du son ; K1 = la hauteur du drum 10
+expect rackpage == 0
+hwbtn B3 press
+wait 100
+expect rackpage == 1
+expect dxdpitch == 0
+knob K1 0.5
+wait 50
+knob K1 0.7
+wait 50
+knob K1 0.9
+wait 50
+expect dxdpitch > 2
+# MPC
+rackclear
+wait 200
+rackadd 2 MP
+wait 300
+rackcur 2 0
+wait 100
+measure
+hwpad 3 1 press
+wait 400
+expect mpsel == 2
+show mpc_pad
+expect rms > 100
+expect clip == 0
+hwbtn B3 press
+wait 100
+expect rackpage == 1
+# un autre module : les touches rejouent des notes
+rackclear
+wait 200
+rackadd 2 CR
+wait 200
+rackcur 2 0
+expect mode == RACK

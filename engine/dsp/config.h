@@ -73,7 +73,8 @@ static_assert(ENGINE_PADSEQ_HITS > 0 && ENGINE_PADSEQ_HITS <= 255, "ENGINE_PADSE
 // 2026-12-15 (the owner: "optimise aussi Hadamard, Glitch et Erosion"): Hadamard's process() back in IRAM (SC_HOT), with GrvEP's Erosion:
 // run from the flash, their instruction-cache misses at each block cost as much as their work (board: HD +0.171 -> +0.063 of the block,
 // ER +0.081 -> +0.034). Glitch (GL) and DGlitch (GX) gained 0.027 / 0.024 for 3.7 KB of internal RAM: left in the flash (the heap fell to
-// 8.8 KB with all four).
+// 8.8 KB with all four). 2026-12-24: Hadamard and Erosion back in the flash too (4.7 KB of heap: the internal heap fell to ~5 KB while
+// SAMPL recorded, the owner could not load samples); they cost their old figures again when used (HD ~+0.17, ER ~+0.08 of the block).
 #ifdef GRVEP_FUSION_IRAM_ALL
 #define SC_HOT_X SC_HOT
 #else

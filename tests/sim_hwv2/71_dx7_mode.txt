@@ -76,8 +76,8 @@ expect hz < 770
 joy 0 0
 key 1 0 up
 wait 3000
-# ECO : la même note à 32 kHz
-rate 32000
+# ECO : la même note à 16 kHz
+rate 16000
 wait 300
 measure
 key 1 0 down

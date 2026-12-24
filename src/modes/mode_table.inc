@@ -82,16 +82,6 @@ static void grPots();
 static void grTick();
 static void grDraw(char* buf, size_t bufN);
 static void grLeds();
-static CtrlLabels btLabels();                                                      // beat.inc
-static void btEnter(uint8_t prev);
-static void btExit(uint8_t next);
-static void btPlayBtn();
-static void btButton(uint8_t btn, bool pressed);
-static void btKey(uint8_t row, uint8_t col, bool pressed);
-static void btPots();
-static void btTick();
-static void btDraw(char* buf, size_t bufN);
-static void btLeds();
 static CtrlLabels dxLabels();                                                      // drums2.inc
 static void dxEnter(uint8_t prev);
 static void dxExit(uint8_t next);
@@ -101,6 +91,26 @@ static void dxPots();
 static void dxTick();
 static void dxDraw(char* buf, size_t bufN);
 static void dxLeds();
+static CtrlLabels seLabels();                                                      // serum.inc (2026-12-22)
+static void seEnter(uint8_t prev);
+static void seExit(uint8_t next);
+static void sePlay();
+static void seButton(uint8_t btn, bool pressed);
+static void seKey(uint8_t row, uint8_t col, bool pressed);
+static void sePots();
+static void seTick();
+static void seDraw(char* buf, size_t bufN);
+namespace dx2 {   // DRUMS2: drums2.inc compiled again (main.cpp)
+static CtrlLabels dxLabels();
+static void dxEnter(uint8_t prev);
+static void dxExit(uint8_t next);
+static void dxButton(uint8_t btn, bool pressed);
+static void dxKey(uint8_t row, uint8_t col, bool pressed);
+static void dxPots();
+static void dxTick();
+static void dxDraw(char* buf, size_t bufN);
+static void dxLeds();
+}
 static CtrlLabels pyLabels();                                                      // polyr.inc
 static void pyEnter(uint8_t prev);
 static void pyExit(uint8_t next);
@@ -118,6 +128,16 @@ static void ldPots();
 static void ldTick();
 static void ldDraw(char* buf, size_t bufN);
 static void ldLeds();
+static CtrlLabels flLabels();                                                      // fxlib.inc
+static void xfEnter(uint8_t); static void xfExit(uint8_t); static void xfButton(uint8_t, bool); static void xfKey(uint8_t, uint8_t, bool);
+static void xfPots(); static void xfTick(); static void xfDraw(char*, size_t); static void xfLeds(); static CtrlLabels xfLabels();   // transfer.inc
+static void flEnter(uint8_t prev);
+static void flButton(uint8_t btn, bool pressed);
+static void flKey(uint8_t row, uint8_t col, bool pressed);
+static void flPots();
+static void flTick();
+static void flDraw(char* buf, size_t bufN);
+static void flLeds();
 static CtrlLabels hcLabels();                                                      // hpcal.inc
 static void hcEnter(uint8_t prev);
 static void hcExit(uint8_t next);
@@ -137,6 +157,10 @@ static void mpPots();
 static void mpTick();
 static void mpDraw(char* buf, size_t bufN);
 static void mpLeds();
+namespace dx2 {   // MPC2 (2026-12-23): mpc.inc compiled again inside DRUMS2's namespace (main.cpp)
+static CtrlLabels mpLabels(); static void mpEnter(uint8_t prev); static void mpExit(uint8_t next); static void mpButton(uint8_t btn, bool pressed);
+static void mpKey(uint8_t row, uint8_t col, bool pressed); static void mpPots(); static void mpTick(); static void mpDraw(char* buf, size_t bufN); static void mpLeds();
+}
 static CtrlLabels noLabels();                                                      // noise.inc
 static void noEnter(uint8_t prev);
 static void noButton(uint8_t btn, bool pressed);
@@ -257,11 +281,15 @@ static constexpr ModeDesc kModes[] = {
     {MODE_SLICER, "SLICER", 0, slEnter, slExit, slPlayBtn, slButton, slKey, slPots, slTick, slDraw, slLeds, slLabels},
     {MODE_LOAD, "LOAD", 0, ldEnter, nullptr, nullptr, ldButton, ldKey, ldPots, ldTick, ldDraw, ldLeds, ldLabels},
     {MODE_GRAIN, "GRANU", 0, grEnter, grExit, grPlay, grButton, grKey, grPots, grTick, grDraw, grLeds, grLabels},
-    {MODE_BEAT, "BEAT", 0, btEnter, btExit, btPlayBtn, btButton, btKey, btPots, btTick, btDraw, btLeds, btLabels},
     {MODE_DRUMS2, "DRUMS", MF_SEQ, dxEnter, dxExit, nullptr, dxButton, dxKey, dxPots, dxTick, dxDraw, dxLeds, dxLabels},
     {MODE_POLYR, "POLY", MF_SEQ, pyEnter, pyExit, nullptr, pyButton, pyKey, pyPots, pyTick, pyDraw, pyLeds, pyLabels},
     {MODE_HPCAL, "HP", 0, hcEnter, hcExit, hcPlay, hcButton, hcKey, hcPots, hcTick, hcDraw, hcLeds, hcLabels},
     {MODE_MPC, "MPC", MF_SEQ, mpEnter, mpExit, nullptr, mpButton, mpKey, mpPots, mpTick, mpDraw, mpLeds, mpLabels},
+    {MODE_FXLIB, "FX", 0, flEnter, nullptr, nullptr, flButton, flKey, flPots, flTick, flDraw, flLeds, flLabels},   // (2026-12-19)
+    {MODE_ACOU, "DRUMS2", MF_SEQ, dx2::dxEnter, dx2::dxExit, nullptr, dx2::dxButton, dx2::dxKey, dx2::dxPots, dx2::dxTick, dx2::dxDraw, dx2::dxLeds, dx2::dxLabels},   // (2026-12-22)
+    {MODE_SERUM, "SERUM", MF_SEQ, seEnter, seExit, sePlay, seButton, seKey, sePots, seTick, seDraw, nullptr, seLabels},   // (2026-12-22; its key LEDs: noteKeyLeds())
+    {MODE_MPC2, "MPC2", MF_SEQ, dx2::mpEnter, dx2::mpExit, nullptr, dx2::mpButton, dx2::mpKey, dx2::mpPots, dx2::mpTick, dx2::mpDraw, dx2::mpLeds, dx2::mpLabels},   // (2026-12-23)
+    {MODE_XFER, "WIFI", 0, xfEnter, xfExit, nullptr, xfButton, xfKey, xfPots, xfTick, xfDraw, xfLeds, xfLabels},   // (2026-12-23)
 };
 #undef MODE_ONLY
 static constexpr bool kModesInOrder() {

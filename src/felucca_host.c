@@ -19,8 +19,8 @@
 #define NVOICE 8
 #define NPART 2   /* FM1 and FM2 (2026-11-27, the owner: "plusieurs FM1 dans master [...] différents instruments") */
 #include "felucca_host.h"
-#ifdef FE_RATE_32K   /* ECO at 32 kHz (2026-12-07, src/felucca_host_32k.c): upstream's generator at --fs 32000 (the engines' rate constants with it) */
-#include "../felucca/src/fe_tables_32k.h"
+#ifdef FE_RATE_ECO   /* ECO (src/felucca_host_eco.c): 16 kHz since 2026-12-20 (32 kHz from 2026-12-07): the generator at --fs 16000 (the engines' rate constants with it) */
+#include "../felucca/src/fe_tables_16k.h"
 #else
 #include "../felucca/src/fe_tables.h"
 #endif

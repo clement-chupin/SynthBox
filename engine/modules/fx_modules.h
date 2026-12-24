@@ -27,6 +27,7 @@ enum FxType : int { T_DELAY = 48, T_SPECTRAL, T_VOCODER, /* 51 = global oscillat
 // (tape-like) instead of jumping, so there are no clicks.
 enum { DLY_TIME, DLY_FEEDBACK, DLY_DAMP, DLY_MIX, DLY_PINGPONG, DLY_TIME_MOD,
        DLY_DRY_KEEP,   // GrvEP-fusion: 1 = the input always at full level, Mix only scales the echoes (RACK's Delay)
+       DLY_SYNC,       // GrvEP-fusion (2026-12-23): 0 = DLY_TIME, else the time in 96ths of a beat on the transport's tempo (dly_sync_units())
        DLY_N };
 
 // SpectralFx (mono): in 0, out 0.  STFT 512, 75 % overlap: 512 samples of latency (the dry path in the mix is delayed

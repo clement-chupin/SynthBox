@@ -64,6 +64,10 @@ typedef enum {
     MOD_FM1SRC,                                                                               // GrvEP-fusion: FM1 (the Felucca host) as a shared source (2026-12-11)
     MOD_DELAY2,                                                                               // GrvEP-fusion (2026-12-15): the ORIGINAL engine Delay, off the menu (DL plays Delay2 since the same day); DL's parameters
     MOD_INPUT,                                                                                // GrvEP-fusion: the device's audio input as a shared source (GrvEP's Input module) (2026-12-15)
+    MOD_TAPE, MOD_SLICER, MOD_DUCK, MOD_CRUSH,                                                // GrvEP-fusion: the master FX grid's own FX (GrvEP's modules), always shared (2026-12-19)
+    MOD_MFM1, MOD_MDX7, MOD_MDRUMS, MOD_MMPC, MOD_MSIREN,                                     // GrvEP-fusion: GrvEP's modes as shared sources: their output into the rack (2026-12-19)
+    MOD_DRIVE,                                                                                // GrvEP-fusion: the master's DRIVE (GrvEP's module), always shared (2026-12-23)
+    MOD_RANDHIT,                                                                              // GrvEP-fusion: RAND, each hit / note of GrvEP's modes varied (no audio node) (2026-12-23)
     MOD_TYPE_COUNT
 } module_type_t;
 
@@ -92,7 +96,7 @@ enum { MP_EQ_LOW, MP_EQ_MID, MP_EQ_MIDF, MP_EQ_HIGH };
 enum { MP_RG_MODE, MP_RG_FREQ, MP_RG_MIX };
 enum { MP_PH_RATE, MP_PH_DEPTH, MP_PH_FB, MP_PH_MIX };                     // also the flanger (MP_PH_* = MP_FG_*)
 enum { MP_CP_THR, MP_CP_RATIO, MP_CP_REL, MP_CP_GAIN };
-enum { MP_DL_TIME, MP_DL_FB, MP_DL_MIX, MP_DL_PONG };
+enum { MP_DL_TIME, MP_DL_FB, MP_DL_MIX, MP_DL_PONG, MP_DL_SYNC };   /* (SYNC: GrvEP-fusion) */
 enum { MP_RV_MIX, MP_RV_DEC, MP_RV_SIZE, MP_RV_DAMP, MP_RV_QUAL, MP_RV_OUT };   // its cog: Qual Hi / Lo (the tank at 24 / 12 kHz), Out Mono / Stereo
 enum { MP_CH_MODE, MP_CH_MIX };
 enum { MP_SP_MODE, MP_SP_SHIFT, MP_SP_AMT, MP_SP_MIX, MP_SP_HOLD, MP_SP_LO, MP_SP_HI };
@@ -121,7 +125,19 @@ enum { MP_DX_PATCH, MP_DX_ALGO, MP_DX_FB, MP_DX_LVL };
 // ST (Strings as a source, GrvEP-fusion): the Strings voice's values (the STRINGS type's page), its own ADSR and one-pole low-pass.
 enum { MP_SS_WAVE, MP_SS_OSC, MP_SS_DET, MP_SS_MIX, MP_SS_PW, MP_SS_LVL, MP_SS_A, MP_SS_D, MP_SS_S, MP_SS_R, MP_SS_LP, MP_SS_LPCUT,
        MP_SS_LPENV, MP_SS_LPKEY };
-enum { MP_IN_LVL, MP_IN_SEL, MP_IN_GAIN };   // GrvEP-fusion: IN, the audio input: its level (0..2), the codec's input 1 / 2, the PGA (0..24 dB)
+enum { MP_IN_LVL, MP_IN_SEL, MP_IN_GAIN };
+// GrvEP-fusion (2026-12-19): the master FX grid's TAPE (TP), SLICER (SL, on RACK's clock), DUCK (DK, on its clock), CRUSH (CR).
+enum { MP_TP_WOW, MP_TP_FLUT, MP_TP_AGE, MP_TP_MIX };
+enum { MP_SL_DIV, MP_SL_PAT, MP_SL_DEPTH, MP_SL_LEN };
+enum { MP_DK_DIV, MP_DK_DEPTH, MP_DK_REL };
+enum { MP_CR_BITS, MP_CR_DOWN, MP_CR_MIX };
+// GrvEP-fusion (2026-12-23): DRIVE (DV: OVRD / DIST / FUZZ / FOLD, the loudness kept), RAND (RH: Prob / Ampl, read by GrvEP's modes).
+enum { MP_DV_TYPE, MP_DV_DRIVE, MP_DV_TONE, MP_DV_LVL };
+enum { MP_RH_PROB, MP_RH_AMPL };
+// GrvEP-fusion (2026-12-19): a GrvEP mode as a module (FM1, DX7, DRUMS, MPC, SIREN): the mode itself (its sound, patterns, sequencer), its
+// output taken into the rack's shared chain instead of the master mix; F4 opens its interface. Lvl 0..2.
+enum { MP_MD_LVL };
+static inline bool rack_is_mode_module(int t) { return t >= MOD_MFM1 && t <= MOD_MSIREN; }   // GrvEP-fusion: IN, the audio input: its level (0..2), the codec's input 1 / 2, the PGA (0..24 dB)
 enum { MP_F1_INST, MP_F1_K1, MP_F1_K2, MP_F1_K3, MP_F1_K4, MP_F1_LVL };   // GrvEP-fusion: FM1's instrument (1..128), its four knobs (0..1 of their range)
 // SM (sampler): File = catalog index + 1 (0 = none), Slc 0 = whole sample / n = slice n, Out values are indexes of the enums in rack.c
 enum { MP_SM_FILE, MP_SM_LEVEL, MP_SM_COARSE, MP_SM_FINE, MP_SM_LOOP, MP_SM_REV, MP_SM_START, MP_SM_TRACK, MP_SM_SLICE, MP_SM_SMODE };    // MS: index into rack_t.ms (not editable)
@@ -233,6 +249,8 @@ const char *rack_param_long(module_type_t t, int p);       // "Cutoff"
 // The module's own editable parameters (what its pages show), stored in slot.v[].
 int         rack_mparam_count(module_type_t t);
 const char *rack_mparam_label(module_type_t t, int i);
+/* GrvEP-fusion (2026-12-23): the Delay's Sync value (its index) as a length in 96ths of a beat; 0 = off (the Time in ms) */
+int rack_delay_sync_units(int idx);
 const char *rack_slot_mparam_label(const rack_slot_t *s, int i);   // the same, as this module shows it (an engine's PW is "Timb")
 bool        rack_mparam_adjust(rack_slot_t *s, int i, int dir);                   // true if changed
 // Continuous access for knobs (as param_norm in synth_params.h): 0..1 of the range, of the log range for a logarithmic one; not enumerations.

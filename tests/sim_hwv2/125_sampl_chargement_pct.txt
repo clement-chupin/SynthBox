@@ -1,0 +1,44 @@
+# SAMPL : le chargement d'une touche en pourcentage, et l'erreur quand il échoue (le propriétaire, 2026-12-24 : « dans SAMPL, certains
+# reste bloqué en LOADING..., je veux un affichage de chargement en pourcentage, et un affichage de l'erreur si ça n'arrive pas à chargé
+# le sample »). micstage = l'étape (KLS_*) x 1000 + le pourcentage, ou l'erreur : 3xxx conversion, 5000 prête, 6002 format, 6004 vide.
+sdjunk smp2/bad.wav
+sdjunk smp2/empty.wav 0
+sdgen smp2/long.wav 300
+sleep 2000
+realtime on
+mode MICRO
+micdir /smp2
+wait 200
+# la touche 1 : bad.wav (0 ENREGISTRER, 1 DOSSIER, 2 "..", 3 bad.wav, 4 empty.wav, 5 long.wav)
+hwpad 0 0 press
+wait 100
+expect micbrcur == 3
+encpush B
+wait 1500
+expect micstage == 6002
+# redemandé 8 fois, puis abandonné
+wait 7000
+expect micretry == 8
+expect micstage == 6002
+# la touche 2 : un fichier vide (un enregistrement jamais refermé) : FICHIER VIDE, pas de nouvel essai
+hwpad 0 1 press
+wait 100
+enc B 1
+wait 50
+expect micbrcur == 4
+encpush B
+wait 2000
+expect micstage == 6004
+expect micretry == 8
+# la touche 3 : long.wav, converti : le pourcentage monte, puis prête
+hwpad 0 2 press
+wait 100
+enc B 2
+wait 50
+expect micbrcur == 5
+encpush B
+wait 5
+expect micstage >= 3000
+expect micstage < 3095
+wait 8000
+expect micstage == 5000

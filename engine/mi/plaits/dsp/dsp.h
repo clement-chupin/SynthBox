@@ -45,6 +45,7 @@ extern float kSampleRate;   // SevenSynth: our rate (VENDOR.md); GrvEP-fusion: s
 //
 // That's only 4.6 cts of error, but we care!
 
+extern float kRateScale;   // GrvEP-fusion: ENGINE_SR / kSampleRate (resources.cpp): a per-sample decay's step x it, the same in time
 #define kCorrectedSampleRate kSampleRate   // SevenSynth: no clock correction (VENDOR.md); GrvEP-fusion: the run-time rate
 extern float a0;   // GrvEP-fusion: (440 / 8) / the rate, set with it
 void set_sample_rate(float sr);   // GrvEP-fusion

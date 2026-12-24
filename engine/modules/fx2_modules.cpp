@@ -451,7 +451,8 @@ private:
         }
 #else
         // (single precision: it runs on the audio thread when a value changes)
-        const float fm = 440.0f * std::exp2f((static_cast<float>(midf_) * (1.0f / 256.0f) - 69.0f) * (1.0f / 12.0f));
+        const float fm = std::fmin(440.0f * std::exp2f((static_cast<float>(midf_) * (1.0f / 256.0f) - 69.0f) * (1.0f / 12.0f)),
+                                   0.45f * static_cast<float>(kSampleRate));   // GrvEP-fusion: under Nyquist (ECO 16 kHz)
         for (int c = 0; c < 2; c++) {                                        // the float sections (they keep their state)
             lo_[c].low_shelf(150.0f, static_cast<float>(low_) * 0.1f);
             pk_[c].peak(fm, static_cast<float>(mid_) * 0.1f, 0.9f);
@@ -1132,7 +1133,7 @@ public:
             case ERO_MIX: mix_ = clampi(v, 0, kUnity); break;
         }
     }
-    SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
+    SC_HOT_X void process(const ProcessCtx &ctx, const Ports &p) override {   // GrvEP-fusion: SC_HOT_X (the flash) since 2026-12-24: its 1.3 KB of IRAM = heap
         bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: the modulated parameters (BlockMods)
         const int n = ctx.frames;
         const float sr = static_cast<float>(kSampleRate);

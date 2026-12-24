@@ -1,0 +1,152 @@
+# 114 — DRUMS2 : DRUMS avec des drums réalistes (2026-12-22, le propriétaire : « un mode DRUMS2, comme DRUMS, mais avec des drums beaucoup
+# plus réalistes que DRUMS qui sonne un peu cheap » ; choisi : synthèse physique, un mode à part). Le séquenceur, les touches et les pages de
+# DRUMS (drums2.inc compilé une 2e fois, namespace dx2), ses propres motifs et son kit : les modèles ACOUSTIC (src/acoustic_dsp.inc).
+mode DRUMS2
+wait 300
+expect mode == DRUMS2
+expect d2pat == 1
+expect d2sel == 1
+expect d2model == 32
+expect d2steps == 0
+# le kick : une peau grave, la batte en attaque, sans écrêtage ; du corps (2026-12-22, le propriétaire : « les KICK [...] peu
+# consistants » : une sinusoïde de 55 Hz presque seule, ~1270 RMS ; maintenant le fût, la poussée de la batte, des harmoniques)
+measure
+hwpad 2 0 press
+wait 500
+expect rms > 2000
+expect peak < 30000
+expect clip == 0
+expect bright < 0.4
+expect d2hits == 1
+# la caisse claire : la peau et son timbre (les ressorts), brillante sans être perçante
+measure
+hwpad 2 1 press
+wait 300
+expect rms > 300
+expect bright > 0.3
+expect bright < 1.2
+# la charley fermée : courte, dans les aigus mais pas au-dessus de 10 kHz
+measure
+hwpad 2 2 press
+wait 150
+expect rms > 100
+expect bright > 0.6
+expect bright < 1.3
+# la charley ouverte, refermée par la fermée (même kit) : plus de son 100 ms après
+hwpad 2 3 press
+wait 120
+hwpad 2 2 press
+wait 250
+measure
+wait 200
+expect rms < 60
+# la ride : son « ping » et son souffle, longue
+hwfn 4 press
+wait 100
+expect d2sel == 11
+measure
+hwpad 2 3 press
+wait 700
+expect rms > 300
+expect bright < 1.0
+hwfn 4 press
+wait 1500
+# K4 (MODELE) ne quitte pas les modèles ACOUSTIC : tourné au plus bas, le KICK reste le premier
+hwpad 2 0 press
+wait 50
+knob K4 0.0
+wait 300
+knob K4 0.0
+wait 300
+expect d2model >= 32
+# ses motifs sont les siens : un pas posé dans DRUMS2, DRUMS n'en a aucun
+hwpad 0 0 press
+wait 50
+expect d2steps >= 1
+mode DRUMS
+wait 200
+expect dxsteps == 0
+mode DRUMS2
+wait 200
+# le motif 2 d'usine (rock) joue sur l'horloge commune, sans écrêtage
+enc B 1
+wait 100
+expect d2pat == 2
+hwfn 1 press
+wait 100
+measure
+wait 2000
+expect d2hits > 12
+expect rms > 500
+expect clip == 0
+expect acvoices > 0
+# sous une surcharge (forcée ici), le régulateur de charge lui retire des voix (2 au moins, la plus faible s'éteint en 15 ms), puis
+# les rend (la carte, 2026-12-22 : 7-8 voix sur le motif shuffle à la ride, ~0.07 du bloc chacune)
+expect accap == 8
+govload 950
+wait 1500
+expect accap < 8
+expect accap >= 2
+expect clip == 0
+govload 300
+wait 4000
+expect accap == 8
+govload -1
+# il continue de jouer dans un autre mode
+mode MASTER
+wait 100
+measure
+wait 1000
+expect rms > 300
+hwfn 1 press
+wait 100
+# RIDE / CRASH coupées seulement par une charley (2026-12-22, le propriétaire : « pour être réaliste par rapport à une vraie batterie ») :
+# la crash, puis 10 frappes (plus que les 8 voix) : elle sonne encore (sans elle, brillance ~0.05) ; une charley fermée la coupe
+mode DRUMS2
+wait 3000
+expect d2sel == 1
+hwpad 3 3 down
+hwpad 3 3 up
+wait 20
+hwpad 2 0 down
+hwpad 2 0 up
+wait 15
+hwpad 2 1 down
+hwpad 2 1 up
+wait 15
+hwpad 3 0 down
+hwpad 3 0 up
+wait 15
+hwpad 3 1 down
+hwpad 3 1 up
+wait 15
+hwpad 3 2 down
+hwpad 3 2 up
+wait 15
+hwpad 2 0 down
+hwpad 2 0 up
+wait 15
+hwpad 2 1 down
+hwpad 2 1 up
+wait 15
+hwpad 3 0 down
+hwpad 3 0 up
+wait 15
+hwpad 3 1 down
+hwpad 3 1 up
+wait 15
+hwpad 2 1 down
+hwpad 2 1 up
+wait 15
+# (since the lightening at 44.1 kHz a drum struck again fades its previous voice: the repeated pads replace theirs)
+expect acvoices >= 6
+wait 250
+measure
+wait 150
+expect bright > 0.15
+hwpad 2 2 down
+hwpad 2 2 up
+wait 200
+measure
+wait 150
+expect rms < 20

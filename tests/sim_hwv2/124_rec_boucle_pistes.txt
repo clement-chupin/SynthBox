@@ -1,0 +1,66 @@
+# 124 — REC une boucle : un .wav master et un .wav par piste jouée (2026-12-24, le propriétaire : « pour le mode d'enregistrement X2 de
+# B1, si jamais il y a plusieurs pistes, je veux qu'il y ai un .wav master, et un .wav par pistes jouées ») : les pistes de MASTER entendues
+# pendant l'attente sont enregistrées à côté du master (piste_DRUMS.wav, piste_FM1.wav), le master devient master.wav (= DRUMS + FM1 à
+# l'échantillon près, vérifié à part) ; une seule piste : audio.wav seul, comme avant.
+bpm 120
+mode FM1
+wait 300
+# FM1 sur son motif 2 (le 1 est vide), DRUMS sur son motif 1 (vide) : FM1 seul
+hwbtn B2 press
+wait 200
+hwfn 1 press
+wait 2500
+expect playing == 1
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+expect pjopen == 1
+hwbtn B1 press
+wait 100
+hwbtn B1 press
+wait 100
+expect pjloop >= 1
+wait 2300
+expect pjrec == 0
+expect pjrecn == 44100
+expect pjstemskept == -1
+# DRUMS sur son motif 2 (choisi à l'arrêt) : deux pistes (F1 ferme d'abord le panneau resté ouvert, puis arrête)
+hwfn 1 press
+wait 100
+expect pjopen == 0
+hwfn 1 press
+wait 200
+expect playing == 0
+mode DRUMS
+wait 300
+enc B 1
+wait 200
+expect dxpat == 2
+mode FM1
+wait 300
+hwfn 1 press
+wait 2500
+expect playing == 1
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+expect pjopen == 1
+hwbtn B1 press
+wait 100
+hwbtn B1 press
+wait 100
+expect pjloop >= 1
+wait 2300
+expect pjrec == 0
+expect pjrecn == 44100
+expect pjstemskept == 2
+hwfn 1 press
+wait 100
+hwfn 1 press
+wait 200

@@ -1,0 +1,60 @@
+# 109 — pas de pop-up K1-K4 quand l'écran du mode montre déjà leurs valeurs (2026-12-22, le propriétaire : « éviter la redondance de
+# pop up de réglage de K1-4, si les infos sont déja affiché à l'écran : pas de pop up, dans FM1 et DX7 par exemple »).
+mode FM1
+wait 300
+knob K1 0.0
+wait 100
+knob K1 0.8
+wait 100
+expect potpopup == 0
+mode DX7
+wait 300
+knob K2 0.0
+wait 100
+knob K2 0.7
+wait 100
+expect potpopup == 0
+mode DRUMS
+wait 300
+knob K1 0.0
+wait 100
+knob K1 0.8
+wait 100
+expect potpopup == 0
+mode SIREN
+wait 300
+knob K3 0.0
+wait 100
+knob K3 0.8
+wait 100
+expect potpopup == 0
+# un mode qui ne montre pas ses valeurs (DJ) : le pop-up reste
+mode DJ
+wait 300
+knob K3 0.0
+wait 100
+knob K3 0.9
+wait 100
+expect potpopup == 1
+# la grille FX (F3) : pas de page 1/2 sur B1 (le propriétaire, même jour : « dans F3 pour les FX, supprime le B1 pour page 1/2 / 2/2 ») ;
+# un mode sur sa 2e moitié ouvre la grille sur ses cases, et retrouve sa page à la fermeture
+mode 303S2
+wait 200
+hwbtn B1 press
+wait 50
+hwbtn B1 release
+wait 100
+expect page == 2
+hwfn 3 press
+wait 200
+expect overlay == 1
+expect page == 1
+hwbtn B1 press
+wait 50
+hwbtn B1 release
+wait 100
+expect page == 1
+hwfn 3 press
+wait 200
+expect overlay == 0
+expect page == 2

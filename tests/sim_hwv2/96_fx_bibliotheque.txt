@@ -1,0 +1,242 @@
+# 96 — La bibliothèque d'FX et RAND (2026-12-19, le propriétaire : « supprimer le FX wobble, au profit d'un FX Rand, qui vient avec un
+# paramètre de probabilité, et un paramêtre d'amplitude, modifier aléatoirement tous les paramêtres des éléments jouées (K1-4) dans FM1,
+# DX7, DRUMS et MPC [...] une liste plus longue que 16 FX [...] un mode où on peut choisir les 16 modules qu'on met dans le menu FX de F3 »).
+# La liste : les 16 d'avant (indices 0..15 inchangés) puis RAND (16) ; la grille de F3 = g_set.fxGrid (usine : RAND à la place de RESO).
+# (la grille d'usine d'abord : les réglages du simulateur restent d'un test à l'autre)
+mode FX
+wait 300
+hwbtn B1 press
+wait 50
+hwbtn B1 press
+wait 3000
+expect fxcount >= 17
+expect fxgrid1 == 0
+expect fxgrid15 == 14
+expect fxgrid16 == 16
+# le mode FX : une touche = sa case (comme F3 : la touche en haut à gauche = case 1, en bas à droite = case 16)
+mode FX
+wait 300
+hwpad 3 3 press
+wait 50
+expect flcell == 15
+expect flfx == 16
+oled check golden/fxlib.pbm
+# l'encodeur B : l'FX suivant de la liste dans la case (SPECTRAL, 17) ; FILT (0, déjà en case 1 : depuis 2026-12-23 le même FX peut être
+# dans deux cases, deux instances avec leurs propres réglages ; la liste a 26 modules : + SAT, GAIN, CAB)
+enc B 1
+wait 50
+expect flfx == 17
+enc B 9
+wait 50
+expect flfx == 0
+expect fxgrid16 == 0
+expect fxgrid1 == 0
+enc B -9
+wait 50
+expect fxgrid16 == 17
+expect fxgrid1 == 0
+enc B -1
+wait 50
+expect fxgrid16 == 16
+# RESO (15) dans la case 16 : RAND sort de la grille (il reste dans la liste)
+enc B -1
+wait 50
+expect fxgrid16 == 15
+# l'encodeur A : la case ; B1 deux fois : la grille d'usine
+enc A -1
+wait 50
+expect flcell == 14
+hwbtn B1 press
+wait 50
+expect flask == 1
+hwbtn B1 press
+wait 50
+expect flask == 0
+expect fxgrid16 == 16
+# RAND dans DRUMS : chance 100 %, chaque frappe tirée ; le réglage du drum ne bouge pas
+mode DRUMS
+wait 300
+fx RAND on
+fxparam RAND 0 1
+fxparam RAND 1 0.5
+expect randhits == 0
+hwpad 3 0 press 60
+wait 200
+hwpad 3 1 press 60
+wait 200
+hwpad 3 0 press 60
+wait 200
+expect randhits == 3
+expect clip == 0
+# chance 0 : rien
+fxparam RAND 0 0
+hwpad 3 0 press 60
+wait 200
+expect randhits == 3
+# FM1 : un accord = un tirage (40 ms), ses potards K1-K4 gardent leur valeur
+fxparam RAND 0 1
+mode FM1
+wait 300
+hwpad 3 0 down
+hwpad 3 1 down
+wait 300
+hwpad 3 0 up
+hwpad 3 1 up
+wait 300
+expect randhits == 4
+measure
+hwpad 2 0 press 200
+wait 400
+expect randhits == 5
+expect clip == 0
+# DX7 de même
+mode DX7
+wait 300
+measure
+hwpad 2 0 press 300
+wait 600
+expect randhits == 6
+expect rms > 50
+expect clip == 0
+fx RAND off
+# la case punch RAND (l'ancienne WOBBLE, en bas à droite) : tenue, RAND joue avec ses réglages (le motif de DRUMS joue : les touches sont
+# la grille du punch)
+mode DRUMS
+wait 300
+fxparam RAND 0 1
+hwpad 0 0 press
+hwpad 0 1 press
+hwpad 0 2 press
+hwpad 0 3 press
+wait 50
+hwfn 1 press
+wait 1500
+expect randhits == 6
+hwfn 3 down
+wait 700
+hwpad 3 3 down
+wait 1500
+expect randhits >= 8
+hwpad 3 3 up
+wait 50
+hwfn 3 up
+wait 100
+measure
+wait 1500
+expect randhits <= 12
+hwfn 1 press
+wait 200
+# Les modules d'FX du RACK dans la liste (17..) : chacun sur la chaîne maître, ses valeurs celles du rack (fxCellsInit())
+expect fxcount == 26
+mode DRUMS
+wait 300
+hwfn 1 press
+wait 500
+measure
+wait 1000
+show dry
+fx SPECTRAL on
+wait 300
+measure
+wait 1500
+show spectral
+expect rms > 300
+expect clip == 0
+fx SPECTRAL off
+fx ENSEMBLE on
+wait 300
+measure
+wait 1500
+show ensemble
+expect rms > 300
+expect clip == 0
+fx ENSEMBLE off
+fx HADAMARD on
+wait 300
+measure
+wait 1500
+show hadamard
+expect rms > 300
+expect clip == 0
+fx HADAMARD off
+# REPEAT prend ~170 Ko de l'arène partagée à son allumage et les rend à son extinction (sinon RACK ne pouvait plus charger, carte 2026-12-19)
+expect arenafree > 300
+fx REPEAT on
+fxparam REPEAT 1 0.6
+wait 300
+measure
+wait 2500
+show repeat
+expect rms > 300
+expect clip == 0
+expect arenafree < 260
+fx REPEAT off
+expect arenafree > 300
+fx EROSION on
+wait 300
+measure
+wait 1500
+show erosion
+expect rms > 300
+expect clip == 0
+fx EROSION off
+fx GLITCH on
+wait 300
+measure
+wait 1500
+show glitch
+expect rms > 300
+expect clip == 0
+fx GLITCH off
+expect fxorder == -
+# dans la grille par le mode FX, allumé depuis F3 (la grille d'usine d'abord : « fx NOM on » a mis les modules hors grille dans la case 16)
+mode FX
+wait 300
+hwbtn B1 press
+wait 50
+hwbtn B1 press
+wait 50
+hwpad 3 3 press
+enc B 3
+wait 50
+expect fxgrid16 == 19
+mode DRUMS
+wait 300
+hwfn 3 press 60
+wait 200
+hwpad 3 3 press
+wait 300
+expect fxorder == HADAMARD
+hwpad 3 3 press
+wait 300
+expect fxorder == -
+hwfn 3 press 60
+wait 200
+hwfn 1 press
+wait 200
+# JX passe à la ligne (2026-12-23, le propriétaire : « on reste coincé sur la même ligne ») : à droite de la dernière case d'une ligne,
+# la première de la suivante (la dernière case, 16, revient à la première) ; à gauche, l'inverse
+mode FX
+wait 200
+hwpad 3 3 press
+wait 50
+expect flcell == 15
+joy 1 0
+wait 250
+joy 0 0
+wait 100
+expect flcell == 0
+joy 1 0
+wait 250
+joy 0 0
+wait 100
+expect flcell == 4
+joy -1 0
+wait 250
+joy 0 0
+wait 100
+joy -1 0
+wait 250
+joy 0 0
+wait 100
+expect flcell == 15

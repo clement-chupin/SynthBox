@@ -1,0 +1,100 @@
+# Le séquenceur de FM1 / DX7 (le propriétaire, 2026-12-22) : « si je veux enregistrer des notes maintenues, que je fasse REC on, je
+# maintiens les notes, et je me déplace dans la séquence à l'aide du joystick » ; et la moitié inférieure de l'écran = un séquenceur plus
+# complet (un piano roll de la page : chaque note une barre sur sa longueur, à sa hauteur), sans la zone de texte ni le BPM.
+mode FM1
+wait 300
+fm1inst 9
+expect fm1allnotes == 0
+# REC à l'arrêt (pas à pas) : une touche tenue, JX à droite 3 fois = la note sur 4 pas, le curseur après elle
+hwfn 2 press
+wait 100
+hwfn 2 release
+wait 500
+expect fm1rec == 1
+expect fm1cursor == 1
+hwpad 0 0 down
+wait 50
+expect fm1cursor == 2
+joy 1 0
+wait 100
+joy 0 0
+wait 100
+joy 1 0
+wait 100
+joy 0 0
+wait 100
+joy 1 0
+wait 100
+joy 0 0
+wait 100
+expect fm1maxlen == 4
+expect fm1cursor == 5
+# JX à gauche : un pas de moins
+joy -1 0
+wait 100
+joy 0 0
+wait 100
+expect fm1maxlen == 3
+expect fm1cursor == 4
+hwpad 0 0 up
+wait 100
+expect fm1allnotes == 1
+# sans touche : JX déplace le curseur (pas de bend), une touche ensuite y écrit
+joy 1 0
+wait 100
+joy 0 0
+wait 100
+expect fm1cursor == 5
+hwpad 1 2 down
+wait 50
+hwpad 1 2 up
+wait 50
+expect fm1allnotes == 2
+expect fm1cursor == 6
+# un accord tenu puis allongé : ses deux notes sur 2 pas
+hwpad 0 1 down
+hwpad 1 1 down
+wait 50
+joy 1 0
+wait 100
+joy 0 0
+wait 100
+hwpad 0 1 up
+hwpad 1 1 up
+wait 50
+expect fm1allnotes == 4
+expect fm1cursor == 8
+oled check golden/seq_roll.pbm
+# REC coupé : le joystick rejoue le son (le curseur ne bouge plus)
+hwfn 2 press
+wait 100
+hwfn 2 release
+wait 500
+expect fm1rec == 0
+joy 1 0
+wait 200
+joy 0 0
+wait 100
+expect fm1cursor == 8
+# RACK : REC à l'arrêt, une touche tenue + JX = la note plus longue (le joystick seul reste le curseur des modules)
+mode RACK
+wait 300
+hwfn 2 press
+wait 100
+hwfn 2 release
+wait 500
+expect rkrec == 1
+hwpad 0 0 down
+wait 50
+joy 1 0
+wait 100
+joy 0 0
+wait 300
+joy 1 0
+wait 100
+joy 0 0
+wait 300
+hwpad 0 0 up
+wait 50
+expect rkmaxlen == 3
+expect rkcursor == 3

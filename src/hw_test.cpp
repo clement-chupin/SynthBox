@@ -33,6 +33,12 @@ void        simtSetUi(int ui);
 int         simtSetRate(int sr);
 int         simtRackInfo(int k);
 int         simtBeatMenu(int what);
+uint32_t    simtFxRandHits();
+int         simtFxSel();
+int         simtFxPage();
+int         simtFxLib(int k);
+int         simtFxVal(const char* name, int p);
+float       simtRackValGet(const char* code, int idx);
 void        simtUiKeep(bool restore);
 int         simtMicro(int k);
 const char* simtModeName();
@@ -68,6 +74,7 @@ bool        simtRackVal(const char *code, int idx, float val);
 bool        simtRackLink(const char *from, const char *to, int param);
 bool        simtRackSource(const char *code);
 bool        simtRackClear();
+bool        simtRackCursor(int row, int col);
 void        simtMixInfo(char* out, size_t n);
 void        simtStacks(char* out, size_t n);
 int         simtFiltType();
@@ -92,9 +99,13 @@ int32_t     simtSlicer(int k);
 void        simtSlicerLoad(const char* path);
 void        simtStoneEnc(int e, int n);
 void        simtDjDir(const char* p);
+void        simtMicDir(const char* p);
 bool        simtDjAct(const char* act, int d, int arg);
 uint32_t    simtSeqLong(int k);
 int         simtGene(int k);
+uint32_t    simtMpc(int k);
+int metalCap();
+extern volatile uint32_t g_loopWorstUs, g_seqLateMs;   // main.cpp: loop()'s longest gap since the bridge read it
 uint32_t    simtPoly(int k);
 int32_t     simtHpcal(int k);              // MODE_HPCAL (src/modes/hpcal.inc)
 void        simtHpcalSet(int band, float db);   // an EQ band live, never saved to the flash
@@ -109,6 +120,7 @@ int         simtHwCaught(int k);
 void        hwv2ScanCost(uint32_t* keys, uint32_t* analog, uint32_t* sens);   // src/hwv2/board_hwv2.cpp
 #endif
 int         simtScale(int what);   // src/scale_menu.inc
+int         simtArp(int what);     // src/arp_menu.inc: the arpeggiator
 int         simtPadNote(int r, int c);
 uint32_t    simtClearAsk();
 uint32_t    simtNoise(int k);
@@ -122,6 +134,7 @@ uint32_t    simtFxLfoParam();
 uint32_t    simtDelayType();
 uint32_t    simtSiren(int k);
 uint32_t    simtDrums2(int k);
+namespace dx2 { uint32_t simtDrums2(int k); }   // DRUMS2
 void        simtDrums2Model(int m, int drum);
 bool        simtDrums2Sample(const char* path);
 uint32_t    simtLoop(int k);
@@ -133,8 +146,12 @@ int         simtRackTgt();
 int         simtRackSel();
 int         simtRackPage();
 uint32_t    simtRackSeq(int what);
+namespace serseq { uint32_t simtRackSeq(int what); }
+int         simtSerum(int what);
+void        simtSerumPreset(int i);
 int         simtOctave();
 uint32_t    simtKeyLed(uint8_t r, uint8_t c);
+void        simtPadLeds(char* out, int n);
 uint32_t    audioSmpUnderruns();
 uint32_t    audioSmpReads();
 static uint32_t g_rdBase = 0;
@@ -207,6 +224,11 @@ bool metric(const char* w, double& v) {
         {"pjshot",     [] { return (double)simtProj(4); }},
         {"pjrec",      [] { return (double)simtProj(5); }},
         {"pjaudio",    [] { return (double)simtProj(6); }},
+        {"pjloop",     [] { return (double)simtProj(16); }},
+        {"pjrecn",     [] { return (double)simtProj(18); }},
+        {"pjloopn",    [] { return (double)simtProj(19); }},
+        {"pjstems",    [] { return (double)simtProj(20); }},
+        {"pjstemskept", [] { return (double)simtProj(21); }},
         {"pjknob1",    [] { return (double)simtProj(7); }},
 #ifdef GRVEP_HWV2
         {"battmv",     [] { return (double)hwv2BattMv() * (11.065 / 3.3); }},   // the battery, mV (as main.cpp's battery gauge: the divider's 11.065 V at 3.3 V)
@@ -222,6 +244,8 @@ bool metric(const char* w, double& v) {
         {"micnext",    [] { return (double)simtMicro(33); }},
         {"micretries", [] { return (double)simtMicro(34); }},
         {"micplayable", [] { return (double)simtMicro(35); }},
+        {"micstage", [] { return (double)simtMicro(38); }},
+        {"micretry", [] { return (double)simtMicro(39); }},
         {"micmask",    [] { return (double)simtMicro(36); }},
 #endif
         {"playing",    [] { return (double)simtPlaying(); }},
@@ -309,6 +333,9 @@ bool metric(const char* w, double& v) {
         {"fm1len", [] { return (double)simtSeqLong(0); }},
         // DRUMS (drums2.inc): as the simulator's runner
         {"dxpat", [] { return (double)simtDrums2(0); }},
+        {"d2hits", [] { return (double)dx2::simtDrums2(8); }},   // DRUMS2 (2026-12-22): its hits, the ACOUSTIC engine's voices
+        {"d2pat", [] { return (double)dx2::simtDrums2(0); }},
+        {"acvoices", [] { return (double)audioAcouSounding(); }},
         {"dxsel", [] { return (double)simtDrums2(1); }},
         {"dxsteps", [] { return (double)simtDrums2(2); }},
         {"dxlen", [] { return (double)simtDrums2(3); }},
@@ -399,6 +426,31 @@ bool metric(const char* w, double& v) {
         {"genefmpat", [] { return (double)simtGene(20); }},
         {"genedx7pat", [] { return (double)simtGene(21); }},
         {"genefmnotes", [] { return (double)simtGene(22); }},
+        {"mppage", [] { return (double)simtMpc(4); }},
+        {"mpbank", [] { return (double)simtMpc(13); }},
+        {"mpsnd", [] { return (double)simtMpc(16); }},
+        {"mpdrum", [] { return (double)((int)simtMpc(17) - 1); }},
+        {"mpdamp", [] { return (double)simtMpc(18); }},
+        {"mplastdrum", [] { return (double)simtMpc(23) - 1; }},
+        {"mpev", [] { return (double)simtMpc(1); }},
+        {"mprec", [] { return (double)simtMpc(5); }},
+        {"mphits", [] { return (double)simtMpc(2); }},
+        {"metvoices", [] { return (double)audioMetalSounding(); }},
+        {"metcap", [] { return (double)metalCap(); }},
+        {"accap", [] { return (double)audioAcouCap(); }},
+        {"sepreset", [] { return (double)simtSerum(0); }},
+        {"sevoices", [] { return (double)simtSerum(2); }},
+        {"secap", [] { return (double)audioSerumCap(); }},
+        {"secost", [] { return (double)audioSerumCostUs(); }},
+        {"accost", [] { return (double)audioAcouCostUs(); }},
+        {"sqnotes", [] { return (double)serseq::simtRackSeq(2); }},
+        {"cyamp1", [] { return (double)simtMpc(19); }},
+        {"cyamp2", [] { return (double)simtMpc(20); }},
+        {"cyamp3", [] { return (double)simtMpc(21); }},
+        {"cyamp4", [] { return (double)simtMpc(22); }},
+        {"genemute", [] { return (double)simtGene(23); }},
+        {"genemuts", [] { return (double)simtGene(24); }},
+        {"geneundo", [] { return (double)simtGene(25); }},
         {"fm1cat", [] { return (double)simtSeqLong(17); }},
         {"gestdx7pat", [] { return (double)simtSeqLong(20); }},   // GEST, MIDI, HP (2026-12-14)
         {"gestsel", [] { return (double)simtSeqLong(21); }},
@@ -407,6 +459,7 @@ bool metric(const char* w, double& v) {
         {"gestfm1pat", [] { return (double)simtSeqLong(24); }},
         {"midisel", [] { return (double)simtSeqLong(25); }},
         {"midioct", [] { return (double)simtSeqLong(26); }},
+        {"midiheld", [] { return (double)simtSeqLong(27); }},   // MIDI notes held from outside (USB / the jack)
 #ifdef GRVEP_HWV2
         {"ktgt1", [] { return (double)simtHwTarget(1); }},   // K1..K4: the value they edit x 1000 (the ends, 2026-12-15)
         {"ktgt2", [] { return (double)simtHwTarget(2); }},
@@ -471,12 +524,30 @@ bool metric(const char* w, double& v) {
         {"bmopen",     [] { return (double)simtBeatMenu(0); }},       // BEAT's panel (src/beat_menu.inc): open, groove, swing, the length
         {"bmgroove",   [] { return (double)simtBeatMenu(2); }},
         {"bmswing",    [] { return (double)simtBeatMenu(3); }},
+        {"arenafree",  [] { return (double)audioArenaLargestFree() / 1024.0; }},
+        {"randhits",   [] { return (double)simtFxRandHits(); }},
+        {"bmmetro",    [] { return (double)simtBeatMenu(13); }},
+        {"bmclicks",   [] { return (double)simtBeatMenu(14); }},
         {"bmlen",      [] { return (double)simtBeatMenu(5); }},      // RACK: the rack's price in $ (100 = the CPU)
         {"loadb",      [] { return (double)audioSideLoad(); }},       // the 2nd core's render (FM1 / SIREN / METAL / MACHINE), 0..1 of a block
         {"dualcore",   [] { return (double)audioDualCore() + (audioSideActive() ? 2 : 0); }},   // 1 allowed, +2 in use now
         {"sidek",      [] { return (double)audioSideVoices(); }},   // the FM voices of a part the second core takes (balanced as it plays)
+        {"dxvoices",   [] { return (double)audioDxVoicesActive(); }},   // the DX7 engine's voices sounding
+        {"dxcap",      [] { return (double)audioDxVoiceCap(); }},       // the DX7's voices allowed now (GENE's, lowered under load)
         {"fecap1",     [] { return (double)audioFeVoiceCap(0); }},    // FM1's voices allowed now (lowered under load)
         {"fecap2",     [] { return (double)audioFeVoiceCap(1); }},
+        {"arpopen", [] { return (double)simtArp(0); }},
+        {"arpseq", [] { return (double)simtArp(11); }},
+        {"arpmode", [] { return (double)simtArp(1); }},
+        {"arpnotes", [] { return (double)simtArp(2); }},
+        {"arphits", [] { return (double)simtArp(3); }},
+        {"arpline", [] { return (double)simtArp(4); }},
+        {"arplast", [] { return (double)simtArp(5); }},
+        {"arpsnd", [] { return (double)simtArp(6); }},
+        {"arprate", [] { return (double)simtArp(7); }},
+        {"arpoct", [] { return (double)simtArp(8); }},
+        {"arpgate", [] { return (double)simtArp(9); }},
+        {"arplatch", [] { return (double)simtArp(10); }},
         {"scale",      [] { return (double)simtScale(0); }},
         {"scaleroot",  [] { return (double)simtScale(1); }},
         {"scaleopen",  [] { return (double)simtScale(2); }},
@@ -486,13 +557,31 @@ bool metric(const char* w, double& v) {
         {"psramblk",   [] { return (double)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM); }},
         {"psrammin",   [] { return (double)heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM); }},
         {"cmddrops",   [] { return (double)audioCmdDrops(); }},   // engine commands a full queue dropped (proposition 13)
+        {"steplate",   [] { const double v = g_seqLateMs; g_seqLateMs = 0; return v; }},   // a sequencer step's worst lateness (ms) since the last read
+        {"loopworst",  [] { const double v = g_loopWorstUs / 1000.0; g_loopWorstUs = 0; return v; }},   // loop()'s longest gap (ms) since the last read
         {"heapmin",    [] { return (double)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL); }},
         {"graincap",   [] { return (double)simtGrain(2); }},   // GRANU's buffer (frames) once taken
         {"grainstate", [] { return (double)simtGrain(0); }},
         {"winstart",   [] { float s, l; simtSampleWin(&s, &l); return (double)s; }},
         {"winlen",     [] { float s, l; simtSampleWin(&s, &l); return (double)l; }},
+        {"fxsel",      [] { return (double)simtFxSel(); }},       // F3 (2026-12-23): the cell picked, its page, the library's size
+        {"fxpage",     [] { return (double)simtFxPage(); }},
+        {"fxcount",    [] { return (double)simtFxLib(2); }},
     };
     for (auto& e : k) if (!strcasecmp(e.n, w)) { v = e.f(); return true; }
+    if (!strncasecmp(w, "fxv", 3) && strlen(w) > 4) {   // fxvNAMEp: the cell's module's value p (rack.c's index) x 1000
+        char nm[16]; const size_t n = strlen(w) - 4 < sizeof nm - 1 ? strlen(w) - 4 : sizeof nm - 1;
+        memcpy(nm, w + 3, n); nm[n] = 0;
+        const int r = simtFxVal(nm, w[strlen(w) - 1] - '0');
+        if (r == -1) return false;
+        v = r; return true;
+    }
+    if (!strncasecmp(w, "rackv", 5) && strlen(w) > 6 && isdigit((unsigned char)w[strlen(w) - 1])) {   // rackvCODEp: the last such module's value p x 1000
+        char nm[8]; const size_t n = strlen(w) - 6 < sizeof nm - 1 ? strlen(w) - 6 : sizeof nm - 1;
+        memcpy(nm, w + 5, n); nm[n] = 0;
+        v = simtRackValGet(nm, w[strlen(w) - 1] - '0');
+        return true;
+    }
     return false;
 }
 int split(char* s, char** a, int max) {
@@ -514,7 +603,7 @@ void run(char* line) {
     if (!strcmp(c, "shape")) { if (!need(2)) return; reply(simtShape(a[1]) ? "ok" : "err unknown shape %s", a[1]); return; }
     if (!strcmp(c, "bpm"))   { if (!need(2)) return; simtSetBpm(atoi(a[1])); reply("ok"); return; }
     if (!strcmp(c, "vol"))   { if (!need(2)) return; simtSetGVol((float)atof(a[1])); reply("ok"); return; }   // the master volume (1 = unity)
-    if (!strcmp(c, "rate")) { if (!need(2)) return; const int r = simtSetRate(atoi(a[1])); s_rateTouched = true; reply(r > 0 ? "ok %d" : "err", r); return; }   // ECO 32000 / 44100 live, not saved; back at "end"
+    if (!strcmp(c, "rate")) { if (!need(2)) return; const int r = simtSetRate(atoi(a[1])); s_rateTouched = true; reply(r > 0 ? "ok %d" : "err", r); return; }   // ECO 16000 / 44100 live, not saved; back at "end"
     if (!strcmp(c, "ui")) {   // ui classic | game | indus | list | carousel | dungeon | platform | space | board: not saved, the owner's back at "end"
         if (!need(2)) return;
         static const char* const kUi[] = {"classic", "game", "indus", "list", "carousel", "dungeon", "platform", "space", "board"};
@@ -615,6 +704,7 @@ void run(char* line) {
         }
         reply("ok"); return; }
     if (!strcmp(c, "hcset"))      { if (!need(3)) return; simtHpcalSet(atoi(a[1]), (float)atof(a[2])); reply("ok"); return; }   // HP: hcset BAND DB (-1: all), live, not saved
+    if (!strcmp(c, "rackcur"))    { if (!need(3)) return; reply(simtRackCursor(atoi(a[1]), atoi(a[2])) ? "ok" : "err rackcur refused"); return; }
     if (!strcmp(c, "rackclear"))  { reply(simtRackClear() ? "ok" : "err rackclear refused"); return; }
     if (!strcmp(c, "racksrc"))    { if (!need(2)) return; reply(simtRackSource(a[1]) ? "ok" : "err racksrc refused"); return; }
     if (!strcmp(c, "racklink"))   { if (!need(4)) return; reply(simtRackLink(a[1], a[2], atoi(a[3])) ? "ok" : "err racklink refused"); return; }
@@ -631,11 +721,16 @@ void run(char* line) {
     if (!strcmp(c, "stoneenc"))   { if (!need(3)) return; simtStoneEnc(a[1][0] == 'B', atoi(a[2])); reply("ok"); return; }
     if (!strcmp(c, "mediadir"))   { if (!need(2)) return; char p[128]; snprintf(p, sizeof p, "%s", a[1]); for (char* q = p; *q; q++) if (*q == '|') *q = ' '; simtMediaDir(p); reply("ok"); return; }
     if (!strcmp(c, "djdir"))      { if (!need(2)) return; char p[128]; snprintf(p, sizeof p, "%s", a[1]); for (char* q = p; *q; q++) if (*q == '|') *q = ' '; simtDjDir(p); reply("ok"); return; }
+    if (!strcmp(c, "micdir"))     { if (!need(2)) return; char p[128]; snprintf(p, sizeof p, "%s", a[1]); for (char* q = p; *q; q++) if (*q == '|') *q = ' '; simtMicDir(p); reply("ok"); return; }   // SAMPL: the folder its files open in
     if (!strcmp(c, "dj"))         { if (!need(3)) return; if (simtDjAct(a[1], atoi(a[2]), n > 3 ? atoi(a[3]) : 0)) reply("ok"); else reply("err dj ACTION"); return; }
     if (!strcmp(c, "sdcd"))       { if (!need(2)) return; simtSdCd(a[1]); reply("ok"); return; }
     if (!strcmp(c, "midi"))       { if (!need(4)) return; simtMidi((uint8_t)strtol(a[1], nullptr, 0), (uint8_t)strtol(a[2], nullptr, 0), (uint8_t)strtol(a[3], nullptr, 0)); reply("ok"); return; }
     if (!strcmp(c, "keynote"))    { if (!need(3)) return; reply("ok %d", simtKeyNote((uint8_t)atoi(a[1]), (uint8_t)atoi(a[2]))); return; }
+#ifdef GRVEP_HWV2
+    if (!strcmp(c, "padleds"))    { char b[160]; simtPadLeds(b, sizeof b); reply("ok %s", b); return; }
+#endif
     if (!strcmp(c, "keyled"))     { if (!need(3)) return; reply("ok %lu", (unsigned long)(simtKeyLed((uint8_t)atoi(a[1]), (uint8_t)atoi(a[2])) & 0xFFFFFF)); return; }
+    if (!strcmp(c, "serumpreset")) { if (!need(2)) return; simtSerumPreset(atoi(a[1])); reply("ok"); return; }   // SERUM: a preset (UI state only)
     if (!strcmp(c, "drumsmodel")) { if (!need(2)) return; simtDrums2Model(atoi(a[1]), n > 2 ? atoi(a[2]) : -1); reply("ok"); return; }   // DRUMS: the picked drum's model
     if (!strcmp(c, "drumsfile"))  { if (!need(2)) return; char p[128]; snprintf(p, sizeof p, "%s", a[1]); for (char* q = p; *q; q++) if (*q == '|') *q = ' ';
                                     reply(simtDrums2Sample(p) ? "ok" : "err drumsfile refused"); return; }   // a fixed file on it (SAMPLE), read only
@@ -646,6 +741,21 @@ void run(char* line) {
         File f = SD.open(a[1]);
         if (!f) { reply("ok -1"); return; }
         reply("ok %lu", (unsigned long)f.size()); f.close(); return;
+    }
+    if (!strcmp(c, "sdcat")) {   // sdcat PATH (spaces as '|'): a text file's lines (8 KB at most), one answer line each, then "ok N" (read only)
+        if (!need(2)) return;
+        for (char* q = a[1]; *q; q++) if (*q == '|') *q = ' ';
+        File f = SD.open(a[1]);
+        if (!f || f.isDirectory()) { reply("err cannot open %s", a[1]); return; }
+        int n = 0; size_t got = 0; char line[200]; int k = 0;
+        while (f.available() && got < 8192) {
+            const int ch = f.read(); got++;
+            if (ch == '\n' || k == (int)sizeof line - 1) { line[k] = 0; Serial.print("T~ "); Serial.println(line); k = 0; n++; if ((n & 15) == 15) delay(1); }
+            else if (ch != '\r') line[k++] = (char)ch;
+        }
+        if (k) { line[k] = 0; Serial.print("T~ "); Serial.println(line); n++; }
+        f.close();
+        reply("ok %d", n); return;
     }
     if (!strcmp(c, "sdfree")) {   // the card's size and use (MB), read only
         reply("ok %llu/%llu", (unsigned long long)(SD.usedBytes() >> 20), (unsigned long long)(SD.totalBytes() >> 20)); return;

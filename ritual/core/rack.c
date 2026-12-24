@@ -125,6 +125,14 @@ static const char *const tr_shapes[]  = {"Sine", "Tri", "Square"};
 static const char *const tr_modes[]   = {"Trem", "Pan"};
 static const char *const rg_modes[]   = {"Ring", "Up", "Down"};
 static const char *const off_on[]     = {"Off", "On"};
+/* GrvEP-fusion (2026-12-23, the owner: "la synchro au BPM au module Delay, mais toujours avec la possibilité de régler manuellement le
+ * temps"): Off = the Time in ms, else a note value on the tempo (the line holds 1 s: longer is held at 1 s) */
+static const char *const dl_syncs[]   = {"Off", "1/32", "1/16T", "1/16", "1/8T", "1/16.", "1/8", "1/4T", "1/8.", "1/4", "1/2T", "1/4.", "1/2"};
+static const short dl_sync_units[]    = {0, 12, 16, 24, 32, 36, 48, 64, 72, 96, 128, 144, 192};
+int rack_delay_sync_units(int idx) {
+    const int n = (int)(sizeof dl_sync_units / sizeof dl_sync_units[0]);
+    return idx > 0 && idx < n ? dl_sync_units[idx] : 0;
+}
 static const char *const ch_modes[]   = {"Off", "I", "II", "I+II"};
 static const char *const sp_modes[]   = {"Thru", "Freeze", "Gate", "Robot", "Whisp", "Pitch"};
 static const char *const cb_names[]   = {"1x12", "4x12", "Bright", "Dark", "Acoust", "Violin", "Drum", "Phone"};
@@ -173,6 +181,7 @@ static const mp_t dl_mp[] = {
     [MP_DL_FB]   = {"Fb", 0, 1.5f, 0.4f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},   /* GrvEP-fusion: up to 1.5 (was 0.95): past 1 the echoes grow, soft-clipped */
     [MP_DL_MIX]  = {"Mix", 0, 1, 0.3f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
     [MP_DL_PONG] = {"Pong", 0, 1, 0, "", PARAM_ENUM, off_on, 1, 0, PARAM_TEXT_FIXED},
+    [MP_DL_SYNC] = {"Sync", 0, 12, 0, "", PARAM_ENUM, dl_syncs, 1, 0, PARAM_TEXT_FIXED},   /* GrvEP-fusion */
 };
 static const mp_t rv_mp[] = {
     [MP_RV_MIX]  = {"Mix", 0, 1, 0.3f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
@@ -277,6 +286,45 @@ static const mp_t in_mp[] = {                                            // GrvE
     [MP_IN_SEL]  = {"In", 0, 1, 0, "", PARAM_ENUM, in_sels, 1, 0, PARAM_TEXT_FIXED},
     [MP_IN_GAIN] = {"Gain", 0, 24, 12, "dB", PARAM_LIN, NULL, 3, 0, PARAM_TEXT_FIXED},
 };
+static const char *const sl_divs[] = {"1/32", "1/16", "1/8", "1/4"};   // GrvEP-fusion: the master's SLICER / DUCK
+static const char *const sl_pats[] = {"Plain", "Offbt", "3+1", "Clave", "Skip", "Break", "Tripl", "Half"};
+static const char *const dk_divs[] = {"1/8", "1/4", "1/2"};
+static const mp_t tp_mp[] = {                                            // GrvEP-fusion: TAPE (2026-12-19)
+    [MP_TP_WOW]  = {"Wow", 0, 1, 0.4f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+    [MP_TP_FLUT] = {"Flut", 0, 1, 0.3f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+    [MP_TP_AGE]  = {"Age", 0, 1, 0.35f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+    [MP_TP_MIX]  = {"Mix", 0, 1, 1, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+};
+static const mp_t sl_mp[] = {                                            // GrvEP-fusion: SLICER
+    [MP_SL_DIV]   = {"Div", 0, 3, 1, "", PARAM_ENUM, sl_divs, 1, 0, PARAM_TEXT_FIXED},
+    [MP_SL_PAT]   = {"Pat", 0, 7, 0, "", PARAM_ENUM, sl_pats, 1, 0, PARAM_TEXT_FIXED},
+    [MP_SL_DEPTH] = {"Dpth", 0, 1, 1, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+    [MP_SL_LEN]   = {"Len", 0.1f, 1, 0.6f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+};
+static const mp_t dk_mp[] = {                                            // GrvEP-fusion: DUCK
+    [MP_DK_DIV]   = {"Div", 0, 2, 1, "", PARAM_ENUM, dk_divs, 1, 0, PARAM_TEXT_FIXED},
+    [MP_DK_DEPTH] = {"Dpth", 0, 1, 0.6f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+    [MP_DK_REL]   = {"Rel", 0.05f, 1, 0.6f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+};
+static const mp_t cr_mp[] = {                                            // GrvEP-fusion: CRUSH
+    [MP_CR_BITS] = {"Bits", 2, 16, 6, "", PARAM_LIN, NULL, 1, 0, PARAM_TEXT_FIXED},
+    [MP_CR_DOWN] = {"Down", 1, 32, 4, "", PARAM_LIN, NULL, 1, 0, PARAM_TEXT_FIXED},
+    [MP_CR_MIX]  = {"Mix", 0, 1, 1, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+};
+static const char *const dv_types[] = {"Ovrd", "Dist", "Fuzz", "Fold"};   // GrvEP-fusion: DRIVE
+static const mp_t dv_mp[] = {
+    [MP_DV_TYPE]  = {"Type", 0, 3, 0, "", PARAM_ENUM, dv_types, 1, 0, PARAM_TEXT_FIXED},
+    [MP_DV_DRIVE] = {"Drv", 0, 1, 0.4f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+    [MP_DV_TONE]  = {"Tone", 700, 17500, 7600, "Hz", PARAM_LOG, NULL, 1.12f, 0, PARAM_TEXT_FIXED},
+    [MP_DV_LVL]   = {"Lvl", 0, 2, 1, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+};
+static const mp_t rh_mp[] = {                                            // GrvEP-fusion: RAND
+    [MP_RH_PROB] = {"Prob", 0, 1, 0.5f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+    [MP_RH_AMPL] = {"Ampl", 0, 1, 0.5f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+};
+static const mp_t md_mp[] = {                                            // GrvEP-fusion: a GrvEP mode as a module (2026-12-19)
+    [MP_MD_LVL] = {"Lvl", 0, 2, 1, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
+};
 static const mp_t rd_mp[] = {                                            // GrvEP-fusion: Random
     [MP_RD_RATE]   = {"Rate", 0.05f, 30, 4, "Hz", PARAM_LOG, NULL, 1.2f, 2, PARAM_TEXT_FIXED},
     [MP_RD_SMOOTH] = {"Smth", 0, 1, 0, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},
@@ -344,6 +392,17 @@ static const type_info_t info[MOD_TYPE_COUNT] = {
     [MOD_DGLITCH]  = {"GX", "Glitch",      true, false, 3, {"Dest", "Mix", "Dens"}, {"Destroy", "Mix", "Density"}, gx_mp, NMP(gx_mp)},   // GrvEP-fusion (GL shown as "Repeat")
     [MOD_DELAY2]   = {"D0", "Delay ref",   true, false, 3, {"Mix", "Time", "Fb"}, {"Mix", "Time", "Feedback"}, dl_mp, NMP(dl_mp)},   // GrvEP-fusion: the original engine Delay (DL plays Delay2), off the menu: tests
     [MOD_INPUT]    = {"IN", "Input",       true, false, 0, {""}, {""}, in_mp, NMP(in_mp)},           // GrvEP-fusion: the audio input, a shared source
+    [MOD_TAPE]     = {"TP", "Tape",        true, false, 0, {""}, {""}, tp_mp, NMP(tp_mp)},           // GrvEP-fusion: the master's FX (2026-12-19)
+    [MOD_SLICER]   = {"SL", "Slicer",      true, false, 0, {""}, {""}, sl_mp, NMP(sl_mp)},
+    [MOD_DUCK]     = {"DK", "Duck",        true, false, 0, {""}, {""}, dk_mp, NMP(dk_mp)},
+    [MOD_CRUSH]    = {"CR", "Crush",       true, false, 0, {""}, {""}, cr_mp, NMP(cr_mp)},
+    [MOD_MFM1]     = {"M1", "FM1",         true, false, 0, {""}, {""}, md_mp, NMP(md_mp)},           // GrvEP-fusion: GrvEP's modes (2026-12-19)
+    [MOD_MDX7]     = {"M7", "DX7",         true, false, 0, {""}, {""}, md_mp, NMP(md_mp)},
+    [MOD_MDRUMS]   = {"MD", "DRUMS",       true, false, 0, {""}, {""}, md_mp, NMP(md_mp)},
+    [MOD_MMPC]     = {"MP", "MPC",         true, false, 0, {""}, {""}, md_mp, NMP(md_mp)},
+    [MOD_MSIREN]   = {"MR", "SIREN",       true, false, 0, {""}, {""}, md_mp, NMP(md_mp)},
+    [MOD_DRIVE]    = {"DV", "Drive",       true, false, 0, {""}, {""}, dv_mp, NMP(dv_mp)},           // GrvEP-fusion (2026-12-23)
+    [MOD_RANDHIT]  = {"RH", "Rand",        false, false, 0, {""}, {""}, rh_mp, NMP(rh_mp)},          // GrvEP-fusion: no audio, no cable
 };
 
 static void depth_reset(rack_t *r, int slot);
@@ -383,7 +442,9 @@ int rack_fx_load_pct(const rack_t *fx) {
         [MOD_FLANGER] = 15900, [MOD_COMP] = 8700, [MOD_DELAY] = 8800, [MOD_REVERB] = 26000, [MOD_CHORUS] = 12900, [MOD_SPECTRAL] = 19300,
         [MOD_CAB] = 15600, [MOD_ENSEMBLE] = 17800,
         [MOD_HADAMARD] = 6000,                                   // (an estimate from its instruction count: not measured on the board yet)
-        [MOD_GAIN] = 700, [MOD_GLITCH] = 2500, [MOD_EROSION] = 4000, [MOD_DGLITCH] = 2500, [MOD_FM1SRC] = 300, [MOD_DELAY2] = 8800, [MOD_INPUT] = 300,                   // (estimates, not measured on the board yet)
+        [MOD_GAIN] = 700, [MOD_GLITCH] = 2500, [MOD_EROSION] = 4000, [MOD_DGLITCH] = 2500, [MOD_FM1SRC] = 300, [MOD_DELAY2] = 8800, [MOD_INPUT] = 300,
+        [MOD_TAPE] = 6000, [MOD_SLICER] = 1200, [MOD_DUCK] = 1200, [MOD_CRUSH] = 1700,   // GrvEP-fusion
+        [MOD_MFM1] = 300, [MOD_MDX7] = 300, [MOD_MDRUMS] = 300, [MOD_MMPC] = 300, [MOD_MSIREN] = 300, [MOD_DRIVE] = 4000, [MOD_RANDHIT] = 0,                   // (estimates, not measured on the board yet)
     };
     uint32_t sum = 45000 + 1400;
     for (int i = 0; i < fx->count; i++) sum += cost[fx->slot[i].type < MOD_TYPE_COUNT ? fx->slot[i].type : 0];
@@ -501,8 +562,8 @@ int rack_audio_next(const rack_t *r, int slot) {
 /* ---------------- rows and Para (ADR-041) ---------------- */
 
 static bool is_source(module_type_t t)        { return t == MOD_OSC || t == MOD_SAMPLER || t == MOD_DX7 || t == MOD_STRSRC; }   // (DX, ST: GrvEP-fusion)
-bool rack_is_fx(module_type_t t)              { return (t >= MOD_TREM && t <= MOD_ENSEMBLE) || t == MOD_HADAMARD || t == MOD_GAIN || t == MOD_GLITCH || t == MOD_EROSION || t == MOD_DGLITCH || t == MOD_DELAY2; }
-bool rack_type_shared_only(module_type_t t)   { return (t >= MOD_DELAY && t <= MOD_ENSEMBLE) || t == MOD_HADAMARD || t == MOD_GLITCH || t == MOD_EROSION || t == MOD_DGLITCH || t == MOD_FM1SRC || t == MOD_DELAY2 || t == MOD_INPUT; }   // (F1: GrvEP-fusion)
+bool rack_is_fx(module_type_t t)              { return (t >= MOD_TREM && t <= MOD_ENSEMBLE) || t == MOD_HADAMARD || t == MOD_GAIN || t == MOD_GLITCH || t == MOD_EROSION || t == MOD_DGLITCH || t == MOD_DELAY2 || (t >= MOD_TAPE && t <= MOD_CRUSH) || t == MOD_DRIVE; }
+bool rack_type_shared_only(module_type_t t)   { return (t >= MOD_DELAY && t <= MOD_ENSEMBLE) || t == MOD_HADAMARD || t == MOD_GLITCH || t == MOD_EROSION || t == MOD_DGLITCH || t == MOD_FM1SRC || t == MOD_DELAY2 || t == MOD_INPUT || (t >= MOD_TAPE && t <= MOD_CRUSH) || rack_is_mode_module(t) || t == MOD_DRIVE || t == MOD_RANDHIT; }   // (F1: GrvEP-fusion)
 bool rack_type_voice_only(module_type_t t)    { return is_source(t) || t == MOD_COMB; }
 bool rack_is_processor(module_type_t t)       { return t < MOD_TYPE_COUNT && info[t].audio && !is_source(t); }
 bool rack_takes_audio(module_type_t t)        { return rack_is_processor(t) || t == MOD_FOLLOW; }

@@ -193,9 +193,9 @@ class HiHat {
       float* temp_2,
       float* out,
       size_t size) {
-    const float envelope_decay = 1.0f - 0.003f * sc::fdsp::SemitonesToRatio(
+    const float envelope_decay = 1.0f - 0.003f * kRateScale * sc::fdsp::SemitonesToRatio(   // GrvEP-fusion: x kRateScale (ECO 16 kHz)
         -decay * 84.0f);
-    const float cut_decay = 1.0f - 0.0025f * sc::fdsp::SemitonesToRatio(
+    const float cut_decay = 1.0f - 0.0025f * kRateScale * sc::fdsp::SemitonesToRatio(
         -decay * 36.0f);
     
     if (trigger) {

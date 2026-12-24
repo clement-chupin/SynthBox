@@ -23,7 +23,8 @@ from pathlib import Path
 FS = 44100                       # the default rate (Felucca's); main() sets the one asked for
 CTL = 32                         # samples a control tick (a block): kept at every rate
 FS_REF = 44100                   # the rate the engines' constants were designed at
-FS_MIN = 32000                   # below ~26.5 kHz the top note (13.2 kHz) passes Nyquist: PITCH_OCT breaks
+FS_MIN = 16000                   # GrvEP-fusion: 16000 (ECO, 2026-12-20; it was 32000: below ~26.5 kHz the top note (13.2 kHz) passes
+                                 # Nyquist, and the 0x7FFFFFFF cap broke PITCH_OCT's octaves: under it the cap is the uint32's)
 FS_MAX = 192000
 
 
@@ -45,7 +46,7 @@ def pitch():
     inc = []
     for p in range(128 * 16):
         f = 440.0 * 2 ** ((p / 16 - 69) / 12)
-        inc.append(min(int(f / FS * 2 ** 32), 0x7FFFFFFF))
+        inc.append(min(int(f / FS * 2 ** 32), 0x7FFFFFFF if FS >= 26500 else 0xFFFFFFFF))   # (GrvEP-fusion: see FS_MIN)
     # stored as its top octave (1856..2047) shifted down: floor(floor(x) / 2^k) = floor(x / 2^k), so
     # pitch_inc(p) equals the 2048-entry table bit for bit (checked here); 7.4 KB less flash
     oct_ = inc[1856:2048]

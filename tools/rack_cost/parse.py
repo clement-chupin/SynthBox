@@ -7,14 +7,15 @@ unless rack.c runs it always shared (SHARED_ONLY); row M = its shared cost. An O
 empty rack) / 4, the row's own nodes (note, amp, voice out) included. DX / ST: per voice the same way; FM1: shared (Felucca's part)."""
 import re, sys
 
-FX = ["FL", "SA", "RS", "TR", "EQ", "RG", "PH", "FG", "CP", "GN", "DL", "RV", "CH", "SP", "CB", "ES", "HD", "GL", "ER", "GX", "D0"]
-SHARED_ONLY = {"DL", "RV", "CH", "SP", "CB", "ES", "HD", "GL", "ER", "GX", "D0"}   # rack_type_shared_only(): shared in row 1 too
+FX = ["FL", "SA", "RS", "TR", "EQ", "RG", "PH", "FG", "CP", "GN", "DL", "RV", "CH", "SP", "CB", "ES", "HD", "GL", "ER", "GX", "D0", "TP", "SL", "DK", "CR"]
+SHARED_ONLY = {"DL", "RV", "CH", "SP", "CB", "ES", "HD", "GL", "ER", "GX", "D0", "TP", "SL", "DK", "CR"}   # rack_type_shared_only(): shared in row 1 too
 MODS = ["LF", "EN", "EG", "VL", "RD"]
 TYPE = {"OC": "MOD_OSC", "FL": "MOD_FILTER", "SA": "MOD_SAT", "LF": "MOD_LFO", "EN": "MOD_ENV", "EG": "MOD_EG", "RS": "MOD_COMB",
         "TR": "MOD_TREM", "EQ": "MOD_EQ", "RG": "MOD_RING", "PH": "MOD_PHASER", "FG": "MOD_FLANGER", "CP": "MOD_COMP", "DL": "MOD_DELAY",
         "RV": "MOD_REVERB", "CH": "MOD_CHORUS", "SP": "MOD_SPECTRAL", "CB": "MOD_CAB", "ES": "MOD_ENSEMBLE", "VL": "MOD_VEL",
         "HD": "MOD_HADAMARD", "GN": "MOD_GAIN", "GL": "MOD_GLITCH", "ER": "MOD_EROSION", "RD": "MOD_RAND", "GX": "MOD_DGLITCH",
-        "DX": "MOD_DX7", "ST": "MOD_STRSRC", "FM": "MOD_FM1SRC", "D0": "MOD_DELAY2", "IN": "MOD_INPUT"}
+        "DX": "MOD_DX7", "ST": "MOD_STRSRC", "FM": "MOD_FM1SRC", "D0": "MOD_DELAY2", "IN": "MOD_INPUT",
+        "TP": "MOD_TAPE", "SL": "MOD_SLICER", "DK": "MOD_DUCK", "CR": "MOD_CRUSH"}
 NV = 4
 VARIANTS = [("FL", 0, range(10), 1, True), ("SA", 0, range(10), 1, True), ("RV", 4, range(2), 0, False), ("RV", 5, range(2), 0, False),
             ("CH", 0, range(4), 1, False), ("SP", 0, range(6), 0, False), ("GL", 0, range(3), 0, False), ("GX", 0, range(6), 5, False),
@@ -83,8 +84,11 @@ def main():
     ORDER = ["MOD_OSC", "MOD_FILTER", "MOD_SAT", "MOD_LFO", "MOD_MSEQ", "MOD_ENV", "MOD_SAMPLER", "MOD_EG", "MOD_COMB", "MOD_TREM", "MOD_EQ",
              "MOD_RING", "MOD_PHASER", "MOD_FLANGER", "MOD_COMP", "MOD_DELAY", "MOD_REVERB", "MOD_CHORUS", "MOD_SPECTRAL", "MOD_CAB",
              "MOD_ENSEMBLE", "MOD_VEL", "MOD_HADAMARD", "MOD_FOLLOW", "MOD_GAIN", "MOD_GLITCH", "MOD_EROSION", "MOD_RAND", "MOD_DGLITCH",
-             "MOD_DX7", "MOD_STRSRC", "MOD_FM1SRC", "MOD_DELAY2", "MOD_INPUT"]
+             "MOD_DX7", "MOD_STRSRC", "MOD_FM1SRC", "MOD_DELAY2", "MOD_INPUT",
+             "MOD_TAPE", "MOD_SLICER", "MOD_DUCK", "MOD_CRUSH", "MOD_MFM1", "MOD_MDX7", "MOD_MDRUMS", "MOD_MMPC", "MOD_MSIREN", "MOD_DRIVE", "MOD_RANDHIT"]
     rows["MOD_INPUT"] = [[0, 60], [0, 50]]   # (not measured: an estimate, a copy a block)
+    for t in ("MOD_MFM1", "MOD_MDX7", "MOD_MDRUMS", "MOD_MMPC", "MOD_MSIREN"): rows[t] = [[0, 40], [0, 30]]   # (GrvEP's modes: a copy a block)
+    rows.setdefault("MOD_DRIVE", [[0, 700], [0, 520]]); rows["MOD_RANDHIT"] = [[0, 0], [0, 0]]   # (2026-12-23: DRIVE not measured yet, RAND no audio)
     rows["MOD_SAMPLER"] = rows["MOD_OSC"]; rows["MOD_MSEQ"] = rows["MOD_LFO"]; rows["MOD_FOLLOW"] = rows["MOD_LFO"]
     out.append("static const uint16_t kRkTypeCost[][2][2] = {   // [type, rack.h's order][rate][voice, shared]")
     for t in ORDER:

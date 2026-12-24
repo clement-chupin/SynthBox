@@ -8,7 +8,7 @@ wait 300
 micnr 0
 micin 440 0.2
 loadfail 2
-hwfn 2 press
+micarmtog
 wait 50
 hwpad 3 0 press 60
 wait 600
@@ -20,7 +20,7 @@ hwpad 3 3 press 60
 wait 600
 hwpad 3 3 press 60
 wait 300
-hwfn 2 press
+micarmtog
 micin 0 0
 wait 2500
 expect micfilled == 4

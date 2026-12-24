@@ -10552,5 +10552,6 @@ const int16_t* const wavetables_table[] = {
 namespace plaits {
 float kSampleRate = static_cast<float>(ENGINE_SR);
 float a0 = (440.0f / 8.0f) / static_cast<float>(ENGINE_SR);
-void set_sample_rate(float sr) { kSampleRate = sr; a0 = (440.0f / 8.0f) / sr; }
+float kRateScale = 1.0f;   // GrvEP-fusion: ENGINE_SR / the rate (1 at 44.1 kHz): the drums' per-sample decays kept in time (ECO 16 kHz)
+void set_sample_rate(float sr) { kSampleRate = sr; a0 = (440.0f / 8.0f) / sr; kRateScale = static_cast<float>(ENGINE_SR) / sr; }
 }  // namespace plaits

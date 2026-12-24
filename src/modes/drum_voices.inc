@@ -154,3 +154,42 @@ static void mcEditP(MachinePatch& p, int k, float d, float& acc) {
         default: p.drive = constrain(p.drive + d, 0.0f, 1.0f); break;
     }
 }
+// ==================== ACOUSTIC's patches (2026-12-22, DRUMS2: src/acoustic_dsp.inc) ====================
+// A MachinePatch: TUNE DECAY NIVEAU MODELE, then TON (the strike's / the metal's brightness), TIMBRE (a snare's wires, a cymbal's wash, a
+// kick's air), ATTAQUE (the stick's hardness, the head's tension glide), PIECE (the room's share)
+static const char* const kAcParamName[MC_PAGES][4] = {{"TUNE", "DECAY", "NIVEAU", "MODELE"}, {"TON", "TIMBRE", "ATTAQUE", "PIECE"}};
+static const char* const kAcModelName[ACOU_MODELS] = {"KICK", "SNARE", "RIM", "TOM", "CL.HAT", "OP.HAT", "PED.HAT", "RIDE", "CRASH",
+                                                      "TAMB", "SHAKER", "COWBELL"};
+// The factory sound of model i
+static void acModelPatch(int i, MachinePatch& p) {
+    static const struct { float decay, tone, noise, punch, room; } F[ACOU_MODELS] = {
+        {0.45f, 0.5f, 0.3f, 0.55f, 0.15f}, {0.35f, 0.6f, 0.6f, 0.55f, 0.3f},  {0.12f, 0.6f, 0.0f, 0.6f, 0.25f}, {0.70f, 0.5f, 0.2f, 0.5f, 0.3f},
+        {0.08f, 0.6f, 0.4f, 0.4f, 0.15f},  {0.70f, 0.6f, 0.45f, 0.4f, 0.2f},  {0.06f, 0.5f, 0.3f, 0.3f, 0.15f}, {2.50f, 0.55f, 0.45f, 0.4f, 0.25f},
+        {2.20f, 0.65f, 0.7f, 0.5f, 0.3f},  {0.25f, 0.6f, 0.0f, 0.5f, 0.2f},   {0.12f, 0.5f, 0.0f, 0.4f, 0.15f}, {0.35f, 0.5f, 0.0f, 0.6f, 0.2f},
+    };
+    p = MachinePatch{};
+    i = grvClamp(i, 0, ACOU_MODELS - 1);
+    p.model = i; p.tune = 0; p.decay = F[i].decay; p.level = 80;
+    p.tone = F[i].tone; p.noise = F[i].noise; p.punch = F[i].punch; p.drive = F[i].room;
+}
+// DRUMS2's factory kit: bank 1 KICK SNARE CL.HAT OP.HAT TOM 1-3 CRASH, bank 2 RIM SNARE2 PED.HAT RIDE COWBELL KICK2 TAMB SHAKER
+static void acKitPatch(int pad, MachinePatch& p) {
+    static const struct { uint8_t model; int8_t tune; float decay; } K[16] = {
+        {0, 0, 0}, {1, 0, 0}, {4, 0, 0}, {5, 0, 0}, {3, 3, 0.55f}, {3, -1, 0.7f}, {3, -6, 0.95f}, {8, 0, 0},
+        {2, 0, 0}, {1, 3, 0.26f}, {6, 0, 0}, {7, 0, 0}, {11, 0, 0}, {0, 3, 0.28f}, {9, 0, 0}, {10, 0, 0},
+    };
+    pad &= 15;
+    acModelPatch(K[pad].model, p);
+    p.tune = K[pad].tune;
+    if (K[pad].decay > 0.0f) p.decay = K[pad].decay;
+    if (pad == 9) p.noise = 0.85f;    // SNARE2: tighter, more wires
+    if (pad == 13) p.punch = 0.75f;   // KICK2: a harder beater
+}
+static void acFmtP(const MachinePatch& p, int k, char* o, size_t n, float* norm) {
+    if (k == 3) { snprintf(o, n, "%s", kAcModelName[p.model % ACOU_MODELS]); *norm = p.model / (float)(ACOU_MODELS - 1); potEnum(ACOU_MODELS); return; }
+    mcFmtP(p, k, o, n, norm);
+}
+static void acEditP(MachinePatch& p, int k, float d, float& acc) {
+    if (k == 3) { acc += d * 24.0f; const int m = (int)acc; acc -= (float)m; p.model = grvClamp(p.model + m, 0, ACOU_MODELS - 1); return; }
+    mcEditP(p, k, d, acc);
+}

@@ -4,8 +4,8 @@ wait 200
 fxlfo FILT
 wait 100
 expect overlay != 0
-expect fxlfoparam == 1
-# K4 du bas en haut : rattrapé au passage, puis le dernier paramètre nommé de FILT
+expect fxlfoparam == 2
+# K4 du bas en haut : rattrapé au passage, puis le dernier paramètre continu de FILT (2026-12-23 : le module de RACK, Type est une liste : Cut = 2 le premier)
 knob K4 0.0
 wait 50
 knob K4 1.0
@@ -14,4 +14,4 @@ expect fxlfoparam > 1
 screen check golden/fx_lfo_k4.pbm
 knob K4 0.0
 wait 100
-expect fxlfoparam == 1
+expect fxlfoparam == 2

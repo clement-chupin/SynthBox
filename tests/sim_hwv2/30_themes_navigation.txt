@@ -38,12 +38,12 @@ wait 150
 joy 0 0
 wait 250
 expect menuitem == 1
-# (gauche depuis le 1er : le dernier de SYNTH, 3e : FM1, FM2, RACK depuis le 2026-12-10)
+# (gauche depuis le 1er : le dernier de SYNTH, 4e : FM1, FM2, RACK, SERUM depuis le 2026-12-22)
 joy -1 0
 wait 150
 joy 0 0
 wait 250
-expect menuitem == 3
+expect menuitem == 4
 joy 0 1
 wait 150
 joy 0 0

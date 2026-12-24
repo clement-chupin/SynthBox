@@ -100,20 +100,20 @@ expect micrec == 0
 hwpad 3 3 up
 wait 100
 # REC allumé (F2, 2026-12-06 : un mode global) : une touche pleine joue, elle n'est pas réenregistrée
-hwfn 2 press
+micarmtog
 expect micarm == 1
 hwpad 3 3 down
 wait 200
 expect micrec == 0
 hwpad 3 3 up
 wait 200
-hwfn 2 press
+micarmtog
 wait 100
 expect micarm == 0
 # en enregistrement, une autre touche termine la prise et enregistre la nouvelle (le propriétaire, 2026-12-05 : « si j'appuie sur un autre
 # bouton, ça fini d'enregister l'ancien et que ça commence l'enregistrement du nouveau ») ; une touche pleine termine la prise et joue
 micin 440 0.2
-hwfn 2 press
+micarmtog
 hwpad 3 2 press 100
 wait 600
 expect micrec == 1

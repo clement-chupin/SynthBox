@@ -1,0 +1,1042 @@
+# 120 — potard bloqué (2026-12-23, le propriétaire : « si je suis à 50% d'une valeur d'un potard, je n'arrive pas à aller au 100%, ça
+# bloque vers 80%, je suis obligé de revenir à 0% pour ensuite réussir à aller au 100% ») : un FX de F3 (module RACK, ses valeurs arrondies
+# à la précision affichée) monté lentement depuis 50 % atteint 100 %.
+mode FM1
+wait 300
+fx REVERB on
+wait 100
+fxparam REVERB 0 0.5
+hwfn 3 press
+wait 200
+expect overlay == 1
+knob K1 0.45
+wait 100
+knob K1 0.5
+wait 300
+knob K1 0.5040
+wait 30
+knob K1 0.5080
+wait 30
+knob K1 0.5120
+wait 30
+knob K1 0.5160
+wait 30
+knob K1 0.5200
+wait 30
+knob K1 0.5240
+wait 30
+knob K1 0.5280
+wait 30
+knob K1 0.5320
+wait 30
+knob K1 0.5360
+wait 30
+knob K1 0.5400
+wait 30
+knob K1 0.5440
+wait 30
+knob K1 0.5480
+wait 30
+knob K1 0.5520
+wait 30
+knob K1 0.5560
+wait 30
+knob K1 0.5600
+wait 30
+knob K1 0.5640
+wait 30
+knob K1 0.5680
+wait 30
+knob K1 0.5720
+wait 30
+knob K1 0.5760
+wait 30
+knob K1 0.5800
+wait 30
+knob K1 0.5840
+wait 30
+knob K1 0.5880
+wait 30
+knob K1 0.5920
+wait 30
+knob K1 0.5960
+wait 30
+knob K1 0.6000
+wait 30
+knob K1 0.6040
+wait 30
+knob K1 0.6080
+wait 30
+knob K1 0.6120
+wait 30
+knob K1 0.6160
+wait 30
+knob K1 0.6200
+wait 30
+knob K1 0.6240
+wait 30
+knob K1 0.6280
+wait 30
+knob K1 0.6320
+wait 30
+knob K1 0.6360
+wait 30
+knob K1 0.6400
+wait 30
+knob K1 0.6440
+wait 30
+knob K1 0.6480
+wait 30
+knob K1 0.6520
+wait 30
+knob K1 0.6560
+wait 30
+knob K1 0.6600
+wait 30
+knob K1 0.6640
+wait 30
+knob K1 0.6680
+wait 30
+knob K1 0.6720
+wait 30
+knob K1 0.6760
+wait 30
+knob K1 0.6800
+wait 30
+knob K1 0.6840
+wait 30
+knob K1 0.6880
+wait 30
+knob K1 0.6920
+wait 30
+knob K1 0.6960
+wait 30
+knob K1 0.7000
+wait 30
+knob K1 0.7040
+wait 30
+knob K1 0.7080
+wait 30
+knob K1 0.7120
+wait 30
+knob K1 0.7160
+wait 30
+knob K1 0.7200
+wait 30
+knob K1 0.7240
+wait 30
+knob K1 0.7280
+wait 30
+knob K1 0.7320
+wait 30
+knob K1 0.7360
+wait 30
+knob K1 0.7400
+wait 30
+knob K1 0.7440
+wait 30
+knob K1 0.7480
+wait 30
+knob K1 0.7520
+wait 30
+knob K1 0.7560
+wait 30
+knob K1 0.7600
+wait 30
+knob K1 0.7640
+wait 30
+knob K1 0.7680
+wait 30
+knob K1 0.7720
+wait 30
+knob K1 0.7760
+wait 30
+knob K1 0.7800
+wait 30
+knob K1 0.7840
+wait 30
+knob K1 0.7880
+wait 30
+knob K1 0.7920
+wait 30
+knob K1 0.7960
+wait 30
+knob K1 0.8000
+wait 30
+wait 400
+knob K1 0.8040
+wait 30
+knob K1 0.8080
+wait 30
+knob K1 0.8120
+wait 30
+knob K1 0.8160
+wait 30
+knob K1 0.8200
+wait 30
+knob K1 0.8240
+wait 30
+knob K1 0.8280
+wait 30
+knob K1 0.8320
+wait 30
+knob K1 0.8360
+wait 30
+knob K1 0.8400
+wait 30
+knob K1 0.8440
+wait 30
+knob K1 0.8480
+wait 30
+knob K1 0.8520
+wait 30
+knob K1 0.8560
+wait 30
+knob K1 0.8600
+wait 30
+knob K1 0.8640
+wait 30
+knob K1 0.8680
+wait 30
+knob K1 0.8720
+wait 30
+knob K1 0.8760
+wait 30
+knob K1 0.8800
+wait 30
+knob K1 0.8840
+wait 30
+knob K1 0.8880
+wait 30
+knob K1 0.8920
+wait 30
+knob K1 0.8960
+wait 30
+knob K1 0.9000
+wait 30
+knob K1 0.9040
+wait 30
+knob K1 0.9080
+wait 30
+knob K1 0.9120
+wait 30
+knob K1 0.9160
+wait 30
+knob K1 0.9200
+wait 30
+knob K1 0.9240
+wait 30
+knob K1 0.9280
+wait 30
+knob K1 0.9320
+wait 30
+knob K1 0.9360
+wait 30
+knob K1 0.9400
+wait 30
+knob K1 0.9440
+wait 30
+knob K1 0.9480
+wait 30
+knob K1 0.9520
+wait 30
+knob K1 0.9560
+wait 30
+knob K1 0.9600
+wait 30
+knob K1 0.9640
+wait 30
+knob K1 0.9680
+wait 30
+knob K1 0.9720
+wait 30
+knob K1 0.9760
+wait 30
+knob K1 0.9800
+wait 30
+knob K1 0.9840
+wait 30
+knob K1 0.9880
+wait 30
+knob K1 0.9920
+wait 30
+knob K1 0.9960
+wait 30
+knob K1 1.0000
+wait 30
+wait 300
+expect fxvREVERB0 > 990
+knob K1 0.9960
+wait 30
+knob K1 0.9920
+wait 30
+knob K1 0.9880
+wait 30
+knob K1 0.9840
+wait 30
+knob K1 0.9800
+wait 30
+knob K1 0.9760
+wait 30
+knob K1 0.9720
+wait 30
+knob K1 0.9680
+wait 30
+knob K1 0.9640
+wait 30
+knob K1 0.9600
+wait 30
+knob K1 0.9560
+wait 30
+knob K1 0.9520
+wait 30
+knob K1 0.9480
+wait 30
+knob K1 0.9440
+wait 30
+knob K1 0.9400
+wait 30
+knob K1 0.9360
+wait 30
+knob K1 0.9320
+wait 30
+knob K1 0.9280
+wait 30
+knob K1 0.9240
+wait 30
+knob K1 0.9200
+wait 30
+knob K1 0.9160
+wait 30
+knob K1 0.9120
+wait 30
+knob K1 0.9080
+wait 30
+knob K1 0.9040
+wait 30
+knob K1 0.9000
+wait 30
+knob K1 0.8960
+wait 30
+knob K1 0.8920
+wait 30
+knob K1 0.8880
+wait 30
+knob K1 0.8840
+wait 30
+knob K1 0.8800
+wait 30
+knob K1 0.8760
+wait 30
+knob K1 0.8720
+wait 30
+knob K1 0.8680
+wait 30
+knob K1 0.8640
+wait 30
+knob K1 0.8600
+wait 30
+knob K1 0.8560
+wait 30
+knob K1 0.8520
+wait 30
+knob K1 0.8480
+wait 30
+knob K1 0.8440
+wait 30
+knob K1 0.8400
+wait 30
+knob K1 0.8360
+wait 30
+knob K1 0.8320
+wait 30
+knob K1 0.8280
+wait 30
+knob K1 0.8240
+wait 30
+knob K1 0.8200
+wait 30
+knob K1 0.8160
+wait 30
+knob K1 0.8120
+wait 30
+knob K1 0.8080
+wait 30
+knob K1 0.8040
+wait 30
+knob K1 0.8000
+wait 30
+knob K1 0.7960
+wait 30
+knob K1 0.7920
+wait 30
+knob K1 0.7880
+wait 30
+knob K1 0.7840
+wait 30
+knob K1 0.7800
+wait 30
+knob K1 0.7760
+wait 30
+knob K1 0.7720
+wait 30
+knob K1 0.7680
+wait 30
+knob K1 0.7640
+wait 30
+knob K1 0.7600
+wait 30
+knob K1 0.7560
+wait 30
+knob K1 0.7520
+wait 30
+knob K1 0.7480
+wait 30
+knob K1 0.7440
+wait 30
+knob K1 0.7400
+wait 30
+knob K1 0.7360
+wait 30
+knob K1 0.7320
+wait 30
+knob K1 0.7280
+wait 30
+knob K1 0.7240
+wait 30
+knob K1 0.7200
+wait 30
+knob K1 0.7160
+wait 30
+knob K1 0.7120
+wait 30
+knob K1 0.7080
+wait 30
+knob K1 0.7040
+wait 30
+knob K1 0.7000
+wait 30
+knob K1 0.6960
+wait 30
+knob K1 0.6920
+wait 30
+knob K1 0.6880
+wait 30
+knob K1 0.6840
+wait 30
+knob K1 0.6800
+wait 30
+knob K1 0.6760
+wait 30
+knob K1 0.6720
+wait 30
+knob K1 0.6680
+wait 30
+knob K1 0.6640
+wait 30
+knob K1 0.6600
+wait 30
+knob K1 0.6560
+wait 30
+knob K1 0.6520
+wait 30
+knob K1 0.6480
+wait 30
+knob K1 0.6440
+wait 30
+knob K1 0.6400
+wait 30
+knob K1 0.6360
+wait 30
+knob K1 0.6320
+wait 30
+knob K1 0.6280
+wait 30
+knob K1 0.6240
+wait 30
+knob K1 0.6200
+wait 30
+knob K1 0.6160
+wait 30
+knob K1 0.6120
+wait 30
+knob K1 0.6080
+wait 30
+knob K1 0.6040
+wait 30
+knob K1 0.6000
+wait 30
+knob K1 0.5960
+wait 30
+knob K1 0.5920
+wait 30
+knob K1 0.5880
+wait 30
+knob K1 0.5840
+wait 30
+knob K1 0.5800
+wait 30
+knob K1 0.5760
+wait 30
+knob K1 0.5720
+wait 30
+knob K1 0.5680
+wait 30
+knob K1 0.5640
+wait 30
+knob K1 0.5600
+wait 30
+knob K1 0.5560
+wait 30
+knob K1 0.5520
+wait 30
+knob K1 0.5480
+wait 30
+knob K1 0.5440
+wait 30
+knob K1 0.5400
+wait 30
+knob K1 0.5360
+wait 30
+knob K1 0.5320
+wait 30
+knob K1 0.5280
+wait 30
+knob K1 0.5240
+wait 30
+knob K1 0.5200
+wait 30
+knob K1 0.5160
+wait 30
+knob K1 0.5120
+wait 30
+knob K1 0.5080
+wait 30
+knob K1 0.5040
+wait 30
+knob K1 0.5000
+wait 30
+knob K1 0.4960
+wait 30
+knob K1 0.4920
+wait 30
+knob K1 0.4880
+wait 30
+knob K1 0.4840
+wait 30
+knob K1 0.4800
+wait 30
+knob K1 0.4760
+wait 30
+knob K1 0.4720
+wait 30
+knob K1 0.4680
+wait 30
+knob K1 0.4640
+wait 30
+knob K1 0.4600
+wait 30
+knob K1 0.4560
+wait 30
+knob K1 0.4520
+wait 30
+knob K1 0.4480
+wait 30
+knob K1 0.4440
+wait 30
+knob K1 0.4400
+wait 30
+knob K1 0.4360
+wait 30
+knob K1 0.4320
+wait 30
+knob K1 0.4280
+wait 30
+knob K1 0.4240
+wait 30
+knob K1 0.4200
+wait 30
+knob K1 0.4160
+wait 30
+knob K1 0.4120
+wait 30
+knob K1 0.4080
+wait 30
+knob K1 0.4040
+wait 30
+knob K1 0.4000
+wait 30
+knob K1 0.3960
+wait 30
+knob K1 0.3920
+wait 30
+knob K1 0.3880
+wait 30
+knob K1 0.3840
+wait 30
+knob K1 0.3800
+wait 30
+knob K1 0.3760
+wait 30
+knob K1 0.3720
+wait 30
+knob K1 0.3680
+wait 30
+knob K1 0.3640
+wait 30
+knob K1 0.3600
+wait 30
+knob K1 0.3560
+wait 30
+knob K1 0.3520
+wait 30
+knob K1 0.3480
+wait 30
+knob K1 0.3440
+wait 30
+knob K1 0.3400
+wait 30
+knob K1 0.3360
+wait 30
+knob K1 0.3320
+wait 30
+knob K1 0.3280
+wait 30
+knob K1 0.3240
+wait 30
+knob K1 0.3200
+wait 30
+knob K1 0.3160
+wait 30
+knob K1 0.3120
+wait 30
+knob K1 0.3080
+wait 30
+knob K1 0.3040
+wait 30
+knob K1 0.3000
+wait 30
+knob K1 0.2960
+wait 30
+knob K1 0.2920
+wait 30
+knob K1 0.2880
+wait 30
+knob K1 0.2840
+wait 30
+knob K1 0.2800
+wait 30
+knob K1 0.2760
+wait 30
+knob K1 0.2720
+wait 30
+knob K1 0.2680
+wait 30
+knob K1 0.2640
+wait 30
+knob K1 0.2600
+wait 30
+knob K1 0.2560
+wait 30
+knob K1 0.2520
+wait 30
+knob K1 0.2480
+wait 30
+knob K1 0.2440
+wait 30
+knob K1 0.2400
+wait 30
+knob K1 0.2360
+wait 30
+knob K1 0.2320
+wait 30
+knob K1 0.2280
+wait 30
+knob K1 0.2240
+wait 30
+knob K1 0.2200
+wait 30
+knob K1 0.2160
+wait 30
+knob K1 0.2120
+wait 30
+knob K1 0.2080
+wait 30
+knob K1 0.2040
+wait 30
+knob K1 0.2000
+wait 30
+knob K1 0.1960
+wait 30
+knob K1 0.1920
+wait 30
+knob K1 0.1880
+wait 30
+knob K1 0.1840
+wait 30
+knob K1 0.1800
+wait 30
+knob K1 0.1760
+wait 30
+knob K1 0.1720
+wait 30
+knob K1 0.1680
+wait 30
+knob K1 0.1640
+wait 30
+knob K1 0.1600
+wait 30
+knob K1 0.1560
+wait 30
+knob K1 0.1520
+wait 30
+knob K1 0.1480
+wait 30
+knob K1 0.1440
+wait 30
+knob K1 0.1400
+wait 30
+knob K1 0.1360
+wait 30
+knob K1 0.1320
+wait 30
+knob K1 0.1280
+wait 30
+knob K1 0.1240
+wait 30
+knob K1 0.1200
+wait 30
+knob K1 0.1160
+wait 30
+knob K1 0.1120
+wait 30
+knob K1 0.1080
+wait 30
+knob K1 0.1040
+wait 30
+knob K1 0.1000
+wait 30
+knob K1 0.0960
+wait 30
+knob K1 0.0920
+wait 30
+knob K1 0.0880
+wait 30
+knob K1 0.0840
+wait 30
+knob K1 0.0800
+wait 30
+knob K1 0.0760
+wait 30
+knob K1 0.0720
+wait 30
+knob K1 0.0680
+wait 30
+knob K1 0.0640
+wait 30
+knob K1 0.0600
+wait 30
+knob K1 0.0560
+wait 30
+knob K1 0.0520
+wait 30
+knob K1 0.0480
+wait 30
+knob K1 0.0440
+wait 30
+knob K1 0.0400
+wait 30
+knob K1 0.0360
+wait 30
+knob K1 0.0320
+wait 30
+knob K1 0.0280
+wait 30
+knob K1 0.0240
+wait 30
+knob K1 0.0200
+wait 30
+knob K1 0.0160
+wait 30
+knob K1 0.0120
+wait 30
+knob K1 0.0080
+wait 30
+knob K1 0.0040
+wait 30
+knob K1 0.0000
+wait 30
+wait 300
+expect fxvREVERB0 < 10
+hwfn 3 press
+wait 200
+fx REVERB off
+fxparam REVERB 0 0.3
+
+# FM1 : K1 règle l'instrument ; le catch se fait sur SA valeur (potLive() n'avait pas FM1 : la cible était pots[].value, sans
+# rapport, la valeur prise à 50 % courait jusqu'à sa butée avec le potard vers 80 %). Montée lente : la valeur suit le potard jusqu'à 100.
+knob K1 0.0
+wait 100
+knob K1 0.3
+wait 100
+knob K1 0.5
+wait 300
+expect caught1 == 1
+expect pjknob1 >= 48
+expect pjknob1 <= 52
+knob K1 0.5040
+wait 30
+knob K1 0.5080
+wait 30
+knob K1 0.5120
+wait 30
+knob K1 0.5160
+wait 30
+knob K1 0.5200
+wait 30
+knob K1 0.5240
+wait 30
+knob K1 0.5280
+wait 30
+knob K1 0.5320
+wait 30
+knob K1 0.5360
+wait 30
+knob K1 0.5400
+wait 30
+knob K1 0.5440
+wait 30
+knob K1 0.5480
+wait 30
+knob K1 0.5520
+wait 30
+knob K1 0.5560
+wait 30
+knob K1 0.5600
+wait 30
+knob K1 0.5640
+wait 30
+knob K1 0.5680
+wait 30
+knob K1 0.5720
+wait 30
+knob K1 0.5760
+wait 30
+knob K1 0.5800
+wait 30
+knob K1 0.5840
+wait 30
+knob K1 0.5880
+wait 30
+knob K1 0.5920
+wait 30
+knob K1 0.5960
+wait 30
+knob K1 0.6000
+wait 30
+knob K1 0.6040
+wait 30
+knob K1 0.6080
+wait 30
+knob K1 0.6120
+wait 30
+knob K1 0.6160
+wait 30
+knob K1 0.6200
+wait 30
+knob K1 0.6240
+wait 30
+knob K1 0.6280
+wait 30
+knob K1 0.6320
+wait 30
+knob K1 0.6360
+wait 30
+knob K1 0.6400
+wait 30
+knob K1 0.6440
+wait 30
+knob K1 0.6480
+wait 30
+knob K1 0.6520
+wait 30
+knob K1 0.6560
+wait 30
+knob K1 0.6600
+wait 30
+knob K1 0.6640
+wait 30
+knob K1 0.6680
+wait 30
+knob K1 0.6720
+wait 30
+knob K1 0.6760
+wait 30
+knob K1 0.6800
+wait 30
+knob K1 0.6840
+wait 30
+knob K1 0.6880
+wait 30
+knob K1 0.6920
+wait 30
+knob K1 0.6960
+wait 30
+knob K1 0.7000
+wait 30
+knob K1 0.7040
+wait 30
+knob K1 0.7080
+wait 30
+knob K1 0.7120
+wait 30
+knob K1 0.7160
+wait 30
+knob K1 0.7200
+wait 30
+knob K1 0.7240
+wait 30
+knob K1 0.7280
+wait 30
+knob K1 0.7320
+wait 30
+knob K1 0.7360
+wait 30
+knob K1 0.7400
+wait 30
+knob K1 0.7440
+wait 30
+knob K1 0.7480
+wait 30
+knob K1 0.7520
+wait 30
+knob K1 0.7560
+wait 30
+knob K1 0.7600
+wait 30
+knob K1 0.7640
+wait 30
+knob K1 0.7680
+wait 30
+knob K1 0.7720
+wait 30
+knob K1 0.7760
+wait 30
+knob K1 0.7800
+wait 30
+knob K1 0.7840
+wait 30
+knob K1 0.7880
+wait 30
+knob K1 0.7920
+wait 30
+knob K1 0.7960
+wait 30
+knob K1 0.8000
+wait 30
+expect pjknob1 >= 78
+expect pjknob1 <= 82
+knob K1 0.8040
+wait 30
+knob K1 0.8080
+wait 30
+knob K1 0.8120
+wait 30
+knob K1 0.8160
+wait 30
+knob K1 0.8200
+wait 30
+knob K1 0.8240
+wait 30
+knob K1 0.8280
+wait 30
+knob K1 0.8320
+wait 30
+knob K1 0.8360
+wait 30
+knob K1 0.8400
+wait 30
+knob K1 0.8440
+wait 30
+knob K1 0.8480
+wait 30
+knob K1 0.8520
+wait 30
+knob K1 0.8560
+wait 30
+knob K1 0.8600
+wait 30
+knob K1 0.8640
+wait 30
+knob K1 0.8680
+wait 30
+knob K1 0.8720
+wait 30
+knob K1 0.8760
+wait 30
+knob K1 0.8800
+wait 30
+knob K1 0.8840
+wait 30
+knob K1 0.8880
+wait 30
+knob K1 0.8920
+wait 30
+knob K1 0.8960
+wait 30
+knob K1 0.9000
+wait 30
+knob K1 0.9040
+wait 30
+knob K1 0.9080
+wait 30
+knob K1 0.9120
+wait 30
+knob K1 0.9160
+wait 30
+knob K1 0.9200
+wait 30
+knob K1 0.9240
+wait 30
+knob K1 0.9280
+wait 30
+knob K1 0.9320
+wait 30
+knob K1 0.9360
+wait 30
+knob K1 0.9400
+wait 30
+knob K1 0.9440
+wait 30
+knob K1 0.9480
+wait 30
+knob K1 0.9520
+wait 30
+knob K1 0.9560
+wait 30
+knob K1 0.9600
+wait 30
+knob K1 0.9640
+wait 30
+knob K1 0.9680
+wait 30
+knob K1 0.9720
+wait 30
+knob K1 0.9760
+wait 30
+knob K1 0.9800
+wait 30
+knob K1 0.9840
+wait 30
+knob K1 0.9880
+wait 30
+knob K1 0.9920
+wait 30
+knob K1 0.9960
+wait 30
+knob K1 1.0000
+wait 30
+wait 300
+expect pjknob1 == 100
+knob K1 0.5
+wait 300

@@ -46,6 +46,7 @@ public:
     bool active() const { return phase_ != IDLE; }
     uint32_t frames() const { return frames_; }   // output frames written so far
     uint32_t rate() const { return rate_; }
+    uint8_t percent() const;                      // 0..99 while it runs (the source read, then the normalisation): SAMPL's "CHARGEMENT 42%"
     uint8_t error() const { return err_; }        // KEY_ERR_* (audio_engine.h) after FAILED
 
     static constexpr uint32_t kNormalizeMaxSec = 120;

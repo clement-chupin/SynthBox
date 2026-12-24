@@ -119,5 +119,15 @@ void grvSdStable(uint32_t fatOff, int reps, char* out, size_t n) {
     heap_caps_free(ref); heap_caps_free(b);
     snprintf(out, n, "reads=%d differ=%d bits=%lu errors=%d khz=%d width=%d", reps, bad, (unsigned long)bits, err, card->real_freq_khz, card->log_bus_width);
 }
+// MODE_USB's fast path (2026-12-23, the owner: "accélère le mode USB"): a run of whole sectors in one multi-block command (CMD18 / CMD25)
+// instead of a command per sector; the driver bounces a buffer that is not DMA-capable itself. True = done.
+bool grvSdReadSectors(void* buf, uint32_t sector, uint32_t count) {
+    sdmmc_card_t* card = Peek::card();
+    return card && sdmmc_read_sectors(card, buf, sector, count) == ESP_OK;
+}
+bool grvSdWriteSectors(const void* buf, uint32_t sector, uint32_t count) {
+    sdmmc_card_t* card = Peek::card();
+    return card && sdmmc_write_sectors(card, buf, sector, count) == ESP_OK;
+}
 uint32_t grvSdCardSectors() { return Peek::card() ? (uint32_t)Peek::card()->csd.capacity : 0; }
 #endif

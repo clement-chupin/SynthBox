@@ -21,9 +21,12 @@
 // and DX7's instruments are the genome's (or the SONS page's). Those tracks' own sequencers play them on the shared clock, in any mode;
 // the evolution runs only while GENE is shown. The write column (`GeMem::col`) is the one GENE rewrites at each child; B1 GARDER keeps it
 // (`kept`: never written again, a vote up) and GENE moves to the next free column (the rows following it jump there at the phrase).
-// Keys (COLS, the 4 x 4): the top row = a lane of the current drawn again (DRUMS BASSE MELODIE ACCORDS); below, the grid: rows DRUMS / FM1 /
-// DX7, columns = patterns 5..8: a tap plays that pattern on that row (queued at the bar while playing; the write column: the row follows
-// GENE again), a double tap opens DRUMS / FM1 / DX7 on it (B1 held or encoder B's push: back to GENE, as from GEST). Encoder B turned =
+// Keys (COLS, the 4 x 4; since 2026-12-18 pm, the owner: "pour les 4 pistes : un mute/unmute, un mutation, un cancel mutation, et un
+// pattern suivant"): a column a lane (DRUMS BASSE MELODIE ACCORDS), from the top MUTE (the lane left out of every column, `mute`), MUTATION
+// (that lane of the column it plays mutated, written at once), ANNULER (its last mutation undone, 4 kept a lane), SUIVANT (its track on the
+// next column of 5..8; MELODIE and ACCORDS share DX7's; the write column: the track follows GENE again), a double tap on SUIVANT opens
+// DRUMS / FM1 / DX7 on it (B1 held or encoder B's push: back to GENE, as from GEST). Each column keeps the genome written there (`colG`), so a
+// mute / an undo writes it again. Encoder B turned =
 // every row to the next column, pushed = NOUVELLE POPULATION (pushed again). B1 GARDER / LIBERER (a kept column picked: freed), B2 SUIVANT
 // (a vote down, the next child at the bar), B3 BOND (a child mutated hard), F1 PLAY, F2 GEL (no evolution), F3 FX, F4 the page
 // (EVOLUTION: K1 MUTATION, K2 DENSITE, K3 COMPLEXITE, K4 DUREE; SONS: K1 the FM1 bass, K2 the DX7 patch (AUTO = the genes'; an instrument
@@ -34,6 +37,9 @@
 #define GE_LANES  4
 #define GE_REST   (-1)
 #define GE_HOLD   (-2)
+#define GE_COLS   4                                  // the columns: patterns 5..8
+#define GE_DX_VOICES 4   // the DX7's voices while GENE is shown (6: the releases piled up, ~90 us a voice on the board)
+#define GE_UNDO   4                                  // ANNULER: a lane's last mutations
 // DRUMS's factory METAL drums 1, 3, 7 (KICK SNARE CL.HH; the open hat = the closed one long). Not its DRUMS sounds 9-12: on the Pads
 // engine (samples mapped from the flash) they took ~360 us a block on core 1 beside the DX7; METAL renders on core 0 under load.
 enum { GE_KICK = 0, GE_SNARE = 2, GE_CHH = 6 };
@@ -64,6 +70,12 @@ struct GeMem {
     int8_t  oct;                                     // the melody's octave shift
     uint8_t drumLvl;                                 // %
     uint8_t col, kept;                               // the write column (0..3), the kept ones (bits)
+    // the 16 keys (2026-12-18, the owner: "pour les 4 pistes : un mute/unmute, un mutation, un cancel mutation, et un pattern suivant"):
+    GeGene  colG[GE_COLS];                           // the genome each column (pattern 5..8) holds, as written
+    uint8_t colOk;                                   // the columns written (bits)
+    uint8_t mute;                                    // the lanes muted (bits): not written into any column
+    struct { GeGene g; int8_t col; } undo[GE_LANES][GE_UNDO];   // each lane's mutations, the newest last: the genome before, its column
+    uint8_t undoN[GE_LANES];
 };
 static GeMem*   geMem = nullptr;
 static uint8_t  geCur = 0, gePage = 0, geBar = 0, geBarsIn = 0;
@@ -74,8 +86,8 @@ static uint32_t geRngS = 0x6E6E6531u;
 static int16_t  geLoadedFm = -1, geLoadedDx = -1;
 static uint32_t geChildren = 0, geDirty = 0;
 static float    geJoyX = 0.0f;
+static uint16_t geReq = 0;                  // the keys' MUTE / MUTATION / ANNULER asked (bit action x 4 + lane), done by geTick()
 // the grid (GEST's): rows DRUMS / FM1 / DX7, columns = patterns GE_PAT0..+3 of each
-#define GE_COLS 4
 #define GE_PAT0 4
 enum { GE_R_DRUMS, GE_R_FM1, GE_R_DX7, GE_ROWS };
 static const char* const kGeRow[GE_ROWS] = {"DRM", "FM1", "DX7"};
@@ -332,10 +344,12 @@ static void geFmPut(Fm1Step* P, int step, uint8_t note, int len, int vel) {
     if (k >= FM1_POLY) return;
     st.note[k] = note; st.len[k] = (uint8_t)grvClamp(len, 1, 64); st.vel[k] = (uint8_t)grvClamp(vel, 1, 127);
 }
-static void geWrite(int col) {
+static void geWrite(int col) {   // column col's genome (colG) into its patterns, the muted lanes left out
     if (!geMem || !dxMem) return;
-    const uint8_t p = (uint8_t)(GE_PAT0 + col % GE_COLS);
-    const GeGene& g = geMem->pop[geCur];
+    col %= GE_COLS;
+    const uint8_t p = (uint8_t)(GE_PAT0 + col);
+    const GeGene& g = geMem->colG[col];
+    const uint8_t mu = geMem->mute;
     // DRUMS: 4 bars of 16 on DRUMS's drums 1 / 3 / 7 (KICK SNARE CL.HH), a step's level its own; the open hat = the closed one x4 long, a
     // tone lower (the next hit on that drum takes its voice: the choke)
     dxGestClear(p);
@@ -346,7 +360,7 @@ static void geWrite(int col) {
         int8_t* l = dxMem->lk[p][pad][st];
         l[0] = semi; l[1] = len; l[2] = (int8_t)grvClamp((int)lroundf(lvl * 100.0f * L), 1, 100);
     };
-    for (int b = 0; b < GE_BARS; b++) {
+    for (int b = 0; b < GE_BARS && !(mu & 1); b++) {
         const uint16_t k = b == 3 ? g.fillK : g.kick, sn = b == 3 ? g.fillS : g.snare;
         for (int s = 0; s < GE_STEPS; s++) {
             const int st = b * GE_STEPS + s;
@@ -368,11 +382,11 @@ static void geWrite(int col) {
         const int root = g.prog[b];
         for (int s = 0; s < GE_STEPS; s++) {
             const int st = b * GE_STEPS + s;
-            if (g.bass[s] != GE_REST) {
+            if (!(mu & 2) && g.bass[s] != GE_REST) {
                 int len = 1; while (len < 4 && s + len < GE_STEPS && g.bass[s + len] == GE_REST) len++;
                 geFmPut(B, st, geFmStore(geNote(geChordTone(root, g.bass[s], 0), 2), 0), len, 102);
             }
-            if (g.chRhy >> s & 1) {
+            if (!(mu & 8) && (g.chRhy >> s & 1)) {
                 int gap = 1; while (gap < 16 && !(g.chRhy >> ((s + gap) & 15) & 1)) gap++;
                 const int len = min(min((int)g.chLen, gap), 4);
                 // a shell voicing, the bass has the root: the third and the fifth (a seventh: the third and the seventh). Two DX7 voices,
@@ -381,7 +395,7 @@ static void geWrite(int col) {
                 geFmPut(D, st, geFmStore(geNote(geChordTone(root, 1, g.voicing), 4), 1), len, 52);
                 geFmPut(D, st, geFmStore(geNote(geChordTone(root, t2, g.voicing), 4), 1), len, 52);
             }
-            if (g.form[b] != 3) {
+            if (!(mu & 4) && g.form[b] != 3) {
                 const int8_t* m = g.form[b] == 1 ? g.mB : g.mA;
                 if (m[s] >= 0) {
                     const int sh = g.form[b] == 2 ? root - (int)g.prog[0] : 0;
@@ -394,6 +408,21 @@ static void geWrite(int col) {
     g_patFilled[2][p] = true;
     g_patFilled[SEQ_FM2][p] = true;
 }
+static void geUndoDrop(int col) {   // the mutations kept for column col forgotten (another genome written there)
+    for (int l = 0; l < GE_LANES; l++) {
+        int n = 0;
+        for (int i = 0; i < geMem->undoN[l]; i++) if (geMem->undo[l][i].col != col) geMem->undo[l][n++] = geMem->undo[l][i];
+        geMem->undoN[l] = (uint8_t)n;
+    }
+}
+static void geAssign(int col) {   // the current genome into column col (written)
+    col %= GE_COLS;
+    geMem->colG[col] = geMem->pop[geCur];
+    geMem->colOk |= (uint8_t)(1 << col);
+    geUndoDrop(col);
+    geWrite(col);
+}
+static void geWriteAll() { for (int c = 0; c < GE_COLS; c++) if (geMem->colOk >> c & 1) geWrite(c); }
 static uint8_t geRowPat(int r) {   // the pattern a row plays (or will, queued)
     if (r == GE_R_DRUMS) return dxMem ? dxShownPat() : 0;
     const uint8_t t = (uint8_t)(r - 1);
@@ -411,7 +440,7 @@ static void geFollowAll() { for (int r = 0; r < GE_ROWS; r++) if (geFollow >> r 
 static void geSetCur(int i) {
     geCur = (uint8_t)(i % GE_POP);
     geBarsIn = 0;
-    geWrite(geMem->col);
+    geAssign(geMem->col);
     geLoadSounds();
 }
 static void geEvolve(int rate) {   // a child born, written into the write column, played next
@@ -463,12 +492,13 @@ static void geEnter(uint8_t prev) {
     (void)prev;
     geEnsure();
     audioFeVoiceMax(0, 1);   // (FM1's bass mono while GENE is shown: its tail no longer a 2nd voice; FM1's own entry gives them back)
+    audioDxVoiceMax(GE_DX_VOICES);   // (the DX7: the chord's 2 notes + the melody + one release; past it the oldest is stolen)
     geStarted = false; geWant = -1; geJumpNow = false;
     if (!geMem) return;
     if (!geInit) {   // the first time: the tracks to GENE's column, its genome written, its instruments
         geInit = true;
         geMem->col = 0; geSel = 0;
-        geWrite(geMem->col);
+        geAssign(geMem->col);
         geLoadSounds();
         geFollow = (1 << GE_ROWS) - 1;
         for (int r = 0; r < GE_ROWS; r++) geRowSet(r, geMem->col);
@@ -484,6 +514,7 @@ static void geEnter(uint8_t prev) {
 static void geExit(uint8_t next) {
     (void)next;
     audioFeVoiceMax(0, 0);
+    audioDxVoiceMax(0);
     if (geJoyX != 0.0f) { audioFeJoy(0.0f, 0.0f, 0); audioFeJoy(0.0f, 0.0f, 1); }
     geStarted = false; geJoyX = 0.0f;
 }
@@ -512,7 +543,7 @@ static void geKeep() {   // B1 GARDER: the write column kept, GENE on the next f
     g.votes = (int8_t)min(3, g.votes + 1); geEval(g);
     geMem->kept |= (uint8_t)(1 << c);
     geMem->col = (uint8_t)n; geSel = (uint8_t)n;
-    geWrite(n);   // (the current genome goes on there: nothing changes until the next child)
+    geAssign(n);   // (the current genome goes on there: nothing changes until the next child)
     if (!drum2Playing || !geStarted) for (int r = 0; r < GE_ROWS; r++) if (geFollow >> r & 1) geRowSet(r, n);
     char b[16]; snprintf(b, sizeof b, "PATTERN %d GARDE", GE_PAT0 + c + 1);
     char b2[20]; snprintf(b2, sizeof b2, "GENE SUR LE %d", GE_PAT0 + n + 1);
@@ -558,22 +589,67 @@ static void gePickCol(int r, int c) {   // a grid cell: row r plays column c (th
     if (c == geMem->col) geFollow |= (uint8_t)(1 << r); else geFollow &= (uint8_t)~(1 << r);
     geSel = (uint8_t)c;
 }
+// The 16 keys: a column a lane (DRM BAS MEL ACC), from the top MUTE / MUTATION / ANNULER / SUIVANT. The first three are asked here and done
+// by geTick() (loop(): the patterns and the undo kept by one task); SUIVANT at once (as GEST's grid), a double tap opens its track's mode.
+static const uint8_t kGeLaneRow[GE_LANES] = {GE_R_DRUMS, GE_R_FM1, GE_R_DX7, GE_R_DX7};
+static int geLaneCol(int l) { const int c = geRowCol(kGeLaneRow[l]); return c >= 0 ? c : geMem->col; }   // the column the lane plays
+static void geCopyLane(GeGene& d, const GeGene& s, int l) {
+    switch (l) {
+        case 0: d.kick = s.kick; d.snare = s.snare; d.hat = s.hat; d.ohat = s.ohat; d.fillK = s.fillK; d.fillS = s.fillS; break;
+        case 1: memcpy(d.bass, s.bass, sizeof d.bass); break;
+        case 2: memcpy(d.mA, s.mA, sizeof d.mA); memcpy(d.mB, s.mB, sizeof d.mB); memcpy(d.form, s.form, sizeof d.form); break;
+        default: memcpy(d.prog, s.prog, sizeof d.prog); d.chRhy = s.chRhy; d.chLen = s.chLen; d.voicing = s.voicing; break;
+    }
+}
+static void geLaneSet(int col, int l, const GeGene& src) {   // lane l of column col from src, written (the current genome too there)
+    geCopyLane(geMem->colG[col], src, l);
+    if (col == geMem->col) { geCopyLane(geMem->pop[geCur], src, l); geEval(geMem->pop[geCur]); }
+    geWrite(col);
+}
+static uint32_t geMutations = 0;
+static void geLaneAct(int a, int l) {   // a: 0 MUTE, 1 MUTATION, 2 ANNULER
+    if (a == 0) {
+        geMem->mute ^= (uint8_t)(1 << l);
+        geWriteAll();
+        potPopupShow(kGeLane[l], (geMem->mute >> l & 1) ? "MUET" : "ACTIF");
+        return;
+    }
+    const int col = geLaneCol(l);
+    if (a == 1) {
+        if (!(geMem->colOk >> col & 1)) { geMem->colG[col] = geMem->pop[geCur]; geMem->colOk |= (uint8_t)(1 << col); }
+        const GeGene& was = geMem->colG[col];
+        GeGene t = was, n = was;
+        for (int k = 0; k < 8; k++) {   // (a mutation that changes something in that lane)
+            t = was; geMutate(t, max(60, (int)geMem->mut));
+            n = was; geCopyLane(n, t, l);
+            if (memcmp(&n, &was, sizeof n)) break;
+        }
+        uint8_t& u = geMem->undoN[l];
+        if (u == GE_UNDO) { memmove(&geMem->undo[l][0], &geMem->undo[l][1], sizeof geMem->undo[l][0] * (GE_UNDO - 1)); u--; }
+        geMem->undo[l][u].g = was; geMem->undo[l][u].col = (int8_t)col; u++;
+        geLaneSet(col, l, n);
+        geMutations++;
+        char v[16]; snprintf(v, sizeof v, "MUTATION P%d", GE_PAT0 + col + 1);
+        potPopupShow(kGeLane[l], v);
+        return;
+    }
+    uint8_t& u = geMem->undoN[l];
+    if (!u) { potPopupShow(kGeLane[l], "RIEN A ANNULER"); return; }
+    u--;
+    const int uc = geMem->undo[l][u].col;
+    geLaneSet(uc, l, geMem->undo[l][u].g);
+    char v[16]; snprintf(v, sizeof v, "ANNULE P%d", GE_PAT0 + uc + 1);
+    potPopupShow(kGeLane[l], v);
+}
 static void geKey(uint8_t row, uint8_t col, bool pressed) {   // (the keys' task: no card work)
     if (!geMem || !pressed) return;
     const int s = geSlotOf(row, col);
     if (s < 0) return;
-    if (s < 4) {   // the top row: that lane of the current drawn again (written at once)
-        GeGene& g = geMem->pop[geCur];
-        geRandLane(g, s);
-        if (s == 0) geRandBass(g);   // (the bass follows the new kicks)
-        geEval(g);
-        geWrite(geMem->col);
-        potPopupShow(kGeLane[s], "NOUVEAU");
-        return;
-    }
-    const int r = s / 4 - 1, c = s % 4;
-    gePickCol(r, c);
-    // a double tap: that track's mode on that pattern (main.cpp's loop() switches; back with B1 held / encoder B's push, as from GEST)
+    const int a = s / 4, l = s % 4;
+    if (a < 3) { __atomic_fetch_or(&geReq, (uint16_t)(1u << (a * 4 + l)), __ATOMIC_ACQ_REL); return; }
+    // SUIVANT: the lane's track on its next column (MELODIE and ACCORDS: DX7's, together); a double tap: that track's mode on the column
+    // the first tap picked (main.cpp's loop() switches; back with B1 held / encoder B's push, as from GEST)
+    const int r = kGeLaneRow[l];
     static uint32_t lastMs = 0; static int lastS = -1;
     const uint32_t now = millis();
     if (s == lastS && now - lastMs < 350) {
@@ -581,7 +657,13 @@ static void geKey(uint8_t row, uint8_t col, bool pressed) {   // (the keys' task
         gestDrillFm = r == GE_R_DX7 ? 1 : 0;
         gestDrillTarget = r == GE_R_DRUMS ? MODE_DRUMS2 : MODE_FELUCA;
         lastMs = 0; lastS = -1;
-    } else { lastMs = now; lastS = s; }
+        return;
+    }
+    lastMs = now; lastS = s;
+    const int c = (geLaneCol(l) + 1) % GE_COLS;
+    gePickCol(r, c);
+    char v[16]; snprintf(v, sizeof v, "P%d%s", GE_PAT0 + c + 1, c == geMem->col ? " GENE" : (geMem->kept >> c & 1) ? " GARDE" : "");
+    potPopupShow(kGeRow[r], v);
 }
 static void geFmt(int k, char* o, size_t n, float* norm) {
     if (gePage == 0) {
@@ -646,7 +728,8 @@ static void gePots() {
     }
 }
 static void geTick() {
-    if (geDirty && millis() - geDirty > 250) { geDirty = 0; if (geMem) geWrite(geMem->col); }   // (K3 / K4 of SONS: the column written again)
+    if (geDirty && millis() - geDirty > 250) { geDirty = 0; if (geMem) geWriteAll(); }   // (K3 / K4 of SONS: the columns written again)
+    if (geMem) { const uint16_t q = __atomic_exchange_n(&geReq, (uint16_t)0, __ATOMIC_ACQ_REL); if (q) { for (int i = 0; i < 12; i++) if (q >> i & 1) geLaneAct(i / 4, i % 4); } }
     if (fm1ClearAsk) return;
     const float jx = constrain(cachedJoyX / 64.0f, -1.0f, 1.0f);
     const float b = fabsf(jx) < 0.08f ? 0.0f : jx;
@@ -694,8 +777,10 @@ static void geDraw(char* buf, size_t bufN) {
     // the 4 lanes of the current, this bar
     const int bar = geStarted ? geBar : 0, x0 = 18, sw = 6, lh = 6;
     for (int l = 0; l < GE_LANES; l++) {
-        const int y = lTop + l * lh;
+        const int y = lTop + l * lh, lc = geLaneCol(l);
+        const GeGene& g = (geMem->colOk >> lc & 1) ? geMem->colG[lc] : geMem->pop[geCur];   // (the genome the lane plays)
         oled.drawStr(0, y + 6, kGeLaneS[l]);
+        if (geMem->mute >> l & 1) { oled.drawHLine(0, y + 3, 13); oled.drawStr(x0 + 30, y + 6, "- MUET -"); continue; }
         for (int s = 0; s < GE_STEPS; s++) {
             const int x = x0 + s * sw;
             switch (l) {
@@ -756,23 +841,26 @@ static void geDraw(char* buf, size_t bufN) {
 static void geLeds() {
     for (int r = 0; r < KBD_NOTE_ROWS; r++) for (int c = 0; c < KBD_COLS; c++) {
         const int gr = KBD_ROWS - 1 - r, gc = KBD_COLS - 1 - c, idx = gr * KBD_COLS + gc;
-        if (idx < 0 || idx >= NUM_LEDS + 4) continue;
+        if (idx < 0 || idx >= KBD_GRID_IDX) continue;
         const int li = crdToIdx(idx, 0);
         if (li < 0 || li >= NUM_LEDS) continue;
         const int s = geSlotOf((uint8_t)r, (uint8_t)c);
         if (!geMem || s < 0) { leds[li] = CHSV(0, 0, 0); continue; }
-        if (s < 4) { leds[li] = keyState[r][c] ? CHSV(kGeLaneHue[s], 120, 255) : CHSV(kGeLaneHue[s], 255, 30); continue; }
-        const int gr2 = s / 4 - 1, cl = s % 4;
-        if (cl == geRowCol(gr2)) leds[li] = CHSV(kGeRowHue[gr2], 200, 255);                 // playing
-        else if (cl == geMem->col) leds[li] = CHSV(kGeRowHue[gr2], 255, 70);                // GENE writes here
-        else if (geMem->kept >> cl & 1) leds[li] = CHSV(0, 0, 70);                          // kept
-        else leds[li] = CHSV(kGeRowHue[gr2], 255, 12);
+        const int a = s / 4, l = s % 4, h = kGeLaneHue[l];
+        if (keyState[r][c]) { leds[li] = CHSV(h, 120, 255); continue; }
+        switch (a) {
+            case 0: leds[li] = (geMem->mute >> l & 1) ? CHSV(0, 255, 50) : CHSV(h, 255, 200); break;   // MUTE: the lane's colour, red muted
+            case 1: leds[li] = CHSV(h, 255, 90); break;                                               // MUTATION
+            case 2: leds[li] = geMem->undoN[l] ? CHSV(0, 0, 80) : CHSV(0, 0, 0); break;               // ANNULER: white while it can
+            default: leds[li] = geLaneCol(l) == geMem->col ? CHSV(h, 200, 160) : CHSV(0, 0, 70); break;   // SUIVANT: white off GENE's column
+        }
     }
 }
 // The runner's metrics: 0 the generation, 1 the current (1-based), 2 its fitness, 3 the DX7 notes of the write column's pattern, 4 its
 // DRUMS hits, 5 GEL, 6 the page, 7 its votes, 8 FM1's instrument, 9 DX7's patch, 10 bars into the current, 11 the rows following GENE,
 // 12 the best fitness, 13 the mean fitness, 14 children born, 15 the genome asked (1-based, 0 none), 16 the write column (1-based),
-// 17 the kept columns (bits), 18 the column picked (1-based), 19-21 DRUMS / FM1 / DX7's pattern (1-based), 22 FM1 notes of the write column
+// 17 the kept columns (bits), 18 the column picked (1-based), 19-21 DRUMS / FM1 / DX7's pattern (1-based), 22 FM1 notes of the write column,
+// 23 the lanes muted (bits), 24 the keys' mutations, 25 the mutations ANNULER can undo
 int simtGene(int k) {
     geEnsure();
     if (!geMem) return -1;
@@ -804,6 +892,9 @@ int simtGene(int k) {
         case 19: return dxMem ? dxCur + 1 : 0;
         case 20: return gestActPat[2] + 1;
         case 21: return gestActPat[SEQ_FM2] + 1;
+        case 23: return geMem->mute;
+        case 24: return (int)geMutations;
+        case 25: { int n = 0; for (int l = 0; l < GE_LANES; l++) n += geMem->undoN[l]; return n; }
     }
     return 0;
 }

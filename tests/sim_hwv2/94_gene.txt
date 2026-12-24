@@ -1,7 +1,7 @@
 # GENE (src/modes/gene.inc): an automatic genetic music generator, written into real patterns (2026-12-18, the owner: "Que GENE soit
 # interfacé avec les patterns et instruments qu'il contrôle afin de pouvoir naviguer entre eux. Ce serait très similaire au mode GEST").
 # 8 genomes; the current one is written into DRUMS / FM1 / DX7's pattern 5..8 (the write column), each phrase's end (DUREE) breeds a child.
-# The grid: hwpad row 1 DRUMS, row 2 FM1, row 3 DX7, columns 1..4 = patterns 5..8; the top row draws a lane again.
+# The 16 keys: a column a lane (DRUMS BASSE MELODIE ACCORDS), the rows from the top MUTE / MUTATION / ANNULER / SUIVANT (patterns 5..8).
 bpm 120
 mode FM1
 wait 200
@@ -33,6 +33,16 @@ expect rms > 300
 expect clip == 0
 # FM1's bass mono while GENE is shown (the board crackled: its tail a 2nd voice next to the DX7's)
 expect fecap1 == 1
+# the DX7: 4 voices while GENE is shown; the load governor takes them down to 2 under overload, gives them back after (the board,
+# 2026-12-18: a heavy patch's 4 voices took ~680 us of the 1451, 20-35 dropouts a second)
+expect dxcap == 4
+govload 950
+wait 1500
+expect dxcap == 2
+govload 300
+wait 3000
+expect dxcap == 4
+govload -1
 # past 4 bars: a child was born, written in the same column
 wait 5000
 expect genechild >= 1
@@ -60,57 +70,103 @@ expect genechild == 2
 hwfn 2 press
 wait 100
 expect genegel == 0
-# a cell: DRUMS on the kept pattern 5 (at the bar), no longer following GENE; back on 6: following again
-hwpad 1 0 press
+# the 16 keys (the owner: "pour les 4 pistes : un mute/unmute, un mutation, un cancel mutation, et un pattern suivant"): a column a lane
+# (DRUMS BASSE MELODIE ACCORDS), the rows from the top MUTE / MUTATION / ANNULER / SUIVANT
+# SUIVANT on DRUMS: its track on pattern 7 (at the bar), no longer following GENE; three more (8, 5, 6): following again
+hwpad 3 0 press
 wait 2500
-expect genedxpat == 5
+expect genedxpat == 7
 expect genefollow == 6
 expect genefmpat == 6
-hwpad 1 1 press
+hwpad 3 0 press
+wait 400
+hwpad 3 0 press
+wait 400
+hwpad 3 0 press
 wait 2500
 expect genedxpat == 6
 expect genefollow == 7
-# B1 on a kept column picked: LIBERER
-hwpad 2 0 press
-wait 100
+# SUIVANT on BASSE up to the kept pattern 5: B1 LIBERER; once more: back on 6
+hwpad 3 1 press
+wait 400
+hwpad 3 1 press
+wait 400
+hwpad 3 1 press
+wait 2500
+expect genefmpat == 5
 expect genesel == 1
 hwbtn B1 press
 wait 100
 expect genekept == 0
-hwpad 2 1 press
+hwpad 3 1 press
 wait 2500
 expect genefmpat == 6
-# the top row draws a lane again (written at once)
+expect genefollow == 7
+# MUTE: the drums out of the patterns, then back; the bass the same
 hwpad 0 0 press
 wait 100
+expect genemute == 1
+expect genedrums == 0
+hwpad 0 0 press
+wait 100
+expect genemute == 0
 expect genedrums > 5
-# a double tap on DX7's row: DX7 opens on that pattern; B1 held: back to GENE
-hwpad 3 1 press 40
+hwpad 0 1 press
+wait 100
+expect genemute == 2
+expect genefmnotes == 0
+hwpad 0 1 press
+wait 100
+expect genefmnotes > 3
+# MUTATION on the melody and on the drums (written at once), ANNULER undoes them one by one, then nothing more
+hwpad 1 2 press
+wait 100
+hwpad 1 0 press
+wait 100
+expect genemuts == 2
+expect geneundo == 2
+expect genedrums > 3
+hwpad 2 0 press
+wait 100
+expect geneundo == 1
+hwpad 2 2 press
+wait 100
+expect geneundo == 0
+hwpad 2 2 press
+wait 100
+expect geneundo == 0
+measure
+wait 1500
+expect rms > 300
+expect clip == 0
+# a double tap on SUIVANT MELODIE: DX7 opens (its next pattern queued at the bar); B1 held: back to GENE
+hwpad 3 2 press 40
 wait 60
-hwpad 3 1 press 40
+hwpad 3 2 press 40
 wait 300
 expect mode == FM2
 expect fmed == 1
 hwbtn B1 press 700
 wait 300
 expect mode == GENE
-# a double tap on FM1's row: FM1; an instrument changed there stays GENE's (locked; fm1inst is 1-based, genefm 0-based)
-hwpad 2 1 press 40
+# a double tap on SUIVANT BASSE: FM1; an instrument changed there stays GENE's (locked; fm1inst is 1-based, genefm 0-based)
+hwpad 3 1 press 40
 wait 60
-hwpad 2 1 press 40
+hwpad 3 1 press 40
 wait 300
 expect mode == FM1
 expect fecap1 > 1
+expect dxcap == 6
 fm1inst 7
 wait 200
 encpush B
 wait 300
 expect mode == GENE
 expect genefm == 6
-# the DRUMS row: DRUMS, encoder B's push back
-hwpad 1 1 press 40
+# SUIVANT DRUMS twice: DRUMS, encoder B's push back
+hwpad 3 0 press 40
 wait 60
-hwpad 1 1 press 40
+hwpad 3 0 press 40
 wait 300
 expect mode == DRUMS
 encpush B
@@ -120,7 +176,11 @@ expect mode == GENE
 wait 9000
 expect genechild >= 2
 expect genefm == 6
-# encoder B: every row to pattern 7 (not followed), then back
+# encoder B: every row to GENE's pattern 6 (following), to 7 (not followed), then back
+enc B -1
+wait 2500
+expect genefollow == 7
+expect genedxpat == 6
 enc B 1
 wait 2500
 expect genesel == 3

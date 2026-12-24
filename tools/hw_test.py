@@ -190,6 +190,9 @@ class Runner:
             for _ in range(int(round(float(a[2]) * 24))):
                 b.cmd("midi 0xF8 0 0"); t += per
                 time.sleep(max(0.0, t - time.time()))
+        elif c == "padleds":                    # the 16 keys' LEDs, raw, rows from the top
+            time.sleep(0.05)
+            print("  ..   l.%-3d padleds %s" % (no, b.cmd("padleds")))
         elif c == "keyled":
             time.sleep(0.05)
             rgb = int(b.cmd("keyled %s %s" % (a[1], a[2])))
@@ -208,14 +211,14 @@ class Runner:
                     print("       " + l[3:])
             b.log[n0:] = [l for l in b.log[n0:] if not l.startswith("T~ ")]
             print("  ..   l.%-3d %s: %s entries" % (no, a[1], total))
-        elif c in ("hcreport", "nvsstat"):     # HP's speaker report, from the board's flash (read only: nothing played)
+        elif c in ("hcreport", "nvsstat", "sdcat"):     # (sdcat PATH: a text file of the card, read only) HP's speaker report, from the board's flash (read only: nothing played)
             n0 = len(b.log)
             b.cmd(text, timeout=10.0)
             for l in b.log[n0:]:
                 if l.startswith("T~ "):
                     print("       " + l[3:])
             b.log[n0:] = [l for l in b.log[n0:] if not l.startswith("T~ ")]
-        elif c == "rate":                       # rate 32000|44100|0: the audio's rate live (ECO); the measures follow it
+        elif c == "rate":                       # rate 16000|44100|0: the audio's rate live (ECO); the measures follow it
             r = b.cmd(text, timeout=10.0)
             try:
                 b.rate = int(r)

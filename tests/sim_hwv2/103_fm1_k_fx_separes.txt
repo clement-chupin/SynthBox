@@ -1,0 +1,68 @@
+# 103 — FM1 / DX7 : K1-K4 = l'instrument, sauf menu FX ouvert (2026-12-21, le propriétaire : « il y a un lien en trop entre les K1-4 de
+# l'instrument et les K1-4 du FX [...] si je quitte ce menu pour revenir à l'instrument, avec potentiellement des FX actifs, je veux que les
+# K1-4 règlent l'instrument »). Avant : un FX actif prenait K1-K4 menu fermé, et une automation de l'instrument bougeait le FX allumé après.
+# (2026-12-23: the FX are RACK modules, fxvNAMEp in the rack's units x 1000: REVERB 0 = Mix 0.3, DELAY 0 = Time 350 ms)
+mode FM1
+wait 300
+fx REVERB on
+wait 100
+expect fxvREVERB0 == 300
+# menu FX fermé, un FX actif : K1 = l'instrument
+knob K1 0.0
+wait 100
+knob K1 1.0
+wait 100
+knob K1 0.2
+wait 100
+expect fxvREVERB0 == 300
+expect pjknob1 < 30
+# menu FX ouvert : K1 = le FX
+hwfn 3 press
+wait 200
+expect overlay == 1
+knob K1 0.0
+wait 100
+knob K1 0.9
+wait 100
+expect fxvREVERB0 > 500
+hwfn 3 press
+wait 200
+expect overlay == 0
+# l'automation de K1 enregistrée sur l'instrument (menu fermé) : un FX allumé ensuite n'est pas touché
+fx REVERB off
+wait 100
+# (2026-12-23: K1 catches the instrument's own value now: the knob, left on the FX's, is brought through it first)
+knob K1 0.0
+wait 100
+knob K1 1.0
+wait 100
+knob K1 0.5
+wait 300
+expect caught1 == 1
+hwbtn PLAY down
+wait 100
+knob K1 0.8
+wait 400
+knob K1 0.2
+wait 400
+knob K1 0.9
+wait 400
+knob K1 0.1
+wait 300
+hwbtn PLAY up
+wait 100
+expect autolanes == 1
+fx DELAY on
+wait 100
+expect fxvDELAY0 == 350000
+wait 700
+expect fxvDELAY0 == 350000
+wait 700
+expect fxvDELAY0 == 350000
+wait 300
+expect pjknob1 > 25
+wait 300
+expect pjknob1 > 50
+wait 300
+expect pjknob1 < 25
+expect fxvDELAY0 == 350000

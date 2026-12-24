@@ -135,7 +135,7 @@ public:
             case HDM_MIX:   mix_q_ = v; mix_ = static_cast<float>(v) * (1.f / 32767.f); break;
         }
     }
-    SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
+    SC_HOT_X void process(const ProcessCtx &ctx, const Ports &p) override {   // GrvEP-fusion: SC_HOT_X (the flash) since 2026-12-24: its 3.4 KB of IRAM = heap (SAMPL could no longer load)
         bm_.run(p, ctx.frames, info(), [this](int j, int32_t x) { apply_param(j, x); });   // GrvEP-fusion: the modulated parameters (BlockMods)
         int32_t mv, ms;                                          // the mix, a line over the block (a cable moves it): set per pass
         const bool moved = ml_.begin(p.mod[HDM_MIX], mix_q_, ctx.frames, &mv, &ms);
@@ -198,7 +198,7 @@ private:
         h[0] = h0; h[1] = h1; h[2] = h2;
     }
     // A Schroeder all-pass on x, in place: v = x + g d, y = d - g v (d = v, delay samples ago). The delay is longer than a pass.
-    SC_HOT void allpass(int j, float *x, int n) {
+    SC_HOT_X void allpass(int j, float *x, int n) {
         const float g = ap_g_;
         const uint32_t wr = (w_ + ap_base_[j]) & ap_mask_, rd = (w_ + ap_base_[j] - static_cast<uint32_t>(ap_d_[j])) & ap_mask_;
         if (wr + n <= ap_mask_ + 1 && rd + n <= ap_mask_ + 1) {   // both runs whole (the ring's end is crossed in a few passes only)
@@ -238,7 +238,7 @@ private:
         lp_[k] = flush(lp);
     }
     // One pass of the network: n tank samples in (rows kXL, kXR of f), out (rows kYL, kYR); rows 0..7 hold the lines.
-    SC_HOT void tank(int n, float (*f)[kSub]) {
+    SC_HOT_X void tank(int n, float (*f)[kSub]) {
         // where each delay goes this pass: a size change glides, the two modulated lines follow their sines
         int32_t step[N];
         bool steady[N];
@@ -334,7 +334,9 @@ private:
         // pole still loses at damp 0 (a pole at Nyquist cuts 0.4 dB a pass at 5 kHz), in proportion, so that damp 0 is flat (p = 0)
         auto nyq_log2 = [](float fc) { const float pm = expf(-6.2831853f * fc); return log2f((1.f - pm) / (1.f + pm)); };
         const float d01 = static_cast<float>(damp_) * (1.f / 32767.f);
-        const float lg = nyq_log2(0.5f * exp2f(-6.f * d01)) - nyq_log2(0.5f) * (1.f - d01);
+        // GrvEP-fusion (ECO 16 kHz): the cutoff in Hz, not a share of the tank's Nyquist (x 1 at 44.1 kHz: bit for bit; at 16 kHz the
+        // tank's 8 kHz put it at ~760 Hz instead of ~2 kHz, the tail died 10x sooner)
+        const float lg = nyq_log2(fminf(0.5f, 0.5f * exp2f(-6.f * d01) * (kRefRate / static_cast<float>(kTankSR)))) - nyq_log2(0.5f) * (1.f - d01);
         for (int k = 0; k < N; k++) {
             const float len = static_cast<float>(len_[k]);
             const float g = exp2f(-9.96578428f * len / (static_cast<float>(kTankSR) * t60));      // 10^(-3 len / (fs T60))

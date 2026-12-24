@@ -297,7 +297,7 @@ static void parDraw(char* buf, size_t bufN) {
         {"LE JACK COUPE, SAUF SA GAUCHE:", "LE HP JOUE CE CANAL (CARTE)"},
     };
     static const char* const kQualDesc[3][2] = {
-        {"TOUT LE SON A 32 kHz:", "~27% DE CALCUL EN MOINS"},
+        {"TOUT LE SON A 16 kHz:", "MOINS DE CALCUL, LO-FI"},
         {"FX JUSQU'A 85% CPU, RACK FM 6", "CORDES 24: LES VALEURS MESUREES"},
         {"FX JUSQU'A 90% CPU: PLUS D'FX,", "DES BLOCS EN RETARD POSSIBLES"},
     };

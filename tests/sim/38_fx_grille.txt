@@ -2,6 +2,7 @@
 # Sur un accord d'orgue tenu (FM1, FULL ORGAN, RMS ~1220 à sec) : DRIVE garde le volume quel que soit son type
 # (il ajoutait +15 dB), CRUSH éclaircit (il réduit vraiment les bits et la fréquence), SLICER / DUCK / TREMOLO
 # découpent le volume, PHASER / TAPE / RESO passent sans saturer ; les 16 ensemble ne saturent pas et se taisent.
+# (2026-12-23: the FX are RACK's modules, fxparam takes rack.c's order: FILT 0 Typ 1 Cut 2 Res, DELAY 0 Time 1 Fb 2 Mix 3 Pong, DRIVE 0 Typ 1 Drv)
 bpm 120
 mode FM1
 wait 100
@@ -18,7 +19,7 @@ expect rms > 1000
 expect rms < 1450
 
 # DRIVE : les quatre types, drive au maximum, à +-4 dB du son sec
-fxparam DRIVE 0 1
+fxparam DRIVE 1 1
 fx DRIVE on
 wait 300
 measure
@@ -26,21 +27,21 @@ wait 800
 show ovrd
 expect rms > 770
 expect rms < 1930
-fxparam DRIVE 3 1
+fxparam DRIVE 0 1
 wait 300
 measure
 wait 800
 show dist
 expect rms > 770
 expect rms < 1930
-fxparam DRIVE 3 2
+fxparam DRIVE 0 2
 wait 300
 measure
 wait 800
 show fuzz
 expect rms > 770
 expect rms < 1930
-fxparam DRIVE 3 3
+fxparam DRIVE 0 3
 wait 300
 measure
 wait 800
@@ -49,8 +50,8 @@ expect rms > 770
 expect rms < 1930
 expect clip == 0
 fx DRIVE off
-fxparam DRIVE 0 0.4
-fxparam DRIVE 3 0
+fxparam DRIVE 1 0.4
+fxparam DRIVE 0 0
 wait 500
 
 # CRUSH : 6 bits, un échantillon sur 4 : plus brillant (repliement), même volume

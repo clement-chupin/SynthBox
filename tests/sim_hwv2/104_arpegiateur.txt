@@ -1,0 +1,121 @@
+# ARPEGE (le propriétaire, 2026-12-21 : « je veux rajouter une arpègiateur, régler par un menu accèder via un double clic de F4,
+# similaire au menu de beat et menu de scale de F2 - F3 »). FM1 : F4 deux fois ouvre le panneau, l'octave du premier appui est rendue ;
+# MODE HAUT à 1/16 et 120 BPM = une note toutes les 125 ms ; les touches tenues forment l'ensemble, relâchées il se vide ; LATCH le garde ;
+# REC écrit les notes DE BASE (les touches), le motif repasse par l'arpège (2026-12-22) ; RACK aussi.
+realtime on
+mode FM1
+wait 300
+fm1inst 9
+bpm 120
+wait 100
+expect arpmode == 0
+expect octave == -1
+hwfn 4 press
+wait 100
+hwfn 4 press
+wait 100
+expect arpopen == 1
+expect octave == -1
+enc A 1
+wait 50
+expect arpmode == 1
+expect arprate == 3
+oled check golden/arpege.pbm
+# deux touches tenues : l'ensemble a 2 notes, ~8 notes par seconde
+hwpad 3 0 down
+hwpad 3 1 down
+wait 30
+expect arpnotes == 2
+measure
+wait 1000
+expect arphits >= 7
+expect arphits <= 10
+expect peak > 300
+expect clip == 0
+hwpad 3 0 up
+hwpad 3 1 up
+wait 200
+expect arpnotes == 0
+expect arpsnd == 0
+# LATCH : relâchées, les notes restent ; une nouvelle touche ensuite remplace l'ensemble
+enc B 4
+enc A 1
+wait 50
+expect arpline == 4
+expect arplatch == 1
+hwpad 3 0 down
+hwpad 3 2 down
+wait 30
+hwpad 3 0 up
+hwpad 3 2 up
+wait 300
+expect arpnotes == 2
+expect arpsnd >= 1
+hwpad 2 0 down
+wait 30
+expect arpnotes == 1
+hwpad 2 0 up
+enc A 1
+wait 50
+expect arplatch == 0
+expect arpnotes == 0
+# F4 referme le panneau ; ACCORD (le mode 6) : toutes les notes à chaque pas
+hwfn 4 press
+wait 100
+expect arpopen == 0
+# REC pendant la lecture : les notes DE BASE (les deux touches, pas l'arpège) sur le motif vide 1, puis le motif rejoué passe par
+# l'arpège (2026-12-22, le propriétaire : « que les notes enregistrées soient celles de base, modifiées par l'arpègiateur ensuite »)
+expect fm1notes == 0
+hwfn 1 press
+wait 50
+hwfn 2 press
+wait 50
+hwpad 3 0 down
+hwpad 3 1 down
+wait 1000
+hwpad 3 0 up
+hwpad 3 1 up
+wait 100
+expect fm1allnotes == 2
+expect fm1maxlen >= 6
+hwfn 2 press
+wait 400
+expect fm1rec == 0
+# le motif seul (aucune touche) : ses deux notes arpégées
+measure
+wait 2000
+expect arphits >= 18
+expect peak > 300
+hwfn 1 press
+wait 400
+expect arpseq == 0
+expect fm1allnotes == 2
+# hors du mode : tout s'arrête, le panneau ne s'ouvre pas dans un mode sans notes
+mode RACK
+wait 300
+hwfn 4 press
+wait 100
+hwfn 4 press
+wait 100
+expect arpopen == 1
+enc B -4
+enc A 5
+wait 50
+expect arpmode == 6
+hwfn 4 press
+wait 100
+measure
+hwpad 3 0 down
+wait 600
+expect arphits >= 10
+expect peak > 100
+hwpad 3 0 up
+wait 300
+expect arpsnd == 0
+mode DRUMS
+wait 300
+hwfn 4 press
+wait 100
+hwfn 4 press
+wait 100
+expect arpopen == 0

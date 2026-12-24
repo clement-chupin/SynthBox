@@ -25,16 +25,7 @@ expect slstart1 > 1950
 expect slstart1 < 2110
 expect slstart8 > 3400
 expect slstart8 < 4000
-# F1 : la fenêtre, en boucle
-hwfn 1 press
-wait 200
-measure
-wait 800
-show fenetre_joue
-expect rms > 300
-expect clip == 0
-hwfn 1 press
-wait 300
+# (F1 jouait la fenêtre en boucle jusqu'au 2026-12-22 : F1 = PLAY du séquenceur maintenant, test 108 ; PITCH PLAY la boucle toujours)
 # F4 deux fois : PITCH PLAY (les options comme avant) ; la touche de la tonique (la 13e note : rangée 2 depuis le bas, 3e colonne) joue
 # la fenêtre à sa hauteur, celle d'une octave au-dessus deux fois plus vite
 hwfn 4 press
@@ -129,13 +120,30 @@ expect rms > 100
 expect clip == 0
 hwpad 0 0 up
 wait 1000
-# F1 : le drone
-hwfn 1 press
+# F4 > DRONE (F1 jusqu'au 2026-12-22)
+hwfn 4 press
+wait 400
+enc B -20
+wait 100
+enc B 1
+wait 100
+encpush B
 wait 300
+hwfn 4 press
+wait 400
 measure
 wait 600
 expect rms > 100
-hwfn 1 press
+hwfn 4 press
+wait 400
+enc B -20
+wait 100
+enc B 1
+wait 100
+encpush B
+wait 300
+hwfn 4 press
+wait 400
 wait 1200
 hwbtn B3 press
 wait 700

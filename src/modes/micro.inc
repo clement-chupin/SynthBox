@@ -180,7 +180,7 @@ static void micMapLoad() {   // once: the keys' map, the next take's number
             m.take = take >= 0 && SD.exists(p) ? (int16_t)take : (int16_t)-1;
         }
         m.f0 = constrain(f0, 0.0f, 0.99f); m.len = constrain(len, 0.01f, 1.0f);
-        m.semis = (int8_t)constrain(semis, -24, 24); m.mode = (uint8_t)constrain(mode, 0, 3); m.boost = constrain(boost, 1.0f, 64.0f);
+        m.semis = (int8_t)constrain(semis, -24, 24); m.mode = (uint8_t)constrain(mode, 0, 3); m.boost = constrain(boost, 0.1f, 64.0f);
         m.shift = (int8_t)constrain(shift, -12, 12);
     }
     f.close();
@@ -247,10 +247,41 @@ static void micRetryTick() {
         const uint8_t err = audioKeyError((uint8_t)k);
         if (!err && audioKeySourced((uint8_t)k)) continue;   // (loading)
         if (s_micRetry[k] >= 8) continue;
+        if (err == KEY_ERR_EMPTY && !s_micRec) { s_micRetry[k] = 8; continue; }   // (an empty file stays empty: no retry)
         if (!s_micRec) s_micRetry[k]++;
         s_micRetries++;
         Serial.printf("[MICRO] key %d: load failed (err %u), asked again\n", k + 1, (unsigned)err);
         micLoadSlot(k);
+    }
+}
+// A full key not loaded yet (2026-12-24, the owner: "certains reste bloqué en LOADING..., je veux un affichage de chargement en
+// pourcentage, et un affichage de l'erreur"): the stage, the conversion's percentage and a bar, or the error and the retries.
+static bool s_micLoadErrShown = false;
+static void micLoadDraw(int k) {
+    uint8_t pct = 0, err = 0;
+    const uint8_t st = audioKeyLoadStage((uint8_t)k, &pct, &err);
+    char l1[28], l2[28] = "";
+    bool bar = false;
+    switch (st) {
+        case KLS_CONVERT: snprintf(l1, sizeof l1, "CHARGEMENT %u%%", (unsigned)pct); bar = true; break;
+        case KLS_LOAD:    snprintf(l1, sizeof l1, "CHARGEMENT 100%%"); pct = 100; bar = true; break;
+        case KLS_QUEUED:  snprintf(l1, sizeof l1, "EN ATTENTE"); snprintf(l2, sizeof l2, "UN AUTRE FICHIER SE CONVERTIT"); break;
+        case KLS_WAIT:    snprintf(l1, sizeof l1, "CHARGEMENT..."); break;
+        default: {   // KLS_FAILED, or KLS_NONE: no room for one more file
+            snprintf(l1, sizeof l1, "ERREUR: %s", st == KLS_NONE ? "TROP DE FICHIERS" : err == KEY_ERR_FORMAT ? "FORMAT"
+                                                  : err == KEY_ERR_EMPTY ? "FICHIER VIDE" : err == KEY_ERR_ALLOC ? "MEMOIRE" : "CARTE SD");
+            if (err == KEY_ERR_EMPTY) snprintf(l2, sizeof l2, "0 OCTET D'AUDIO: B3 RETIRER");
+            else if (s_micRetry[k] >= 8) snprintf(l2, sizeof l2, "ABANDON: B3 RETIRER");
+            else snprintf(l2, sizeof l2, "NOUVEL ESSAI %u/8", (unsigned)s_micRetry[k] + 1);
+            s_micLoadErrShown = true;   // the view in red (the colours after the drawing)
+        }
+    }
+    oled.drawStr(4, 33, l1);
+    if (bar) {
+        oled.drawFrame(4, 37, 120, 6);
+        oled.drawBox(5, 38, (int)(118 * (pct > 100 ? 100 : pct) / 100), 4);
+    } else if (l2[0]) {
+        oled.setFont(u8g2_font_4x6_tf); oled.drawStr(4, 43, l2); oled.setFont(u8g2_font_5x7_tf);
     }
 }
 static void micTakeReady(uint8_t slot, int16_t take, float boost) {
@@ -312,6 +343,9 @@ static void micSetFile(int k, const char* path) {   // a card's file on key k (i
     MicSlot& m = s_micSlot[k];
     m = MicSlot{};
     m.take = MIC_FILE;
+    // a REC take (/PROJETS/...): played at the level it was heard (2026-12-24: SAMPL's keys play at 0.6 x the volume, the output's
+    // gain on top, the take holding both already: "beaucoup plus faible que l'audio original")
+    if (!strncmp(path, "/PROJETS/", 9)) m.boost = audioRecReplayBoost();
     snprintf(s_micPath[k], 96, "%s", path);
     micLoadSlot(k);
     s_micDirty = true;
@@ -387,9 +421,9 @@ static void micQTick() {
 
 static CtrlLabels micLabels() {
     if (s_overlay == OVERLAY_FX && fxList[fxSelected].active)
-        return {"PAGE", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "ECOUTE", "REC", "FX", "OPTIONS"};
-    if (s_micPage == 1) return {"PAGE", "GAIN", "NIVEAU", "ANTI-BRUIT", "ANTI-LARSEN", "ECOUTE", "REC", "FX", "OPTIONS"};
-    return {"PAGE", "DEBUT", "FIN", "VITESSE", "PITCH", "ECOUTE", "REC", "FX", "OPTIONS"};
+        return {"PAGE", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "PLAY", "REC", "FX", "OPTIONS"};
+    if (s_micPage == 1) return {"PAGE", "GAIN", "NIVEAU", "ANTI-BRUIT", "ANTI-LARSEN", "PLAY", "REC", "FX", "OPTIONS"};
+    return {"PAGE", "DEBUT", "FIN", "VITESSE", "PITCH", "PLAY", "REC", "FX", "OPTIONS"};
 }
 static void micEnter(uint8_t prev) {
     (void)prev;
@@ -402,8 +436,10 @@ static void micEnter(uint8_t prev) {
     s_micArm = false;
     micApply();
 }
+static void smqExit();
 static void micExit(uint8_t next) {
     (void)next;
+    smqExit();
     micRecStop();
     s_micDelAsk = false; s_micBrowse = false; s_micOpt = false;
     s_micReqStart = -1; s_micReqBrowse = -1; s_micReqStop = false;
@@ -417,14 +453,20 @@ static void micExit(uint8_t next) {
     audioKeyPitchShift(0.0f);
     audioKeysReturn();
 }
-static void micPlay() { s_micMon = !s_micMon; s_micPage = 1; micApply(); }   // F1 / PLAY: the monitor, K1-K4 on the input (2026-12-07)
+static void seqTransportToggle(bool local);
+static bool smqEnsure();
+static void smqRecToggle();
+// F1 / PLAY: the pattern (2026-12-22, the owner: "je veux intégrer dans SAMPL la possibilité de play / rec un pattern"; picked: F1 PLAY,
+// F2 REC, the monitor and the input's REC mode in F4). The monitor was F1 until then (2026-12-07).
+static void micPlay() { smqEnsure(); seqTransportToggle(true); }
+static void micMonToggle() { s_micMon = !s_micMon; s_micPage = 1; micApply(); }
 static void micButton(uint8_t btn, bool pressed) {
     if (!pressed) return;
     if (s_micDelAsk) { s_micDelAsk = false; return; }   // the delete asked: any other button cancels
-    if (btn == 1) {   // F2: the REC mode (2026-12-06: an empty key then records; off: it opens the files); a take running: ended, REC off
+    if (btn == 1) {   // F2: the pattern's REC (a take running: ended; the input's REC mode is F4's REC ENTREE since 2026-12-22)
         s_micBrowse = false;
         if (s_micRec || s_micReqStart >= 0) { s_micReqStop = true; s_micArm = false; }
-        else s_micArm = !s_micArm;
+        else smqRecToggle();
     }
     else if (btn == 3) { if (s_micBrowse) s_micBrowse = false; else s_micOpt = !s_micOpt; }   // F4: the options (the files open: closed)
 }
@@ -435,6 +477,157 @@ static void micPlaySlot(int k) {
     const float f1 = fminf(1.0f, m.f0 + m.len);
     audioPlayKeyWin((uint8_t)k, 0.9f, m.f0, f1, m.mode >= 2, m.mode & 1, (float)m.semis, m.boost);
 }
+// ---- SAMPL's sequencer (2026-12-22, the owner: "je veux intégrer dans SAMPL la possibilité de play / rec un pattern, et donc on pourra
+// supprimer le mode BEAT"): SLICER's model. 4 patterns of 16..64 steps, 4 keys a step (each its length in steps), on the shared clock while
+// SAMPL is shown (its keys are borrowed only there). F1 PLAY, F2 REC: playing, a key lands on the nearest step (its length from its
+// release); stopped, step entry at the cursor (the same key there again: taken off). F4's MOTIF / EFFACER MOTIF; the length: BEAT's
+// PAS (F2 twice) or F2 held + JY. Each key sequenced is stopped after its length (a key held as long would have). ----
+#define SMQ_PATS  4
+#define SMQ_STEPS 64
+#define SMQ_POLY  4
+struct SmqStep { uint8_t ev[SMQ_POLY], len[SMQ_POLY], skip; };   // ev: 0 none, else 1 + the key (0..15)
+struct SmqMem  { SmqStep st[SMQ_PATS][SMQ_STEPS]; uint8_t len[SMQ_PATS]; };   // ~2.3 KB, PSRAM
+static SmqMem*  smqMem = nullptr;
+static uint8_t  smqCur = 0;
+static int8_t   smqQueued = -1;
+static uint32_t smqOrg = 0, smqStepCount = 0, smqHits = 0;
+static bool     smqRec = false;
+static uint8_t  smqCursor = 0, smqStepAt = 255, smqHeld = 0, smqStep = 0;
+static unsigned long smqLastMs = 0;
+static uint32_t smqClrAt = 0;                      // F4 EFFACER pushed once: pushed again within 3 s clears
+static uint8_t  smqLeft[MIC_SLOTS];                // the keys the pattern plays: steps left before they stop (0 = not the pattern's)
+struct SmqRecKey { uint8_t step, slot; uint32_t start; bool on; };
+static SmqRecKey smqRecKey[MIC_SLOTS];
+
+static bool smqEnsure() {
+    if (smqMem) return true;
+    smqMem = (SmqMem*)smpBigAlloc(sizeof(SmqMem));
+    if (!smqMem) return false;
+    memset(smqMem, 0, sizeof(SmqMem));
+    memset(smqMem->len, 16, sizeof smqMem->len);
+    return true;
+}
+static int smqLen() { return smqMem ? smqMem->len[smqCur] : 16; }
+static uint8_t smqPos() { const uint32_t a = seqAbsStep(); return (uint8_t)((a >= smqOrg ? a - smqOrg : 0) % smqLen()); }
+static void smqAllOff() {
+    for (int k = 0; k < MIC_SLOTS; k++) if (smqLeft[k]) { smqLeft[k] = 0; if (currentMode == MODE_MICRO && !s_micHeld[k]) audioStopKey((uint8_t)k); }
+}
+static void smqPatClear() {
+    if (!smqEnsure()) return;
+    smqAllOff();
+    memset(smqMem->st[smqCur], 0, sizeof smqMem->st[smqCur]);
+    smqMem->len[smqCur] = 16;
+    smqCursor = 0;
+    char b[24]; snprintf(b, sizeof b, "MOTIF %d EFFACE", smqCur + 1);
+    msgShow("SAMPL", b);
+}
+static void smqPatStep(int d) {
+    if (!smqEnsure()) return;
+    const int base = smqQueued >= 0 ? smqQueued : smqCur;
+    const uint8_t p = (uint8_t)((base + d + SMQ_PATS) % SMQ_PATS);
+    if (drum2Playing && p != smqCur) smqQueued = (int8_t)p;
+    else { smqQueued = -1; smqCur = p; smqCursor = 0; }
+}
+// From the shared tick, at each new step (SAMPL shown: its keys are borrowed only there).
+static void smqStepPlay() {
+    if (!smqMem) return;
+    if (drum2Step == 0 && smqQueued >= 0) { smqCur = (uint8_t)smqQueued; smqQueued = -1; smqOrg = seqAbsStep(); }
+    smqStepCount++;
+    smqLastMs = millis();
+    if (currentMode != MODE_MICRO) return;
+    for (int k = 0; k < MIC_SLOTS; k++) if (smqLeft[k] && --smqLeft[k] == 0 && !s_micHeld[k]) audioStopKey((uint8_t)k);
+    smqStep = smqPos();
+    SmqStep& st = smqMem->st[smqCur][smqStep];
+    for (int i = 0; i < SMQ_POLY; i++) {
+        if (!st.ev[i]) continue;
+        if (st.skip & (1 << i)) { st.skip &= (uint8_t)~(1 << i); continue; }   // just recorded ahead: it already sounds
+        const int k = st.ev[i] - 1;
+        if (k < 0 || k >= MIC_SLOTS || !micHas(k)) continue;
+        micPlaySlot(k);
+        smqLeft[k] = st.len[i] ? st.len[i] : 1;
+        smqHits++;
+    }
+}
+// Every loop() pass: the transport stopped, the pattern's keys end; started, the pattern from its start.
+static void smqPoll() {
+    static bool was = false;
+    if (was && !drum2Playing) smqAllOff();
+    if (!drum2Playing && smqQueued >= 0) { smqCur = (uint8_t)smqQueued; smqQueued = -1; }
+    if (!was && drum2Playing) smqOrg = seqAbsStep();
+    was = drum2Playing;
+}
+static void smqRecToggle() {
+    if (!smqEnsure()) return;
+    smqRec = !smqRec;
+    if (smqRec && !drum2Playing) { smqHeld = 0; smqStepAt = 255; smqCursor = (uint8_t)(smqCursor % smqLen()); }
+    msgShow("REC", smqRec ? (drum2Playing ? "EN DIRECT" : "PAS A PAS") : "OFF");
+}
+static void smqLenChange(bool twice) {
+    if (!smqEnsure()) return;
+    const int len = smqLen();
+    if (twice ? len >= SMQ_STEPS : len <= 16) { bigPopupShow("SAMPL  LONGUEUR", twice ? "64 PAS" : "16 PAS", twice ? "LE MAXIMUM" : "LE MINIMUM"); return; }
+    bool back = false;
+    if (twice) {
+        for (int s = len; s < len * 2 && !back; s++) for (int i = 0; i < SMQ_POLY; i++) back |= smqMem->st[smqCur][s].ev[i] != 0;
+        if (!back) memcpy(&smqMem->st[smqCur][len], &smqMem->st[smqCur][0], sizeof(SmqStep) * len);
+    }
+    smqMem->len[smqCur] = (uint8_t)(twice ? len * 2 : len / 2);
+    smqCursor = (uint8_t)(smqCursor % smqLen());
+    seqLenPopup("SAMPL", smqLen(), twice, back);
+}
+static int smqSlot(SmqStep& st, uint8_t ev) {
+    for (int i = 0; i < SMQ_POLY; i++) if (st.ev[i] == ev) return i;
+    for (int i = 0; i < SMQ_POLY; i++) if (!st.ev[i]) return i;
+    return SMQ_POLY - 1;
+}
+// A key played under REC (the keys' task: memory only).
+static void smqRecordPress(int key) {
+    if (!smqRec || !smqMem || key < 0 || key >= MIC_SLOTS) return;
+    const uint8_t ev = (uint8_t)(1 + key);
+    if (!drum2Playing) {   // step entry: the first key of a press on the cursor, which moves on; keys pressed meanwhile join it
+        if (!smqHeld) {
+            SmqStep& c = smqMem->st[smqCur][smqCursor];
+            for (int i = 0; i < SMQ_POLY; i++) if (c.ev[i] == ev) {   // already there: taken off, the cursor stays
+                c.ev[i] = c.len[i] = 0; c.skip &= (uint8_t)~(1 << i);
+                smqStepAt = 255; smqHeld++;
+                return;
+            }
+            smqStepAt = smqCursor; smqCursor = (uint8_t)((smqCursor + 1) % smqLen());
+        }
+        smqHeld++;
+        if (smqStepAt == 255) return;
+        SmqStep& st = smqMem->st[smqCur][smqStepAt];
+        const int i = smqSlot(st, ev);
+        st.ev[i] = ev; st.len[i] = 1; st.skip &= (uint8_t)~(1 << i);
+        return;
+    }
+    const unsigned long stepMs = (unsigned long)(60000.0f / bpmF() / 4.0f);
+    const bool next = millis() - smqLastMs > stepMs / 2;
+    const uint8_t at = (uint8_t)((smqStep + (next ? 1 : 0)) % smqLen());
+    SmqStep& st = smqMem->st[smqCur][at];
+    const int i = smqSlot(st, ev);
+    st.ev[i] = ev; st.len[i] = 1;
+    if (next) st.skip |= (uint8_t)(1 << i); else st.skip &= (uint8_t)~(1 << i);
+    smqRecKey[key] = {at, (uint8_t)i, smqStepCount + (next ? 1u : 0u), true};
+}
+static void smqRecordRelease(int key) {
+    if (key < 0 || key >= MIC_SLOTS) return;
+    if (smqHeld) smqHeld--;
+    SmqRecKey& k = smqRecKey[key];
+    if (!k.on || !smqMem) { k.on = false; return; }
+    k.on = false;
+    uint32_t held = smqStepCount >= k.start ? smqStepCount - k.start : 0;
+    const unsigned long stepMs = (unsigned long)(60000.0f / bpmF() / 4.0f);
+    if (millis() - smqLastMs > stepMs / 2) held++;
+    smqMem->st[smqCur][k.step].len[k.slot] = (uint8_t)grvClamp((int)held, 1, smqLen());
+}
+static void smqExit() { smqAllOff(); smqRec = false; }   // (SAMPL left: its keys go back)
+static int smqCount() {
+    int n = 0;
+    if (smqMem) for (int s = 0; s < smqLen(); s++) for (int i = 0; i < SMQ_POLY; i++) n += smqMem->st[smqCur][s].ev[i] != 0;
+    return n;
+}
+
 // ---- the encoders, B1-B3 (HWV2) ----
 // The view on the selected key: its window +-25 % (a shorter window, a deeper zoom), at least 20 ms wide, within the sample. The
 // joystick's Y zooms further (2026-12-02, the owner: "le zoom défilant dans STONE et MICRO aussi": x2 .. x16, s_micZoom): the view then
@@ -442,8 +635,8 @@ static void micPlaySlot(int k) {
 // ---- F4: the options (2026-12-06, the owner: "F4 qui sert à sélectionner les options : [...] l'entrée 1 ou 2, le gain des micros, le mode
 // de lecture (à la file, ou en solo [...]) [...] on pourra changer la globalité des modes de lecture via le menu de F4") ----
 // B turned / the joystick's Y: the line; A turned / the joystick's X: its value; B pushed: the next value (the last line: the files)
-enum { MO_IN, MO_CHAN, MO_GAIN, MO_NR, MO_PLAY, MO_LOOPALL, MO_REVALL, MO_FILE, MO_CLEAR, MO_N };
-static bool micOptPush(int i) { return i == MO_FILE || i == MO_CLEAR; }   // (an action: B pushed only, not a turn)
+enum { MO_IN, MO_CHAN, MO_GAIN, MO_NR, MO_PLAY, MO_LOOPALL, MO_REVALL, MO_FILE, MO_CLEAR, MO_MON, MO_RECIN, MO_PAT, MO_PCLR, MO_N };   // (the last 4: 2026-12-22)
+static bool micOptPush(int i) { return i == MO_FILE || i == MO_CLEAR || i == MO_PCLR; }   // (an action: B pushed only, not a turn)
 static int micAllBits(uint8_t bit) {               // the full keys: 1 all have the bit, 0 none, -1 mixed (or none full)
     int on = 0, n = 0;
     for (int k = 0; k < MIC_SLOTS; k++) if (micHas(k)) { n++; on += (s_micSlot[k].mode & bit) ? 1 : 0; }
@@ -464,6 +657,15 @@ static void micOptChange(int d) {
             break;
         }
         case MO_FILE: s_micOpt = false; micBrowseOpen(s_micSel); break;   // the selected key's file replaced
+        case MO_MON: micMonToggle(); s_micPage = 0; break;               // ECOUTE: the monitor (F1 until 2026-12-22)
+        case MO_RECIN: if (s_micRec) s_micReqStop = true; s_micArm = !s_micArm; break;   // REC ENTREE: an empty key records the input (F2 until then)
+        case MO_PAT: smqPatStep(d > 0 ? 1 : -1); break;
+        case MO_PCLR: {
+            const uint32_t now = millis();
+            if (smqClrAt && now - smqClrAt < 3000) { smqClrAt = 0; smqPatClear(); }
+            else { smqClrAt = now; msgShow("EFFACER MOTIF", "CLIC B ENCORE"); }
+            break;
+        }
         case MO_CLEAR: {   // VIDER LA GRILLE (2026-12-11, the owner: "ajoute-le aussi dans le menu F4"): B3 held's "RETIRER TOUT ?", B3 confirms
             if (s_micRec) break;
             bool any = false; for (int k = 0; k < MIC_SLOTS; k++) any |= micHas(k);
@@ -484,10 +686,15 @@ static void micOptValue(int i, char* o, size_t n) {
         case MO_LOOPALL: { const int a = micAllBits(2); snprintf(o, n, "%s", a == 1 ? "LOOP" : a == 0 ? "1 FOIS" : "MIXTE"); break; }
         case MO_REVALL: { const int a = micAllBits(1); snprintf(o, n, "%s", a == 1 ? "REVERSE" : a == 0 ? "NORMAL" : "MIXTE"); break; }
         case MO_CLEAR: { int c = 0; for (int k = 0; k < MIC_SLOTS; k++) c += micHas(k); snprintf(o, n, "(%d)", c); break; }   // (the keys holding a sound)
+        case MO_MON: snprintf(o, n, "%s", s_micMon ? "ON" : "OFF"); break;
+        case MO_RECIN: snprintf(o, n, "%s", s_micArm ? "ON" : "OFF"); break;
+        case MO_PAT: if (smqQueued >= 0) snprintf(o, n, "%d > %d", smqCur + 1, smqQueued + 1); else snprintf(o, n, "%d / %d", smqCur + 1, SMQ_PATS); break;
+        case MO_PCLR: snprintf(o, n, "%d", smqCur + 1); break;
         default: snprintf(o, n, "> %d", s_micSel + 1); break;
     }
 }
-static const char* const kMicOptName[MO_N] = {"ENTREE", "CANAL", "GAIN", "ANTI-BRUIT", "JEU", "TOUTES:", "TOUTES:", "FICHIER TOUCHE", "VIDER LA GRILLE"};
+static const char* const kMicOptName[MO_N] = {"ENTREE", "CANAL", "GAIN", "ANTI-BRUIT", "JEU", "TOUTES:", "TOUTES:", "FICHIER TOUCHE", "VIDER LA GRILLE",
+                                                     "ECOUTE", "REC ENTREE", "MOTIF", "EFFACER MOTIF"};
 
 static uint8_t s_micZoom = 0, s_micEdge = 0;
 static void micView(const MicSlot& m, float* v0, float* v1) {
@@ -612,10 +819,12 @@ static void micKey(uint8_t row, uint8_t col, bool pressed) {   // (the keys' tas
             if (s_micArm) s_micReqStart = (int8_t)k; else s_micReqBrowse = (int8_t)k;
             return;
         }
+        if (smqRec) smqRecordPress(k);             // (the pattern's REC: the key written)
         if (s_micPlay == 2) { micQAdd(k); return; }    // SUITE: queued
         micPlaySlot(k);
     } else {
         s_micHeld[k] = false;
+        if (smqRec || smqHeld) smqRecordRelease(k);
         if (k == recK && !s_micLatch) {
             if (s_micReqStart == k) return;       // (not started yet: released, it starts latched, micTick())
             if (millis() - s_micKeyMs < 400) s_micLatch = true;   // a tap: it records on, until the key or F2
@@ -745,6 +954,7 @@ static void micTick() {
     micLiveSend();
     micVolFollow();
     micQTick();
+    if (seqLenJoy()) return;                       // F2 held + JY: the pattern's length x2 / /2 (2026-12-22)
     if (s_micOpt) {   // the options: the joystick's Y the line, X the value
         static uint32_t nY = 0, nX = 0;
         const float jx = cachedJoyX / 64.0f, jy = cachedJoyY / 64.0f;
@@ -856,8 +1066,8 @@ static void micDraw(char* buf, size_t bufN) {
             colRect(0, y, 128, 8, e == 0 ? GC_RED : e == 1 ? GC_YELLOW : s_djBrDir[e - 2] ? GC_SAND : GC_CYAN);
         }
         if (!s_djBrN) oled.drawStr(4, 39, "(PAS DE FICHIER AUDIO)");
-        const char* fTxt[4] = {"ECOU", "REC", "FX", "FERM"};
-        const bool fOn[4] = {s_micMon, false, s_overlay == OVERLAY_FX, true};
+        const char* fTxt[4] = {drum2Playing ? "STOP" : "PLAY", "REC", "FX", "FERM"};
+        const bool fOn[4] = {drum2Playing, smqRec, s_overlay == OVERLAY_FX, true};
         fKeysDraw(112, fTxt, fOn);
         oled.setFont(u8g2_font_4x6_tf);
         oled.drawStr(0, 126, "B: CHOISIR  JOY<: DOSSIER PARENT");
@@ -867,8 +1077,11 @@ static void micDraw(char* buf, size_t bufN) {
     if (s_micOpt) {   // F4: the options, a line each
         oled.setFont(u8g2_font_5x7_tf);
         char v[20];
-        for (int i = 0; i < MO_N; i++) {
-            const int y = 16 + i * 10;   // (9 lines above the F row)
+        static int top = 0;   // (9 lines above the F row: the list scrolls)
+        if (s_micOptCur < top) top = s_micOptCur;
+        if (s_micOptCur > top + 8) top = s_micOptCur - 8;
+        for (int i = top; i < MO_N && i < top + 9; i++) {
+            const int y = 16 + (i - top) * 10;
             micOptValue(i, v, sizeof v);
             if (i == MO_LOOPALL) snprintf(buf, bufN, "%s BOUCLE", kMicOptName[i]);
             else if (i == MO_REVALL) snprintf(buf, bufN, "%s SENS", kMicOptName[i]);
@@ -877,12 +1090,13 @@ static void micDraw(char* buf, size_t bufN) {
             oled.drawStr(2, y + 7, buf);
             oled.drawStr(126 - oled.getStrWidth(v), y + 7, v);
             oled.setDrawColor(1);
-            colRect(0, y - 1, 128, 10, i <= MO_NR ? GC_LIME : i == MO_FILE ? GC_CYAN : i == MO_CLEAR ? GC_RED : GC_YELLOW);
+            colRect(0, y - 1, 128, 10, i <= MO_NR || i == MO_MON || i == MO_RECIN ? GC_LIME : i == MO_FILE ? GC_CYAN
+                                       : i == MO_CLEAR || i == MO_PCLR ? GC_RED : i == MO_PAT ? GC_ORANGE : GC_YELLOW);
         }
-        const char* fTxt[4] = {"ECOU", "REC", "FX", "FERM"};
-        const bool fOn[4] = {s_micMon, s_micArm, s_overlay == OVERLAY_FX, true};
+        const char* fTxt[4] = {drum2Playing ? "STOP" : "PLAY", "REC", "FX", "FERM"};
+        const bool fOn[4] = {drum2Playing, smqRec, s_overlay == OVERLAY_FX, true};
         fKeysDraw(112, fTxt, fOn);
-        if (s_micArm) colRect(32, 112, 32, 8, GC_RED);
+        if (smqRec) colRect(32, 112, 32, 8, GC_RED);
         oled.setFont(u8g2_font_4x6_tf);
         oled.drawStr(0, 126, "B: LIGNE  A: VALEUR  CLIC B: +");
         colRect(0, 120, 128, 8, GC_GREY);
@@ -924,7 +1138,8 @@ static void micDraw(char* buf, size_t bufN) {
             oled.setFont(u8g2_font_5x7_tf);
         }
     } else {
-        oled.drawStr(4, 35, micHas(s_micSel) ? "CHARGEMENT..." : s_micArm ? "VIDE: TOUCHE = REC" : "VIDE: TOUCHE = FICHIERS");
+        if (micHas(s_micSel)) micLoadDraw(s_micSel);
+        else oled.drawStr(4, 35, s_micArm ? "VIDE: TOUCHE = REC" : "VIDE: TOUCHE = FICHIERS");
     }
     if (s_micRec && s_micRecSlot == s_micSel) {   // recording: the input's oscilloscope, the time over it
         const float sec = (millis() - s_micRecMs) / 1000.0f;
@@ -953,7 +1168,8 @@ static void micDraw(char* buf, size_t bufN) {
         oled.setDrawColor(0); oled.drawBox(0, 16, 128, 32); oled.setDrawColor(1);
         micScope(16, 32);
         colRect(0, 16, 128, 32, GC_LIME);
-    } else colRect(0, 16, 128, 32, GC_CYAN);
+    } else colRect(0, 16, 128, 32, s_micLoadErrShown ? GC_RED : GC_CYAN);
+    s_micLoadErrShown = false;
     // the 4 knobs (48..79), each in its colour
     char v[16];
     for (int k = 0; k < 4; k++) {
@@ -985,21 +1201,28 @@ static void micDraw(char* buf, size_t bufN) {
         const int cx = (k % 4) * 32, cy = 80 + (k / 4) * 8;
         const MicSlot& s = s_micSlot[k];
         const bool rec = s_micRec && k == s_micRecSlot;
+        bool bad = false;
         if (rec) snprintf(buf, bufN, "%d REC", k + 1);
         else if (micHas(k)) {
             const uint32_t ms = audioKeyLengthMs((uint8_t)k);
             if (ms) snprintf(buf, bufN, "%d %.1fs", k + 1, ms / 1000.0f);
-            else snprintf(buf, bufN, "%d ...", k + 1);
+            else {   // loading: its percentage, or ERR (2026-12-24)
+                uint8_t pc = 0, er = 0;
+                const uint8_t st = audioKeyLoadStage((uint8_t)k, &pc, &er);
+                if (st == KLS_FAILED || st == KLS_NONE) { snprintf(buf, bufN, "%d ERR", k + 1); bad = true; }
+                else if (st == KLS_CONVERT || st == KLS_LOAD) snprintf(buf, bufN, "%d %u%%", k + 1, (unsigned)pc);
+                else snprintf(buf, bufN, "%d ...", k + 1);
+            }
         } else snprintf(buf, bufN, "%d -", k + 1);
         if (k == s_micSel || s_micHeld[k]) { oled.drawBox(cx, cy, 31, 8); oled.setDrawColor(0); }
         oled.drawStr(cx + 2, cy + 7, buf);
         oled.setDrawColor(1);
-        colRect(cx, cy, 32, 8, rec ? GC_RED : s.take == MIC_FILE ? GC_CYAN : s.take >= 0 ? GC_GREEN : GC_GREY);
+        colRect(cx, cy, 32, 8, rec || bad ? GC_RED : s.take == MIC_FILE ? GC_CYAN : s.take >= 0 ? GC_GREEN : GC_GREY);
     }
     // F1-F4 (112..119; the owner, 2026-12-05: "ainsi que les fonction F1-4"), then what to do now (120..127)
     {
-        const char* fTxt[4] = {"ECOU", s_micRec ? "STOP" : "REC", "FX", "OPT."};
-        const bool fOn[4] = {s_micMon, s_micRec || s_micArm, s_overlay == OVERLAY_FX, false};
+        const char* fTxt[4] = {drum2Playing ? "STOP" : "PLAY", s_micRec ? "STOP" : "REC", "FX", "OPT."};
+        const bool fOn[4] = {drum2Playing, s_micRec || smqRec, s_overlay == OVERLAY_FX, false};
         fKeysDraw(112, fTxt, fOn);
         if (fOn[1]) colRect(32, 112, 32, 8, GC_RED);
     }
@@ -1008,7 +1231,11 @@ static void micDraw(char* buf, size_t bufN) {
                      : s_micRec ? (s_micLatch ? "F2 / LA TOUCHE: ARRETER" : "LACHER LA TOUCHE: ARRETER")
                      : s_micArm ? "REC: TOUCHE VIDE = ENREGISTRER"
                      : s_micPlay == 2 ? "A LA SUITE: TOUCHES EN BOUCLE" : "TOUCHE VIDE: FICHIERS  F4: OPTIONS";
-    oled.drawStr(0, 126, hint);
+    if ((smqRec || drum2Playing) && !s_micRec && sdReady && smqMem) {   // the pattern: its number, the step, REC
+        snprintf(buf, bufN, "P%d%s %02d/%d%s  %d SONS", smqCur + 1, smqQueued >= 0 ? ">" : "", (drum2Playing ? smqStep : smqCursor) + 1, smqLen(),
+                 smqRec ? (drum2Playing ? " REC" : " PAS A PAS") : "", smqCount());
+        oled.drawStr(0, 126, buf);
+    } else oled.drawStr(0, 126, hint);
     if (s_micDelAsk) {   // B3 pressed: the delete asked
         oled.setFont(u8g2_font_6x10_tf);
         oled.setDrawColor(0); oled.drawBox(8, 44, 112, 40); oled.setDrawColor(1);
@@ -1020,7 +1247,7 @@ static void micDraw(char* buf, size_t bufN) {
         oled.drawStr(64 - oled.getStrWidth("AUTRE TOUCHE: NON") / 2, 79, "AUTRE TOUCHE: NON");
         colRect(8, 44, 112, 40, GC_RED);
     }
-    colRect(0, 120, 128, 8, s_micArm || s_micRec || !sdReady ? GC_RED : GC_GREY);
+    colRect(0, 120, 128, 8, s_micArm || s_micRec || smqRec || !sdReady ? GC_RED : drum2Playing ? GC_YELLOW : GC_GREY);
 }
 static void micLeds() {
     for (int i = 0; i < NUM_LEDS; i++) leds[i] = CRGB(0, 0, 0);
@@ -1067,11 +1294,21 @@ int simtMicro(int k) {
         case 33: return s_micNext + 1;                   // the next take's number (MICnnn: after the highest on the card)
         case 34: return (int)s_micRetries;                 // loads asked again (a key whose load failed)
         case 36: { int m = 0; for (int i = 0; i < MIC_SLOTS; i++) if (micHas(i)) m |= 1 << i; return m; }   // the keys holding a sound (bit k)
+        case 38: { uint8_t pc = 0, er = 0; const uint8_t st = audioKeyLoadStage((uint8_t)s_micSel, &pc, &er);   // the selected key's load:
+                   return st * 1000 + (st == KLS_FAILED ? er : pc); }                                       // stage x 1000 + % / error
+        case 39: return s_micRetry[s_micSel];                                                                // its retries so far
         case 35: { int n = 0; for (int i = 0; i < MIC_SLOTS; i++) n += micHas(i) && audioKeyLoaded((uint8_t)i); return n; }   // keys playable
         case 21: return (int)lroundf(audioInputNoise(false) * 10.0f);   // the input's noise RMS x 10 (samples), before / after the gate
         case 22: return (int)lroundf(audioInputNoise(true) * 10.0f);
         case 32: return (int)lroundf(audioInputNoiseFloor() * 10.0f);   // the gate's noise estimate (g_nf) x 10
         case 13: { int n = 0; for (const MicSlot& s : s_micSlot) n += s.take != -1; return n; }
+        case 40: return smqCur + 1;                     // the sequencer (2026-12-22): the pattern, its events, length, REC, cursor, hits
+        case 41: return smqCount();
+        case 42: return smqLen();
+        case 43: return smqRec;
+        case 44: return smqCursor;
+        case 45: return (int)smqHits;
+        case 46: { int m = 0; if (smqMem) for (int s = 0; s < smqLen(); s++) for (int i = 0; i < SMQ_POLY; i++) m = smqMem->st[smqCur][s].len[i] > m ? smqMem->st[smqCur][s].len[i] : m; return m; }
         default: return s_micArm;
     }
 }
@@ -1080,3 +1317,5 @@ void simtMicDir(const char* p) { snprintf(s_micDir, sizeof s_micDir, "%s", p); }
 void simtMicNr(int pct) { s_micNr = grvClamp(pct / 100.0f, 0.0f, 1.0f); micApply(); }   // the runner's micnr PCT (the anti-noise)
 int simtMicZoom() { return s_micZoom; }
 int simtMicPlay() { const float p = audioKeyPlayFrac(s_micSel); return p < 0.0f ? -1 : (int)(p * 1000.0f); }
+void simtMicArm() { char l[2]; (void)l; if (s_micRec || s_micReqStart >= 0) { s_micReqStop = true; s_micArm = false; } else s_micArm = !s_micArm; }   // the runner's micarm (F2 until 2026-12-22)
+void simtMicMon() { micMonToggle(); }   // the runner's micmon (F1 until 2026-12-22)

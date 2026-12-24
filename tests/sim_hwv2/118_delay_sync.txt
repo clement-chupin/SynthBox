@@ -1,0 +1,105 @@
+# 118 — Le Delay calé sur le BPM (2026-12-23, le propriétaire : « ajoute la synchro au BPM au module Delay, mais toujours avec la
+# possibilité de régler manuellement le temps de delay ») : son réglage Sync (Off = Time en ms à la main ; 1/32 .. 1/2), juste après Time
+# dans les pages ; synchronisé, Time affiche le temps joué au tempo et le suit ; tourner Time à la main repasse Sync à Off depuis ce temps.
+mode DRUMS
+wait 300
+bpm 120
+fx DELAY on
+wait 100
+fxparam DELAY 1 0
+fxparam DELAY 2 1
+fxparam DELAY 4 9
+wait 100
+# 1/4 à 120 BPM = 500 ms
+expect fxvDELAY4 == 9000
+expect fxvDELAY0 == 500000
+measure
+key 0 0 down
+wait 30
+key 0 0 up
+wait 120
+show coup
+measure
+wait 300
+show trou
+expect rms < 800
+measure
+wait 150
+show echo_500
+expect rms > 2500
+expect clip == 0
+# à 60 BPM le même 1/4 = 1000 ms : Time suit le tempo, l'écho n'est plus à 500 ms
+bpm 60
+wait 200
+expect fxvDELAY0 == 1000000
+# (le temps du Delay glisse vers le nouveau comme une bande : au plus 1/4 d'échantillon par échantillon, ~2 s pour 500 ms de plus)
+wait 2500
+measure
+key 0 0 down
+wait 30
+key 0 0 up
+wait 420
+measure
+wait 150
+show rien_a_500
+expect rms < 100
+measure
+wait 400
+measure
+wait 150
+show echo_1000
+expect rms > 2500
+expect clip == 0
+# 1/8 à 60 BPM = 500 ms
+fxparam DELAY 4 6
+wait 100
+expect fxvDELAY0 == 500000
+bpm 120
+wait 200
+expect fxvDELAY0 == 250000
+# à la main (FM1, menu FX ouvert, la case DELAY choisie, K1 = Time) : Sync repasse à Off, Time part du temps synchronisé
+mode FM1
+wait 300
+fx DELAY on
+wait 100
+hwfn 3 press
+wait 300
+expect overlay == 1
+expect fxsel == 5
+expect fxvDELAY4 == 6000
+knob K1 0.1
+wait 100
+knob K1 0.5
+wait 100
+expect fxvDELAY4 == 0
+expect fxvDELAY0 > 300000
+# B3 : ses réglages d'usine (Time 350 ms, Sync Off)
+hwbtn B3 press
+wait 3000
+expect fxvDELAY0 == 350000
+expect fxvDELAY4 == 0
+hwfn 3 press
+wait 300
+fx DELAY off
+wait 100
+# RACK : le module DL synchronisé
+mode RACK
+wait 300
+rackclear
+wait 200
+rackadd 2 DL
+wait 300
+rackval DL 4 9
+wait 100
+expect rackvDL4 == 9000
+expect rackvDL0 == 500000
+bpm 100
+wait 200
+expect rackvDL0 == 600000
+rackval DL 0 250
+wait 100
+expect rackvDL4 == 0
+expect rackvDL0 == 250000
+rackclear
+wait 200
+bpm 120

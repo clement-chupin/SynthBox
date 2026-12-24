@@ -62,8 +62,9 @@ expect hz > 1200
 joy 0 0
 key 0 6 up
 wait 6000
-# le motif 2 en lecture (B4) : le WHOOP au 1er temps, l'alarme
-btn 4 press
+# le motif 2 en lecture (B4 ; HWV2 : B2, 2026-12-22) : le WHOOP au 1er temps, l'alarme
+hwv1only btn 4 press
+hwv2only hwbtn B2 press
 wait 100
 expect sirenpat == 2
 btn 1 press

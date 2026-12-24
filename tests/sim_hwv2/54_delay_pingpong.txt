@@ -6,25 +6,37 @@ mode FM1
 wait 200
 fx DELAY on
 wait 100
-knob K4 0.0
+# (2026-12-21: in FM1 the knobs are the FX's only while the FX grid is open)
+hwfn 3 press
 wait 100
-knob K4 0.5
+expect overlay == 1
+# (2026-12-23: DELAY is RACK's module: Pong OFF / ON at its two ends, page 2's K1 since its Sync took page 1 (B1: the page); its TAPE /
+# RESO types went)
+hwbtn B1 press
+wait 50
+expect fxpage == 1
+knob K1 0.0
+wait 100
+knob K1 0.5
 wait 300
-knob K4 1.0
-wait 500
-expect dlytyp == 3
-knob K4 0.0
-wait 500
-expect dlytyp == 0
-knob K4 0.68
-wait 500
-expect dlytyp == 2
-knob K4 0.35
+knob K1 1.0
 wait 500
 expect dlytyp == 1
-knob K4 1.0
+knob K1 0.0
 wait 500
-expect dlytyp == 3
+expect dlytyp == 0
+knob K1 0.35
+wait 500
+expect dlytyp == 0
+knob K1 1.0
+wait 500
+expect dlytyp == 1
+hwbtn B1 press
+wait 50
+expect fxpage == 0
+hwfn 3 press
+wait 100
+expect overlay == 0
 measure
 key 1 0 down
 wait 150

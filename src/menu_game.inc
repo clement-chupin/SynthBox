@@ -170,15 +170,26 @@ static void gmGlyph(MenuItem it, int cx, int cy, unsigned long t) {
             oled.drawRFrame(cx - 5, cy - 4, 11, 4, 1);
             oled.drawVLine(cx - 5, cy - 2, 5); oled.drawVLine(cx + 5, cy - 2, 5); oled.drawHLine(cx - 4, cy + 3, 9);
             break;
+        case MENU_ACOU: {                                                                 // a drum and its stick striking
+            oled.drawRFrame(cx - 5, cy - 2, 11, 4, 1);
+            oled.drawVLine(cx - 5, cy, 5); oled.drawVLine(cx + 5, cy, 5); oled.drawHLine(cx - 4, cy + 5, 9);
+            const int up = ((int)(t / 220) & 1) ? 0 : 2;
+            oled.drawLine(cx + 1, cy - 3 - up, cx + 5, cy - 6 - up);
+            break;
+        }
+        case MENU_SERUM: {                                                                // two operators, one modulating the other (a wave)
+            oled.drawCircle(cx - 3, cy - 2, 2); oled.drawCircle(cx + 3, cy - 2, 2);
+            oled.drawLine(cx - 1, cy - 2, cx + 1, cy - 2);
+            const int ph = (int)(t / 120) & 3;
+            for (int x = -5; x <= 5; x++) oled.drawPixel(cx + x, cy + 3 + (((x + ph) & 3) == 0 ? -1 : ((x + ph) & 3) == 2 ? 1 : 0));
+            break;
+        }
         case MENU_SLICER: {                                                               // a waveform cut in slices
             static const uint8_t h[6] = {4, 2, 1, 4, 2, 1};
             for (int i = 0; i < 6; i++) oled.drawVLine(cx - 5 + i * 2, cy - h[i], 2 * h[i] + 1);
             for (int i = 0; i < 2; i++) for (int y = cy - 5; y <= cy + 5; y += 2) oled.drawPixel(cx - 2 + i * 6, y);
             break;
         }
-        case MENU_BEAT:                                                                   // 4 pads, one hit
-            for (int i = 0; i < 4; i++) { const int x = cx - 5 + (i & 1) * 6, y = cy - 5 + (i >> 1) * 6; if (((int)(t / 180) & 3) == i) oled.drawBox(x, y, 5, 5); else oled.drawFrame(x, y, 5, 5); }
-            break;
         case MENU_DUO:                                                                    // two faders and a crossfader
             oled.drawVLine(cx - 4, cy - 5, 7); oled.drawBox(cx - 5, cy - 2, 3, 2); oled.drawVLine(cx + 4, cy - 5, 7); oled.drawBox(cx + 3, cy - 4, 3, 2);
             oled.drawHLine(cx - 5, cy + 4, 11); oled.drawBox(cx - 1, cy + 3, 3, 3);
@@ -203,7 +214,24 @@ static void gmGlyph(MenuItem it, int cx, int cy, unsigned long t) {
                 if ((x & 3) == 0) oled.drawVLine(cx + x, cy + min(a, b), abs(a - b) + 1);
             }
             break;
-        case MENU_MPC:                                                                    // four pads, one struck in turn
+        case MENU_FXLIB:                                                                  // a 4 x 4, one cell turning over
+            for (int k = 0; k < 16; k++) {
+                const int px = cx - 6 + (k / 4) * 3, py = cy - 6 + (k % 4) * 3;
+                if ((int)(t / 150) % 16 == k) oled.drawBox(px, py, 3, 3); else oled.drawPixel(px + 1, py + 1);
+            }
+            break;
+        case MENU_RESET:                                                                  // a circular arrow turning
+            oled.drawCircle(cx, cy, 5);
+            { const float an = t * 0.004f; const int ax = cx + (int)lroundf(5 * cosf(an)), ay = cy + (int)lroundf(5 * sinf(an));
+              oled.setDrawColor(0); oled.drawDisc(ax, ay, 2); oled.setDrawColor(1); oled.drawBox(ax - 1, ay - 1, 3, 3); }
+            break;
+        case MENU_XFER:                                                                   // Wi-Fi: a dot and arcs lit in turn
+            oled.drawDisc(cx, cy + 5, 1);
+            for (int k = 1; k <= 3; k++) if ((int)(t / 220) % 4 >= k)
+                for (int a = -45; a <= 45; a += 9) { const float r = 3.0f * k + 1.0f, an = (a - 90) * 0.0174533f;
+                    oled.drawPixel(cx + (int)lroundf(r * cosf(an)), cy + 5 + (int)lroundf(r * sinf(an))); }
+            break;
+        case MENU_MPC: case MENU_MPC2:                                                    // four pads, one struck in turn
             for (int k = 0; k < 4; k++) {
                 const int px = cx - 6 + (k & 1) * 7, py = cy - 6 + (k >> 1) * 7;
                 if ((int)(t / 180) % 4 == k) oled.drawBox(px, py, 6, 6); else oled.drawFrame(px, py, 6, 6);

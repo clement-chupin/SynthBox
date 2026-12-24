@@ -51,7 +51,8 @@ extern const int16_t* lookup_table_signed_table[];
 extern const uint32_t* lookup_table_hr_table[];
 
 extern const int16_t* waveform_table[];
-void braids_set_rate(int sr);   // GrvEP-fusion: 32000 or 44100 (resources_sr.cpp)
+void braids_set_rate(int sr);   // GrvEP-fusion: 16000, 32000 or 44100 (resources_sr.cpp)
+extern int braids_inc_sub;      // GrvEP-fusion: 1 at 16 kHz: lut_oscillator_increments is 32 kHz's, an octave shift less
 
 extern const int16_t* waveshaper_table[];
 

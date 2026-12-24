@@ -1,0 +1,114 @@
+# RACK : les modes sont des modules (2026-12-19, le propriétaire : « une philosophie modulaire, où les modes sont des modules [...] il serait
+# possible de les placer comme de simples modules, et d'accéder à leurs interfaces via le mode RACK, via le bouton F4 »). La famille MODES :
+# FM1 (M1), DX7 (M7), DRUMS (MD), MPC (MP), SIREN (MR). Le module EST le mode (ses sons, ses motifs, son séquenceur) : sa sortie quitte le
+# mix du master et entre dans la chaîne du rack (les FX de la ligne M la traitent), au même niveau. F4 sur le module ouvre le mode ;
+# B1 tenu ou le poussoir de B revient à RACK. Le clavier de RACK joue les modes à notes placés (FM1, DX7).
+mode DRUMS
+wait 300
+enc B 1
+wait 300
+hwfn 1 press
+wait 1000
+measure
+wait 2000
+show drums_direct
+expect rms > 1000
+mode RACK
+wait 300
+rackclear
+wait 200
+rackadd 2 MD
+wait 300
+measure
+wait 2000
+show drums_rack
+expect rms > 1000
+expect clip == 0
+# un CRUSH après : les drums passent par lui (la brillance change : 0.75 -> 0.32)
+rackadd 2 CR
+wait 100
+rackval CR 0 3
+rackval CR 1 6
+wait 300
+measure
+wait 2000
+show drums_crush
+expect bright < 0.5
+expect clip == 0
+# F4 sur le module DRUMS : son interface ; le poussoir de B revient à RACK
+rackval CR 2 0
+rackcur 2 0
+wait 100
+hwfn 4 press
+wait 200
+expect mode == DRUMS
+encpush B
+wait 200
+expect mode == RACK
+hwfn 1 press
+wait 300
+# le clavier de RACK joue FM1 placé dans le rack (le mode lui-même)
+rackclear
+wait 200
+rackadd 2 M1
+wait 300
+key 1 0 down
+wait 300
+measure
+wait 800
+show fm1_rack
+expect rms > 300
+expect clip == 0
+key 1 0 up
+wait 500
+# DX7 placé : le clavier de RACK le joue aussi
+rackclear
+wait 200
+rackadd 2 M7
+wait 300
+key 1 0 down
+wait 300
+measure
+wait 800
+show dx7_rack
+expect rms > 300
+expect clip == 0
+key 1 0 up
+wait 500
+# F4 sur DX7 : son interface (la piste 2), retour par le poussoir de B
+rackcur 2 0
+hwfn 4 press
+wait 200
+expect mode == FM2
+expect fmed == 1
+encpush B
+wait 200
+expect mode == RACK
+# MPC et SIREN : F4 ouvre leur mode
+rackclear
+wait 200
+rackadd 2 MP
+rackadd 2 MR
+wait 300
+rackcur 2 0
+hwfn 4 press
+wait 200
+expect mode == MPC
+encpush B
+wait 200
+expect mode == RACK
+rackcur 2 1
+hwfn 4 press
+wait 200
+expect mode == SIREN
+encpush B
+wait 200
+expect mode == RACK
+# un module qui n'est pas un mode : F4 ne quitte pas RACK
+rackclear
+rackadd 2 CR
+wait 200
+rackcur 2 0
+hwfn 4 press
+wait 200
+expect mode == RACK

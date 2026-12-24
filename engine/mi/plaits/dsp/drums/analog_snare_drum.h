@@ -77,8 +77,9 @@ class AnalogSnareDrum {
     const float decay_xt = decay * (1.0f + decay * (decay - 1.0f));
     const int kTriggerPulseDuration = 1.0e-3f * kSampleRate;
     const float kPulseDecayTime = 0.1e-3f * kSampleRate;
-    const float q = 2000.0f * sc::fdsp::SemitonesToRatio(decay_xt * 84.0f);
-    const float noise_envelope_decay = 1.0f - 0.0017f * \
+    const float q = 2000.0f * sc::fdsp::SemitonesToRatio(decay_xt * 84.0f) / kRateScale;   // GrvEP-fusion: / kRateScale (the ring = q / (pi fs): kept in time, ECO 16 kHz)
+    // GrvEP-fusion: x kRateScale (ECO 16 kHz: the same decay in time)
+    const float noise_envelope_decay = 1.0f - 0.0017f * kRateScale * \
         sc::fdsp::SemitonesToRatio(-decay * (50.0f + snappy * 10.0f));
     const float exciter_leak = snappy * (2.0f - snappy) * 0.1f;
     

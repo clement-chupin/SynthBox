@@ -1,0 +1,72 @@
+# 121 — MPC / MPC2 : une boucle garde ses sons d'une bank à l'autre (2026-12-23, le propriétaire : « pour MPC et MPC2, comme pour DRUMS et
+# DRUMS2, si j'enregistre des pattern sur la bank 1 ou 2, si je change de bank, ces patterns ne se transfèrent pas sur l'autre bank ») :
+# chaque coup enregistré garde la bank où il a été joué (MP_EV_BANKB) ; le relâchement joue la bank de son appui.
+bpm 120
+mode MPC
+wait 300
+expect mpbank == 0
+# REC armé, le pad 1 (drum 1 de la bank 1) enregistré au début de la boucle
+hwfn 2 press
+wait 500
+hwpad 3 0 press
+wait 100
+expect playing == 1
+expect mpev == 1
+expect mplastdrum == 0
+hwfn 2 press
+wait 300
+expect mprec == 0
+# F4 : la bank 2 ; le pad 1 joué en direct = le drum 9
+hwfn 4 press
+wait 200
+expect mpbank == 1
+hwpad 3 0 press
+wait 100
+expect mplastdrum == 8
+# la boucle rejoue son coup avec le son de la bank 1
+wait 2100
+expect mplastdrum == 0
+expect mpev == 1
+hwfn 4 press
+wait 200
+expect mpbank == 0
+hwfn 1 press
+wait 300
+expect playing == 0
+hwbtn B2 press
+wait 100
+expect mpev == 0
+mode MPC2
+wait 300
+expect mpbank == 0
+# REC armé, le pad 1 (drum 1 de la bank 1) enregistré au début de la boucle
+hwfn 2 press
+wait 500
+hwpad 3 0 press
+wait 100
+expect playing == 1
+expect mpev == 1
+expect mplastdrum == 0
+hwfn 2 press
+wait 300
+expect mprec == 0
+# F4 : la bank 2 ; le pad 1 joué en direct = le drum 9
+hwfn 4 press
+wait 200
+expect mpbank == 1
+hwpad 3 0 press
+wait 100
+expect mplastdrum == 8
+# la boucle rejoue son coup avec le son de la bank 1
+wait 2100
+expect mplastdrum == 0
+expect mpev == 1
+hwfn 4 press
+wait 200
+expect mpbank == 0
+hwfn 1 press
+wait 300
+expect playing == 0
+hwbtn B2 press
+wait 100
+expect mpev == 0

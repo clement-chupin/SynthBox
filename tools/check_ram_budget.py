@@ -23,7 +23,9 @@ TOLERANCE_BYTES = 512
 
 
 def read_used(log_text):
-    m = re.search(r"RAM:\s*\[[^\]]*\]\s*[\d.]+%\s*\(used (\d+) bytes from (\d+) bytes\)", log_text)
+    # the last such line: env:hwv2 builds the transfer firmware (env:hwv2-xfer) first, its own "RAM:" line comes before the synth's
+    ms = list(re.finditer(r"RAM:\s*\[[^\]]*\]\s*[\d.]+%\s*\(used (\d+) bytes from (\d+) bytes\)", log_text))
+    m = ms[-1] if ms else None
     if not m:
         sys.exit("check_ram_budget: no 'RAM: ... (used N bytes from M bytes)' line found in the build log")
     return int(m.group(1)), int(m.group(2))

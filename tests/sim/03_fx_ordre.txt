@@ -4,23 +4,24 @@
 #  - DELAY puis FILT : les échos traversent le filtre -> queue sombre ;
 #  - FILT puis DELAY : les échos déjà dans le delay ne repassent pas par le filtre -> brillante.
 # Mesuré le 2026-10-31 : bright ~0.018 contre ~0.062.
+# (2026-12-23: the FX are RACK's modules, fxparam takes rack.c's order: FILT 0 Typ 1 Cut 2 Res, DELAY 0 Time 1 Fb 2 Mix 3 Pong, DRIVE 0 Typ 1 Drv)
 
 mode LPLY
 shape SAW
 
 # --- DELAY puis FILT ---
 fx DELAY on
-fxparam DELAY 0 1.0
-fxparam DELAY 2 0.8
+fxparam DELAY 2 1.0
+fxparam DELAY 1 0.8
 fx FILT on
-fxparam FILT 1 0.7
-fxparam FILT 0 18000
+fxparam FILT 2 0.7
+fxparam FILT 1 18000
 expect fxorder == DELAY>FILT
 key 1 3 down
 wait 400
 key 1 3 up
 wait 100
-fxparam FILT 0 150
+fxparam FILT 1 150
 wait 200
 measure
 wait 800
@@ -33,17 +34,17 @@ wait 3000
 
 # --- FILT puis DELAY ---
 fx FILT on
-fxparam FILT 1 0.7
-fxparam FILT 0 18000
+fxparam FILT 2 0.7
+fxparam FILT 1 18000
 fx DELAY on
-fxparam DELAY 0 1.0
-fxparam DELAY 2 0.8
+fxparam DELAY 2 1.0
+fxparam DELAY 1 0.8
 expect fxorder == FILT>DELAY
 key 1 3 down
 wait 400
 key 1 3 up
 wait 100
-fxparam FILT 0 150
+fxparam FILT 1 150
 wait 200
 measure
 wait 800

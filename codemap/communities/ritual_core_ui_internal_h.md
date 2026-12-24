@@ -6,7 +6,7 @@ ritual/core/ui_internal.h, lines 19-36, 2 functions (vendored: keep changes mini
 
 Calls into: [ritual/core/ui_graphs.c](./ritual_core_ui_graphs_c.md) (9), [ritual/core/ui_graphs_glue.c](./ritual_core_ui_graphs_glue_c.md) (1)
 
-Called from: [engine/modules/fx2_modules.cpp](./engine_modules_fx2_modules_cpp.md) (3), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (2), [ritual/core/ui_graphs.c](./ritual_core_ui_graphs_c.md) (2)
+Called from: [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (3), [engine/modules/fx2_modules.cpp](./engine_modules_fx2_modules_cpp.md) (3), [ritual/core/ui_graphs.c](./ritual_core_ui_graphs_c.md) (2)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

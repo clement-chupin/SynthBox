@@ -54,10 +54,11 @@ conservée à part (SynthBox_32). Ce qui change :
 | **Encodeurs** | **A** tourné = **le tempo** (1 BPM par cran, même en tournant vite) ; **poussé = le menu** (l'ouvre ; dedans : retour aux onglets, puis le referme). **B** tourné = **le pattern** du mode (DRUMS, POLY, SIREN, 303S, SAMPS ; en lecture, il change à la fin de la mesure), dans les autres modes sa page / sa sélection (l'ancien P2) ; **poussé = « SUPPRIMER PAT X »** : poussé une 2e fois, le pattern est effacé ; n'importe quelle autre touche, un bouton, l'encodeur A ou tourner B retire le message sans rien effacer. Dans un mode sans pattern, B poussé = l'action du mode (l'ancien clic du joystick). **FM1 / FM2** : B tourné = **l'instrument**, poussé = la catégorie suivante ; **B1 / B2** = le pattern précédent / suivant (en lecture, à la fin de la mesure), **B3** = « SUPPRIMER PAT X » (B3 encore : effacé ; une autre touche : annulé). Dans le menu : B tourné se déplace, poussé valide. |
 | **Les 16 touches** | Dans les séquenceurs : en haut 8 pas du drum choisi, en bas les 8 drums (les toucher les joue et les choisit). Dans les autres modes, la moitié de l'ancienne grille (B1 : l'autre). |
 | **Les modes mélodiques** (FM1, FM2, LPLY, I303, RACK, SYNS) | Les touches sont en quartes, comme les cordes d'une basse : en bas à gauche la note la plus grave, un demi-ton vers la droite, une quarte (5 demi-tons) une rangée plus haut. 19 notes. |
+| **RESET** (onglet AUTRE, synthé à 20 touches) | Redémarre le synthé dès qu'on le choisit (« REDEMARRAGE ») : les réglages en attente sont d'abord enregistrés. Utile quand quelque chose est resté bloqué. |
 | **INPUT** (onglet AUTRE) | Un mode de vérification : chaque contrôle par son nom et son état, en direct (touches, F1-F4, PLAY / B1-B3, encodeurs, joystick, potentiomètres). Le poussoir de l'encodeur A pour en sortir. |
 | **Les couleurs des potentiomètres** | Chaque potentiomètre a sa couleur, la même sur sa LED et à l'écran pour ce qu'il règle : **K1 rouge, K2 jaune, K3 vert, K4 bleu**, R1 cyan, R2 violet, R3 rose, VOLUME blanc. Dans FM1, la ligne rouge est celle de K1, la jaune celle de K2... L'écran les nomme K1-K4 (P4-P7 sur l'ancien synthé). |
 | **VOLUME** | Le volume général, là où est le bouton. |
-| **K1-K4** (= P4-P7) | Les paramètres du mode. Le potentiomètre n'agit qu'une fois **passé par la valeur actuelle** (rien ne saute) : tant qu'il ne l'a pas rattrapée, sa LED est faible ; ensuite elle brille selon la valeur. Changer de pad, de partie ou de mode peut le « lâcher » : il suffit de le ramener sur la nouvelle valeur. |
+| **K1-K4** (= P4-P7) | Les paramètres du mode. Le potentiomètre n'agit qu'une fois **passé par la valeur actuelle** (rien ne saute) : tant qu'il ne l'a pas rattrapée, sa LED est faible ; ensuite elle brille selon la valeur. Changer de pad, de partie ou de mode peut le « lâcher » : il suffit de le ramener sur la nouvelle valeur. Une fenêtre rappelle la valeur tournée, sauf dans les modes qui affichent déjà K1-K4 à l'écran (FM1, DX7, DRUMS, SIREN, MPC, RACK, SAMPL, SLICER...). |
 | **R1** (LED cyan) | Le filtre DJ, dans tous les modes : à gauche un passe-bas, au centre rien, à droite un passe-haut. |
 | **R2** (LED violette) | La réverbe, dans tous les modes : à 0 elle est coupée. |
 | **R3** (LED rose) | Le delay, dans tous les modes : à 0 il est coupé. |
@@ -66,7 +67,7 @@ conservée à part (SynthBox_32). Ce qui change :
 | **DUO** (onglet SAMPL) | Une table de mixage pour deux appareils branchés : voir « DUO » plus bas. |
 | **LOOP** (onglet SAMPL) | Un looper : on branche une guitare, on joue, on boucle ce qu'on vient de jouer et on ajoute des couches : voir « LOOP » plus bas. |
 | **GENE** (onglet GENER) | Un générateur de musique génétique : voir « GENE » plus bas. |
-| **MICRO** (onglet SAMPL) | L'entrée audio du synthé (micro / entrée ligne) et **16 samples, un par touche**. **F1** : écouter l'entrée ; **F3** : les effets (menu FX, punch), sur l'écoute comme sur les samples ; **F4** : l'entrée 1 ou 2. **Enregistrer** : **F2** arme REC, puis la touche choisie enregistre tant qu'elle est tenue (tapée brièvement : l'enregistrement continue jusqu'à F2 ou cette touche). Chaque prise est un fichier REC/MICnnn.wav de la carte SD ; les touches et leurs réglages sont retrouvés au retour dans le mode. **Jouer** : une touche tenue joue son sample. Une prise est **jouable dès la fin de l'enregistrement**, comme sur un sampler. **Manipuler** (page SAMPLE, la touche touchée en dernier) : **l'encodeur A** règle le début, **l'encodeur B** la fin, finement (tourné vite : 8 fois plus) ; l'écran **zoome** sur la portion jouée (plus elle est courte, plus le zoom est fort ; « x4 » = le zoom, la ligne du haut = où l'on est dans le sample). **B1** : le mode de lecture (normal, reverse, loop, loop reverse) ; **B2** : REC ; **B3** : supprimer le sample (une 2e fois B3 pour confirmer, n'importe quelle autre touche pour annuler ; le fichier est effacé de la carte). Les potentiomètres : **K1** le début, **K2** la longueur, **K3** la hauteur (±12 demi-tons), **K4** le mode. **Le poussoir de l'encodeur B** passe à la page ENTRÉE : **K1** le gain du micro, **K2** le volume d'écoute, **K3** le canal (gauche, droite, les deux), **K4** l'**anti-larsen** : un filtre qui coupe les aigus de l'écoute seulement (4 kHz au départ, de 800 Hz à OFF ; l'enregistrement n'est pas filtré). Une prise faible sonne aussi fort qu'une forte (remontée à -1 dB à la lecture). La barre en haut de l'écran montre le niveau d'entrée ; sur la page ENTRÉE et pendant un enregistrement, un **oscilloscope** montre le son qui arrive à l'entrée (la forme d'onde, calée pour rester immobile sur un son tenu). Le volume master règle aussi l'écoute. **Zoom défilant** : le joystick en haut / en bas zoome plus près (x2 à x16) ; la vue suit alors la tête de lecture pendant que la touche joue, sinon elle reste sur le bord (début ou fin) réglé en dernier, où les encodeurs règlent plus finement. |
+| **MICRO** (onglet SAMPL) | L'entrée audio du synthé (micro / entrée ligne) et **16 samples, un par touche**. **F1** : PLAY du motif, **F2** : son REC (depuis le 22/12/2026, voir « SAMPL — jouer et enregistrer un motif » ; l'écoute de l'entrée est F4 > ECOUTE) ; **F3** : les effets (menu FX, punch), sur l'écoute comme sur les samples ; **F4** : l'entrée 1 ou 2. **Enregistrer** : F4 > **REC ENTREE** arme REC, puis la touche choisie enregistre tant qu'elle est tenue (tapée brièvement : l'enregistrement continue jusqu'à F2 ou cette touche). Chaque prise est un fichier REC/MICnnn.wav de la carte SD ; les touches et leurs réglages sont retrouvés au retour dans le mode. **Jouer** : une touche tenue joue son sample. Une prise est **jouable dès la fin de l'enregistrement**, comme sur un sampler. **Manipuler** (page SAMPLE, la touche touchée en dernier) : **l'encodeur A** règle le début, **l'encodeur B** la fin, finement (tourné vite : 8 fois plus) ; l'écran **zoome** sur la portion jouée (plus elle est courte, plus le zoom est fort ; « x4 » = le zoom, la ligne du haut = où l'on est dans le sample). **B1** : le mode de lecture (normal, reverse, loop, loop reverse) ; **B2** : REC ; **B3** : supprimer le sample (une 2e fois B3 pour confirmer, n'importe quelle autre touche pour annuler ; le fichier est effacé de la carte). Les potentiomètres : **K1** le début, **K2** la longueur, **K3** la hauteur (±12 demi-tons), **K4** le mode. **Le poussoir de l'encodeur B** passe à la page ENTRÉE : **K1** le gain du micro, **K2** le volume d'écoute, **K3** le canal (gauche, droite, les deux), **K4** l'**anti-larsen** : un filtre qui coupe les aigus de l'écoute seulement (4 kHz au départ, de 800 Hz à OFF ; l'enregistrement n'est pas filtré). Une prise faible sonne aussi fort qu'une forte (remontée à -1 dB à la lecture). La barre en haut de l'écran montre le niveau d'entrée ; sur la page ENTRÉE et pendant un enregistrement, un **oscilloscope** montre le son qui arrive à l'entrée (la forme d'onde, calée pour rester immobile sur un son tenu). Le volume master règle aussi l'écoute. **Zoom défilant** : le joystick en haut / en bas zoome plus près (x2 à x16) ; la vue suit alors la tête de lecture pendant que la touche joue, sinon elle reste sur le bord (début ou fin) réglé en dernier, où les encodeurs règlent plus finement. |
 | **L'écran couleur** | Chaque mode a sa couleur (son titre, les cases du menu, les maisons du menu JEU) ; le menu JEU est dessiné en couleur : la mer, les îles, les villages, le personnage ; dans DRUMS, chaque partie a la sienne et le pas joué est en blanc. La bande du bas montre le tempo, la lecture et ce que font B1-B3. |
 
 Le reste de ce guide décrit les modes avec l'ancienne grille de 32 touches : sur le nouveau synthé, les 16 touches en montrent la
@@ -281,10 +282,10 @@ Le menu principal est organisé en **6 onglets** :
   même après extinction. C'est le moyen le plus rapide de revenir à ses modes habituels.
 - **SYNTH** : les synthés joués au clavier (FM1, OMNI, I303, RACK). SYNTH, PRSET et PKMN sont dans FM1 ;
   SERUM, MOD2, FELU et AMBNT se construisent dans RACK (retirés le 2026-11-13).
-- **SAMPL** : tout ce qui joue des fichiers de la carte SD (SAMPL, STONE, GRANU, DJ, SLICER, BEAT ; BREAK est dans SLICER, B3).
+- **SAMPL** : tout ce qui joue des fichiers de la carte SD (SAMPL, STONE, GRANU, DJ, SLICER ; BREAK est dans SLICER, B3 ; BEAT est supprimé : ses séquences sont celles de SAMPL).
 - **GENER** : les modes génératifs et expérimentaux (GENE, EXP ; NOOB, LIFE, SWRM, GEN, EXP2 et
   EXP3 n'y sont plus).
-- **SEQNC** : les séquenceurs (DRUMS, SAMPS, SIREN, GEST, sur le synthé à 20 touches MPC, et MASTR). Depuis le 18 décembre, POLY et EUCLI sont dans DRUMS (le mode POLY du menu F2, voir « DRUMS en POLY »). Depuis le 9 décembre, DRUMS réunit à lui seul les anciens DRUMS (à la Electribe), METAL, MACHINE, ALEA et TRIG ; FM1 et DX7 sont dans SYNTH ; 303S et GEST2 ne sont plus au menu.
+- **SEQNC** : les séquenceurs (DRUMS, DRUMS2, SAMPS, SIREN, GEST, sur le synthé à 20 touches MPC, et MASTR). Depuis le 18 décembre, POLY et EUCLI sont dans DRUMS (le mode POLY du menu F2, voir « DRUMS en POLY »). Depuis le 9 décembre, DRUMS réunit à lui seul les anciens DRUMS (à la Electribe), METAL, MACHINE, ALEA et TRIG ; FM1 et DX7 sont dans SYNTH ; 303S et GEST2 ne sont plus au menu.
 - **AUTRE** : les **PARAMETRES** (en premier, voir plus bas), utilitaires et extras (LIGHT, animations, import SD, MIDI…).
 
 **La batterie** (synthé à 20 touches, depuis le 08/12/2026) : dans tous les menus, en bas à droite de l'écran, une icône et son
@@ -388,7 +389,7 @@ Les profils de qualité :
 
 | Profil | Ce qui change |
 |---|---|
-| **ECO** | Tout le son calculé à 32 kHz au lieu de 44,1 : environ un quart de calcul en moins partout (plus de voix, plus d'effets en même temps), les aigus coupés au-dessus de ~15 kHz. Le changement se fait une seconde après avoir choisi, sans redémarrer : un court silence, les notes tenues s'arrêtent, les effets et les instruments FM1 / FM2 restent réglés ; le son propre d'un mode (303, synthé) est renvoyé quand on y entre. |
+| **ECO** | Tout le son calculé à 16 kHz au lieu de 44,1 : bien moins de calcul partout (plus de voix, plus d'effets en même temps), les aigus coupés au-dessus de ~7 kHz (un son plus sourd, « lo-fi »). Les percussions Braids du RACK et quelques textures (DUST, TWIN) y résonnent un peu plus longtemps. Le changement se fait une seconde après avoir choisi, sans redémarrer : un court silence, les notes tenues s'arrêtent, les effets et les instruments FM1 / FM2 restent réglés ; le son propre d'un mode (303, synthé) est renvoyé quand on y entre. |
 | **NORMAL** | Les réglages mesurés sur la carte : FX jusqu'à 85 % de charge, RACK 6 voix en FM, 24 en STRINGS. |
 | **HAUTE** | Plus d'effets acceptés (jusqu'à 90 % de charge). Quelques blocs de son peuvent arriver en retard (pas de coupure mesurée jusque-là). |
 
@@ -495,6 +496,27 @@ chromatique, les 16 touches jouent 16 notes différentes de la gamme, à la suit
 haut (chaque rangée continue la précédente, sur 2 à 3 octaves) : aucune note en double,
 aucune touche allumée pour la gamme.
 
+### L'arpégiateur (F4 tapé deux fois)
+
+Dans FM1, DX7 et RACK, **F4 tapé deux fois** ouvre le panneau **ARPEGE** (l'octave changée par le premier appui
+revient comme avant). L'encodeur B (ou le joystick haut / bas) choisit la ligne, l'encodeur A (ou le joystick gauche /
+droite) sa valeur, B enfoncé passe à la suivante ; F4 ou A enfoncé le ferme, et les touches jouent pendant qu'il est ouvert.
+- **MODE** : OFF, HAUT, BAS, HAUT-BAS, ALEA (au hasard), ORDRE (dans l'ordre où les touches ont été pressées), ACCORD
+  (toutes les notes ensemble à chaque pas).
+- **VITESSE** : 1/4, 1/8, 1/8T (triolet), 1/16, 1/16T, 1/32, sur le tempo (calé sur le séquenceur quand il joue).
+- **OCTAVES** : l'arpège monte sur 1 à 4 octaves.
+- **GATE** : la durée de chaque note, de 10 à 100 % du pas.
+- **LATCH** : les notes continuent une fois les touches lâchées ; une nouvelle touche après les avoir toutes lâchées
+  commence un nouvel arpège.
+
+Quand le mode n'est pas OFF, les touches tenues forment l'arpège (avec un ACCORD de la gamme : les notes de l'accord de la
+touche). En enregistrement (F2), ce sont les notes des touches (la base) qui s'écrivent sur le motif ; l'arpège les transforme à
+la lecture. Les réglages sont gardés.
+
+**L'arpège continue hors de son mode** : les notes latchées et le motif de la piste (FM1, DX7 ou RACK) continuent d'être arpégés
+quand on passe dans un autre mode ou au menu. Une touche jouée dans un autre mode à arpège (DX7 après FM1, par exemple) lui
+passe l'arpège ; ARPEGE sur OFF l'arrête.
+
 ## Enveloppes
 
 Plusieurs préréglages d'enveloppe (attaque/chute/maintien/relâchement) sont disponibles
@@ -515,7 +537,7 @@ se calent sur les pas du séquenceur.
 | Colonne 1 | Colonne 2 | Colonne 3 | Colonne 4 |
 |---|---|---|---|
 | **FILT** : LPF / HPF / BPF / LADDER (Cut, Res, Typ) | **FLANGER** : Lvl, Rate, Dep, FB (le « jet ») | **CRUSH** : un vrai bitcrusher, Bits (2-16), Down (fréquence divisée par 1 à 32), Mix | **COMPRESS** : Thresh, Ratio, Rel, Gain |
-| **DRIVE** : OVRD / DIST / FUZZ / FOLD (le repli de l'ancien REP) ; **le volume ne change pas**, Drv règle le grain, Lvl le niveau | **DELAY** : Lvl, Div (1/16 à 1/2), FB, Typ **CLEAN** / **TAPE** (sombre, qui pleure) / **RESO** (l'ancien RESECHO, feedback près de l'auto-oscillation) | **TAPE** : bande usée, Wow (pleurage lent), Flut (scintillement), Age (plus sombre, saturé, souffle), Mix | **SLICER** : découpe rythmique sur 16 pas, Div (1/32 à 1/4), Pat (PLAIN, OFFBEAT, 3+1, CLAVE, SKIP, BREAK, TRIPLE, HALF), Dep, Len |
+| **DRIVE** : **OVRD** (les graves gardés propres, les médiums saturés en douceur, chaud), **DIST** (aigus poussés, écrêtage dur, agressif), **FUZZ** (transistor décalé, carré, qui crachote sur les fins de notes), **FOLD** (l'onde repliée sur elle-même, métallique) ; **le volume ne change pas** (comparé comme l'oreille l'entend), Drv règle le grain, Tone la brillance, Lvl le niveau | **DELAY** : Lvl, Div (1/16 à 1/2), FB, Typ **CLEAN** / **TAPE** (sombre, qui pleure) / **RESO** (l'ancien RESECHO, feedback près de l'auto-oscillation) | **TAPE** : bande usée, Wow (pleurage lent), Flut (scintillement), Age (plus sombre, saturé, souffle), Mix | **SLICER** : découpe rythmique sur 16 pas, Div (1/32 à 1/4), Pat (PLAIN, OFFBEAT, 3+1, CLAVE, SKIP, BREAK, TRIPLE, HALF), Dep, Len |
 | **REVERB** : Lvl, Live, Damp, Xover | **EQ** : Low, Mid, Hi, MidF (fréquence du médium) | **TREMOLO** : Rate (1/32 à 1 mesure, sur le tempo), Dep, Shape SIN / TRI / SQR, Mode TREM / PAN | **DUCK** : la « pompe » sidechain sur le temps, Div (1/8, 1/4, 1/2), Dep, Rel |
 | **CHORUS** : Lvl, Mode I / II / I+II | **PHASER** : Lvl, Rate, Dep, FB | **RINGMOD** : Freq, Mix, Mode RING / SHFT+ / SHFT- (décalage de fréquence) | **RESO** : résonateur accordé sur une note (Note, FB, Damp, Mix) : batterie et nappes « chantent » |
 
@@ -528,9 +550,42 @@ place aux FX).
 le flanger, RESO et DRIVE le plus ; CRUSH, SLICER et DUCK presque rien). Quand un nouveau FX dépasserait ce budget,
 il est refusé et « FX REFUSE CPU nn% » s'affiche : coupe un FX ou joue moins de notes.
 
+### Choisir ses 16 effets, RAND, et les effets dans RACK (depuis le 19/12/2026)
+
+La grille de F3 n'est plus figée : ses 16 cases piochent dans une **bibliothèque** plus longue — les 16 effets ci-dessus,
+**RAND**, et les effets de RACK (**SPECTRAL**, **ENSEMBLE**, **HADAMARD** (réverbe), **REPEAT**, **EROSION**, **GLITCH**).
+Le mode **FX** (onglet AUTRE) les range : une touche choisit la case, **l'encodeur B** (ou le joystick haut / bas) change son
+effet (un effet déjà placé ailleurs échange sa place), **B3** l'écoute (allumé / éteint), **B2** ouvre la grille de F3 pour essayer,
+**B1** deux fois remet la grille d'usine. Le choix est gardé dans la mémoire du synthé.
+
+**RAND** (à la place de RESO dans la grille d'usine ; RESO reste dans la bibliothèque) : à chaque coup de DRUMS et de MPC et à
+chaque note de FM1 et DX7, avec la chance **Prob**, les réglages K1-K4 du son s'écartent au hasard, au plus de **Ampl**, pour cette
+note seulement (tes réglages ne bougent pas). Un accord fait un seul tirage. Dans la grille punch, la case RAND (l'ancienne
+WOBBLE) l'active tant qu'elle est tenue.
+
+Un effet de RACK sur la grille prend de la mémoire à sa première mise en route (REPEAT beaucoup) : s'il n'y a pas la place,
+« FX REFUSE / MEMOIRE PLEINE » s'affiche. Dans l'autre sens, RACK a maintenant **TAPE** (TP), **SLICER** (SL, sur le tempo),
+**DUCK** (DK, la pompe sur le temps) et **CRUSH** (CR) dans sa famille EFFET, avec les mêmes réglages que sur la grille.
+
+### Les modes dans RACK (depuis le 19/12/2026)
+
+Dans RACK, B1 ouvre le menu des modules : une 5e famille, **MODES**, propose **FM1**, **DX7**, **DRUMS**, **MPC** et **SIREN**.
+Le module *est* le mode : ses sons, ses motifs et son séquenceur, tels que tu les as réglés. Placé dans le rack, sa sortie quitte le
+mixage général et entre dans la chaîne du rack : les effets placés après lui (sur la ligne M par exemple) le traitent. Son réglage
+**Lvl** est son niveau. **F4** sur le module ouvre l'interface du mode ; **B1 tenu** ou **l'appui sur l'encodeur B** te ramène
+dans RACK. Le clavier de RACK joue aussi FM1 et DX7 quand ils sont placés ; DRUMS, MPC et SIREN jouent leurs propres motifs.
+DRUMS et MPC partagent la même sortie : place l'un ou l'autre. Le curseur sur le module DRUMS ou MPC, les 16 touches jouent ses pads (DRUMS : ses 16 drums depuis le bas à gauche ; MPC : ses
+pads et ses charleys), et **B3** fait défiler, après le niveau du module, les pages de son du dernier drum frappé : K1-K4 les règlent,
+comme dans le mode lui-même. Le curseur sur **SIREN** (depuis le 21/12/2026), les 16 touches sont ses sirènes (tenues = le son) et B3
+fait défiler ses 4 pages (SON, LFO, ENV, DUB). Sur DRUMS, MPC ou SIREN, **F2** arme l'enregistrement de ce mode (le titre affiche REC) :
+ce que tu joues s'écrit dans son motif, comme dans le mode. L'octave de RACK se règle maintenant dans le panneau du double clic
+sur F2 (ligne OCTAVE, aussi dans FM1 et DX7).
+
 - Une touche de la grille **active/désactive** l'effet correspondant (appui court).
 - Une fois un effet actif, les pots **P4-P7** règlent ses paramètres (le nom de chaque
-  paramètre s'affiche à l'écran au-dessus du pot correspondant).
+  paramètre s'affiche à l'écran au-dessus du pot correspondant). Dans FM1 et DX7, ils ne règlent l'effet que tant que
+  la grille est ouverte : grille fermée, K1-K4 règlent l'instrument, même avec des effets allumés (et une automation des
+  K1-K4 de l'instrument reste sur l'instrument).
 - **Un appui long** sur un effet ouvre un éditeur d'**automatisation** : le joystick
   (axe X) choisit quel paramètre de l'effet moduler, puis les pots règlent profondeur
   (P4), vitesse (P5 — un seul potard continu, des subdivisions lentes synchronisées au
@@ -545,6 +600,27 @@ il est refusé et « FX REFUSE CPU nn% » s'affiche : coupe un FX ou joue moins 
 \newpage
 
 # Panorama des familles de modes
+
+## SERUM — un synthé FM techno (depuis le 22/12/2026)
+
+SERUM (onglet SYNTH, après RACK) est un synthé **FM à 4 opérateurs** dont chaque opérateur lit une **table d'ondes** (SIN, TRI, SAW,
+SQR, PULSE, ORGUE, VOX, METAL ; entre deux tables, le son passe de l'une à l'autre). Un filtre, deux enveloppes, deux LFO calés sur le
+tempo et une petite matrice de modulation donnent les sons de techno : basses acides, reese, wobble, stabs, nappes, cloches, bruits.
+
+- **25 presets** en 5 familles (BASS, LEAD, STAB, PAD, FX) : **encodeur B tourné**. Le nom et la famille sont en haut de l'écran,
+  avec l'algorithme et la forme d'onde de l'opérateur 1.
+- **K1-K4** règlent la page affichée ; **B3** (ou B tourné en le tenant poussé) passe à la page suivante. Les 11 pages : **SON** (FM,
+  TABLE, CUTOFF, RESO), **OPERATEURS** (ALGO 1-8, FEEDBACK de l'opérateur 4, RATIO 2 et 3), **OPERATEURS 2** (RATIO 4, niveaux 2-4),
+  **TABLES** (la table de chaque opérateur), **FILTRE** (LP / BP / HP / OFF, DRIVE, ENV>FILT, SUIVI du clavier), **AMPLI** et **ENV 2**
+  (attaque, decay, sustain, relâche), **LFO** (vitesse : de 8 mesures à 1/32 sur le tempo, ou 0,1 à 16 Hz ; forme : SIN, TRI, DENT,
+  CARRE, HASARD, LISSE), **MATRICE A / B** (ENV2 et LFO vers le FM, la table, la hauteur, le cutoff ; la vélocité vers le FM ; 0 au
+  centre), **JEU** (POLY / MONO, GLIDE, DETUNE, NIVEAU).
+- Le **joystick** navigue : sans touche tenue, gauche / droite = la page, haut / bas = le preset (bas : le suivant), tenu il défile ; en REC à l'arrêt, gauche / droite déplace le curseur des pas. Une note tenue, il revient au son : gauche / droite plie la note (±2 demi-tons), vers le haut ajoute du FM.
+- **Le séquenceur** est celui de RACK : **F1** PLAY, **F2** REC (à l'arrêt : saisie pas à pas au curseur ; F2 tenu + joystick haut /
+  bas : x2 / /2 ; F2 deux fois : BEAT), **B1 / B2** le motif précédent / suivant, **encodeur B poussé** : SUPPRIMER PAT (poussé encore :
+  effacé). **F3** les FX (deux fois : GAMME, avec les accords), **F4** l'octave (deux fois : ARPEGE).
+- SERUM a jusqu'à 6 voix ; quand la charge monte, il en perd (2 au moins), comme FM1. Sa piste dans MASTER s'appelle **SERUM** (celle
+  de l'ancienne 303). Les projets gardent son son, son preset et ses motifs.
 
 ## Synthés « classiques »
 
@@ -632,10 +708,11 @@ La liste s'affiche sous la grille (la scène jouée en vert, « > ») ; elle est
 Dans SEQNC. Les **12 pads** jouent le kit de DRUMS **à l'appui et au relâchement** (un son par geste, réglable par pad : une
 caisse claire et sa note fantôme, un charley ouvert et sa fermeture...). La **rangée du haut** = 4 **charleys** : l'appui ouvre
 la cymbale, le relâchement la ferme (K2 de la page JEU : FERMETURE). Ce sont des cymbales métalliques propres à MPC : un charley qui
-se ferme sur sa pédale, un plus aigu qui se ferme sec, une ride et une crash (attrapées au relâchement) ; K1 SON des pages APPUI /
-RELACHE les propose après les 16 drums (HAT, RIDE, CRSH, PED, CHIK). **B3** = les réglages du drum du pad (comme dans DRUMS). **F2** enregistre ce que tu tapes dans la boucle A à D (encodeur B ; appuyé : l'effacer), 1, 2 ou 4 mesures (double clic F2 : MESURES),
-quantifiée (K1 de la page JEU) ; armé à l'arrêt, ton premier coup lance l'horloge. **B2** annule la dernière prise, **B1** change de
-page (JEU / APPUI / RELACHE : le son, la hauteur, le niveau, la durée du dernier pad), **F4** le métronome. La boucle B contient un
+se ferme sur sa pédale, un plus aigu qui se ferme sec, une ride et une crash (attrapées au relâchement). Au relâchement, une cymbale ouverte (HAT, RIDE, CRSH) fait entendre son **étouffement**, un bref son sourd, comme une main qui l'attrape : d'autant plus fort qu'elle sonnait encore. Une HAT ouverte sonne tant que la touche est tenue (à la pause, les charleys que tu ne tiens pas se ferment) ; K1 SON des pages APPUI /
+RELACHE les propose après les 16 drums (HAT, RIDE, CRSH, PED, CHIK). **B3** = les réglages du drum du pad (comme dans DRUMS) ; sur une cymbale (HAT, RIDE, CRSH, PED, CHIK), ses 5 pages de son METAL (SON, FM, GRAIN, FILTRE, RING : 20 réglages), gardées dans les projets. **F2** enregistre ce que tu tapes dans la boucle A à D (encodeur B ; appuyé : l'effacer), 1, 2 ou 4 mesures (double clic F2 : MESURES),
+quantifiée (K1 de la page JEU) ; armé à l'arrêt, ton premier coup lance l'horloge (après une pause, tes coups jouent sans relancer : F1 reprend, toujours en REC). **B2** annule la dernière prise, **B1** change de
+page (JEU / APPUI / RELACHE : le son, la hauteur, le niveau, la durée du dernier pad), **F4** la banque : les pads jouent les drums 1-8 de DRUMS ou les 9-16 (leurs réglages gardés), et les 4 charleys un 2e jeu de cymbales (un charley plus sombre, une china, une splash, une cloche de ride). Le métronome est dans le
+panneau du double clic sur F2 (METRONOME). La boucle B contient un
 deux-temps d'usine.
 
 ## SAMPS — le séquenceur de samples
@@ -697,6 +774,9 @@ Les 8 pads d'usine : **WHOOP** (la montée classique), **WAIL** (la plainte), **
 
 Le motif 1 est vide, les motifs 2 à 4 donnent des exemples. SIREN a sa ligne dans MASTER.
 
+Sur le GRV-mini (depuis le 22/12/2026), comme dans FM1 / DX7 : **F4** passe des pads 1-8 aux pads 9-16, **B1 / B2** le motif précédent /
+suivant, **B3** propose d'effacer le motif (B3 encore : effacé), **l'encodeur B** tourné passe des pas 1-8 aux pas 9-16.
+
 ## DJ — deux platines A et B (depuis le 01/12/2026)
 
 Pour **mixer deux morceaux** et faire des transitions : deux platines, **A** (orange) et **B** (cyan), chacune son morceau de la carte SD,
@@ -747,10 +827,14 @@ en rythme.)
 
 - **B2 : la découpe** (depuis le 08/12/2026). **8+8** : les deux rangées du haut jouent les tranches 1 à 8 **à l'endroit**, les deux
   du bas les mêmes **à l'envers** ; **16** : 16 tranches à l'endroit, une par touche.
-- **F2** : les fichiers (le navigateur de DJ : **..** pour remonter, l'encodeur B ou le joystick pour se déplacer, son poussoir pour
-  ouvrir / charger ; la 1re ligne enregistre l'entrée). Juste après le chargement, les tranches sont égales et jouables ; « ANALYSE... »
+- **Le poussoir de l'encodeur B** : les fichiers (le navigateur de DJ : **..** pour remonter, l'encodeur B ou le joystick pour se
+  déplacer, son poussoir pour ouvrir / charger ; la 1re ligne enregistre l'entrée ; F2 jusqu'au 22/12/2026). Juste après le chargement, les tranches sont égales et jouables ; « ANALYSE... »
   puis les coupes se posent sur les attaques.
-- **F1** : tout le sample depuis la tranche 1 (encore : stop) ; un déroulé choisi (F4) : le lance / l'arrête. **F3** : FX.
+- **F1 : PLAY**, **F2 : REC** — le séquenceur de SLICER (depuis le 22/12/2026), comme celui de FM1 : 4 motifs de 16 à 64 pas, deux
+  tranches par pas. À l'arrêt, REC écrit pas à pas (chaque touche sur le pas du curseur, qui avance ; la même tranche encore : retirée) ;
+  en lecture, la touche tombe sur le pas le plus proche, sa durée = le temps qu'on la tient. F2 tenu + joystick haut / bas : 32 / 16 pas
+  (ou F2 deux fois : le PAS du menu BEAT). F4 > **MOTIF** (le suivant, à la fin de la mesure en lecture) et **EFFACER MOTIF** (pousser
+  deux fois). Un déroulé choisi (F4) ou BREAK démarre et s'arrête avec PLAY. La ligne sous la forme d'onde : « P1 05/16 REC ». **F3** : FX.
 - **F4 : les options** : **DEROULE** (MANUEL, SUITE, ENVERS, PING, ALEA : une tranche par pas, sur le tempo), les trois lignes de
   **BREAK** (ci-dessous : SYNC, RSD, BOUCLE), **CHOKE** (une tranche
   à la fois), **COUPES** détectées / égales, la **DIVISION** du déroulé (1/4 à 1/32), ses chances d'**INVERSER**, de **REPETER**, de
@@ -785,51 +869,22 @@ un générateur de breakbeat joue les tranches tout seul, une par pas, en suivan
 L'analyse porte sur les 30 premières secondes du sample : sur un long morceau, les tranches sont dans ces 30 secondes. Moins
 d'attaques que de tranches : les plus longues tranches sont coupées en deux.
 
-## BEAT — jouer et enregistrer ses pads en direct (depuis le 08/12/2026)
+## SAMPL — jouer et enregistrer un motif (depuis le 22/12/2026)
 
-Dans l'onglet SAMPL. Inspiré de l'Akai MPC Sample : on joue les 16 pads avec les doigts et la séquence s'enregistre **en temps réel**
-(les autres séquenceurs de la machine sont des grilles de pas). Les sons sont **ceux de SAMPL** : chargez ou enregistrez vos samples sur
-les touches de SAMPL, ils sont dans BEAT avec leur fenêtre, leur sens et leur hauteur. Dans BEAT, chaque pad se joue une fois en entier
-(la boucle de SAMPL est ignorée).
+Le mode BEAT est supprimé : SAMPL a maintenant son propre séquenceur, comme FM1 ou SLICER. 4 motifs de 16 à 64 pas, jusqu'à 4 touches
+par pas, sur l'horloge commune (le tempo de l'encodeur A, en même temps que DRUMS, FM1...).
 
-- **Les 16 touches** : les pads (la touche en haut à gauche = la touche 1 de SAMPL).
-- **F1** : PLAY / STOP (depuis le début de la séquence). **F2** : REC, en ajout (*overdub*). À l'arrêt, F2 lance aussi la séquence.
-  Les coups sont **quantifiés** (F4 > QUANTIF : OFF, 1/8, 1/8T, 1/16, 1/16T, 1/32). **F3** : les FX. **F4** : les options.
-- **B1** : **NOTE REPEAT**. Une touche tenue se répète sur la grille (F4 > REPEAT : de 1/4 à 1/32, avec les triolets), et s'enregistre
-  en REC. Sans B1, le **joystick haut ou bas** fait la même chose tant qu'une touche est tenue : 1/8, 1/16 puis 1/32 selon la distance.
-- **B2** : **RAPPEL**. Tout ce qui est joué sans REC est retenu. Joué à l'arrêt, B2 fait de la dernière phrase une séquence (le premier
-  coup sur le 1, une à huit mesures selon la durée) et la lance. En lecture, B2 ajoute à la séquence ce qui a été joué pendant le
-  dernier tour. On n'a plus besoin d'avoir appuyé sur REC avant de jouer.
-- **B3** : **ANNULER** le dernier passage en REC, le dernier effacement ou le dernier rappel (B3 encore : refaire).
-  **B3 tenu** : **EFFACER**. Chaque touche pressée pendant ce temps efface tous les coups de son pad.
-  B1 ou B2 tenus : leur explication.
-- **Encodeur B tourné** : la séquence, de A à D (en lecture, elle change à la fin de la séquence en cours). L'encodeur A garde le tempo.
-- **Encodeur B poussé** : la page des touches.
-  - **PADS** : les 16 pads.
-  - **16 NIV** : le dernier pad joué, étalé sur les 16 touches. F4 > 16 NIVEAUX choisit ce qui change :
-    - TUNE : de -3 à +12 demi-tons, la hauteur d'origine sur la 4e touche du bas ;
-    - NIVEAU ;
-    - LONGUEUR ;
-    - DEBUT : l'attaque déplacée dans le son, comme un découpage.
+- **F1** : PLAY / STOP. **F2** : REC. **F3** : les FX. **F4** : les options.
+- **À l'arrêt, REC écrit pas à pas** : chaque touche jouée s'écrit sur le pas du curseur, qui avance ; la même touche sur ce pas encore :
+  elle est retirée. Plusieurs touches tenues ensemble vont sur le même pas.
+- **En lecture, REC enregistre en direct** : la touche tombe sur le pas le plus proche, sa durée = le temps qu'on la tient.
+- **La longueur** : F2 tenu + joystick haut (x2) / bas (/2), ou F2 deux fois : la ligne PAS du menu BEAT (16, 32, 64).
+- **F4** : **MOTIF** (le suivant, à la fin de la mesure en lecture), **EFFACER MOTIF** (pousser deux fois), **ECOUTE** (l'entrée
+  entendue, l'ancien F1) et **REC ENTREE** (une touche vide enregistre l'entrée, l'ancien F2).
+- La ligne d'aide montre « P1 05/16 REC » (le motif, le pas, l'état).
 
-    La touche en bas à gauche est la plus basse. Chaque coup s'enregistre avec sa variation.
-  - **FLEX** : 16 motifs d'effets rythmiques sur une mesure (le punch : bégaiement, rouleau, envers, ralenti, frein, scratch, écho,
-    lofi, glitch, chaos...). Ils partent sur le temps suivant si la séquence joue. F4 > FLEX : une mesure puis sec, ou en boucle.
-    La touche OFF (ou la même touche) les arrête.
-  - **MUTE** : une touche coupe ou rend son pad dans la séquence.
-- **K1** : le niveau du dernier pad joué. **K2** : son accord, ±24 demi-tons. **K3** : sa longueur, de 5 à 100 % de sa fenêtre.
-  **K4** : le **swing**, de 50 à 75 %, appliqué en direct aux doubles croches paires.
-- **F4, les options** :
-  - LONGUEUR SEQ : 1, 2, 4 ou 8 mesures (x2 copie la séquence) ;
-  - QUANTIF, REPEAT, 16 NIVEAUX, FLEX ;
-  - METRONOME : OFF, EN REC, TOUJOURS ;
-  - GROUPE PAD : 1 à 4. Les pads d'un même groupe se coupent, par exemple une charley ouverte et une fermée ;
-  - EFFACER SEQ.
-
-  Le joystick ou l'encodeur B choisissent la ligne, le joystick gauche / droite ou l'encodeur A la valeur.
-
-Les séquences, les réglages des pads et le rappel sont gardés dans les projets (REC : B1 + B3). La séquence s'arrête quand on quitte
-BEAT, car les touches reviennent à SAMPL et aux autres modes.
+Les motifs sont gardés dans les projets (REC : B1 + B3). Le séquenceur joue tant que SAMPL est affiché (ses touches reviennent aux
+autres modes quand on le quitte). Un projet enregistré dans BEAT s'ouvre dans SAMPL.
 
 ## GRANU — un vrai sampler granulaire (refait le 08/12/2026)
 
@@ -918,8 +973,11 @@ gardée. Ces patterns continuent de jouer dans les autres modes ; l'évolution, 
 | **F2 GEL** | Arrête l'évolution (on garde ce qu'on entend) ; **F3** les effets ; **F4** la page EVOLUTION / SONS |
 | **K1-K4 (EVOLUTION)** | MUTATION, DENSITE, COMPLEXITE, DUREE (4, 8 ou 16 mesures) |
 | **K1-K4 (SONS)** | La basse FM1 et le lead DX7 (AUTO : chaque génome les siens ; un instrument changé dans FM1 / DX7 est gardé), l'octave, le niveau de la batterie |
-| **Rangée du haut** | Retire au hasard une piste (batterie, basse, mélodie, accords) |
-| **Grille (3 rangées du bas)** | DRUMS, FM1, DX7 × patterns 5 à 8 : un appui joue ce pattern sur cette ligne (à la mesure) ; **double appui** : ouvre DRUMS, FM1 ou DX7 sur ce pattern pour régler l'instrument ou retoucher les notes ; **B1 maintenu** ou l'**encodeur B enfoncé** y ramène à GENE |
+| **Les 16 touches** | Une **colonne par piste** (batterie, basse, mélodie, accords), et de haut en bas : |
+| ↳ **MUTE** (rangée du haut) | Coupe / remet la piste (allumée : active ; rouge : muette) |
+| ↳ **MUTATION** | Fait muter cette piste seule, tout de suite, dans le pattern qu'elle joue |
+| ↳ **ANNULER** | Annule sa dernière mutation (jusqu'à 4 ; allumée tant qu'il y en a) |
+| ↳ **SUIVANT** (rangée du bas) | Passe la piste au pattern suivant (5 à 8, à la mesure ; la mélodie et les accords partagent le pattern DX7). **Double appui** : ouvre DRUMS, FM1 ou DX7 sur ce pattern ; **B1 maintenu** ou l'**encodeur B enfoncé** y ramène à GENE |
 | **Encodeur B** | Toutes les lignes sur la colonne suivante ; enfoncé : une nouvelle population (confirmer) |
 
 ## DRUMS — la boîte à rythmes (depuis le 09/12/2026)
@@ -986,6 +1044,22 @@ affiche « POLY » et cette longueur. **B3** ouvre d'abord la page **RYTHME** de
 En passant un motif en POLY, chaque percussion part de la longueur du motif : il sonne pareil, puis on change les longueurs une à une.
 Remettre POLY sur OFF revient au séquenceur classique (les longueurs POLY sont gardées pour la prochaine fois). Le groove propre de DRUMS
 (F4 + K1) ne s'applique pas en POLY ; celui du panneau BEAT, oui.
+
+## DRUMS2 — une batterie acoustique (depuis le 22/12/2026)
+
+DRUMS2 est **DRUMS avec de vrais fûts** : les mêmes touches, pages, motifs, F1-F4, B1-B3, POLY, conditions et grooves que DRUMS
+(voir « DRUMS »), mais ses propres 8 motifs et son propre kit, joués par un moteur qui imite physiquement une batterie : la peau
+vibre à plusieurs fréquences, la baguette ou la batte frappe, le timbre de la caisse claire frissonne avec elle, les cymbales
+s'assombrissent en s'éteignant, chaque coup est un peu différent du précédent, et le tout sonne dans une petite pièce.
+
+- **Le kit** : rangées du bas KICK, SNARE, CL.HAT, OP.HAT / TOM 1-3, CRASH ; **F4** les 8 autres : RIM, SNARE2, PED.HAT, RIDE,
+  COWBELL, KICK2, TAMB, SHAKER. Une charley fermée (ou la pédale) coupe la charley ouverte, comme sur une vraie batterie.
+- **B3, les pages du son** de la drum choisie : **TUNE** (la hauteur), **DECAY** (la longueur), **NIVEAU**, **MODELE** (KICK, SNARE,
+  RIM, TOM, CL.HAT, OP.HAT, PED.HAT, RIDE, CRASH, TAMB, SHAKER, COWBELL) ; puis **TON** (plus sourd / plus brillant), **TIMBRE**
+  (le timbre de la caisse claire, le souffle d'une cymbale), **ATTAQUE** (la frappe), **PIECE** (la réverbération de la pièce).
+- **Les motifs d'usine** : 1 vide, 2 rock, 3 funk avec des notes fantômes, 4 shuffle sur la ride, 5 un roulement de toms.
+- DRUMS2 joue en fond comme les autres séquenceurs, sur la piste DRUMS de MASTER. Ses drums acoustiques sont aussi dans les
+  modèles de DRUMS (K4 sur la page SON).
 
 ## LOOP — un looper pour une guitare (ou tout ce qu'on branche) (depuis le 02/12/2026)
 
@@ -1105,6 +1179,9 @@ d'un instrument traditionnel.
 Le joystick pilote une position continue : l'axe Y choisit la hauteur (quantifiée à la
 gamme choisie), l'axe X la vitesse d'un arpège automatique. Les colonnes de la grille
 choisissent forme d'onde, enveloppe, mode d'arpège, gamme, octave et un masque d'effets.
+Sur le GRV-mini, les 4 colonnes de touches sont, de gauche à droite, l'**onde**, l'**arpège**, la **gamme** et les **effets**
+(la touche du bas = le premier choix ; les effets s'allument et s'éteignent un par un) ; **B1**, **B2** et **B3** font défiler
+l'**enveloppe**, la **durée des notes** (GATE) et l'**octave**. K1-K4 : coupure, résonance, repli, réverbe.
 
 ## EXP2 — PolyBounce
 

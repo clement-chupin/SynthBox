@@ -233,7 +233,10 @@ void setupKeyboard() {
     Serial.printf("[INPUT] raw at boot: PLAY %u B1 %u B2 %u B3 %u JOY PUSH %u (pushed > 2048)\n", (unsigned)muxRead(MX_PLAY, 1),
                   (unsigned)muxRead(MX_B1, 1), (unsigned)muxRead(MX_B2, 1), (unsigned)muxRead(MX_B3, 1), (unsigned)muxRead(MX_JOY_SW, 1));
     scanAnalog();
-    xTaskCreatePinnedToCore(scanTask, "kbd", 4096, nullptr, 8, nullptr, 0);
+    // its stack in PSRAM (2026-12-18: the internal heap was ~11 KB after boot): it never writes the flash, Wire and the ADC copy into
+    // their own buffers; internal RAM if the PSRAM has no room
+    if (xTaskCreatePinnedToCoreWithCaps(scanTask, "kbd", 4096, nullptr, 8, nullptr, 0, MALLOC_CAP_SPIRAM) != pdPASS)
+        xTaskCreatePinnedToCore(scanTask, "kbd", 4096, nullptr, 8, nullptr, 0);
 }
 
 void pollKeyboard() {

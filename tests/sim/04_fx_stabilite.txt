@@ -1,6 +1,7 @@
 # (Jouées dans LPLY : ses touches jouent le moteur principal et les formes de SYNTH ; SYNS joue FM1 depuis le 2026-11-13.)
 # Chaque FX de la grille 4x4 (16, le 2026-11-16), seul, sur un bruit blanc tenu : le son passe (le FX ne coupe pas tout) et
 # rien ne sature ni n'explose (boucles de feedback instables, NaN, gain > 1...).
+# (2026-12-23: the FX are RACK's modules, fxparam takes rack.c's order: FILT 0 Typ 1 Cut 2 Res, DELAY 0 Time 1 Fb 2 Mix 3 Pong, DRIVE 0 Typ 1 Drv)
 
 mode LPLY
 shape WHT
@@ -166,8 +167,8 @@ fx RESO off
 wait 3000
 
 # Les types poussés au maximum (FOLD, FUZZ ; DELAY RESO au feedback maximal) restent stables.
-fxparam DRIVE 0 1
-fxparam DRIVE 3 3
+fxparam DRIVE 1 1
+fxparam DRIVE 0 3
 fx DRIVE on
 key 1 3 down
 measure
@@ -176,7 +177,7 @@ expect rms > 100
 expect clip == 0
 key 1 3 up
 fx DRIVE off
-fxparam DRIVE 3 2
+fxparam DRIVE 0 2
 fx DRIVE on
 key 1 3 down
 measure
@@ -185,8 +186,8 @@ expect rms > 100
 expect clip == 0
 key 1 3 up
 fx DRIVE off
-fxparam DELAY 3 2
-fxparam DELAY 2 0.95
+fxparam DELAY 3 1
+fxparam DELAY 1 0.95
 fx DELAY on
 key 1 3 down
 wait 300

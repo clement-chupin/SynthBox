@@ -1,0 +1,57 @@
+# 126 — REC une boucle relue dans SAMPL au niveau de l'original, sans claquement (2026-12-24, le propriétaire : « l'audio enregistré via
+# B1 X2 possède un petit claquement au début, et est beaucoup plus faible que l'audio original quand on le lit dans SAMPLES ») : la prise
+# est prise avant l'EQ du haut-parleur et le métronome, comme au volume 100 %, avec un fondu de 2 ms ; une prise de /PROJETS/ posée sur une
+# touche de SAMPL a le gain qui la rejoue au niveau entendu.
+bpm 120
+mode FM1
+wait 300
+hwbtn B2 press
+wait 200
+hwfn 1 press
+wait 2000
+expect playing == 1
+measure
+wait 2000
+expect rms > 1350
+expect rms < 1560
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+hwbtn B1 press
+wait 100
+hwbtn B1 press
+wait 2300
+expect pjrec == 0
+expect pjrecn == 44100
+expect pjnum == 1
+hwfn 1 press
+wait 100
+hwfn 1 press
+wait 1500
+expect playing == 0
+realtime on
+mode MICRO
+micdir /PROJETS/P001
+wait 300
+hwpad 0 0 press
+wait 100
+expect micbrcur == 3
+encpush B
+wait 1500
+expect micready == 1
+expect micboost == 340
+# B1 : 1 FOIS -> LOOP, la touche tenue : la boucle rejouée
+hwbtn B1 press
+wait 100
+hwpad 0 0 down
+wait 300
+measure
+wait 2000
+# (l'original : 1454)
+expect rms > 1300
+expect rms < 1600
+hwpad 0 0 up
+wait 300

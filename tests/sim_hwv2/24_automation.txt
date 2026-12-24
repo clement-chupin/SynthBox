@@ -61,7 +61,7 @@ hwbtn PLAY press
 hwbtn PLAY press
 wait 100
 expect autolanes == 0
-# FM1 (ses potards n'ont pas de valeur affichée : l'automation rejoue les tours du potard)
+# FM1 (2026-12-23 : ses potards ont leur valeur (potLive()) : la piste est absolue, comme ailleurs)
 mode FM1
 wait 300
 knob K2 0.0
@@ -77,7 +77,7 @@ wait 300
 hwbtn PLAY up
 wait 100
 expect autolanes == 1
-expect autokind == 2
+expect autokind == 1
 wait 2000
 expect autolanes == 1
 # l'automation de FM1 qui tourne ne fait pas lire au joystick les patterns de FM1 depuis le menu (le propriétaire, 2026-12-03 : « si

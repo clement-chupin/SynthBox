@@ -1,0 +1,131 @@
+# 117 — Les FX = les modules de RACK (2026-12-23, le propriétaire : « je ne retrouve pas la saturation dans les FX, et le drive dans les
+# rack, harmonise tous les modules, tous les modules de rack doivent pouvoir se retrouver en FX et inversement [...] un système de page
+# dans le menu F3 via B1-3. B1 pour changer de page, B2 pour accéder au lfo du FX [...] et B3 pour reset le fx » ; « mettre 2 fois le
+# même FX dans la grille »). Une case = un module de la bibliothèque (26 : + SAT, GAIN, CAB) avec ses propres réglages ; deux cases peuvent
+# tenir le même ; RACK a DRIVE (DV) et RAND (RH).
+expect fxcount == 26
+# DRIVE dans la case 5 (FLANGER) : deux DRIVE dans la grille
+mode FX
+wait 300
+hwpad 0 1 press
+wait 50
+expect flcell == 4
+enc B -3
+wait 50
+expect fxgrid5 == 1
+expect fxgrid2 == 1
+# les deux allumés sur un accord FM1 : deux instances, sans saturer
+mode FM1
+wait 300
+fm1inst 65
+hwpad 3 0 down
+wait 300
+measure
+wait 800
+show sec
+expect rms > 700
+expect rms < 1300
+hwfn 3 press
+wait 400
+expect overlay == 1
+hwpad 1 0 press
+wait 50
+expect fxorder == DRIVE
+measure
+wait 800
+show un_drive
+# (le niveau comparé pondéré comme l'oreille, test 111 : les aigus ajoutés comptent plus, le RMS brut baisse un peu)
+expect rms > 450
+expect rms < 1700
+hwpad 0 1 press
+wait 50
+expect fxorder == DRIVE>DRIVE
+measure
+wait 800
+show deux_drive
+expect rms > 450
+expect rms < 1700
+expect clip == 0
+# B1 : la page suivante (REVERB a 6 réglages : 2 pages), B3 : ses réglages d'usine, B2 : son LFO (B2 : retour)
+hwpad 2 0 press
+wait 50
+expect fxsel == 2
+expect fxpage == 0
+hwbtn B1 press
+wait 50
+expect fxpage == 1
+hwbtn B1 press
+wait 50
+expect fxpage == 0
+fxparam REVERB 0 0.9
+expect fxvREVERB0 == 900
+hwbtn B3 press
+wait 50
+expect fxvREVERB0 == 300
+hwbtn B2 press
+wait 50
+expect overlay == 11
+hwbtn B2 press
+wait 50
+expect overlay == 1
+hwfn 3 press
+wait 100
+expect overlay == 0
+hwpad 3 0 up
+wait 300
+# SAT (la saturation de RACK) en FX
+mode FX
+wait 300
+hwpad 0 1 press
+enc B 22
+wait 50
+expect fxgrid5 == 23
+mode FM1
+wait 300
+fx SAT on
+hwpad 3 0 down
+wait 300
+measure
+wait 800
+show sat
+expect rms > 300
+expect clip == 0
+hwpad 3 0 up
+fx SAT off
+wait 300
+# RACK : DRIVE (DV) sur la ligne M, RAND (RH) : chaque frappe de DRUMS tirée
+mode RACK
+wait 300
+rackclear
+rackadd 0 OC
+rackadd 2 DV
+wait 200
+hwpad 3 0 down
+wait 300
+measure
+wait 800
+show rack_drive
+expect rms > 300
+expect clip == 0
+hwpad 3 0 up
+wait 300
+rackadd 2 RH
+rackval RH 0 1
+wait 100
+mode DRUMS
+wait 300
+expect randhits == 0
+hwpad 3 0 press 60
+wait 200
+hwpad 3 1 press 60
+wait 200
+expect randhits == 2
+# la grille d'usine remise (les réglages du simulateur restent d'un test à l'autre)
+mode FX
+wait 300
+hwbtn B1 press
+wait 50
+hwbtn B1 press
+wait 50
+expect fxgrid5 == 4
+expect fxgrid16 == 16

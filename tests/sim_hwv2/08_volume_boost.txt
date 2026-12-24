@@ -1,6 +1,7 @@
 # HWV2 : +10 dB numériques avant le limiteur (le propriétaire, 2026-11-30 : « augmente encore le volume du synthé de 10 dB » ; les
 # sorties du codec étaient déjà à leur maximum). La carte démarre avec (platformio.ini HWV2_DIGITAL_DB) ; le simulateur à 0 dB, ce test
 # le met. Des cas forts (batterie + delay + reverb, un accord FM1 au volume à fond) : jamais de saturation, le limiteur tient les crêtes.
+# (2026-12-23: the FX are RACK's modules, fxparam takes rack.c's order: FILT 0 Typ 1 Cut 2 Res, DELAY 0 Time 1 Fb 2 Mix 3 Pong, DRIVE 0 Typ 1 Drv)
 outboost 10
 bpm 120
 mode DRUM2
@@ -21,8 +22,8 @@ show batterie
 expect rms > 2500
 expect clip == 0
 fx DELAY on
-fxparam DELAY 0 1.0
-fxparam DELAY 2 0.9
+fxparam DELAY 2 1.0
+fxparam DELAY 1 0.9
 fx REVERB on
 fx DRIVE on
 knob VOL 1.0

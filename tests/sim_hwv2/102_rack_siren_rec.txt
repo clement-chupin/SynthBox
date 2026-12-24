@@ -1,0 +1,73 @@
+# 102 — RACK : le module SIREN joué et réglé depuis le RACK, et le REC des modes placés (2026-12-21, le propriétaire : « dans RACK, le
+# module SIREN ne fonctionne pas, je n'arrive pas à rec des notes joué du modul drums »). Le curseur sur MR : les 16 touches sont ses
+# sirènes (tenue = la porte), B3 ses pages SON LFO ENV DUB. Sur MD / MP / MR, F2 = le REC de ce mode : les frappes vont dans son motif.
+realtime on
+mode RACK
+wait 300
+rackclear
+wait 200
+rackadd 2 MR
+wait 400
+rackcur 2 0
+wait 100
+# une sirène jouée par une touche
+measure
+hwpad 3 0 down
+wait 600
+show siren_rack
+expect rms > 200
+expect clip == 0
+expect sirenvoices >= 1
+hwpad 3 0 up
+wait 1500
+# B3 : SON puis LFO ; K1 = la note de la sirène
+hwbtn B3 press
+wait 100
+expect rackpage == 1
+knob K1 0.2
+wait 50
+knob K1 0.9
+wait 100
+hwbtn B3 press
+wait 100
+expect rackpage == 2
+# REC du SIREN : en lecture, une sirène tenue s'écrit sur son pas
+hwfn 2 press
+wait 400
+expect sirenrec == 1
+hwfn 1 press
+wait 300
+expect sirensteps == 0
+hwpad 3 0 down
+wait 200
+hwpad 3 0 up
+wait 300
+expect sirensteps >= 1
+hwfn 1 press
+wait 200
+hwfn 2 press
+wait 400
+expect sirenrec == 0
+# DRUMS : une frappe en REC s'écrit dans son motif
+rackclear
+wait 200
+rackadd 2 MD
+wait 400
+rackcur 2 0
+wait 100
+hwfn 2 press
+wait 400
+expect dxrec == 1
+hwfn 1 press
+wait 300
+hwpad 3 2 press
+wait 300
+expect dxsteps >= 1
+hwpad 3 2 press
+wait 500
+expect dxsteps >= 2
+hwfn 1 press
+wait 200
+hwfn 2 press
+wait 400
+expect dxrec == 0

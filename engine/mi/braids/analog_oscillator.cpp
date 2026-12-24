@@ -61,7 +61,9 @@ uint32_t AnalogOscillator::ComputePhaseIncrement(int16_t midi_pitch) {
   uint32_t b = lut_oscillator_increments[(ref_pitch >> 4) + 1];
   uint32_t phase_increment = a + \
       (static_cast<int32_t>(b - a) * (ref_pitch & 0xf) >> 4);
-  phase_increment >>= num_shifts;
+  // GrvEP-fusion: at 16 kHz the table is 32 kHz's, an octave shift less (braids_inc_sub); none left: Nyquist and over, held
+  if (num_shifts >= static_cast<size_t>(braids_inc_sub)) phase_increment >>= (num_shifts - braids_inc_sub);
+  else phase_increment = phase_increment >= 0x80000000u ? 0xFFFFFFFFu : phase_increment << 1;
   return phase_increment;
 }
 

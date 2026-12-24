@@ -6,9 +6,18 @@
 // the bar's end while playing), pushed = clear it ("SUPPRIMER PAT", pushed again: cleared; 2026-12-11), turned while pushed = the
 // page of K1-K4 (rackPageStep()). The notes are stored without the octave: F4's octave
 // transposes the pattern too. It plays in the background as FM1's does (rkStepPlay() from the shared tick).
+// Compiled twice (2026-12-22): RACK's (global) and SERUM's (main.cpp: namespace serseq, RK_MODE MODE_SERUM...), as drums2.inc for DRUMS2.
+#ifndef RK_MODE
+#define RK_MODE MODE_RACK
+#define RK_NOTE_ON rkNoteOn
+#define RK_NOTE_OFF rkNoteOff
+#define RK_NAME "RACK"
+#endif
+#ifndef RK_PATS
 #define RK_PATS  4
 #define RK_STEPS 128
 #define RK_POLY  4
+#endif
 struct RkStep { uint8_t note[RK_POLY], len[RK_POLY], vel[RK_POLY], skip; };
 struct RkSeq  { RkStep st[RK_PATS][RK_STEPS]; uint8_t len[RK_PATS]; };   // ~8 KB, PSRAM
 static RkSeq*   rkSeq = nullptr;
@@ -16,7 +25,7 @@ static uint8_t  rkCur = 0;
 static int8_t   rkQueued = -1;
 static uint32_t rkOrg = 0, rkStepCount = 0;
 static bool     rkRec = false;
-static uint8_t  rkCursor = 0, rkStepAt = 255, rkStepHeld = 0, rkStep = 0;
+static uint8_t  rkCursor = 0, rkStepAt = 255, rkStepHeld = 0, rkStep = 0, rkStepMask = 0;   // (rkStepMask: the slots this press wrote)
 static uint8_t  rkOnNote[16], rkOnLeft[16];
 static unsigned long rkLastMs = 0;
 struct RkRecKey { uint8_t step, slot; uint32_t start; bool on; };
@@ -34,7 +43,7 @@ static uint8_t rkCurPat() { return rkCur; }
 static uint8_t rkLen() { return rkSeq ? rkSeq->len[rkCur] : 16; }
 static uint8_t rkPos() { const uint32_t a = seqAbsStep(); return (uint8_t)((a >= rkOrg ? a - rkOrg : 0) % rkLen()); }
 static void rkAllOff() {
-    for (int i = 0; i < 16; i++) if (rkOnNote[i]) { audioRackNoteOff(rkOnNote[i]); rkOnNote[i] = 0; }
+    for (int i = 0; i < 16; i++) if (rkOnNote[i]) { RK_NOTE_OFF(rkOnNote[i]); rkOnNote[i] = 0; }
 }
 // The shown pattern emptied (its length back to 16), confirmed by encoder B's popup (fm1ClearAskClose(), fm1ClearSi 12).
 static void rkPatClear() {
@@ -51,15 +60,16 @@ static void rkStepPlay() {
     if (drum2Step == 0 && rkQueued >= 0) { rkCur = (uint8_t)rkQueued; rkQueued = -1; rkOrg = seqAbsStep(); }
     rkStepCount++;
     rkLastMs = millis();
-    for (int i = 0; i < 16; i++) if (rkOnNote[i] && --rkOnLeft[i] == 0) { audioRackNoteOff(rkOnNote[i]); rkOnNote[i] = 0; }
+    for (int i = 0; i < 16; i++) if (rkOnNote[i] && --rkOnLeft[i] == 0) { RK_NOTE_OFF(rkOnNote[i]); rkOnNote[i] = 0; }
     rkStep = rkPos();
     RkStep& st = rkSeq->st[rkCur][rkStep];
     for (int k = 0; k < RK_POLY; k++) {
         if (!st.note[k]) continue;
         if (st.skip & (1 << k)) { st.skip &= (uint8_t)~(1 << k); continue; }   // just recorded ahead: it already sounds
         const uint8_t nt = (uint8_t)grvClamp((int)st.note[k] + 12 * noteMap.getOctave(), 1, 127);
-        for (int i = 0; i < 16; i++) if (rkOnNote[i] == nt) { audioRackNoteOff(nt); rkOnNote[i] = 0; }
-        audioRackNoteOn(nt, st.vel[k] / 127.0f);
+        if (arSeqTake(RK_MODE, 0, nt, st.len[k])) continue;   // the arpeggiator plays the pattern (src/arp_menu.inc)
+        for (int i = 0; i < 16; i++) if (rkOnNote[i] == nt) { RK_NOTE_OFF(nt); rkOnNote[i] = 0; }
+        RK_NOTE_ON(nt, st.vel[k] / 127.0f);
         for (int i = 0; i < 16; i++) if (!rkOnNote[i]) { rkOnNote[i] = nt; rkOnLeft[i] = st.len[k] ? st.len[k] : 1; break; }
     }
 }
@@ -90,7 +100,7 @@ static void rkRecToggle() {
 static void rkLenChange(bool twice) {
     if (!rkEnsure()) return;
     const int len = rkLen();
-    if (twice ? len >= RK_STEPS : len <= 16) { bigPopupShow("RACK  LONGUEUR", twice ? "128 PAS" : "16 PAS", twice ? "LE MAXIMUM" : "LE MINIMUM"); return; }
+    if (twice ? len >= RK_STEPS : len <= 16) { bigPopupShow(RK_NAME "  LONGUEUR", twice ? "128 PAS" : "16 PAS", twice ? "LE MAXIMUM" : "LE MINIMUM"); return; }
     bool back = false;
     if (twice) {
         for (int s = len; s < len * 2 && !back; s++) for (int k = 0; k < RK_POLY; k++) back |= rkSeq->st[rkCur][s].note[k] != 0;
@@ -98,7 +108,7 @@ static void rkLenChange(bool twice) {
     }
     rkSeq->len[rkCur] = (uint8_t)(twice ? len * 2 : len / 2);
     rkCursor = (uint8_t)(rkCursor % rkLen());
-    seqLenPopup("RACK", rkLen(), twice, back);
+    seqLenPopup(RK_NAME, rkLen(), twice, back);
 }
 static int rkFreeSlot(RkStep& st, uint8_t note) {
     for (int k = 0; k < RK_POLY; k++) if (st.note[k] == note) return k;   // the same note again: replaced
@@ -110,6 +120,7 @@ static void rkRecordPress(uint8_t row, uint8_t col, uint8_t note, uint8_t vel) {
     if (!rkRec || !rkSeq || row >= KBD_NOTE_ROWS || col >= KBD_COLS) return;
     if (!drum2Playing) {   // step entry: the first key of a press on the cursor, which moves on; keys pressed meanwhile join it (a chord)
         if (!rkStepHeld) {
+            rkStepMask = 0;
             RkStep& c = rkSeq->st[rkCur][rkCursor];
             for (int k = 0; k < RK_POLY; k++) if (c.note[k] == note) {   // already there: taken off, the cursor stays
                 c.note[k] = c.len[k] = c.vel[k] = 0; c.skip &= (uint8_t)~(1 << k);
@@ -123,6 +134,7 @@ static void rkRecordPress(uint8_t row, uint8_t col, uint8_t note, uint8_t vel) {
         RkStep& st = rkSeq->st[rkCur][rkStepAt];
         const int s = rkFreeSlot(st, note);
         st.note[s] = note; st.vel[s] = vel; st.len[s] = 1; st.skip &= (uint8_t)~(1 << s);
+        rkStepMask |= (uint8_t)(1 << s);
         return;
     }
     const unsigned long stepMs = (unsigned long)(60000.0f / bpmF() / 4.0f);
@@ -145,12 +157,26 @@ static void rkRecordRelease(uint8_t row, uint8_t col) {
     if (millis() - rkLastMs > stepMs / 2) held++;   // released past the half of a step: that step counts
     rkSeq->st[rkCur][k.step].len[k.slot] = (uint8_t)grvClamp((int)held, 1, (int)rkLen());
 }
+// REC stopped, keys held (2026-12-22, FM1's fm1StepJoy()): JX right = the notes this press wrote one step longer, the cursor after them,
+// left = one shorter. Only with keys held: the joystick alone stays RACK's module cursor.
+static bool rkStepKeysHeld() { return rkRec && rkSeq && !drum2Playing && rkStepHeld && rkStepAt != 255 && rkStepMask; }
+static void rkStepJoy(float jx) {
+    const int d = stepJoyRepeat(jx);
+    if (!d || !rkStepKeysHeld() || rkStepAt >= rkLen()) return;
+    RkStep& st = rkSeq->st[rkCur][rkStepAt];
+    const int L = rkLen();
+    int len = 1;
+    for (int k = 0; k < RK_POLY; k++) if ((rkStepMask >> k) & 1) len = std::max(len, (int)st.len[k]);
+    len = grvClamp(len + d, 1, L);
+    for (int k = 0; k < RK_POLY; k++) if (((rkStepMask >> k) & 1) && st.note[k]) st.len[k] = (uint8_t)len;
+    rkCursor = (uint8_t)((rkStepAt + len) % L);
+}
 // The header's left part: "RACK P1 05/16 REC".
 static void rkHeader(char* o, size_t n) {
     char q[8] = "";
     if (rkQueued >= 0) snprintf(q, sizeof q, ">%d", rkQueued + 1);
     const int pos = drum2Playing ? rkStep + 1 : rkCursor + 1;
-    snprintf(o, n, "RACK P%d%s %02d/%d%s", rkCur + 1, q, pos, rkLen(), rkRec ? " REC" : "");
+    snprintf(o, n, RK_NAME " P%d%s %02d/%d%s", rkCur + 1, q, pos, rkLen(), rkRec ? " REC" : "");
 }
 // The runner's metrics: 0 pattern, 1 length, 2 notes in the pattern, 3 REC, 4 the cursor, 5 the step playing, 6 notes sounding, 7 queued + 1
 uint32_t simtRackSeq(int what) {
@@ -165,6 +191,11 @@ uint32_t simtRackSeq(int what) {
         case 5: return rkStep;
         case 6: for (int i = 0; i < 16; i++) n += rkOnNote[i] != 0; return (uint32_t)n;
         case 7: return (uint32_t)(rkQueued + 1);
+        case 8: if (rkSeq) for (int s = 0; s < RK_STEPS; s++) for (int k = 0; k < RK_POLY; k++) if (rkSeq->st[rkCur][s].note[k]) n = std::max(n, (int)rkSeq->st[rkCur][s].len[k]); return (uint32_t)n;   // (the longest note)
         default: return 0;
     }
 }
+#undef RK_MODE
+#undef RK_NOTE_ON
+#undef RK_NOTE_OFF
+#undef RK_NAME

@@ -174,10 +174,15 @@ static void srPatClear() {
 
 // ==================== SIREN HOOKS ====================
 static CtrlLabels srLabels() {
+#ifdef GRVEP_HWV2
+    const char* f4 = (hwv2Page() & 2) ? "P9-16" : "P1-8";   // F4: the pads' page
+#else
+    const char* f4 = "MOTIF";
+#endif
     if (s_overlay == OVERLAY_FX && fxList[fxSelected].active)
-        return {"PAGE", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "PLAY", "FX", "REC", "MOTIF"};
+        return {"PAGE", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "PLAY", "FX", "REC", f4};
     const char* const* n = kSrParamName[srPage & 3];
-    return {"PAGE", n[0], n[1], n[2], n[3], "PLAY", "FX", "REC", "MOTIF"};
+    return {"PAGE", n[0], n[1], n[2], n[3], "PLAY", "FX", "REC", f4};
 }
 static void srEnter(uint8_t prev) {
     (void)prev;
@@ -197,7 +202,26 @@ static void srButton(uint8_t btn, bool pressed) {   // the logical buttons (btnM
         if (old != OVERLAY_FX) s_overlay = OVERLAY_FX;
     }
     if (btn == 2) { srRec = !srRec; msgShow("REC", srRec ? "ARME" : "OFF"); }
+#ifdef GRVEP_HWV2
+    if (btn == 3) hwv2SetPage(hwv2Page() ^ 2);   // F4: the pads 1-8 / 9-16 (2026-12-22; the patterns are B1-B2 / B3 clears)
+#else
     if (btn == 3) srQueue((uint8_t)(srMixPat() + 1));
+#endif
+}
+// A pad pressed / released: its gate, and under REC its nearest step (srKey(); RACK's focus, src/modes/rack_modes.inc)
+static void srPadPress(uint8_t pad, bool pressed) {
+    if (!srMem || pad >= SR_PADS) return;
+    srSel = pad;
+    srKeyHeld[pad] = pressed;
+    if (pressed) {
+        srPadOn(pad);
+        if (srRec && drum2Playing) {          // REC: on the nearest step
+            const unsigned long stepMs = (unsigned long)(60000.0f / bpmF() / 4.0f);
+            const bool next = millis() - drum2LastStepMs > stepMs / 2;
+            const uint8_t at = (uint8_t)((drum2Step + (next ? 1 : 0)) % srLen());
+            srMem->on[srCur][pad][at] = 1;
+        }
+    } else if (!srSeqLeft[pad]) srPadOff(pad);
 }
 static void srKey(uint8_t row, uint8_t col, bool pressed) {
     srEnsure();
@@ -206,17 +230,7 @@ static void srKey(uint8_t row, uint8_t col, bool pressed) {
     if (row <= 1) {
         const uint8_t pad = (uint8_t)(row * 8 + c7);
         if (pressed && g_physHeld[3]) { g_physJoyUsed[3] = true; if (row == 0) srQueue(c7); return; }   // B4 held + a pad of row 0: that pattern
-        srSel = pad;
-        srKeyHeld[pad] = pressed;
-        if (pressed) {
-            srPadOn(pad);
-            if (srRec && drum2Playing) {          // REC: on the nearest step
-                const unsigned long stepMs = (unsigned long)(60000.0f / bpmF() / 4.0f);
-                const bool next = millis() - drum2LastStepMs > stepMs / 2;
-                const uint8_t at = (uint8_t)((drum2Step + (next ? 1 : 0)) % srLen());
-                srMem->on[srCur][pad][at] = 1;
-            }
-        } else if (!srSeqLeft[pad]) srPadOff(pad);
+        srPadPress(pad, pressed);
         return;
     }
     if (!pressed) return;
@@ -253,6 +267,7 @@ static bool srPotLive(int i, char* out, size_t n, float* norm) {
     srFmt(i, out, n, norm);
     return true;
 }
+static void srEdit(uint8_t pg, int k, float d);
 static void srPots() {
     if (s_overlay == OVERLAY_FX) { if (fxList[fxSelected].active) applyFxPots(fxSelected); return; }
     srEnsure();
@@ -263,15 +278,23 @@ static void srPots() {
         srPage = (uint8_t)(((int)srPage + m) % 4 + 4) % 4;
         potPopupShow("PAGE", kSrPageName[srPage]);
     }
-    SrPad& P = srMem->pad[srSel];
-    SirenParams& p = P.p;
     for (int k = 0; k < 4; k++) {
         const float d = pots[3 + k].rawDelta;
         if (fabsf(d) < 0.0005f) continue;
-        static float acc[4] = {};
         char vb[16];
-        const char* lab = kSrParamName[srPage][k];
-        switch (srPage * 4 + k) {
+        srEdit(srPage, k, d);
+        { float nm; srFmt(k, vb, sizeof vb, &nm); }
+        potPopupShow(kSrParamName[srPage][k], vb);
+    }
+}
+// The picked pad's value k of page pg (DUB: the bus's) moved by d (a knob's turn), the sound following (srPots(); RACK's focus)
+static void srEdit(uint8_t pg, int k, float d) {
+    if (!srMem || pg > 3 || k < 0 || k > 3) return;
+    SrPad& P = srMem->pad[srSel];
+    SirenParams& p = P.p;
+    {
+        static float acc[4] = {};
+        switch (pg * 4 + k) {
             case 0: p.baseNote = constrain(p.baseNote + d * 48.0f, 24.0f, 100.0f); break;
             case 1: acc[k] += d * 8.0f; if (fabsf(acc[k]) >= 1.0f) { const int m = (int)acc[k]; acc[k] -= m; p.wave = (uint8_t)constrain((int)p.wave + m, 0, 3); } break;
             case 2: acc[k] += d * 32.0f; if (fabsf(acc[k]) >= 1.0f) { const int m = (int)acc[k]; acc[k] -= m; P.len = (uint8_t)constrain((int)P.len + m, 1, 16); } break;
@@ -289,9 +312,7 @@ static void srPots() {
             case 14: srTone = constrain(srTone + d, 0.0f, 1.0f); break;
             default: srRvb = constrain(srRvb + d, 0.0f, 1.0f); break;
         }
-        { float nm; srFmt(k, vb, sizeof vb, &nm); }
-        if (srPage == 3) srSendFx(); else srPadLive(srSel);
-        potPopupShow(lab, vb);
+        if (pg == 3) srSendFx(); else srPadLive(srSel);
     }
 }
 static void srTick() {
@@ -381,7 +402,7 @@ static void srLeds() {
     const unsigned long now = millis();
     for (int r = 0; r < KBD_NOTE_ROWS; r++) for (int c = 0; c < KBD_COLS; c++) {
         int gr = KBD_ROWS - 1 - r, gc = KBD_COLS - 1 - c, idx = gr * KBD_COLS + gc;
-        if (idx < 0 || idx >= NUM_LEDS + 4) continue;
+        if (idx < 0 || idx >= KBD_GRID_IDX) continue;
         int li = crdToIdx(idx, 0);
         if (li < 0 || li >= NUM_LEDS) continue;
         const uint8_t col7 = (uint8_t)(KBD_COLS - 1 - c), pad = (uint8_t)(r == 1 ? 8 + col7 : col7), hue = (uint8_t)(pad * 16);
@@ -399,7 +420,7 @@ static void srLeds() {
             const bool sounding = srVoiceOf(pad) >= 0 && (srKeyHeld[pad] || srSeqLeft[pad]);
             if (keyState[r][c] || sounding || now - srFlashMs[pad] < 80) leds[li] = CHSV(hue, 180, 255);
             else if (pad == srSel) leds[li] = CHSV(hue, 200, 120);
-            else                   leds[li] = CHSV(hue, 220, 40);
+            else                   leds[li] = CHSV(hue, 220, 70); // (70, not 40: FastLED squares the value on the board, 40 -> 6 on one channel for a pure hue (pads 1 / 7 / 11) but 3 + 3 for the others: those three stood out, 2026-12-23)
         }
     }
 }

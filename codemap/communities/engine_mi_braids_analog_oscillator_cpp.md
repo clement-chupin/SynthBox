@@ -1,6 +1,6 @@
 # engine/mi/braids/analog_oscillator.cpp
 
-engine/mi/braids/analog_oscillator.cpp, lines 46-603, 1 functions (vendored: keep changes minimal and marked).
+engine/mi/braids/analog_oscillator.cpp, lines 46-605, 1 functions (vendored: keep changes minimal and marked).
 
 > Copyright 2012 Emilie Gillet. Author: Emilie Gillet (emilie.o.gillet@gmail.com) Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 

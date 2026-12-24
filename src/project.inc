@@ -18,10 +18,27 @@
 static int      s_pjNum = -1;                  // the panel's folder (-1: none made yet this time)
 static bool     s_pjOpen = false;
 static bool     s_pjCfgDone = false, s_pjShotDone = false;
-static bool     s_pjRec = false;               // the audio being recorded
+static volatile bool s_pjRec = false;          // the audio being recorded
 static File     s_pjRecF;
-static uint32_t s_pjRecN = 0, s_pjRecMs = 0;
+static volatile uint32_t s_pjRecN = 0;
+static uint32_t s_pjRecMs = 0;
 static int      s_pjRecNum = -1;
+// One loop (2026-12-23, the owner: "si je double clic sur B1 pour lancer un enregistrement audio, je veux que ça lance un enregistrement,
+// mais d'une seule boucle sur les 8, 16, 32 ou 64 step. on devra donc attendre le début de la prochaine 0/x pour enregistrer jusqu'à x/x"):
+// B1 tapped twice in the panel = the free recording the first tap started is dropped, the take waits for the mode's pattern to come back
+// to its step 1 (or the transport to start), then records exactly its length (L steps at the tempo) and stops on its own.
+static volatile uint8_t s_pjLoop = 0;          // 0 none, 1 waiting for 0/L, 2 recording the loop
+static int      s_pjLoopLen = 16;              // L, steps
+static uint32_t s_pjLoopN = 0;                 // its length in samples
+static char     s_pjRecPath[48] = "";
+// A loop's tracks (2026-12-24, the owner: "si jamais il y a plusieurs pistes, je veux qu'il y ai un .wav master, et un .wav par pistes
+// jouées"): at the loop's start, the MASTER buses heard while it waited (the loop's length + 1.5 s; nothing heard: the transport starts
+// with it, every bus) are recorded beside the master, each into piste_NAME.wav; at the end the silent ones are removed, and with two
+// tracks or more left the master is master.wav (else audio.wav alone, as before).
+static File     s_pjStemF[MIX_COUNT];
+static int      s_pjStemKept = -1;
+static int16_t* s_pjStemBuf = nullptr;         // [512 frames][tracks] + a track's 512 (PSRAM, while one loop records)
+static const char* const kPjStemName[MIX_COUNT] = { "SYNTH", "DRUMS", "SAMPLES", "SERUM", "FM1", "DX7", "RACK", "SIREN" };
 static volatile bool s_pjShotWant = false, s_pjShotReady = false;
 static uint8_t* s_pjShot = nullptr;            // 128 x 160 palette indexes, 4 bits each (10 KB, taken for one screenshot, freed after)
 static char     s_pjMsg[24] = "";
@@ -43,8 +60,8 @@ static uint16_t* s_ldPrevImg = nullptr;         // its 128 x 160 RGB565 (PSRAM, 
 static bool     s_ldPrevOk = false;
 
 // ---- what a project holds ----
-static float   pjFxPar[FX_COUNT][4];
-static bool    pjFxAct[FX_COUNT];
+static bool    pjFxOn[FX_GRID];      // F3's cells on (2026-12-23: their modules and values in "fxCells")
+static uint8_t pjFxOrd[sizeof(fxOrderList)], pjFxOrdN = 0;
 static int     pjFeKnob[FM_TRACKS][4];
 PSRAM_TABLE(pjSmpPath, char[KBD_NOTE_ROWS][KBD_COLS][96]);   // (3 KB: PSRAM, as the other tables of the UI)
 #define pjSmpPath PSRAM_TAB(pjSmpPath)
@@ -54,6 +71,7 @@ static char    pjModeName[12];
 PSRAM_TABLE(pjSlicer, SlSaved);   // SLICER's file and settings (2026-12-10; 0.9 KB: PSRAM)
 #define pjSlicer PSRAM_TAB(pjSlicer)
 static bool    s_pjSlGot = false;
+static bool    s_pjFxGot = false;   // the project holds F3's cells (2026-12-23)
 struct PjVar { const char* name; void* (*ptr)(bool load); uint32_t size; };
 #define PJV(x)          {#x, [](bool) -> void* { return (void*)&(x); }, (uint32_t)sizeof(x)}
 #define PJM(nm, get, n) {nm, [](bool ld) -> void* { get }, (uint32_t)(n)}
@@ -79,14 +97,22 @@ static const PjVar kPj[] = {
     PJM("dxMem", if (ld) dxEnsure(); return dxMem;, sizeof(DxMem)),
     PJV(dxCur),
     PJM("dxPoly", if (ld) dxEnsure(); return dxPy;, sizeof(DxPoly)),   // DRUMS's POLY (2026-12-18)
+    PJM("dx2Mem", if (ld) dx2::dxEnsure(); return dx2::dxMem;, sizeof(dx2::DxMem)),   // DRUMS2 (2026-12-22)
+    PJV(dx2::dxCur),
+    PJM("dx2Poly", if (ld) dx2::dxEnsure(); return dx2::dxPy;, sizeof(dx2::DxPoly)),
     PJM("pyMem", if (ld) pyEnsure(); return pyMem;, sizeof(PyMem)),   // POLY (2026-12-09)
     PJM("mpMem", if (ld) mpEnsure(); return mpMem;, sizeof(MpMem)),   // MPC (2026-12-16)
+    PJM("mpCy", if (ld) mpCyEnsure(); return mpCyM;, sizeof(MpCyMem)),   // MPC's cymbals' sounds (2026-12-18)
+    PJM("mpHat2", if (ld) mpH2Ensure(); return mpH2;, sizeof(MpHat2)),   // MPC's charleys' second set (F4, 2026-12-19)
+    PJM("mp2Mem", if (ld) dx2::mpEnsure(); return dx2::mpMem;, sizeof(MpMem)),   // MPC2 (2026-12-23)
+    PJM("mp2Hat2", if (ld) dx2::mpH2Ensure(); return dx2::mpH2;, sizeof(MpHat2)),
     PJV(pyCur),
-    PJM("btMem", if (ld) btEnsure(); return btMem;, sizeof(BtMem)),   // BEAT (2026-12-08)
     PJM("slicer", if (ld) s_pjSlGot = true; return (void*)&pjSlicer;, sizeof(SlSaved)),   // SLICER (2026-12-10)
     PJV(grFile), PJV(grPos), PJV(grSize), PJV(grDens), PJV(grPitch), PJV(grSpray), PJV(grSpread), PJV(grDetune), PJV(grShape), PJV(grRev), PJV(grSpeed),   // GRANU (2026-12-08)
     // the FX (their settings and the chain's order), the LFOs on them (FX > LFO, MOD), the mixer, the automation lanes, RACK
-    PJV(pjFxAct), PJV(pjFxPar), PJV(fxOrderList), PJV(fxOrderCount), PJV(gModSlots),
+    // (2026-12-23: F3's cells are RACK modules, "fxCells"; an older project's FX entries are skipped: the FX stay as they are)
+    PJM("fxCells", if (ld) s_pjFxGot = true; return (void*)g_fxCell;, sizeof(FxCell) * FX_GRID), PJV(pjFxOn), PJV(pjFxOrd), PJV(pjFxOrdN),
+    PJM("gModSlots3", (void)ld; return (void*)gModSlots;, sizeof(gModSlots)),
     PJV(mixDb), PJM("mixMute", (void)ld; return (void*)const_cast<bool*>(mixMute);, sizeof(mixMute)),
     PJM("auto", if (ld && !s_auto && (s_auto = (AutoLane*)audioModeMem(sizeof(AutoLane) * AUTO_LANES))) memset(s_auto, 0, sizeof(AutoLane) * AUTO_LANES);
                 return s_auto;, sizeof(AutoLane) * AUTO_LANES),
@@ -96,6 +122,14 @@ static const PjVar kPj[] = {
     PJM("rackpar", if (ld) audioRackEnter(); return audioRack() ? (void*)audioRackParams() : nullptr;, sizeof(synth_params_t)),
     PJM("rkSeq", if (ld) rkEnsure(); return rkSeq;, sizeof(RkSeq)),   // RACK's patterns (2026-12-10, src/modes/rack_seq.inc)
     PJV(rkCur),
+    PJM("slSeq", if (ld) slqEnsure(); return slqMem;, sizeof(SlqMem)),   // SLICER's patterns (2026-12-22)
+    PJV(slqCur),
+    PJM("micSeq", if (ld) smqEnsure(); return smqMem;, sizeof(SmqMem)),   // SAMPL's patterns (2026-12-22)
+    PJV(smqCur),
+    PJM("seSeq", if (ld) serseq::rkEnsure(); return serseq::rkSeq;, sizeof(serseq::RkSeq)),   // SERUM's patterns, its sound (2026-12-22)
+    {"seCur", [](bool) -> void* { return (void*)&serseq::rkCur; }, (uint32_t)sizeof(serseq::rkCur)},
+    PJM("sePatch", if (ld) seEnsureInit(); return (void*)sePatch;, sizeof(sePatch)),
+    PJV(sePreset),
 };
 #undef PJV
 #undef PJM
@@ -103,7 +137,8 @@ static const PjVar kPj[] = {
 static void pjGather() {   // the values kept elsewhere into the table's variables
     for (uint8_t si = 0; si < SEQ_NSEQ; si++) seqPatStore(si);
     if (currentMode == MODE_FELUCA) fmT[fmEd].oct = noteMap.getOctave();
-    for (int i = 0; i < FX_COUNT; i++) { pjFxAct[i] = fxList[i].active; memcpy(pjFxPar[i], fxList[i].params, sizeof pjFxPar[i]); }
+    for (int c = 0; c < FX_GRID; c++) { fxCellStore(c); pjFxOn[c] = fxList[c].active; }
+    memcpy(pjFxOrd, fxOrderList, sizeof pjFxOrd); pjFxOrdN = fxOrderCount;
     for (int t = 0; t < FM_TRACKS; t++) for (int k = 0; k < 4; k++) pjFeKnob[t][k] = audioFeKnobValue(k, t);
     for (int r = 0; r < KBD_NOTE_ROWS; r++) for (int c = 0; c < KBD_COLS; c++) snprintf(pjSmpPath[r][c], sizeof pjSmpPath[r][c], "%s", sampleMap[r][c].c_str());
     slPjGather(pjSlicer);
@@ -233,8 +268,26 @@ static bool pjSaveConfig() {
 // The engines told what the variables now say, then the saved mode entered.
 static void pjApply() {
     // the FX: off, then the saved ones on in their order
-    for (int i = 0; i < FX_COUNT; i++) { fxList[i].active = pjFxAct[i]; memcpy(fxList[i].params, pjFxPar[i], sizeof pjFxPar[i]); }
-    if (fxOrderCount > FX_COUNT) fxOrderCount = 0;
+    if (s_pjFxGot) {   // the cells' modules and values, those saved on, in the saved order; the built-in ones as they are
+        for (int c = 0; c < FX_GRID; c++) {
+            if (g_fxCell[c].lib >= FX_LIB_N || g_fxCell[c].s.type != kFxLib[g_fxCell[c].lib].type) fxCellSetLib(c, g_fxGrid[c]);
+            if (g_fxCell[c].page >= fxCellPages(c)) g_fxCell[c].page = 0;
+            fxList[c].name = kFxLib[g_fxCell[c].lib].name;
+            g_fxGrid[c] = g_fxCell[c].lib;
+            fxCellLoadPage(c);
+            fxList[c].active = pjFxOn[c];
+        }
+        uint8_t sys[sizeof(fxOrderList)], n = 0;   // the built-in FX on now, in their order, then the cells in the saved order
+        for (int i = 0; i < fxOrderCount; i++) if (fxOrderList[i] < FX_SYS_N) sys[n++] = fxOrderList[i];
+        fxOrderCount = 0;
+        for (int i = 0; i < n; i++) fxOrderList[fxOrderCount++] = sys[i];
+        for (int i = 0; i < pjFxOrdN && i < (int)sizeof(pjFxOrd); i++) {
+            const int e = pjFxOrd[i];
+            if (e >= 32 && e < 32 + FX_GRID && fxList[e - 32].active) fxOrderAdd((uint8_t)e);
+        }
+        for (int c = 0; c < FX_GRID; c++) if (fxList[c].active) fxOrderAdd((uint8_t)(32 + c));
+        grvSettingsChanged();
+    }
     audioSetFxOrder(fxOrderList, fxOrderCount);
     applyAllFx();
     mixDirty = true;
@@ -245,6 +298,23 @@ static void pjApply() {
     if (rkSeq) for (int p = 0; p < RK_PATS; p++) { uint8_t& l = rkSeq->len[p]; if (l < 16 || l > RK_STEPS || (l & (l - 1))) l = 16; }
     rkQueued = -1; rkRec = false; rkCursor = 0; rkStepHeld = 0; rkStepAt = 255; rkOrg = seqAbsStep();
     memset(rkRecKey, 0, sizeof rkRecKey);
+    serseq::rkAllOff();   // SERUM's: the same
+    if (serseq::rkCur >= RK_PATS) serseq::rkCur = 0;
+    if (serseq::rkSeq) for (int p = 0; p < RK_PATS; p++) { uint8_t& l = serseq::rkSeq->len[p]; if (l < 16 || l > RK_STEPS || (l & (l - 1))) l = 16; }
+    serseq::rkQueued = -1; serseq::rkRec = false; serseq::rkCursor = 0; serseq::rkStepHeld = 0; serseq::rkStepAt = 255; serseq::rkOrg = seqAbsStep();
+    memset(serseq::rkRecKey, 0, sizeof serseq::rkRecKey);
+    seEnsureInit();   // (a project without SERUM: its first preset)
+    if (sePreset < 0 || sePreset >= SE_NPRESETS) sePreset = 0;
+    for (float& v : sePatch) if (!(v >= 0.0f && v <= 1.0f)) v = 0.5f;
+    seSend();
+    slqAllOff();   // SLICER's patterns: lengths checked, from the start
+    if (slqCur >= SLQ_PATS) slqCur = 0;
+    smqAllOff();
+    if (smqCur >= SMQ_PATS) smqCur = 0;
+    if (smqMem) for (int i = 0; i < SMQ_PATS; i++) if (smqMem->len[i] < 16 || smqMem->len[i] > SMQ_STEPS) smqMem->len[i] = 16;
+    smqQueued = -1; smqRec = false; smqCursor = 0; smqHeld = 0; smqStepAt = 255; smqOrg = seqAbsStep();
+    if (slqMem) for (int p = 0; p < SLQ_PATS; p++) { uint8_t& l = slqMem->len[p]; if (l < 16 || l > SLQ_STEPS || (l & (l - 1))) l = 16; }
+    slqQueued = -1; slqRec = false; slqCursor = 0; slqHeld = 0; slqStepAt = 255; slqOrg = seqAbsStep();
     for (int t = 0; t < FM_TRACKS; t++) {
         FmTrack& T = fmT[t];
         T.queued = T.view = -1; T.rec = false; T.cursor = 0; T.org = seqAbsStep();
@@ -256,6 +326,7 @@ static void pjApply() {
     if (fmEd > 1) fmEd = 0;
     // the pads' sounds
     dxAfterLoad();   // (DRUMS: its sounds, its sample drums' files)
+    dx2::dxAfterLoad();   // (DRUMS2's)
     if (pyMem) { for (uint8_t p = 0; p < PY_MT; p++) pySendPad(p); pyQueued = -1; pyResetIdx(); }
     srSendFx();
     srQueued = -1;
@@ -290,8 +361,9 @@ static void pjApply() {
     // DRUMS / METAL / TRIG / ALEA / MACHN open it), else by its number from a project saved before names were kept.
     AppMode m = MODE_COUNT;
     if (!strcmp(pjModeName, "FM1") || !strcmp(pjModeName, "FM2")) m = MODE_FELUCA;
-    else if (!strcmp(pjModeName, "DRUMS2") || !strcmp(pjModeName, "METAL") || !strcmp(pjModeName, "TRIG")
+    else if (!strcmp(pjModeName, "METAL") || !strcmp(pjModeName, "TRIG")
           || !strcmp(pjModeName, "ALEA") || !strcmp(pjModeName, "MACHN")) m = MODE_DRUMS2;
+    else if (!strcmp(pjModeName, "BEAT")) m = MODE_MICRO;   // BEAT deleted (2026-12-22): its sequences are SAMPL's
     else if (pjModeName[0]) for (int i = 0; i < MODE_COUNT; i++) if (!strcmp(kModes[i].name, pjModeName)) { m = (AppMode)i; break; }
     if (m == MODE_COUNT) m = pjMode < MODE_COUNT ? (AppMode)pjMode : MODE_FELUCA;
     if (m == MODE_LOAD) m = MODE_FELUCA;
@@ -306,6 +378,7 @@ static void pjApply() {
 static int pjLoadFile(const char* path) {
     File f = SD.open(path, FILE_READ);
     if (!f) return -1;
+    s_pjFxGot = false;
     char mg[8];
     const int gotH = f.read((uint8_t*)mg, 8);
     if (gotH != 8 || memcmp(mg, "GRVPROJ1", 8)) {
@@ -386,36 +459,206 @@ static bool pjWriteShot() {
 }
 
 // ---- the audio ----
-static void pjRecDrain() {
-    if (!s_pjRec) return;
-    int16_t* const buf = g_ioScratch;   // (512 used)
+// The card's side of a take (2026-12-24, the owner: "il y a un ralentissement lors de l'enregistrement de l'audio"): the ring's frames go to
+// the card from a task of its own ("pjRec", priority 2 under loop()'s 3, its stack in PSRAM as "smpLoad"), not from loop(): a write that
+// waited on the card (a cluster found, the tracks' files opened) held loop(), the sequencer's steps with it (late notes, then caught up)
+// and the screen. loop() keeps what needs no card: the loop's start (the ring emptied, the tracks started) and the waiting's frames dropped.
+// What both touch (the files, the take's state) under a lock: loop()'s start / stop / finish wait for the task's current pass. The
+// simulator runs the task's pass from pjTick() (its test runner renders between loop()'s passes).
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+static SemaphoreHandle_t s_pjMtx = nullptr;
+struct PjLock { PjLock() { if (s_pjMtx) xSemaphoreTake(s_pjMtx, portMAX_DELAY); } ~PjLock() { if (s_pjMtx) xSemaphoreGive(s_pjMtx); } };
+#else
+struct PjLock { PjLock() {} };
+#endif
+static std::atomic<bool> s_pjDoneReq{false};      // the task: the loop is whole (loop() finishes the take)
+static std::atomic<bool> s_pjStemPrepReq{false};  // loop(): one loop armed, open the tracks' files
+static std::atomic<bool> s_pjStemReady{false};    // the task: they are open
+static std::atomic<int>  s_pjStemOn{0};           // the tracks recording (set at the loop's start)
+static int16_t* s_pjIoBuf = nullptr;              // the task's 512 frames (PSRAM)
+static void pjStemPath(int bus, char* p, size_t n) {
+    const char* sl = strrchr(s_pjRecPath, '/');
+    snprintf(p, n, "%.*s/piste_%s.wav", sl ? (int)(sl - s_pjRecPath) : 0, s_pjRecPath, kPjStemName[bus]);
+}
+static void pjStemsPrepare() {   // the task: a file per bus (those left out at the loop's start are removed at its end)
+    s_pjStemPrepReq = false;
+    if (!s_pjStemBuf) s_pjStemBuf = (int16_t*)smpBigAlloc((size_t)512 * (MIX_COUNT + 1) * 2);
+    if (!s_pjStemBuf) return;
+    SdWriteGuard g_;
+    // only the buses heard lately (all of them when none yet: the transport starts with the loop), each with a 512-byte stdio buffer
+    // (2026-12-24, the board: 9 files at the default 4 KB took the internal RAM, the card's bounce buffers then failed "not enough mem"
+    // and the take was lost: audio.wav of 0 bytes, /PROJETS/P020..P022)
+    const uint32_t loopMs = (uint32_t)((float)s_pjLoopLen * 15000.0f / bpmF());
+    uint8_t mask = audioRecStemActive(loopMs + 1500);
+    if (!mask) mask = 0xFF;
+    char p[64];
+    for (int b = 0; b < MIX_COUNT; b++) {
+        if (!(mask & (1 << b)) || s_pjStemF[b]) continue;
+        pjStemPath(b, p, sizeof p);
+        s_pjStemF[b] = SD.open(p, FILE_WRITE);
+        if (!s_pjStemF[b]) { Serial.printf("[PROJ] %s: not opened\n", p); continue; }
+        s_pjStemF[b].setBufferSize(512);
+        micWavHeader(s_pjStemF[b], 0);
+    }
+    s_pjStemReady = true;
+}
+static void pjStemsClose(bool keep) {   // loop(), locked: the heard tracks' headers, every other file removed
+    const int on = s_pjStemOn;
+    bool heard[MIX_COUNT] = {};
+    int kept = 0;
+    if (keep) for (int i = 0; i < on; i++) { const int bus = audioRecStemBus(i); if (bus >= 0 && audioRecStemPeak(i) > 16) { heard[bus] = true; kept++; } }
+    if (kept < 2) { memset(heard, 0, sizeof heard); kept = 0; }   // (one track heard: the master is it)
+    char p[64];
+    for (int b = 0; b < MIX_COUNT; b++) {
+        if (!s_pjStemF[b]) continue;
+        if (heard[b]) { s_pjStemF[b].seek(0); micWavHeader(s_pjStemF[b], s_pjRecN); }
+        s_pjStemF[b].close();
+        if (!heard[b]) { pjStemPath(b, p, sizeof p); SD.remove(p); }
+    }
+    s_pjStemKept = on ? kept : -1;
+    audioRecStemsStop();
+    free(s_pjStemBuf); s_pjStemBuf = nullptr;
+    s_pjStemOn = 0; s_pjStemReady = false; s_pjStemPrepReq = false;
+}
+static void pjStemsStart() {   // loop(), the loop's start: the buses heard while it waited (see s_pjStemF)
+    s_pjStemOn = 0; s_pjStemKept = -1;
+    if (!s_pjStemPrepReq && !s_pjStemReady) return;           // (the files could not be made)
+    const uint32_t loopMs = (uint32_t)((float)s_pjLoopLen * 15000.0f / bpmF());
+    uint8_t mask = audioRecStemActive(loopMs + 1500);
+    if (!mask) mask = 0xFF;                                    // (nothing heard yet: the transport starts with the loop)
+    if (s_pjStemReady) { uint8_t open = 0; for (int b = 0; b < MIX_COUNT; b++) if (s_pjStemF[b]) open |= (uint8_t)(1 << b); mask &= open; }
+    if (!(mask & (mask - 1))) return;                          // one track: the master is it
+    const int n = audioRecStemsStart(mask);
+    if (n < 2) { audioRecStemsStop(); return; }
+    s_pjStemOn = n;
+}
+static constexpr uint32_t kPjFade = 96;   // ~2 ms
+static int16_t pjFade(int16_t x, uint32_t pos) {   // the sample at pos of the take, faded in (and out at a loop's end)
+    uint32_t d = pos;
+    if (s_pjLoop == 2 && s_pjLoopN > pos) { const uint32_t e = s_pjLoopN - 1 - pos; if (e < d) d = e; }
+    return d >= kPjFade ? x : (int16_t)((int32_t)x * (int32_t)d / (int32_t)kPjFade);
+}
+static void pjWriterStep() {   // the task's pass (locked): the ring's frames to the card
+    if (s_pjStemPrepReq && !s_pjStemReady) pjStemsPrepare();
+    if (!s_pjRec || s_pjDoneReq || s_pjLoop == 1 || !s_pjIoBuf) return;   // (waiting for 0/L: loop() drops the frames)
+    const int on = s_pjStemOn;
+    if (on && (!s_pjStemReady || !s_pjStemBuf)) return;        // (its files still being opened: the ring holds them)
+    SdWriteGuard g_;
+    int16_t* const buf = s_pjIoBuf;
     for (int k = 0; k < 16; k++) {
-        const int n = audioRecTake(buf, 512);
+        int n = on ? audioRecTakeStems(buf, s_pjStemBuf, 512) : audioRecTake(buf, 512);
         if (n <= 0) break;
+        if (s_pjLoop == 2 && s_pjRecN + (uint32_t)n > s_pjLoopN) n = (int)(s_pjLoopN - s_pjRecN);
+        // a 2 ms fade at the take's start, and at a loop's end (2026-12-24, the owner: "un petit claquement au début": the take starts on
+        // what already sounded, 3890 at its first sample)
+        const bool edge = s_pjRecN < kPjFade || (s_pjLoop == 2 && s_pjRecN + (uint32_t)n + kPjFade > s_pjLoopN);
+        if (edge) for (int f = 0; f < n; f++) buf[f] = pjFade(buf[f], s_pjRecN + (uint32_t)f);
+        if (on) {   // each track's samples out of the frames
+            int16_t* const one = s_pjStemBuf + (size_t)512 * MIX_COUNT;
+            for (int i = 0; i < on; i++) {
+                const int bus = audioRecStemBus(i);
+                if (bus < 0 || !s_pjStemF[bus]) continue;
+                for (int f = 0; f < n; f++) one[f] = s_pjStemBuf[(size_t)f * on + i];
+                if (edge) for (int f = 0; f < n; f++) one[f] = pjFade(one[f], s_pjRecN + (uint32_t)f);
+                s_pjStemF[bus].write((const uint8_t*)one, (size_t)n * 2);
+            }
+        }
         s_pjRecF.write((const uint8_t*)buf, (size_t)n * 2);
         s_pjRecN += (uint32_t)n;
+        if (s_pjLoop == 2 && s_pjRecN >= s_pjLoopN) { s_pjDoneReq = true; return; }   // x/x: the loop is whole
     }
+}
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+static void pjRecTask(void*) {
+    for (;;) {
+        { PjLock l_; pjWriterStep(); }
+        vTaskDelay(pdMS_TO_TICKS(8));
+    }
+}
+#endif
+static bool pjWriterStart() {   // the task and its buffer, at the first take
+    if (!s_pjIoBuf) s_pjIoBuf = (int16_t*)smpBigAlloc(512 * 2);
+    if (!s_pjIoBuf) return false;
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+    if (!s_pjMtx) {
+        s_pjMtx = xSemaphoreCreateMutex();
+        if (!s_pjMtx) return false;
+        if (xTaskCreatePinnedToCoreWithCaps(pjRecTask, "pjRec", 6144, nullptr, 2, nullptr, tskNO_AFFINITY, MALLOC_CAP_SPIRAM) != pdPASS) {
+            vSemaphoreDelete(s_pjMtx); s_pjMtx = nullptr; return false;
+        }
+    }
+#endif
+    return true;
+}
+// the loop's length: the shown mode's pattern (FM1 / DX7, MPC's bars, BEAT's PAS elsewhere), 16 steps where there is none
+static int pjLoopLen() {
+    int L = -1;
+    if (currentMode == MODE_FELUCA) L = fmLen(fmEd);
+    else if (currentMode == MODE_MPC) L = (int)simtMpc(7) * 16;
+    else if (currentMode == MODE_MPC2) L = (int)dx2::simtMpc(7) * 16;
+    else L = seqCurLen();
+    return L > 0 ? L : 16;
+}
+static int pjLoopPos() {   // where the pattern is, 0..L-1
+    if (currentMode == MODE_FELUCA) return fmPos(fmEd) % s_pjLoopLen;
+    return (int)(((uint32_t)g_seqBars * 16u + drum2Step) % (uint32_t)s_pjLoopLen);
+}
+static void pjLoopBegin() {   // loop() (the step block), no card: 0/L, what the ring holds is from before it, dropped; the loop from now
+    pjStemsStart();                                   // (first: the frames kept after the drain below all have their tracks)
+    while (audioRecTake(g_ioScratch, 512) > 0) {}
+    audioRecStemPeakReset();                          // (a track heard only before 0/L is not kept)
+    s_pjRecN = 0; s_pjRecMs = millis();
+    s_pjLoopN = (uint32_t)lroundf((float)s_pjLoopLen * 15.0f / bpmF() * (float)audioSampleRate());
+    s_pjLoop = 2;                                     // (last: the task writes from here)
+    snprintf(s_pjMsg, sizeof s_pjMsg, "BOUCLE EN COURS");
+}
+// the shared clock's step block (main.cpp), after the step's notes: the loop's start at the pattern's step 1
+static void pjLoopStep() { if (s_pjRec && s_pjLoop == 1 && pjLoopPos() == 0) pjLoopBegin(); }
+static void pjRecFinish() {   // loop(), locked: the take closed (its length in the WAV's header)
+    SdWriteGuard g_;
+    audioRecStop();
+    s_pjRec = false;
+    s_pjRecF.seek(0); micWavHeader(s_pjRecF, s_pjRecN); s_pjRecF.close();
+    if (s_pjStemOn || s_pjStemReady || s_pjStemPrepReq) {
+        pjStemsClose(s_pjLoop == 2 && s_pjRecN >= s_pjLoopN);
+        if (s_pjStemKept >= 2) {   // the master beside its tracks
+            char p[64]; const char* sl = strrchr(s_pjRecPath, '/');
+            snprintf(p, sizeof p, "%.*s/master.wav", sl ? (int)(sl - s_pjRecPath) : 0, s_pjRecPath);
+            SD.remove(p);
+            if (!SD.rename(s_pjRecPath, p)) Serial.printf("[PROJ] %s: not renamed\n", p);
+            Serial.printf("[PROJ] loop: master + %d tracks, %lu lost\n", s_pjStemKept, (unsigned long)audioRecLost());
+        }
+    }
+    if (s_pjLoop == 2 && s_pjStemKept >= 2) { snprintf(s_pjMsg, sizeof s_pjMsg, "MASTER + %d PISTES", s_pjStemKept); msgShow("BOUCLE ENREGISTREE", s_pjMsg); }
+    else if (s_pjLoop == 2) { snprintf(s_pjMsg, sizeof s_pjMsg, "BOUCLE %d PAS OK", s_pjLoopLen); msgShow("BOUCLE ENREGISTREE", s_pjMsg); }
+    else if (s_pjLoop == 1) { SD.remove(s_pjRecPath); snprintf(s_pjMsg, sizeof s_pjMsg, "BOUCLE ANNULEE"); }   // (nothing recorded yet)
+    else snprintf(s_pjMsg, sizeof s_pjMsg, "AUDIO %lus", (unsigned long)(s_pjRecN / audioSampleRate()));
+    s_pjLoop = 0;
+    s_pjDoneReq = false;
 }
 static void pjRecToggle() {
     SdWriteGuard g_;
     if (s_pjRec) {
-        pjRecDrain();
-        audioRecStop();
-        s_pjRec = false;
-        s_pjRecF.seek(0); micWavHeader(s_pjRecF, s_pjRecN); s_pjRecF.close();
-        snprintf(s_pjMsg, sizeof s_pjMsg, "AUDIO %lus", (unsigned long)(s_pjRecN / audioSampleRate()));
+        PjLock l_;
+        if (!s_pjDoneReq) pjWriterStep();   // (what the ring still holds; it may close a whole loop)
+        pjRecFinish();
         return;
     }
     if (djRecording()) { snprintf(s_pjMsg, sizeof s_pjMsg, "DJ ENREGISTRE DEJA"); return; }
+    if (!pjWriterStart()) { snprintf(s_pjMsg, sizeof s_pjMsg, "PLUS DE MEMOIRE"); return; }
     char dir[32], p[48];
     if (!pjFolder(dir, sizeof dir)) { snprintf(s_pjMsg, sizeof s_pjMsg, "%s", s_pjErr); return; }
     snprintf(p, sizeof p, "%s/audio.wav", dir);
+    PjLock l_;
+    snprintf(s_pjRecPath, sizeof s_pjRecPath, "%s", p);
+    s_pjLoop = 0; s_pjDoneReq = false;
     s_pjRecF = SD.open(p, FILE_WRITE);
     if (!s_pjRecF) { snprintf(s_pjMsg, sizeof s_pjMsg, "CARTE: ECRITURE REFUSEE"); return; }
-    micWavHeader(s_pjRecF, 0);
+    s_pjRecF.setBufferSize(512); micWavHeader(s_pjRecF, 0);
     audioRecSource(1);
     if (!audioRecStart()) { s_pjRecF.close(); snprintf(s_pjMsg, sizeof s_pjMsg, "PLUS DE MEMOIRE"); return; }
-    s_pjRec = true; s_pjRecN = 0; s_pjRecMs = millis(); s_pjRecNum = s_pjNum;
+    s_pjRecN = 0; s_pjRecMs = millis(); s_pjRecNum = s_pjNum;
+    s_pjRec = true;
     snprintf(s_pjMsg, sizeof s_pjMsg, "AUDIO EN COURS");
 }
 
@@ -454,7 +697,22 @@ static bool pjIsOpen() { return s_pjOpen; }
 static void pjButton(int i) {   // B1..B3 while the panel is open
     SdWriteGuard g_;
     if (s_pjList) { if (i == 0) pjPushB(); else if (i == 2) s_pjList = false; return; }   // (the list: B1 loads, B3 back)
-    if (i == 0) pjRecToggle();
+    if (i == 0) {
+        if (s_pjRec && !s_pjLoop && millis() - s_pjRecMs < 400) {   // B1 tapped twice: one loop instead (the first tap's start dropped)
+            SdWriteGuard g2_;
+            PjLock l_;
+            s_pjRecF.close();
+            s_pjRecF = SD.open(s_pjRecPath, FILE_WRITE);             // (opened again: emptied)
+            if (!s_pjRecF) { audioRecStop(); s_pjRec = false; snprintf(s_pjMsg, sizeof s_pjMsg, "CARTE: ECRITURE REFUSEE"); return; }
+            s_pjRecF.setBufferSize(512); micWavHeader(s_pjRecF, 0);
+            s_pjRecN = 0;
+            s_pjLoopLen = pjLoopLen();
+            s_pjLoop = 1;
+            s_pjStemPrepReq = true;                                 // (the task opens the tracks' files while it waits)
+            snprintf(s_pjMsg, sizeof s_pjMsg, "BOUCLE: ATTENTE 0/%d", s_pjLoopLen);
+            if (drum2Playing && pjLoopPos() == 0) pjLoopBegin();
+        } else pjRecToggle();
+    }
     else if (i == 1) { s_pjErr = "CARTE: ECRITURE REFUSEE"; s_pjCfgDone = pjSaveConfig(); snprintf(s_pjMsg, sizeof s_pjMsg, "%s", s_pjCfgDone ? "CONFIG OK" : s_pjErr); }
     else {   // the next frame, without the panel (its 10 KB taken now, given back once written)
         if (!s_pjShot) s_pjShot = (uint8_t*)smpBigAlloc(128 * 160 / 2);
@@ -464,7 +722,14 @@ static void pjButton(int i) {   // B1..B3 while the panel is open
 }
 static void pjTick() {   // loop()
     SdWriteGuard g_;
-    pjRecDrain();
+    static bool s_wasPlaying = false;   // one loop waiting: the transport started = the pattern's step 1
+    if (s_pjRec && s_pjLoop == 1 && drum2Playing && !s_wasPlaying) pjLoopBegin();
+    s_wasPlaying = drum2Playing;
+    if (s_pjRec && s_pjLoop == 1) while (audioRecTake(g_ioScratch, 512) > 0) {}   // (waiting for 0/L: dropped, no card)
+#if !(defined(ESP_PLATFORM) && !defined(SIMULATOR))
+    { PjLock l_; pjWriterStep(); }   // (the board: the task "pjRec")
+#endif
+    if (s_pjDoneReq) { PjLock l_; if (s_pjRec) pjRecFinish(); else s_pjDoneReq = false; }
     static uint32_t s_joyNext = 0;   // the panel open: the joystick's Y = encoder B turned (the projects' list)
     if (s_pjOpen) { if (const int d = joyStepY(s_joyNext)) pjEnc(d); } else s_joyNext = 0;
     static uint32_t s_shotAskMs = 0;
@@ -482,7 +747,9 @@ static void pjTick() {   // loop()
 static void pjDraw() {   // drawScreen(), over the mode
     if (s_pjRec && !s_pjOpen) {   // recording: a red tag in the corner
         char b[16]; const uint32_t s = (millis() - s_pjRecMs) / 1000;
-        snprintf(b, sizeof b, "REC %lu:%02lu", (unsigned long)(s / 60), (unsigned long)(s % 60));
+        if (s_pjLoop == 1) snprintf(b, sizeof b, "REC 0/%d", s_pjLoopLen);
+        else if (s_pjLoop == 2) snprintf(b, sizeof b, "REC %lu/%d", (unsigned long)(s_pjLoopN ? (uint64_t)s_pjRecN * s_pjLoopLen / s_pjLoopN + 1 : 0), s_pjLoopLen);
+        else snprintf(b, sizeof b, "REC %lu:%02lu", (unsigned long)(s / 60), (unsigned long)(s % 60));
         oled.setFont(u8g2_font_5x7_tf);
         const int w = oled.getStrWidth(b) + 4;
         oled.setDrawColor(0); oled.drawBox(128 - w, 0, w, 9); oled.setDrawColor(1);
@@ -522,8 +789,10 @@ static void pjDraw() {   // drawScreen(), over the mode
     oled.setDrawColor(0); oled.drawStr(x + 4, y + 10, "ENREGISTRER"); oled.setDrawColor(1);
     oled.setFont(u8g2_font_5x7_tf);
     char b[32];
-    if (s_pjRec) { const uint32_t s = (millis() - s_pjRecMs) / 1000; snprintf(b, sizeof b, "B1 AUDIO: STOP %lu:%02lu", (unsigned long)(s / 60), (unsigned long)(s % 60)); }
-    else snprintf(b, sizeof b, "B1 AUDIO");
+    if (s_pjRec && s_pjLoop == 1) snprintf(b, sizeof b, "B1 BOUCLE: ATTENTE 0/%d", s_pjLoopLen);
+    else if (s_pjRec && s_pjLoop == 2) snprintf(b, sizeof b, "B1 BOUCLE %lu/%d", (unsigned long)(s_pjLoopN ? (uint64_t)s_pjRecN * s_pjLoopLen / s_pjLoopN + 1 : 0), s_pjLoopLen);
+    else if (s_pjRec) { const uint32_t s = (millis() - s_pjRecMs) / 1000; snprintf(b, sizeof b, "B1 AUDIO: STOP %lu:%02lu", (unsigned long)(s / 60), (unsigned long)(s % 60)); }
+    else snprintf(b, sizeof b, "B1 AUDIO  (X2: BOUCLE)");
     oled.drawStr(x + 4, y + 24, b);
     snprintf(b, sizeof b, "B2 CONFIG%s", s_pjCfgDone ? "  OK" : "");
     oled.drawStr(x + 4, y + 36, b);
@@ -571,6 +840,7 @@ static void ldScan() {
         snprintf(s_ldMode[s_ldN], sizeof s_ldMode[0], "%s", mode);
         snprintf(p, sizeof p, PJ_DIR "/%s/ecran.bmp", nm); s_ldHas[s_ldN] = SD.exists(p) ? 1 : 0;
         snprintf(p, sizeof p, PJ_DIR "/%s/audio.wav", nm); if (SD.exists(p)) s_ldHas[s_ldN] |= 2;
+        snprintf(p, sizeof p, PJ_DIR "/%s/master.wav", nm); if (SD.exists(p)) s_ldHas[s_ldN] |= 2;   // (a loop with its tracks)
         psReadName(k, s_ldName[s_ldN], sizeof s_ldName[0]);
         s_ldN++;
     }
@@ -607,13 +877,14 @@ static void ldRescanAt(int num) {   // the list read again, the cursor on that f
     s_ldCur = s_ldN ? std::min(was, s_ldN - 1) : 0;
     for (int i = 0; i < s_ldN; i++) if (s_ldNum[i] == num) { s_ldCur = i; break; }
 }
+PSRAM_TABLE(s_ldDelNames, char[16][48]);   // (2026-12-22: PSRAM, the internal heap was ~10 KB)
 static bool ldDeleteNow() {   // the picked folder: its files, then itself (never anything outside it)
     if (s_ldCur >= s_ldN) return false;
     const int num = s_ldNum[s_ldCur];
     char dirp[32]; snprintf(dirp, sizeof dirp, PJ_DIR "/P%03d", num);
     File dir = SD.open(dirp);
     bool ok = dir && dir.isDirectory(), isDir = false;
-    static char names[16][48];   // (a project holds 4 files: listed first, removed after the listing is closed)
+    auto& names = PSRAM_TAB(s_ldDelNames);   // (a project holds 4 files: listed first, removed after the listing is closed)
     int n = 0;
     if (ok) for (String full = dir.getNextFileName(&isDir); full.length() && n < 16; full = dir.getNextFileName(&isDir)) {
         const char* nm = strrchr(full.c_str(), '/'); nm = nm ? nm + 1 : full.c_str();
@@ -887,6 +1158,12 @@ long simtProj(int what) {
             return psWordIdx(kPsNoun, PS_NOUNS, nm, (size_t)(sp - nm)) * 1000 + psWordIdx(kPsAdj, PS_ADJS, sp + 1, strlen(sp + 1));
         }
         case 15: return s_ldLastReq;
+        case 16: return s_pjLoop;                                                  // one loop: 1 waiting, 2 recording
+        case 17: return s_pjLoopLen;
+        case 18: return (long)s_pjRecN;                                            // the samples written
+        case 19: return (long)s_pjLoopN;                                           // ... a loop's length in samples
+        case 20: return s_pjStemOn;                                                 // the loop's tracks recording
+        case 21: return s_pjStemKept;                                              // ... kept at its end (-1: none tried)
         default: return -1;
     }
 }
@@ -895,7 +1172,7 @@ long simtProj(int what) {
 // d'utilisation"): loop()'s hot-swap poll calls these. Lost: every recording closed (what it wrote is kept as far as the card took it),
 // the sampler's open files closed, the samples stopped; the synths, sequencers and the mode go on. Back: mounted again, the browser read.
 static void sdCardLost() {
-    if (s_pjRec) { audioRecStop(); s_pjRec = false; s_pjRecF.close(); }
+    { PjLock l_; if (s_pjRec) { audioRecStop(); s_pjRec = false; s_pjLoop = 0; s_pjDoneReq = false; s_pjRecF.close(); if (s_pjStemOn || s_pjStemReady || s_pjStemPrepReq) pjStemsClose(false); } }
     micRecStop();
     lpRecEnd(false);
     if (s_djRec) { audioRecStop(); s_djRec = false; s_djRecF.close(); }

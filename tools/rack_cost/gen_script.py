@@ -5,7 +5,7 @@ the board). tools/rack_cost/parse.py turns the board's output into src/rack_pric
 prix qui représente la charge CPU [...] tu devras tester chaque module affin d'approximer leur charge CPU"."""
 import sys
 KEYS = ["0 1", "1 1", "2 1", "3 1"]   # 4 voices (rackvoices 4)
-FX_ROW = ["FL", "SA", "RS", "TR", "EQ", "RG", "PH", "FG", "CP", "GN", "DL", "RV", "CH", "SP", "CB", "ES", "HD", "GL", "ER", "GX", "D0"]
+FX_ROW = ["FL", "SA", "RS", "TR", "EQ", "RG", "PH", "FG", "CP", "GN", "DL", "RV", "CH", "SP", "CB", "ES", "HD", "GL", "ER", "GX", "D0", "TP", "SL", "DK", "CR"]
 MODS = ["LF", "EN", "EG", "VL", "RD"]
 # The variants (2026-12-12, the owner: "vérifie que les variantes des modules ne coûtent pas trop cher"): code, value index (rack.c's MP_),
 # its values, its default (not measured again), per voice (also measured in row 1) or shared only. parse.py keeps the same list.

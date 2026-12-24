@@ -1,0 +1,52 @@
+# 110 — l'arpège reste actif hors de son mode (2026-12-22, le propriétaire : « je veux que l'arpège reste actif même quand je sors du
+# mode »). FM1, HAUT + LATCH : les notes latchées continuent dans DRUMS, au menu, dans DX7 tant qu'aucune touche n'y est jouée ; une
+# touche jouée dans DX7 lui donne l'arpège (celui de FM1 s'arrête).
+realtime on
+mode FM1
+wait 300
+fm1inst 9
+bpm 120
+hwfn 4 press
+wait 100
+hwfn 4 press
+wait 100
+expect arpopen == 1
+enc A 1
+enc B 4
+enc A 1
+wait 50
+expect arpmode == 1
+expect arplatch == 1
+encpush A
+wait 100
+hwpad 3 0 down
+hwpad 3 1 down
+wait 100
+hwpad 3 0 up
+hwpad 3 1 up
+wait 200
+expect arpnotes == 2
+# un autre mode : l'arpège de FM1 continue
+mode DRUMS
+wait 200
+measure
+wait 1000
+expect arphits >= 7
+expect peak > 300
+expect clip == 0
+# DX7 affiché, sans touche : toujours celui de FM1
+mode DX7
+wait 200
+measure
+wait 1000
+expect arphits >= 7
+expect arpnotes == 2
+# une touche dans DX7 : l'arpège passe à DX7 (une note)
+hwpad 3 2 down
+wait 100
+hwpad 3 2 up
+wait 300
+expect arpnotes == 1
+measure
+wait 1000
+expect arphits >= 7

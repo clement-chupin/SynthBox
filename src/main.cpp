@@ -194,6 +194,8 @@ static void midiClockTick() {
 }
 // A 16th-note sequencer's "next step now?": its own timer (as before) or, under the host's clock, one
 // step per host 16th (`seen16`: the count the caller last stepped on). Swing then comes from the host.
+static uint32_t g_nextStepAt = 0;     // the shared clock's next 16th (millis), 0: unknown (loop()'s frames wait for it)
+volatile uint32_t g_seqLateMs = 0;   // a step's worst lateness (ms) since the bridge read it: loop() runs the shared clock
 static bool seqStepDue(unsigned long &lastMs, unsigned long waitMs, uint32_t &seen16) {
     if (extClockActive()) {
         if (seen16 == g_ext16) return false;
@@ -203,8 +205,14 @@ static bool seqStepDue(unsigned long &lastMs, unsigned long waitMs, uint32_t &se
     }
     seen16 = g_ext16;
     if (millis() - lastMs < waitMs) return false;
+    { const uint32_t late = millis() - lastMs - waitMs; if (late > g_seqLateMs) g_seqLateMs = late; }   // (the bridge's "steplate")
     lastMs += waitMs;
-    if (millis() - lastMs > waitMs) lastMs = millis();   // catch-up guard
+    // Catch-up (2026-12-23, the owner: "un mécanisme de rattrapage, même si le cpu bug ou quoi, rester dans le rythme malgré les instabilités
+    // de calculs"): a loop() pass late by more than a step used to put the grid at "now" (lastMs = millis()): every step after it, and
+    // MPC's loops (their position from drum2LastStepMs), moved by the lateness, a beat lost. The grid is kept now: the steps missed are
+    // played at the next passes, one a pass (a few ms apart), and the rhythm goes on where it was. Only a stall past 250 ms (a card's
+    // write, a reload) starts the grid again from now, so a long freeze does not end in a burst.
+    if (millis() - lastMs > max<unsigned long>(waitMs, 250UL)) lastMs = millis();
     g_seqStepsTaken++;
     return true;
 }
@@ -434,6 +442,7 @@ static bool  lp303DrillDelta   [4] = {};    // true = locked (pot not yet caught
 static float g_lp303swf  = -1.0f;   // last p2 applied in MODE_303S
 static float g_lp303s2wf = -1.0f;   // last p2 applied in MODE_303S2
 static volatile AppMode gestDrillTarget = MODE_COUNT;  // pending switchMode from audioHandlerTask
+static volatile uint8_t gestDrillFm = 0;   // the FM track a double tap on the FM1 / DX7 row opens
 
 static inline float t303EffReso()   { return t303Reso   * kT303PatchResoMult[t303Patch]; }
 static inline float t303EffEnvMod() { return t303EnvMod * kT303PatchEnvModMult[t303Patch]; }
@@ -622,9 +631,11 @@ static bool    drum2Chain = false;
 #define DR2H_BEATS    4
 #define DR2H_STEPS    4
 #define DR2H_MICROS   4
-static uint8_t       dr2Vel[DRUM2_PADS][DR2H_BEATS][DR2H_STEPS][DR2H_MICROS] = {};  // 0=off, else velocity 1-127
+PSRAM_TABLE(dr2Vel, uint8_t[DRUM2_PADS][DR2H_BEATS][DR2H_STEPS][DR2H_MICROS]);   // (2026-12-22: PSRAM, the internal heap was ~10 KB)
+#define dr2Vel PSRAM_TAB(dr2Vel)  // 0=off, else velocity 1-127
 // Per-hit alteration, same 4 modes as DRUM2 (drum2SeqMod): 0=NRM 1=50% 2=random-pitch 3=double.
-static uint8_t       dr2Mod[DRUM2_PADS][DR2H_BEATS][DR2H_STEPS][DR2H_MICROS] = {};
+PSRAM_TABLE(dr2Mod, uint8_t[DRUM2_PADS][DR2H_BEATS][DR2H_STEPS][DR2H_MICROS]);   // (2026-12-22: PSRAM, the internal heap was ~10 KB)
+#define dr2Mod PSRAM_TAB(dr2Mod)
 static uint8_t        dr2PlaceMod = 0;   // mode stamped onto newly-placed hits — set via the pad zone
 static int8_t         dr2SelPad   = 0;
 static uint8_t        dr2SelBeat  = 0;   // which beat's steps are shown in the step row
@@ -675,8 +686,10 @@ enum { DR2_INSTR_DRUMS=0, DR2_INSTR_SYNTH, DR2_INSTR_T303, DR2_INSTR_TBD, DR2_IN
 static uint8_t  dr2Instrument = DR2_INSTR_DRUMS;
 static uint8_t  dr2SelNote    = 0;   // 0-11: selected key in the melodic 12-note grid (mirrors dr2SelPad)
 #define DR2_NOTES 12
-static uint8_t  dr2SynthVel[DR2_NOTES][DR2H_BEATS][DR2H_STEPS][DR2H_MICROS] = {};  // live, no alteration (melodic = plain hit)
-static uint8_t  dr2T303Vel [DR2_NOTES][DR2H_BEATS][DR2H_STEPS][DR2H_MICROS] = {};  // live
+PSRAM_TABLE(dr2SynthVel, uint8_t[DR2_NOTES][DR2H_BEATS][DR2H_STEPS][DR2H_MICROS]);   // (2026-12-22: PSRAM, the internal heap was ~10 KB)
+#define dr2SynthVel PSRAM_TAB(dr2SynthVel)  // live, no alteration (melodic = plain hit)
+PSRAM_TABLE(dr2T303Vel, uint8_t[DR2_NOTES][DR2H_BEATS][DR2H_STEPS][DR2H_MICROS]);   // (2026-12-22: PSRAM, the internal heap was ~10 KB)
+#define dr2T303Vel PSRAM_TAB(dr2T303Vel)  // live
 PSRAM_TABLE(dr2SynthPats, uint8_t[DR2_PATS][DR2_NOTES][DR2H_BEATS][DR2H_STEPS][DR2H_MICROS]);
 #define dr2SynthPats PSRAM_TAB(dr2SynthPats)
 PSRAM_TABLE(dr2T303Pats,  uint8_t[DR2_PATS][DR2_NOTES][DR2H_BEATS][DR2H_STEPS][DR2H_MICROS]);
@@ -1258,9 +1271,23 @@ static void usbMscLogFail(const char* op, uint32_t lba, uint32_t off, uint32_t l
     last = millis();
     Serial.printf("[USB] %s FAILED lba=%u off=%u len=%u sec=%u secSize=%u\n", op, (unsigned)lba, (unsigned)off, (unsigned)len, (unsigned)sec, (unsigned)SD.sectorSize());
 }
+#ifdef GRVEP_HWV2
+bool grvSdReadSectors(void* buf, uint32_t sector, uint32_t count);          // src/hwv2/sd_diag.cpp: one multi-block command
+bool grvSdWriteSectors(const void* buf, uint32_t sector, uint32_t count);
+#endif
+static uint32_t s_usbFastFail = 0;   // multi-block transfers that failed and went the sector-by-sector way
 static int32_t usbMscRead(uint32_t lba, uint32_t offset, void *buffer, uint32_t bufsize) {
     uint32_t secSize = SD.sectorSize();
     if (secSize != 512) return -1;
+#ifdef GRVEP_HWV2
+    // Whole sectors (the usual case: TinyUSB's 4 KB buffer, 8 sectors): one CMD18 (2026-12-24, the owner: "accélère le mode USB"). Board: 0.74 ms
+    // a 4 KB read, then ~5.2 ms for the full-speed USB to send it: ~690 KB/s from the card (the USB's ceiling ~800). No vTaskDelay here:
+    // the task waits for the USB between two reads, so loop() runs.
+    if (offset % 512 == 0 && bufsize % 512 == 0 && bufsize) {
+        if (grvSdReadSectors(buffer, lba + offset / 512, bufsize / 512)) return bufsize;
+        s_usbFastFail++;
+    }
+#endif
     // These run in TinyUSB's high-priority task; a host streaming continuously (copying, or just
     // indexing thumbnails) would otherwise starve loop() — B1 and the power button stop working.
     vTaskDelay(1);
@@ -1287,6 +1314,12 @@ static int32_t usbMscRead(uint32_t lba, uint32_t offset, void *buffer, uint32_t 
 static int32_t usbMscWrite(uint32_t lba, uint32_t offset, uint8_t *buffer, uint32_t bufsize) {
     uint32_t secSize = SD.sectorSize();
     if (secSize != 512) return -1;
+#ifdef GRVEP_HWV2
+    if (offset % 512 == 0 && bufsize % 512 == 0 && bufsize) {   // whole sectors: one CMD25 (no vTaskDelay: see usbMscRead)
+        if (grvSdWriteSectors(buffer, lba + offset / 512, bufsize / 512)) return bufsize;
+        s_usbFastFail++;
+    }
+#endif
     vTaskDelay(1);  // see usbMscRead
     uint8_t bounce[512];
     uint32_t done = 0;
@@ -1524,6 +1557,10 @@ static float    expLastFoldGain = 1.0f;
 static const uint8_t kExpArpIntvl[] = {0, 4, 7, 12};
 // Gate durations in ms (col3 selection): SHT=80 MED=200 LNG=500 HLD=0
 static const uint16_t kExpGateMs[] = {80, 200, 500, 0};
+// HWV2 (2026-12-20, the owner: "je n'aime pas le page 1/2 2/2 via b1"): the 4 x 4 = the groups ONDE ARP GAMME FX left to right (grid
+// columns 7..4: a key's grid column -> its group, -1 none), ENVELOPPE / GATE / OCTAVE on B1-B3, each press the next value
+static const int8_t kExpHwGroup[8] = {-1, -1, -1, -1, 4, 5, 2, 0};
+static void expApplyFx();
 
 // Trail: ring buffer of recent dot positions with timestamps
 #define EXP_TRAIL_LEN 28
@@ -2110,6 +2147,11 @@ static Fm1SdKit *fm1SdKits = nullptr;                // FM1_SD_KITS, PSRAM (smpB
 static int       fm1SdKitCount = 0;
 static int       fm1SdOnKeys = -1;                   // the SD kit loaded on the sample keys
 static float     fm1KitTune = 0.0f, fm1KitDecay = 1.0f;
+#ifdef GRVEP_HWV2   // HWV2's K1-K4 have end stops: the whole travel = the whole range (potLive()'s norm), or the catch never reached the ends
+static constexpr float kFm1KitTuneTurn = 48.0f, kFm1KitDecTurn = 5.0f;
+#else
+static constexpr float kFm1KitTuneTurn = 24.0f, kFm1KitDecTurn = 3.0f;
+#endif
 static int  fm1Count() { return fmEd ? audioDxCount() : fe_inst_count() + FM1_GEN_KITS + fm1SdKitCount; }   // (FM2 = DX7: its 128 patches, no kit)   // (FM2: the synths: the kits take the drums' / the sample keys)
 static bool fm1IsKit(int i) { return !fmEd && i >= fe_inst_count(); }
 static int  fm1Kit(int i) { return i - fe_inst_count(); }   // 0..FM1_GEN_KITS-1 generated, then the SD ones
@@ -2250,8 +2292,9 @@ static void fm1KitsRelease() {   // FM1 left: the keys back to SAMPL / SAMPS
     if (fm1SdOnKeys >= 0) { audioKeysReturn(); fm1SdOnKeys = -1; }
 }
 // A note of FM1, played or from the pattern: the synth instrument, or a kit's key.
+static void fxRandFm(uint8_t t);   // RAND (the FX library): this note's K1-K4 drawn off their values
 static void fmNoteOn(uint8_t t, uint8_t note, uint8_t vel) {
-    if (!fm1IsKit(fmT[t].inst)) { audioFeNoteOn(note, vel / 127.0f, t); return; }
+    if (!fm1IsKit(fmT[t].inst)) { fxRandFm(t); audioFeNoteOn(note, vel / 127.0f, t); return; }
     const int slot = (int)note - FM1_KIT_NOTE0, k = fm1Kit(fmT[t].inst);
     if (slot < 0 || slot >= 32) return;
     if (k < FM1_GEN_KITS) {
@@ -2290,7 +2333,7 @@ static void fm1SeqClear() {
 }
 // Clearing asks first (the owner, 2026-11-13: a popup "Effacer PAT ? OK <-> ANNULER", ANNULER selected, JX picks, the
 // click validates): B2 + B3 held, or JY pushed down, open it.
-static uint8_t fm1StepHeld = 0, fm1StepAt = 0;   // REC while stopped (fm1StepRecord())
+static uint8_t fm1StepHeld = 0, fm1StepAt = 0, fm1StepMask = 0;   // REC while stopped (fm1StepRecord()); the slots this press wrote
 // Common to the sequencers since 2026-11-13 (DRUMS too: "dans les séquenceurs, si le joystick n'est pas déjà utilisé,
 // je veux qu'il ait les mêmes fonctionnalités que pour le mode FM1"): fm1ClearSi is the track it clears (2 = FM1).
 static bool fm1ClearAsk = false;
@@ -2318,6 +2361,14 @@ static uint8_t rkLen();                 // RACK's sequencer (src/modes/rack_seq.
 static void rkLenChange(bool twice);
 static void rkStepPlay();
 static void rkSeqPoll();
+static int slqLen();                   // SLICER's sequencer (src/modes/slicer.inc, 2026-12-22)
+static void slqLenChange(bool twice);
+static void slqStepPlay();
+static void slqPoll();
+static int smqLen();                   // SAMPL's sequencer (src/modes/micro.inc, 2026-12-22)
+static void smqLenChange(bool twice);
+static void smqStepPlay();
+static void smqPoll();
 static bool rkEnsure();
 static void rkPatStep(int d);
 static void rkPatClear();             // (fm1ClearSi 12: encoder B's push, 2026-12-11)
@@ -2325,6 +2376,10 @@ static uint8_t rkCurPat();
 static void rkRecToggle();
 static void rkRecordPress(uint8_t row, uint8_t col, uint8_t note, uint8_t vel);
 static void rkRecordRelease(uint8_t row, uint8_t col);
+static bool rkStepKeysHeld();
+static bool arSeqTake(AppMode m, uint8_t t, uint8_t note, uint8_t lenSteps);   // (src/arp_menu.inc)
+static void rkStepJoy(float jx);
+static int stepJoyRepeat(float jx);
 static void rkHeader(char* o, size_t n);
 static void seqLenLimit(const char* mode, bool twice);
 static void lpStepTick();
@@ -2355,8 +2410,35 @@ static bool dxPolyOn();
 static void dxLenChange(bool twice);
 static bool dxModeBtn(int i, char* lbl, size_t n, bool act);
 static bool dxPotLive(int i, char* out, size_t n, float* norm);
+namespace dx2 {   // DRUMS2 (2026-12-22): drums2.inc compiled again in this namespace (the end of this file); its own state, patterns and kit
+static void dxPatClear(); static void dxPatStep(int d); static uint8_t dxCurPat(); static uint8_t dxShownPat(); static bool dxPatFilled(uint8_t pat);
+static void dxGestPick(uint8_t pat); static void dxGestClear(uint8_t pat); static void dxGestCopy(uint8_t src, uint8_t dst);
+static void dxGestLiveNext(int gn); static void dxGestSetNow(uint8_t pat); static void dxGestQueueNow(uint8_t pat);
+static void dxEnsure(); static void dxStepTick(); static void dxLoopTick(); static uint8_t dxLen(); static bool dxPolyOn();
+static void dxLenChange(bool twice); static bool dxModeBtn(int i, char* lbl, size_t n, bool act); static bool dxPotLive(int i, char* out, size_t n, float* norm);
+static void dxPolyToggle();
+}
+// SERUM (2026-12-22, src/modes/serum.inc): its notes, its sequencer = rack_seq.inc compiled again in namespace serseq (the end of this file)
+static void seNoteOn(uint8_t note, float vel);
+static void seNoteOff(uint8_t note);
+static bool seModeBtn(int i, char* lbl, size_t n, bool act);
+static bool sePotLive(int i, char* out, size_t n, float* norm);
+static bool seEnc(int eb, bool pushedTurn);
+static void seChordRec(uint8_t row, uint8_t col, int n);
+static void seChordRelease(uint8_t row, uint8_t col);
+namespace serseq {
+static uint8_t rkLen(); static void rkLenChange(bool twice); static void rkStepPlay(); static void rkSeqPoll(); static bool rkEnsure();
+static void rkPatStep(int d); static void rkPatClear(); static uint8_t rkCurPat(); static void rkRecToggle(); static uint8_t rkPos(); static void rkAllOff();
+static void rkRecordPress(uint8_t row, uint8_t col, uint8_t note, uint8_t vel); static void rkRecordRelease(uint8_t row, uint8_t col);
+static bool rkStepKeysHeld(); static void rkStepJoy(float jx); static void rkHeader(char* o, size_t n);
+}
 static void pyPatClear();      // POLY's (fm1ClearSi 11, src/modes/polyr.inc)
 static void mpPatClear();      // MPC's loops (fm1ClearSi 13, src/modes/mpc.inc)
+namespace dx2 {   // MPC2 (2026-12-23): mpc.inc compiled again inside DRUMS2's namespace (the end of this file); fm1ClearSi 17
+static void mpPatClear(); static uint8_t mpCurPat(); static void mpLoopTick(); static void mpPatStep(int d); static void mpEnsure();
+static bool mpModeBtn(int i, char* lbl, size_t n, bool act); static bool mpPotLive(int i, char* out, size_t n, float* norm);
+uint32_t simtMpc(int k);
+}
 static uint8_t mpCurPat();
 static void mpLoopTick();
 static void geStepPlay();
@@ -2383,10 +2465,13 @@ static void fm1ClearAskClose(bool validate) {
     if (!validate || fm1ClearSel != 0) return;
     if (fm1ClearSi == 7) { srPatClear(); return; }
     if (fm1ClearSi == 10) { dxPatClear(); return; }
+    if (fm1ClearSi == 15) { dx2::dxPatClear(); return; }   // DRUMS2
     if (fm1ClearSi == 11) { pyPatClear(); return; }
     if (fm1ClearSi == 13) { mpPatClear(); return; }
+    if (fm1ClearSi == 17) { dx2::mpPatClear(); return; }   // MPC2
     if (fm1ClearSi == 14) { geNewPop(); return; }
     if (fm1ClearSi == 12) { rkPatClear(); return; }
+    if (fm1ClearSi == 16) { serseq::rkPatClear(); return; }   // SERUM
     if (fm1ClearSi == 2) { fm1SeqClear(); fm1RecCursor = 0; msgShow("PATTERN", "EFFACE"); }   // (the shown FM track's)
     else seqPatClear(fm1ClearSi);   // (its own "PATTERN EFFACE")
 }
@@ -2526,6 +2611,7 @@ static void fmStepPlay(uint8_t t) {
         // hauteur de cette séquence"); a kit's notes are its keys
         // hauteur de cette séquence"); each track its own octave since FM2 (2026-11-27: a bass and a lead)
         const uint8_t nt = fm1IsKit(T.inst) ? st.note[k] : (uint8_t)constrain((int)st.note[k] + 12 * fmOct(t), 1, 127);
+        if (arSeqTake(MODE_FELUCA, t, nt, st.len[k])) continue;   // the arpeggiator plays the pattern (src/arp_menu.inc)
         for (int i = 0; i < 16; i++) if (T.onNote[i] == nt) { fmNoteOff(t, nt); T.onNote[i] = 0; }
         fmNoteOn(t, nt, (uint8_t)constrain((int)lroundf(st.vel[k] * gestSeqVol[fmSi(t)]), 1, 127));
         for (int i = 0; i < 16; i++) if (!T.onNote[i]) { T.onNote[i] = nt; T.onLeft[i] = st.len[k] ? st.len[k] : 1; break; }
@@ -2537,6 +2623,7 @@ static void fmStepPlay(uint8_t t) {
 // keys pressed while it is still held join the same step (a chord).
 static void fm1StepRecord(uint8_t note, uint8_t vel) {
     if (!fm1StepHeld) {
+        fm1StepMask = 0;
         // a note the cursor's step already holds: taken off, the cursor stays (a piano roll's toggle, 2026-11-26)
         Fm1Step &c = fm1Pat[fm1RecCursor];
         for (int k = 0; k < FM1_POLY; k++) if (c.note[k] == note) {
@@ -2559,7 +2646,36 @@ static void fm1StepRecord(uint8_t note, uint8_t vel) {
     if (slot < 0) slot = FM1_POLY - 1;
     st.note[slot] = note; st.vel[slot] = vel; st.len[slot] = 1;
     st.skip &= (uint8_t)~(1 << slot);
+    fm1StepMask |= (uint8_t)(1 << slot);
     g_patFilled[fmSi(fmEd)][fm1Cur] = true;
+}
+// Held notes in step entry (2026-12-22, the owner: "si je veux enregistrer des notes maintenues, que je fasse REC on, je maintiens les
+// notes, et je me déplace dans la séquence à l'aide du joystick"): REC stopped, keys held, JX right = the notes this press wrote one step
+// longer (the cursor after them), left = one shorter. No key held: JX moves the cursor (fm1CursorMove()). stepJoyRepeat(): a step a
+// push, repeated while held (350 ms, then every 110 ms, 60 after 1.2 s).
+static int stepJoyRepeat(float jx) {
+    static bool h = false; static uint32_t t0 = 0, nx = 0;
+    if (fabsf(jx) <= 0.6f) { h = false; return 0; }
+    const uint32_t now = millis();
+    if (!h) { h = true; t0 = now; nx = now + 350; return jx > 0 ? 1 : -1; }
+    if ((int32_t)(now - nx) >= 0) { nx = now + (now - t0 > 1200 ? 60 : 110); return jx > 0 ? 1 : -1; }
+    return 0;
+}
+static bool fm1StepExtend(int d) {
+    if (!fm1StepHeld || fm1StepAt == 255 || !fm1StepMask || fm1StepAt >= fm1CurLen()) return false;
+    Fm1Step& st = fm1Pat[fm1StepAt];
+    const int L = fm1CurLen();
+    int len = 1;
+    for (int k = 0; k < FM1_POLY; k++) if ((fm1StepMask >> k) & 1) len = std::max(len, (int)st.len[k]);
+    len = grvClamp(len + d, 1, L);
+    for (int k = 0; k < FM1_POLY; k++) if (((fm1StepMask >> k) & 1) && st.note[k]) st.len[k] = (uint8_t)len;
+    fm1RecCursor = (uint8_t)((fm1StepAt + len) % L);
+    fm1View = (int8_t)(fm1RecCursor / FM1_PAGE);
+    return true;
+}
+static void fm1StepJoy(float jx) {
+    const int d = stepJoyRepeat(jx);
+    if (d && !fm1StepExtend(d)) fm1CursorMove(d);
 }
 static void fm1RecordPress(uint8_t row, uint8_t col, uint8_t note, uint8_t vel) {
     if (!fm1Rec || row >= KBD_NOTE_ROWS || col >= KBD_COLS) return;
@@ -2609,13 +2725,18 @@ struct RackFamily { const char *name; const module_type_t *types; uint8_t n; };
 static const module_type_t kRackFamSrc[]  = {MOD_OSC, MOD_DX7, MOD_STRSRC, MOD_FM1SRC, MOD_INPUT};   // (DX, ST: 2026-12-11, sources like an OSC; F1: FM1, shared; IN: 2026-12-15, the audio input)
 // (2026-12-09, the friend's engine merged: GAIN, HADAMARD, GLITCH; not his envelope follower MOD_FOLLOW, fed by audio cables this
 // screen cannot draw yet)
-static const module_type_t kRackFamProc[] = {MOD_FILTER, MOD_SAT, MOD_COMB, MOD_EQ, MOD_RING, MOD_COMP, MOD_GAIN};
-static const module_type_t kRackFamMod[]  = {MOD_LFO, MOD_RAND, MOD_ENV, MOD_EG, MOD_VEL};
+static const module_type_t kRackFamProc[] = {MOD_FILTER, MOD_SAT, MOD_DRIVE, MOD_COMB, MOD_EQ, MOD_RING, MOD_COMP, MOD_GAIN};   // (DV: 2026-12-23, the master's DRIVE)
+static const module_type_t kRackFamMod[]  = {MOD_LFO, MOD_RAND, MOD_ENV, MOD_EG, MOD_VEL, MOD_RANDHIT};   // (RH: 2026-12-23, F3's RAND: each hit varied)
 static const module_type_t kRackFamFx[]   = {MOD_TREM, MOD_PHASER, MOD_FLANGER, MOD_CHORUS, MOD_ENSEMBLE, MOD_DELAY, MOD_REVERB,
-                                             MOD_SPECTRAL, MOD_CAB, MOD_HADAMARD, MOD_DGLITCH, MOD_GLITCH, MOD_EROSION};   // (DL = the engine's Delay2 since 2026-12-15; MOD_DELAY2 = the original, off the menu)
+                                             MOD_SPECTRAL, MOD_CAB, MOD_HADAMARD, MOD_DGLITCH, MOD_GLITCH, MOD_EROSION,
+                                             MOD_TAPE, MOD_SLICER, MOD_DUCK, MOD_CRUSH};   // (TP SL DK CR: the master grid's own FX, 2026-12-19)   // (DL = the engine's Delay2 since 2026-12-15; MOD_DELAY2 = the original, off the menu)
+// GrvEP's modes as modules (2026-12-19, the owner: "une philosophie modulaire, où les modes sont des modules"): the mode itself, its output into
+// the rack's chain; F4 on it opens its interface (B1 held / encoder B's push back to RACK)
+static const module_type_t kRackFamModes[] = {MOD_MFM1, MOD_MDX7, MOD_MDRUMS, MOD_MMPC, MOD_MSIREN};
 #define RACK_FAM(name, a) {name, a, (uint8_t)(sizeof(a) / sizeof(a[0]))}
 static const RackFamily kRackFamilies[] = {
-    RACK_FAM("SOURCE", kRackFamSrc), RACK_FAM("FILTRE", kRackFamProc), RACK_FAM("MODUL", kRackFamMod), RACK_FAM("EFFET", kRackFamFx)};
+    RACK_FAM("SOURCE", kRackFamSrc), RACK_FAM("FILTRE", kRackFamProc), RACK_FAM("MODUL", kRackFamMod), RACK_FAM("EFFET", kRackFamFx),
+    RACK_FAM("MODES", kRackFamModes)};
 static const int kRackFamCount = (int)(sizeof(kRackFamilies) / sizeof(kRackFamilies[0]));
 
 // Factory racks (the owner, 2026-11-13: "des presets au mode RACK, me permettant de tester facilement plusieurs
@@ -2901,9 +3022,10 @@ static const char* trWord(const char* w, int n) {
     }
     return nullptr;
 }
+PSRAM_TABLE(g_grvTrBufs, char[8][112]);   // (2026-12-22: PSRAM, the internal heap was ~10 KB)
 const char* grvTr(const char* s) {
-    if (!s || !g_grvLang) return s;
-    static char bufs[8][112];
+    if (!s || !g_grvLang || !g_grvTrBufs_psram) return s;
+    auto& bufs = PSRAM_TAB(g_grvTrBufs);
     static volatile uint32_t bi = 0;             // (a race only shares a buffer between two strings drawn at once: harmless)
     char* out = bufs[(bi++) & 7];
     const int cap = (int)sizeof bufs[0] - 1;
@@ -2963,10 +3085,16 @@ struct GrvSettings { uint8_t ver; uint8_t quality; uint8_t ui; uint8_t volPct; u
                      uint8_t jkOn, jkHp; int8_t jkLo, jkMid; uint8_t jkMidHz; int8_t jkHi;
                      // the note keys' lighting (2026-12-16, BEAT's panel: src/beat_menu.inc): 0 green 1 blue 2 red 3 rainbow, the notes
                      // sounding / the pattern's notes, 0..100 %
-                     uint8_t ledCol, ledAct, ledNext; };   // the speaker's protection (2026-12-15, PARAM): high-pass Hz / 10 (0 off), the 6.4 / 1.6 kHz cuts, dB   // GAMME's chords (src/scale_menu.inc, 2026-12-12): the chord a key plays, its strum -100..100 % of a beat   // BEAT (src/beat_menu.inc, 2026-12-12): the shared clock's groove, its %, the drift
-static GrvSettings g_set = {1, QUAL_NORMAL, UI_CLASSIC, 100, 100, 100, 0, 100, 100, {0, 0}, "", 0, 0, 0, 50, 0, 0, 0, 48, -8, -6, 1, 80, 128, 0, 1, 0, 0, 0, 50, 0, 1, 100, 45};
-static const GrvSettings kSetFactory = {1, QUAL_NORMAL, UI_CLASSIC, 100, 100, 100, 0, 100, 100, {0, 0}, "", 0, 0, 0, 50, 0, 0, 0, 48, -8, -6,
-                                        1, 80, 128, 0, 1, 0, 0, 0, 50, 0, 1, 100, 45};
+                     uint8_t ledCol, ledAct, ledNext;
+                     // the metronome (2026-12-19, BEAT's panel in every mode that records): its level 0..100 %, 0 = off
+                     uint8_t metro;
+                     // F3's 16 cells (2026-12-19, MODE_FXLIB): an FX of the library each (fxList[]'s index)
+                     uint8_t fxGrid[16];
+                     // the arpeggiator (2026-12-21, F4 double-tapped: src/arp_menu.inc): its mode (0 off), rate, octaves 1..4, gate %, latch
+                     uint8_t arpMode, arpRate, arpOct, arpGate, arpLatch; };   // the speaker's protection (2026-12-15, PARAM): high-pass Hz / 10 (0 off), the 6.4 / 1.6 kHz cuts, dB   // GAMME's chords (src/scale_menu.inc, 2026-12-12): the chord a key plays, its strum -100..100 % of a beat   // BEAT (src/beat_menu.inc, 2026-12-12): the shared clock's groove, its %, the drift
+static GrvSettings g_set = {1, QUAL_NORMAL, UI_CLASSIC, 100, 100, 100, 0, 100, 100, {0, 0}, "", 0, 0, 0, 50, 0, 0, 0, 48, -4, -3, 1, 80, 128, 0, 1, 0, 0, 0, 50, 0, 1, 100, 45, 0, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16}, 0, 3, 1, 50, 0};
+static const GrvSettings kSetFactory = {1, QUAL_NORMAL, UI_CLASSIC, 100, 100, 100, 0, 100, 100, {0, 0}, "", 0, 0, 0, 50, 0, 0, 0, 48, -4, -3,
+                                        1, 80, 128, 0, 1, 0, 0, 0, 50, 0, 1, 100, 45, 0, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16}, 0, 3, 1, 50, 0};
 // GAMME, the keyboard's scale (src/scale_menu.inc, included at the end)
 static bool scaleNoteMode(AppMode m);
 bool slPitchOn();   // src/modes/slicer.inc: PITCH PLAY (the keys in fourths, the GAMME)
@@ -2995,7 +3123,7 @@ static bool bmIsOpen();
 static void bmOpen();
 static void bmClose();
 static bool bmMode(AppMode m);
-static void bmF2Snap();
+static void bmMetroClick(bool one);   // the metronome (BEAT's panel, g_set.metro)
 static void bmF2Undo(uint8_t lb);
 static float bmOffset(int s, float joySwing);
 static void bmEnc(int ea, int eb);
@@ -3005,6 +3133,21 @@ static void bmF2Tick();
 static void bmDraw();
 static void bmNewBar();
 static float bmStepFactor(int step, float joySwing);
+// ARPEGE, the arpeggiator (src/arp_menu.inc, included at the end; F4 double-tapped, 2026-12-21)
+static bool arIsOpen();
+static void arOpen();
+static void arClose();
+static bool arpModeOk(AppMode m);
+static bool arpOn();
+static bool arpKey(uint8_t row, uint8_t col, bool pressed);
+static void arEnc(int ea, int eb);
+static void arPushB();
+static void arTick();
+static void arpTick();
+static void arDraw();
+static uint32_t s_arF4At = 0;      // F4's first tap: a second press before this opens ARPEGE (0: none), its mode, the octave before it
+static AppMode  s_arF4Mode = MODE_SAMPLE;
+static int8_t   s_arF4Oct = 0;
 static uint32_t s_bmF2At = 0;      // F2's first tap: a second press before this opens BEAT (0: none), its button, its mode (handleButton())
 static uint8_t  s_bmF2Lb = 0;
 static AppMode  s_bmF2Mode = MODE_SAMPLE;
@@ -3019,7 +3162,7 @@ static bool uiRowNav() { return g_set.ui == UI_CAROUSEL || g_set.ui == UI_PLATFO
 static inline float qFxLoadMax() { return g_set.quality == QUAL_HIGH ? 0.90f : 0.85f; }
 static inline int qRackFmMax()   { return 6; }
 static inline int qRackStrMax()  { return 24; }
-static inline int qSampleRate()  { return g_set.quality == QUAL_ECO ? 32000 : 44100; }
+static inline int qSampleRate()  { return g_set.quality == QUAL_ECO ? GRV_ECO_SR : 44100; }   // (ECO 16 kHz since 2026-12-20)
 // P3's value for a BPM (loop() maps it back: 40 + v^2 x 560), so the first pass keeps the BPM set at boot / by PARAM.
 static float bpmToPot(int b) { return sqrtf(fmaxf((float)b - 40.0f + 0.5f, 0.0f) / 560.0f); }   // (+0.5: the truncation lands on b)
 // At boot (before audioInit()) the rate is only noted; later a change is applied 1 s after the last turn (grvSettingsTick()), not at
@@ -3186,14 +3329,18 @@ static void grvSettingsApplyBright() {
 // headphones keep the left channel, which is the speaker's); g_set.pad[1] = the jack's boost in dB (0..12, 3 a step).
 static inline uint8_t grvOutMode() { return g_set.pad[0] <= 2 ? g_set.pad[0] : 0; }
 static inline uint8_t grvJackBoost() { return g_set.pad[1] <= 12 ? g_set.pad[1] : 0; }
+static constexpr float kOutEqQ = 0.7f;           // PARAM EQ's bells (wide: no notch)
 static bool g_grvAudioOpen = false;                // (the boot is over: the speaker may be switched on)
 static void grvSettingsApplyOutputs() {
     audioSetJackBoostDb((float)grvJackBoost());
     audioSpkEqSpeaker(grvOutMode() != 1);   // (the speaker's EQ, MODE_HPCAL: not with the jack alone)
     // each output's own EQ (PARAM's EQ HP / EQ JACK pages, src/modes/param.inc)
-    audioOutEqSet(0, AudioOutEq{g_set.spkOn != 0, g_set.spkHp * 10.0f, 0.0f, 120.0f, (float)g_set.spkMid, g_set.spkMidHz * 20.0f, 2.0f,
-                                (float)g_set.spkHi, g_set.spkHiHz * 50.0f, 4.0f, (float)g_set.spkSh, 10000.0f});
-    audioOutEqSet(1, AudioOutEq{g_set.jkOn != 0, g_set.jkHp * 10.0f, (float)g_set.jkLo, 120.0f, (float)g_set.jkMid, g_set.jkMidHz * 20.0f, 0.9f,
+    // the bells wide (Q 0.7: a classic tone curve, 2026-12-22, the owner: "ça forme des creux quand je réduit certaines bande de fréquence,
+    // je veux un lissage global basique, une courbe classique"; the speaker's were Q 2 / Q 4: a cut dug a notch). The speaker's AIGUS is a
+    // high shelf (from its Hz up), as the jack's: lows / a medium bell / highs, the classic three bands.
+    audioOutEqSet(0, AudioOutEq{g_set.spkOn != 0, g_set.spkHp * 10.0f, 0.0f, 120.0f, (float)g_set.spkMid, g_set.spkMidHz * 20.0f, kOutEqQ,
+                                (float)g_set.spkHi, g_set.spkHiHz * 50.0f, 0.0f, (float)g_set.spkSh, 10000.0f});   // (AIGUS: a high shelf)
+    audioOutEqSet(1, AudioOutEq{g_set.jkOn != 0, g_set.jkHp * 10.0f, (float)g_set.jkLo, 120.0f, (float)g_set.jkMid, g_set.jkMidHz * 20.0f, kOutEqQ,
                                 0.0f, 6400.0f, 4.0f, (float)g_set.jkHi, 6000.0f});
 #if defined(GRVEP_HWV2) && !defined(SIMULATOR)
     extern void codec_es8388_outputs(bool jack);
@@ -3229,6 +3376,13 @@ static void grvSettingsLoad(bool applyBoot) {
         v.jkLo = (int8_t)grvClamp((int)v.jkLo, -12, 12); v.jkMid = (int8_t)grvClamp((int)v.jkMid, -12, 12); v.jkHi = (int8_t)grvClamp((int)v.jkHi, -12, 12);
         v.jkMidHz = (uint8_t)grvClamp((int)v.jkMidHz, 10, 250);
         if (n < offsetof(GrvSettings, ledNext) + 1) { v.ledCol = kSetFactory.ledCol; v.ledAct = kSetFactory.ledAct; v.ledNext = kSetFactory.ledNext; }
+        if (n < offsetof(GrvSettings, metro) + 1) v.metro = 0;   // (saved before the metronome's line, 2026-12-19)
+        v.metro = (uint8_t)grvClamp((int)v.metro, 0, 100);
+        if (n < offsetof(GrvSettings, fxGrid) + sizeof v.fxGrid) memcpy(v.fxGrid, kSetFactory.fxGrid, sizeof v.fxGrid);   // (before the FX library)
+        if (n < offsetof(GrvSettings, arpLatch) + 1) { v.arpMode = 0; v.arpRate = kSetFactory.arpRate; v.arpOct = 1; v.arpGate = kSetFactory.arpGate; v.arpLatch = 0; }   // (before the arpeggiator)
+        if (v.arpMode >= 7) v.arpMode = 0;
+        if (v.arpRate >= 6) v.arpRate = kSetFactory.arpRate;
+        v.arpOct = (uint8_t)grvClamp((int)v.arpOct, 1, 4); v.arpGate = (uint8_t)grvClamp((int)v.arpGate, 10, 100); v.arpLatch = v.arpLatch ? 1 : 0;
         v.ledCol &= 3; v.ledAct = (uint8_t)grvClamp((int)v.ledAct, 0, 100); v.ledNext = (uint8_t)grvClamp((int)v.ledNext, 0, 100);
         v.strum = (int8_t)grvClamp((int)v.strum, -100, 100);
         if (v.scale >= SCALE_COUNT) v.scale = 0;
@@ -3276,7 +3430,7 @@ static void grvSettingsTick() {
             const bool ok = audioSetSampleRate(qSampleRate());
             audioRateResync();
             Serial.printf("[ECO] %d Hz %s (%lu ms)\n", audioSampleRate(), ok ? "applied" : "FAILED", (unsigned long)(millis() - t0));
-            msgShow(qSampleRate() == 32000 ? "ECO 32 kHz" : "44.1 kHz", ok ? "OK" : "ECHEC");
+            msgShow(qSampleRate() == GRV_ECO_SR ? "ECO 16 kHz" : "44.1 kHz", ok ? "OK" : "ECHEC");
         }
     }
 }
@@ -3454,6 +3608,35 @@ static bool rackSourceBefore(const rack_t *r, int sl) {
 // The values a module's pages show (K1-K4, four a page), in order (2026-12-09, the owner: "un système modulaire ergonomique"):
 // an OSC's most used first, and what does nothing with its current setting left out (Morph without an engine, Harm without a
 // model, Q on a model, Depth / Out without a target, Op on the row's first source). Other modules: all of them, in their order.
+// The Delay's Sync (2026-12-23, the owner: "la synchro au BPM au module Delay, mais toujours avec la possibilité de régler manuellement le
+// temps"): while it is on, its Time is kept at the time it plays at the tempo (shown, and where a knob starts from); a Time moved by hand
+// turns the Sync off from there. true: a synced Delay (its Time set).
+static float bpmF();
+static bool dlSyncPin(rack_slot_t *s) {
+    if (s->type != MOD_DELAY && s->type != MOD_DELAY2) return false;
+    const int u = rack_delay_sync_units((int)lroundf(s->v[MP_DL_SYNC]));
+    if (!u) return false;
+    const float b = constrain(bpmF(), 20.0f, 300.0f);
+    s->v[MP_DL_TIME] = constrain(roundf((float)u * 60000.0f / (96.0f * b)), 20.0f, 1000.0f);
+    return true;
+}
+// After a value of a Delay moved: Time by hand -> the Sync off; the Sync -> its Time.
+static void dlSyncEdited(rack_slot_t *s, int i) {
+    if (s->type != MOD_DELAY && s->type != MOD_DELAY2) return;
+    if (i == MP_DL_TIME) s->v[MP_DL_SYNC] = 0.0f;
+    else if (i == MP_DL_SYNC) dlSyncPin(s);
+}
+// A module's values in the order its pages show them: rack.c's, except the Delay's Sync next to its Time (2026-12-23).
+static int rackMpOrder(module_type_t t, uint8_t *ord) {
+    const int np = rack_mparam_count(t);
+    if ((t == MOD_DELAY || t == MOD_DELAY2) && np > MP_DL_SYNC) {
+        static const uint8_t kDl[] = {MP_DL_TIME, MP_DL_SYNC, MP_DL_FB, MP_DL_MIX, MP_DL_PONG};
+        for (int i = 0; i < 5; i++) ord[i] = kDl[i];
+        return 5;
+    }
+    for (int i = 0; i < np && i < MOD_PARAM_MAX; i++) ord[i] = (uint8_t)i;
+    return np < MOD_PARAM_MAX ? np : MOD_PARAM_MAX;
+}
 static int rackParamList(const rack_t *r, int sl, uint8_t *out) {
     const rack_slot_t *s = &r->slot[sl];
     const module_type_t t = (module_type_t)s->type;
@@ -3473,9 +3656,11 @@ static int rackParamList(const rack_t *r, int sl, uint8_t *out) {
     }
     const int np = rack_mparam_count(t);
     const bool tg = rackK4Target(r, sl);
-    for (int i = 0; i < np && n < MOD_PARAM_MAX; i++) {
+    uint8_t ord[MOD_PARAM_MAX];
+    const int no = rackMpOrder(t, ord);
+    for (int k = 0; k < no && k < np && n < MOD_PARAM_MAX; k++) {
         if (tg && n == 3) out[n++] = RACK_P_TGT;
-        out[n++] = (uint8_t)i;
+        out[n++] = ord[k];
     }
     if (tg && n < 4) out[n++] = RACK_P_TGT;   // (fewer than 3 values: K4 still)
     return n;
@@ -3531,8 +3716,23 @@ static void rackLinkFormat(const rack_t *r, int src, int lk, char *out, int n) {
     else if (lk >= 0) rack_cable_format(r, lk, out, n);
     else snprintf(out, (size_t)n, "--");
 }
+// DRUMS / MPC / SIREN played and set from the rack (2026-12-20, src/modes/rack_modes.inc): the cursor on an MD / MP / MR module
+enum { RF_DRUMS = 0, RF_MPC = 1, RF_SIREN = 2 };
+static void rfRecToggle(int kind);
+static bool rfRecOn(int kind);
+static void rfExit();
+static int rackFocusKind();
+static int rfPages(int kind);
+static const char* rfPageName(int kind, int pg);
+static const char* rfDrumName(int kind);
+static const char* rfLabel(int kind, int pg, int k);
+static void rfFmt(int kind, int pg, int k, char* o, size_t n, float* norm);
+static bool rfPot(int kind, int pg, int k, float dl);
+static void rfKey(int kind, uint8_t row, uint8_t col, bool pressed);
+static int rfLed(int kind, uint8_t row, uint8_t col);
 static int rackPageCount(const rack_t *r) {
     if (rackSynthSel(r)) return rackSynthPages(r);
+    { const int fk = rackFocusKind(); if (fk >= 0) return 1 + rfPages(fk); }   // (the module's Lvl, then the drum's sound pages)
     int sl = rackSelSlot(r);
     if (rackLinking) {
         uint8_t li[16];
@@ -3695,28 +3895,30 @@ bool    menuOnTabBar   = true;  // true=cursor on tab bar, false=cursor in item 
 // navigation (g_set.ui). Tab 0 is always the recents.
 static const char* const kMenuCatNamesDef[] = { "RECNT", "SYNTH", "SAMPL", "GENER", "SEQNC", "AUTRE" };
 static const MenuItem kMenuCatSynth[] = {
-    MENU_FELUCA, MENU_FM2, MENU_RACK   // (2026-12-10, the owner: "je veux dans synth FM1, FM2 et RACK"; 2026-12-11: "dans synth uniquement")
+    MENU_FELUCA, MENU_FM2, MENU_RACK, MENU_SERUM   // (SERUM 2026-12-22; 2026-12-10, the owner: "je veux dans synth FM1, FM2 et RACK"; 2026-12-11: "dans synth uniquement")
 };
 static const MenuItem kMenuCatSampl[] = {
 #ifdef GRVEP_HWV2   // (MICRO is SAMPL's: 2026-12-06)
-    MENU_SAMPLE, MENU_DJ, MENU_SLICER, MENU_BEAT, MENU_LOOP, MENU_DUO   // (STONE, GRANU and BREAK: SLICER's since 2026-12-10, structure/CLEANUP.md)
+    MENU_SAMPLE, MENU_DJ, MENU_SLICER, MENU_LOOP, MENU_DUO   // (STONE, GRANU and BREAK: SLICER's since 2026-12-10, structure/CLEANUP.md)
 #else
-    MENU_SAMPLE, MENU_STONE, MENU_GRANULAR2, MENU_DJ, MENU_SLICER, MENU_BEAT, MENU_MICRO, MENU_LOOP, MENU_DUO   // (BREAK: in SLICER's B3 since 2026-12-08)
+    MENU_SAMPLE, MENU_STONE, MENU_GRANULAR2, MENU_DJ, MENU_SLICER, MENU_MICRO, MENU_LOOP, MENU_DUO   // (BREAK: in SLICER's B3 since 2026-12-08)
 #endif
 };
 static const MenuItem kMenuCatGener[] = {
     MENU_GENE, MENU_EXP   // (2026-12-18: GENE = NOOB + GEN, genetic; MOD deleted; NOOB / GEN off the menu: CLEANUP 3a17)
 };
 static const MenuItem kMenuCatSeq[] = {
-    MENU_DRUMS2, MENU_SS2, MENU_SIREN, MENU_GEST,   // (FM1 / FM2: SYNTH only since 2026-12-11, the owner; EUCLI then POLY merged into DRUMS on 2026-12-18)
+    MENU_DRUMS2, MENU_ACOU, MENU_SS2, MENU_SIREN, MENU_GEST,   // (FM1 / FM2: SYNTH only since 2026-12-11, the owner; EUCLI then POLY merged into DRUMS on 2026-12-18)
 #ifdef GRVEP_HWV2
-    MENU_MPC,   // (finger drumming on the 4 x 4, 2026-12-16)
+    MENU_MPC, MENU_MPC2,   // (finger drumming on the 4 x 4, 2026-12-16; MPC2 on DRUMS2's drums, 2026-12-23)
 #endif
     MENU_MASTER,   // (the last on both boards since EUCLI left, 2026-12-18)
 };
 static const MenuItem kMenuCatAut[] = {
-    MENU_PARAM, MENU_LOAD, MENU_INPUT, MENU_NOISE,
+    MENU_PARAM, MENU_FXLIB, MENU_LOAD, MENU_INPUT, MENU_NOISE,   // (FX: F3's 16 cells, 2026-12-19)
 #ifdef GRVEP_HWV2
+    MENU_RESET,   // (restarts the synth, 2026-12-22)
+    MENU_XFER,    // (the card over Wi-Fi, 2026-12-23)
     MENU_HPCAL,   // (the speaker's calibration: HWV2's input, 2026-12-14)
 #endif
     MENU_LIGHT, MENU_LIGHTPLAY, MENU_ABOUT, MENU_SD, MENU_ANIM, MENU_VID, MENU_LANIM, MENU_PCMCLEAN, MENU_USB, MENU_IMPORT, MENU_MIDI
@@ -3790,7 +3992,7 @@ static bool menuLayParse(const char* key, const char* val) {
 }
 
 // RECNT tab: most-recently-picked menu items, newest first, persisted in NVS so it
-// survives a power cycle (namespace "grvep", key "recent4" — one byte per MenuItem; "recent3" held the numbering before EUCLI / GROOVE were deleted (2026-12-18), "recent2" held the numbering before the drum modes merged (2026-12-09), "recent" the one
+// survives a power cycle (namespace "grvep", key "recent5" — one byte per MenuItem; "recent4" held the numbering before BEAT was deleted (2026-12-22), "recent3" held the numbering before EUCLI / GROOVE were deleted (2026-12-18), "recent2" held the numbering before the drum modes merged (2026-12-09), "recent" the one
 // before the 2026-11-13 mode removals, ignored so it never opens another mode).
 #define MENU_RECENT_MAX 24   // (9 until 2026-12-07, the owner: 24, a tab's most)
 static MenuItem s_menuRecent[MENU_RECENT_MAX];
@@ -3814,7 +4016,7 @@ static void menuRecentLoad() {
     Preferences prefs;
     uint8_t buf[MENU_RECENT_MAX] = {};
     size_t n = 0;
-    if (prefs.begin("grvep", true)) { n = prefs.getBytes("recent4", buf, sizeof(buf)); prefs.end(); }
+    if (prefs.begin("grvep", true)) { n = prefs.getBytes("recent5", buf, sizeof(buf)); prefs.end(); }
     s_menuRecentCount = 0;
     for (size_t i = 0; i < n; i++)
         if (buf[i] < MENU_ITEM_COUNT && menuItemListed(buf[i]))
@@ -3834,7 +4036,7 @@ static void menuRecentPush(MenuItem item) {
     uint8_t buf[MENU_RECENT_MAX];
     for (uint8_t i = 0; i < n; i++) buf[i] = (uint8_t)s_menuRecent[i];
     Preferences prefs;
-    if (prefs.begin("grvep", false)) { prefs.putBytes("recent4", buf, n); prefs.end(); }
+    if (prefs.begin("grvep", false)) { prefs.putBytes("recent5", buf, n); prefs.end(); }
 }
 
 // ==================== VID STATE ====================
@@ -3982,6 +4184,7 @@ static inline void potPopupFrameTick() {
 
 // A mode drew its own F1-F4 row this frame (drawBtnRow() / fKeysDraw()): HWV2's strip does not add its own (hwv2DrawStrip()).
 static bool g_fRowDrawn = false;
+static bool g_stripSlim = false;   // the mode drew down to y 151 this frame (FM1 / DX7's sequencer): the strip keeps only B1-B3's row
 struct CtrlLabels {
     const char* p2; const char* p4; const char* p5; const char* p6; const char* p7;
     const char* b1; const char* b2; const char* b3; const char* b4;
@@ -4005,7 +4208,7 @@ static const uint8_t* btnMap(AppMode m) {
         case MODE_RACK: return kRack;
         case MODE_SAMPLE: case MODE_DRUM2: case MODE_DR2:
         case MODE_303S2: case MODE_BREAK: case MODE_GEST: case MODE_303S: case MODE_SS2: case MODE_SYSEQ:
-        case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR: case MODE_MPC:
+        case MODE_SIREN: case MODE_DRUMS2: case MODE_ACOU: case MODE_POLYR: case MODE_MPC: case MODE_MPC2:
         case MODE_GEN:
             return kB2Fx;
         default: return kId;
@@ -4244,7 +4447,7 @@ static void sampleLoadText(SampleLoadState st, float sec, uint8_t err, const cha
     out[0] = '\0';
     if (st == SAMPLE_LOADING) snprintf(out, n, "%sChargement... %.1fs", who, sec);
     else if (st == SAMPLE_FAILED)
-        snprintf(out, n, "%sErreur (%s)", who, err == KEY_ERR_FORMAT ? "format" : err == KEY_ERR_ALLOC ? "memoire" : "carte SD");
+        snprintf(out, n, "%sErreur (%s)", who, err == KEY_ERR_FORMAT ? "format" : err == KEY_ERR_EMPTY ? "fichier vide" : err == KEY_ERR_ALLOC ? "memoire" : "carte SD");
 }
 
 // ==================== FX STATE ====================
@@ -4264,14 +4467,14 @@ struct FxEffect {
 // trance gate), DUCK (the sidechain pump), RESO (a tuned resonator). TREMOLO runs at audio rate on the tempo. The
 // RACK's OCT- / OCT+ cells moved to the joystick (JY while the FX menu is open). Enum params (Typ, Div, Pat...) show
 // their names (fxEnumName()). audio_engine.cpp's kFxIdxToStage[] follows this order.
-FxEffect fxList[] = {
+FxEffect fxSys[] = {
     // 0 FILT: Typ 0 LPF, 1 HPF, 2 BPF, 3 LADDER (an SVF in LP mode, see audioSetLadderFilter())
     {"FILT",     false, {2000.0f, 1.5f, 0.0f, 0.0f},
      {"Cut","Res","","Typ"},
      {65.0f,   0.5f, 0.0f, 0.0f},
      {18000.0f, 3.0f, 0.0f, 3.0f}},
     // 1 DRIVE: Typ 0 OVRD, 1 DIST, 2 FUZZ, 3 FOLD (REP's wavefold). Loudness kept: Drv is the character, Lvl the level.
-    {"DRIVE",    false, {0.4f, 0.6f, 1.0f, 0.0f},
+    {"DRIVE",    false, {0.4f, 0.75f, 1.0f, 0.0f},   // (Tone 0.75 = 7.6 kHz, 2026-12-22: 0.6 dulled the hats)
      {"Drv","Tone","Lvl","Typ"},
      {0.0f, 0.0f, 0.0f, 0.0f},
      {1.0f, 1.0f, 1.5f, 3.0f}},
@@ -4345,9 +4548,198 @@ FxEffect fxList[] = {
      {"Note","FB","Damp","Mix"},
      {24.0f, 0.0f, 0.0f, 0.0f},
      {96.0f, 0.97f, 1.0f, 1.0f}},
+    // ---- past the 16: the FX LIBRARY (2026-12-19, the owner: "que tous les FX soient simplement des module paramêtrable, et qu'on puisse
+    // avoir une liste plus longue que 16 FX [...] un mode où on peut choisir les 16 modules qu'on met dans le menu FX de F3"): F3's grid
+    // shows 16 of them, g_fxGrid[] (MODE_FXLIB, src/modes/fxlib.inc). Indices 0..15 never move (projects, automation, tests).
+    // 16 RAND (replaces the punch's WOBBLE): at each note / hit of FM1, DX7, DRUMS, MPC, with the chance Prob, each of the sound's K1-K4
+    // is played off its value by up to Ampl of its range (the value itself kept). No audio stage: fxRand*() where the notes start.
+    {"RAND",     false, {0.5f, 0.3f, 0.0f, 0.0f},
+     {"Prob","Ampl","",""},
+     {0.0f, 0.0f, 0.0f, 0.0f},
+     {1.0f, 1.0f, 0.0f, 0.0f}},
 };
-static const uint8_t FX_COUNT = 16;
-static_assert(sizeof(fxList) / sizeof(fxList[0]) == 16, "the FX grid is 4x4");
+static const uint8_t FX_SYS_N = (uint8_t)(sizeof(fxSys) / sizeof(fxSys[0]));   // the built-in FX: the punch, R1-R3's macros, EXP
+static_assert(sizeof(fxSys) / sizeof(fxSys[0]) == 17, "the built-in FX: the old grid's 16 and RAND");
+#define FX_RAND 16
+#define FX_GRID 16
+#define FX_COUNT 16   // F3's cells (fxList[])
+// ---- F3's 16 cells: each a RACK module (2026-12-23, the owner: "harmonise tous les modules, tous les modules de rack doivent pouvoir se
+// retrouver en FX et inversement. Ils devront également avoir la même manière d'être régler. si jamais un FX necessite plus de 4 réglage,
+// on aura un système de page dans le menu F3 via B1-3"; "mettre 2 fois le même FX dans la grille [...] avec des paramètres
+// potentiellement différents"; picked: "tout en modules"). A cell holds a module of the LIBRARY (kFxLib[]: every RACK FX and processor,
+// DRIVE, RAND) with its own values (g_fxCell[c].s, the rack's units, rack.c's ranges and names), shown four a page as RACK shows them
+// (B1 the next page, B2 its LFO, B3 its factory values); fxList[c] mirrors the page shown: its names, its values as 0..1 of each one's
+// range (rack_mparam_norm(), an enum's index over its count), so the pot code, the pop-ups and the modes' FX hooks are unchanged. Its
+// sound: audio_engine.cpp's instance of that cell (audioLibFxSet(cell, ...)); the same module in two cells is two instances.
+// The old built-in FX (fxSys[]) stay for the punch (its sweeps, gate, echo, RAND), R1-R3 (the DJ filter, the reverb, the delay) and EXP.
+struct FxLibDef { const char* name; uint8_t type; };
+static const FxLibDef kFxLib[] = {   // indices 0..22 are the old library's (the settings' g_fxGrid keep their meaning)
+    {"FILT", MOD_FILTER}, {"DRIVE", MOD_DRIVE}, {"REVERB", MOD_REVERB}, {"CHORUS", MOD_CHORUS},
+    {"FLANGER", MOD_FLANGER}, {"DELAY", MOD_DELAY}, {"EQ", MOD_EQ}, {"PHASER", MOD_PHASER},
+    {"CRUSH", MOD_CRUSH}, {"TAPE", MOD_TAPE}, {"TREMOLO", MOD_TREM}, {"RINGMOD", MOD_RING},
+    {"COMPRESS", MOD_COMP}, {"SLICER", MOD_SLICER}, {"DUCK", MOD_DUCK}, {"RESO", MOD_COMB},
+    {"RAND", MOD_RANDHIT}, {"SPECTRAL", MOD_SPECTRAL}, {"ENSEMBLE", MOD_ENSEMBLE}, {"HADAMARD", MOD_HADAMARD},
+    {"REPEAT", MOD_GLITCH}, {"EROSION", MOD_EROSION}, {"GLITCH", MOD_DGLITCH},
+    {"SAT", MOD_SAT}, {"GAIN", MOD_GAIN}, {"CAB", MOD_CAB},
+};
+#define FX_LIB_N ((int)(sizeof(kFxLib) / sizeof(kFxLib[0])))
+#define FX_LIB_RAND 16
+struct FxCell { uint8_t lib, page; rack_slot_t s; };
+PSRAM_TABLE(g_fxCellT, FxCell[FX_GRID]);
+#define g_fxCell PSRAM_TAB(g_fxCellT)
+PSRAM_TABLE(fxListT, FxEffect[FX_GRID]);
+#define fxList PSRAM_TAB(fxListT)
+// F3's 16 cells: a library index each (column-major as the keys: cell = (3 - row) + (7 - col) * 4), kept in the settings
+// (g_set.fxGrid). Factory: the first 15, RAND in RESO's cell.
+#define g_fxGrid g_set.fxGrid   // (kSetFactory.fxGrid the factory's)
+static inline uint8_t fxLibOf(int c) { return c >= 0 && c < FX_GRID && g_fxCell[c].lib < FX_LIB_N ? g_fxCell[c].lib : 0; }
+static inline bool fxIsRand(int c) { return kFxLib[fxLibOf(c)].type == MOD_RANDHIT; }
+// The values a cell's pages show: the module's, in rack.c's order (a filter's envelope left out: no note on the master).
+static int fxCellParams(int c, uint8_t* out) {
+    const module_type_t t = (module_type_t)kFxLib[fxLibOf(c)].type;
+    int n = 0;
+    uint8_t ord[MOD_PARAM_MAX];
+    const int no = rackMpOrder(t, ord);
+    for (int k = 0; k < no && n < MOD_PARAM_MAX; k++) {
+        const int i = ord[k];
+        if (t == MOD_FILTER && i >= MP_FL_ENVAMT && i <= MP_FL_RCV) continue;
+        out[n++] = (uint8_t)i;
+    }
+    return n;
+}
+static int fxCellPages(int c) { uint8_t l[MOD_PARAM_MAX]; const int n = fxCellParams(c, l); return n > 4 ? (n + 3) / 4 : 1; }
+static int fxCellMp(int c, int k) {   // the value at K1+k of the page shown: its index in s.v[], -1 none
+    uint8_t l[MOD_PARAM_MAX]; const int n = fxCellParams(c, l);
+    const int i = g_fxCell[c].page * 4 + k;
+    return k >= 0 && k < 4 && i < n ? l[i] : -1;
+}
+static int fxCellEnumN(int c, int k) {   // an enum's count (0: continuous)
+    const int mp = fxCellMp(c, k);
+    if (mp < 0 || rack_mparam_is_continuous((module_type_t)g_fxCell[c].s.type, mp)) return 0;
+    return rackEnumCount(&g_fxCell[c].s, mp);
+}
+static void fxCellLoadPage(int c) {   // fxList[c] <- the page's names and values
+    FxEffect& e = fxList[c];
+    for (int k = 0; k < 4; k++) {
+        const int mp = fxCellMp(c, k);
+        e.paramNames[k] = mp < 0 ? "" : rack_mparam_label((module_type_t)g_fxCell[c].s.type, mp);
+        e.params[k] = mp < 0 ? 0.0f : rackParamNorm(&g_fxCell[c].s, mp);
+        e.paramMin[k] = 0.0f; e.paramMax[k] = 1.0f;
+    }
+}
+static void fxCellStore(int c) {   // the page's values (fxList[c].params, 0..1) -> the module's
+    rack_slot_t& cs = g_fxCell[c].s;
+    const bool dl = cs.type == MOD_DELAY || cs.type == MOD_DELAY2;
+    const float t0 = dl ? cs.v[MP_DL_TIME] : 0.0f, s0 = dl ? cs.v[MP_DL_SYNC] : 0.0f;
+    for (int k = 0; k < 4; k++) {
+        const int mp = fxCellMp(c, k);
+        if (mp < 0) continue;
+        const float nv = constrain(fxList[c].params[k], 0.0f, 1.0f);
+        const int en = fxCellEnumN(c, k);
+        if (en > 1) cs.v[mp] = (float)lroundf(nv * (float)(en - 1));
+        else if (en == 0) rack_mparam_set_norm(&cs, mp, nv);
+    }
+    if (dl) {   // the Delay's Sync (dlSyncEdited()): the page shown again if it changed the other value
+        const bool sm = cs.v[MP_DL_SYNC] != s0, tm = fabsf(cs.v[MP_DL_TIME] - t0) > 0.5f;
+        if (sm) dlSyncEdited(&cs, MP_DL_SYNC); else if (tm && s0 != 0.0f) dlSyncEdited(&cs, MP_DL_TIME); else if (!tm) cs.v[MP_DL_TIME] = t0;
+        if (sm || (tm && s0 != 0.0f)) fxCellLoadPage(c);
+    }
+}
+static void fxCellSetLib(int c, int lib) {   // a module of the library in cell c, at its factory values, page 1 (off: the caller)
+    if (lib < 0 || lib >= FX_LIB_N) lib = 0;
+    FxCell& x = g_fxCell[c];
+    x.lib = (uint8_t)lib; x.page = 0;
+    memset(&x.s, 0, sizeof x.s);
+    x.s.type = kFxLib[lib].type;
+    for (int i = 0; i < rack_mparam_count((module_type_t)x.s.type); i++) rack_mparam_reset(&x.s, i);
+    fxList[c].name = kFxLib[lib].name;
+    fxCellLoadPage(c);
+}
+static void fxCellReset(int c) {   // B3: the module's factory values, the page kept
+    FxCell& x = g_fxCell[c];
+    for (int i = 0; i < rack_mparam_count((module_type_t)x.s.type); i++) rack_mparam_reset(&x.s, i);
+    fxCellLoadPage(c);
+}
+static void fxCellsInit() {   // setup(), after the settings: each cell its module
+    for (int c = 0; c < FX_GRID; c++) { fxList[c].active = false; fxCellSetLib(c, g_fxGrid[c] < FX_LIB_N ? g_fxGrid[c] : 0); }
+}
+static bool fxLibFormat(int c, int k, char* out, size_t n) {   // the page's value K1+k as the rack writes it ("2.0kHz", "Stut")
+    const int mp = c >= 0 && c < FX_GRID ? fxCellMp(c, k) : -1;
+    if (mp < 0) return false;
+    rack_slot_t s = g_fxCell[c].s;   // (the page's value as it stands in fxList[], an automation's or a knob's not yet stored)
+    const int en = fxCellEnumN(c, k);
+    const float nv = constrain(fxList[c].params[k], 0.0f, 1.0f);
+    if (en > 1) s.v[mp] = (float)lroundf(nv * (float)(en - 1)); else if (en == 0) rack_mparam_set_norm(&s, mp, nv);
+    rack_mparam_format(&s, mp, out, (int)n);
+    return true;
+}
+// The cell's label on the grid: its module's name (FILT shows its type: LP, HP...; DRIVE its: OVRD...)
+static const char* fxCellName(uint8_t c) {
+    if (c >= FX_GRID || !fxList[c].name) return "";
+    if (g_fxCell[c].s.type == MOD_FILTER || g_fxCell[c].s.type == MOD_DRIVE) {   // (DRIVE its type too: OVRD, DIST...)
+        static char b[10];
+        rack_mparam_format(&g_fxCell[c].s, g_fxCell[c].s.type == MOD_FILTER ? MP_FL_TYPE : MP_DV_TYPE, b, sizeof b);
+        for (char* q = b; *q; q++) *q = (char)toupper((unsigned char)*q);
+        return b;
+    }
+    return fxList[c].name;
+}
+// The first cell on holding that module of the library (-1: none)
+static int fxCellOnOf(int lib) { for (int c = 0; c < FX_GRID; c++) if (fxList[c].active && fxLibOf(c) == lib) return c; return -1; }
+// ---- RAND (the library's 16th, 2026-12-19, the owner: "un FX Rand, qui vient avec un paramètre de probabilité, et un paramêtre
+// d'amplitude, modifier aléatoirement tous les paramêtres des éléments jouées (K1-4) dans FM1, DX7, DRUMS et MPC"): on, each note / hit
+// draws with the chance Prob; drawn, each K1-K4 of what it plays is off its value by up to Ampl of the knob's range, for that note only
+// (the values themselves never move). DRUMS / MPC: in dxHit() (and MPC's cymbals): K1 pitch +-12 semitones, K2 length x2^+-1.5, K3 level
+// +-50 %; FM1 / DX7: the instrument's four knobs (audioFeKnobsPlay()), one draw for a chord (40 ms). Not in HP / PARAM (their listening keys).
+static uint32_t s_rndState = 0x9E3779B9u, s_rndHits = 0;
+static float fxRandU() { s_rndState = s_rndState * 1664525u + 1013904223u; return (float)(s_rndState >> 8) * (1.0f / 16777216.0f); }   // 0..1
+// RAND's values (2026-12-23: a cell of the grid or a RACK module, "aussi dans RACK"): the punch's RAND held, else the first RAND cell on,
+// else the current rack's RH module. false: none on.
+static bool fxRandSource(float& prob, float& ampl) {
+    if (fxSys[FX_RAND].active) { prob = fxSys[FX_RAND].params[0]; ampl = fxSys[FX_RAND].params[1]; return true; }
+    const int c = fxCellOnOf(FX_LIB_RAND);
+    if (c >= 0) { prob = g_fxCell[c].s.v[MP_RH_PROB]; ampl = g_fxCell[c].s.v[MP_RH_AMPL]; return true; }
+    if (const rack_t* r = audioRack())
+        for (int i = 0; i < r->count; i++)
+            if (r->slot[i].type == MOD_RANDHIT) { prob = r->slot[i].v[MP_RH_PROB]; ampl = r->slot[i].v[MP_RH_AMPL]; return true; }
+    return false;
+}
+static float s_rndAmpl = 0.0f;
+static bool fxRandRoll() {
+    float prob = 0.0f;
+    if (currentMode == MODE_HPCAL || currentMode == MODE_PARAM || !fxRandSource(prob, s_rndAmpl)) return false;
+    return fxRandU() < prob;
+}
+static float fxRandOff() { return (fxRandU() * 2.0f - 1.0f) * s_rndAmpl; }   // -Ampl..+Ampl
+static void fxRandHit(float& vel, float& semi, float& decMul) {
+    if (!fxRandRoll()) return;
+    s_rndHits++;
+    semi += fxRandOff() * 12.0f;
+    decMul *= exp2f(fxRandOff() * 1.5f);
+    vel *= 1.0f + fxRandOff() * 0.5f;
+}
+static bool     s_rndFmOn[2] = {false, false};
+static uint32_t s_rndFmAt[2] = {0, 0};
+static void fxRandFm(uint8_t t) {
+    float rp, ra;
+    if (t > 1 || (!fxRandSource(rp, ra) && !s_rndFmOn[t])) return;
+    const uint32_t now = millis();
+    if (s_rndFmAt[t] && now - s_rndFmAt[t] < 40) return;   // (a chord's notes, within 40 ms: the first one's draw)
+    s_rndFmAt[t] = now ? now : 1;
+    if (!fxRandRoll()) {
+        if (s_rndFmOn[t]) { const int z[4] = {0, 0, 0, 0}; audioFeKnobsPlay(z, false, t); s_rndFmOn[t] = false; }
+        return;
+    }
+    s_rndHits++;
+    int v[4];
+    for (int k = 0; k < 4; k++) {
+        int mn = 0, mx = 0;
+        if (t) audioDxKnobRange(k, &mn, &mx); else fe_knob_range(fe_inst_engine(fmT[t].inst), k, &mn, &mx);
+        v[k] = grvClamp(audioFeKnobValue(k, t) + (int)lroundf(fxRandOff() * (float)(mx - mn)), mn, mx);
+    }
+    audioFeKnobsPlay(v, true, t);
+    s_rndFmOn[t] = true;
+}
 // The RACK's octave (it has no button for it: B4 deletes a module) — JY while its FX menu is open (it used to be
 // the grid's two spare cells, OCT- / OCT+, gone with the 16th FX).
 static bool fxMenuHasOctave() { return currentMode == MODE_RACK; }
@@ -4355,15 +4747,11 @@ static bool fxMenuHasOctave() { return currentMode == MODE_RACK; }
 
 // Noms des types de filtre FILT — LPF, HPF, BPF
 static const char* kFiltTypN[] = {"LPF","HPF","BPF","LDR"};
-static const char* fxFiltTypName() {
-    return kFiltTypN[(uint8_t)constrain((int)roundf(fxList[0].params[3]), 0, 3)];
-}
+
 
 // Noms des types de saturation DRIVE — Overdrive, Distort, Fuzz, Destrukt
 static const char* kDriveTypN[] = {"OVRD","DIST","FUZZ","FOLD"};
-static const char* fxDriveTypName() {
-    return kDriveTypN[(uint8_t)constrain((int)roundf(fxList[1].params[3]), 0, 3)];
-}
+
 
 // Delay subdivisions — param[1] is an index 0..6 into these tables
 static const float kDelaySubdiv[]     = { 0.25f, 0.333f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f };
@@ -4386,32 +4774,6 @@ static const char* kTremModeN[]      = { "TREM", "PAN" };
 static const char* kRingModeN[]      = { "RING", "SHFT+", "SHFT-" };
 static const char* const kNoteNames[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 static int fxIdx(const FxEffect &e, int p, int n) { return constrain((int)lroundf(e.params[p]), 0, n - 1); }
-// The name of fxList[fx].params[p] when it is an enum (else nullptr).
-static const char* fxEnumName(uint8_t fx, uint8_t p) {
-    const FxEffect &e = fxList[fx];
-    switch (fx) {
-        case 0:  return p == 3 ? kFiltTypN[fxIdx(e, 3, 4)] : nullptr;
-        case 1:  return p == 3 ? kDriveTypN[fxIdx(e, 3, 4)] : nullptr;
-        case 3:  return p == 1 ? kChorusModeN[fxIdx(e, 1, 3)] : nullptr;
-        case 5:  return p == 1 ? kDelaySubdivName[fxIdx(e, 1, DELAY_SUBDIV_COUNT)] : p == 3 ? kDelayTypN[fxIdx(e, 3, 4)] : nullptr;
-        case 10: return p == 0 ? kSyncDivName[fxIdx(e, 0, 8)] : p == 2 ? kTremShapeN[fxIdx(e, 2, 3)] : p == 3 ? kTremModeN[fxIdx(e, 3, 2)] : nullptr;
-        case 11: return p == 3 ? kRingModeN[fxIdx(e, 3, 3)] : nullptr;
-        case 13: return p == 0 ? kSlicerDivName[fxIdx(e, 0, 4)] : p == 1 ? kSlicerPatName[fxIdx(e, 1, 8)] : nullptr;
-        case 14: return p == 0 ? kDuckDivName[fxIdx(e, 0, 3)] : nullptr;
-        case 15: if (p == 0) { static char nb[6]; const int nt = (int)lroundf(e.params[0]);
-                     snprintf(nb, sizeof nb, "%s%d", kNoteNames[nt % 12], nt / 12 - 1); return nb; }
-                 return nullptr;
-    }
-    return nullptr;
-}
-// The grid cell's label: FILT / DRIVE / DELAY show their type (LPF, FUZZ, TAPE...)
-static const char* fxCellName(uint8_t fx) {
-    if (fx == 0) return fxFiltTypName();
-    if (fx == 1) return fxDriveTypName();
-    if (fx == 5 && fxIdx(fxList[5], 3, 4) > 0) { static const char* const kN[] = {"", "TAPEDLY", "RESODLY", "PINGDLY"}; return kN[fxIdx(fxList[5], 3, 4)]; }
-    return fxList[fx].name;
-}
-
 uint8_t fxSelected = 0;
 // The FX menu's bottom param panel shows THIS FX, not fxSelected — fxSelected also
 // updates on a deactivating press (it's "whichever cell was last pressed", used to route
@@ -4437,7 +4799,7 @@ static int8_t fxLastActivated = -1;
 enum PunchKind : uint8_t {
     PUNCH_NONE = 0,
     PUNCH_LP_SWEEP, PUNCH_HP_SWEEP, PUNCH_PHONE, PUNCH_BITCRUSH,
-    PUNCH_ALIAS, PUNCH_GATE, PUNCH_ECHO, PUNCH_WOBBLE,
+    PUNCH_ALIAS, PUNCH_GATE, PUNCH_ECHO, PUNCH_RAND,   // (PUNCH_RAND: WOBBLE's cell since 2026-12-19)
     // Phase 2 — the 8 "looper" effects, built on audioPunch*() (audio_engine.cpp): a ring-buffer
     // capture of the live post-FX mix, read back at a fixed window (LOOP/STUTTER) or a
     // variable/negative rate (REVERSE/TAPESTOP/HALFSPD) instead of going through fxList[].
@@ -4451,7 +4813,7 @@ static const PunchFxDef kPunchFx[16] = {
     {"LOOP1/4", PUNCH_LOOP14},   {"LOOP1/8",  PUNCH_LOOP18}, {"LOOP1/16", PUNCH_LOOP116}, {"LOOP1/32", PUNCH_LOOP132},
     {"STUTTER", PUNCH_STUTTER},  {"REVERSE",  PUNCH_REVERSE},{"TAPESTOP", PUNCH_TAPESTOP},{"HALFSPD",  PUNCH_HALFSPD},
     {"LP SWEEP",PUNCH_LP_SWEEP}, {"HP SWEEP", PUNCH_HP_SWEEP},{"PHONE",    PUNCH_PHONE},  {"BITCRUSH", PUNCH_BITCRUSH},
-    {"ALIAS",   PUNCH_ALIAS},    {"GATE1/16", PUNCH_GATE},   {"ECHO 1/8", PUNCH_ECHO},   {"WOBBLE",   PUNCH_WOBBLE},
+    {"ALIAS",   PUNCH_ALIAS},    {"GATE1/16", PUNCH_GATE},   {"ECHO 1/8", PUNCH_ECHO},   {"RAND",     PUNCH_RAND},
 };
 // True for the 8 "looper" kinds (opt 0-7) — these bypass fxList[]/punchFxSlot() entirely
 // and go straight to the audioPunch*() ring-buffer engine instead.
@@ -4480,7 +4842,7 @@ static uint32_t s_fxPunchStartMs[16] = {};   // per-opt — sweep ramp timing (L
 static uint32_t s_fxPunchSeq[16] = {};       // the press order (the newest held one wins where two cannot both apply)
 static uint32_t s_fxPunchSeqNext = 0;
 struct FxPunchSlotState { uint8_t refCount; bool snapActive; float snapParams[4]; };
-static FxPunchSlotState s_fxPunchSlot[FX_COUNT] = {};
+static FxPunchSlotState s_fxPunchSlot[FX_SYS_N] = {};
 static float lpfSmoothCut = 8000.0f; // anti-zipper: smoothed cutoff applied each 10ms tick
 // FILT's per-Typ remembered Res (was function-local inside applyFxEffect's FILT case) —
 // promoted to file scope so fxPunchApply()/fxPunchRevert() can pre-sync it before calling
@@ -4493,12 +4855,12 @@ static float   s_filtResByTyp[4] = {1.5f, 1.5f, 1.5f, 1.5f};
 // The master FX chain (audio_engine.cpp's applyMasterFx()) runs in exactly this order —
 // switching on DELAY then FILT gives synth > delay > filter > out — so every change is
 // pushed to it with audioSetFxOrder().
-uint8_t fxOrderList[FX_COUNT] = {};
+uint8_t fxOrderList[FX_SYS_N + FX_GRID] = {};   // (an entry: a built-in FX's index, or 32 + a cell)
 uint8_t fxOrderCount = 0;
 
 void fxOrderAdd(uint8_t fx) {
     for (uint8_t i = 0; i < fxOrderCount; i++) if (fxOrderList[i] == fx) return;  // already in the chain
-    if (fxOrderCount < FX_COUNT) fxOrderList[fxOrderCount++] = fx;
+    if (fxOrderCount < FX_SYS_N + FX_GRID) fxOrderList[fxOrderCount++] = fx;
     audioSetFxOrder(fxOrderList, fxOrderCount);
 }
 void fxOrderRemove(uint8_t fx) {
@@ -4676,8 +5038,25 @@ static void filtResonances(float res, float paramMin, float paramMax, float &nat
     ladderRes  = 2.25f + resT * (18.0f - 2.25f);
 }
 
-void applyFxEffect(uint8_t fx, bool silent = false) {
-    FxEffect &e = fxList[fx];
+// A cell's module to the master chain: its values, on / off (off frees its instance). RAND: no audio (fxRandSource() reads it).
+static void msgShow(const char* label, const char* text);
+void fxOrderRemove(uint8_t fx);
+static void fxCellPost(int c) {
+    if (c < 0 || c >= FX_GRID || fxIsRand(c)) return;
+    FxEffect& e = fxList[c];
+    if (!audioLibFxSet(c, g_fxCell[c].s.type, g_fxCell[c].s.v, MOD_PARAM_MAX, e.active) && e.active) {
+        e.active = false; fxOrderRemove((uint8_t)(32 + c));
+        msgShow("FX REFUSE", "MEMOIRE PLEINE");
+    }
+}
+void applyFxEffect(uint8_t c, bool silent = false) {   // cell c: the page's values stored, then sent
+    (void)silent;
+    if (c >= FX_GRID) return;
+    fxCellStore(c);
+    fxCellPost(c);
+}
+void applyFxSys(uint8_t fx, bool silent = false) {
+    FxEffect &e = fxSys[fx];
     bool on = e.active;
     // `silent`: the mod-slot automation tick (modSlotsTick10ms/modSlotRestore) calls this
     // every 10ms per automated FX to push the modulated value through — logging every
@@ -4809,17 +5188,19 @@ void applyFxEffect(uint8_t fx, bool silent = false) {
             if (!silent) Serial.printf("FX15 RESO %s note=%.0f fb=%.2f\n", on?"ON":"off", e.params[0], e.params[1]);
             audioSetReso(e.params[0], e.params[1], e.params[2], e.params[3], on);
             break;
+        default:
+            break;
     }
 }
 
-// Which fxList[] slot a given punch effect momentarily overrides — 255 for the 8 "looper"
-// kinds (which bypass fxList[] entirely, see punchKindIsLooper()) or anything unrecognized.
+// Which fxSys[] slot a given punch effect momentarily overrides — 255 for the 8 "looper"
+// kinds (which bypass fxSys[] entirely, see punchKindIsLooper()) or anything unrecognized.
 static uint8_t punchFxSlot(PunchKind kind) {
     switch (kind) {
         case PUNCH_LP_SWEEP: case PUNCH_HP_SWEEP: case PUNCH_PHONE: return 0;  // FILT
         case PUNCH_GATE:     return 13;  // SLICER
         case PUNCH_ECHO:     return 5;   // DELAY
-        case PUNCH_WOBBLE:   return 9;   // TAPE
+        case PUNCH_RAND:     return FX_RAND;   // RAND held, with its own settings (F3's K1 / K2)
         default: return 255;
     }
 }
@@ -4841,7 +5222,7 @@ static void fxPunchEnter() {
     audioPunchPrepare();  // the looper kinds' history ring — first use only, then kept
 }
 
-// BITCRUSH / ALIAS: a crusher on the final mix (audioPunchCrush()), not an fxList[] slot
+// BITCRUSH / ALIAS: a crusher on the final mix (audioPunchCrush()), not an fxSys[] slot
 // any more — they used to be REP's wavefold at extreme gain, loud and harsh. Both can be
 // held at once: BITCRUSH = 8 bits + light decimation, ALIAS = 16 bits + ~8.8kHz rate.
 static void fxPunchCrushUpdate() {
@@ -4879,51 +5260,53 @@ static void fxPunchLooperUpdate() {
     }
     audioPunchSet(loopSec, rate, tape);
 }
-// The newest punch held on fxList[] slot `idx` (-1: none): two kinds on one slot (LP / HP SWEEP, PHONE: FILT) cannot
+// The newest punch held on fxSys[] slot `idx` (-1: none): two kinds on one slot (LP / HP SWEEP, PHONE: FILT) cannot
 // both apply, the last pressed plays and the other comes back when it is released.
 static int8_t fxPunchNewestOnSlot(uint8_t idx);
-// An fxList[]-based kind's own settings on its slot (the slot already active).
+// An fxSys[]-based kind's own settings on its slot (the slot already active).
 static void fxPunchSetKind(PunchKind kind) {
     switch (kind) {
         case PUNCH_LP_SWEEP:
             // Starts closed, opens over ~2s while held (see the sweep tick in loop()).
-            fxList[0].params[3] = 0; fxList[0].params[1] = 2.5f; fxList[0].params[0] = fxList[0].paramMin[0];
+            fxSys[0].params[3] = 0; fxSys[0].params[1] = 2.5f; fxSys[0].params[0] = fxSys[0].paramMin[0];
             // Pre-sync the per-Typ Res memory and the anti-zipper cutoff smoother so
-            // applyFxEffect()/the 10ms tick below don't immediately overwrite/slow-walk
+            // applyFxSys()/the 10ms tick below don't immediately overwrite/slow-walk
             // what was just set here (see s_filtResByTyp/lpfSmoothCut's own comments —
             // without this, LP/HP SWEEP and PHONE could silently snap back to whatever
             // Res/cutoff the filter had before the punch, or crawl into place over ~100-
             // 200ms instead of applying instantly).
-            s_filtResByTyp[0] = fxList[0].params[1];
-            lpfSmoothCut = fxList[0].params[0];
+            s_filtResByTyp[0] = fxSys[0].params[1];
+            lpfSmoothCut = fxSys[0].params[0];
             break;
         case PUNCH_HP_SWEEP:
             // HPF's "closed" end is its own max cutoff (everything below it is cut) —
             // starts there, sweeps down to fully open.
-            fxList[0].params[3] = 1; fxList[0].params[1] = 2.5f; fxList[0].params[0] = fxList[0].paramMax[0];
-            s_filtResByTyp[1] = fxList[0].params[1];
-            lpfSmoothCut = fxList[0].params[0];
+            fxSys[0].params[3] = 1; fxSys[0].params[1] = 2.5f; fxSys[0].params[0] = fxSys[0].paramMax[0];
+            s_filtResByTyp[1] = fxSys[0].params[1];
+            lpfSmoothCut = fxSys[0].params[0];
             break;
         case PUNCH_PHONE:
-            fxList[0].params[3] = 2; fxList[0].params[0] = 1500.0f; fxList[0].params[1] = 3.0f;  // BPF, telephone band
-            s_filtResByTyp[2] = fxList[0].params[1];
-            lpfSmoothCut = fxList[0].params[0];
+            fxSys[0].params[3] = 2; fxSys[0].params[0] = 1500.0f; fxSys[0].params[1] = 3.0f;  // BPF, telephone band
+            s_filtResByTyp[2] = fxSys[0].params[1];
+            lpfSmoothCut = fxSys[0].params[0];
             break;
         case PUNCH_GATE:      // SLICER: every 1/16, half open, fully closed between
-            fxList[13].params[0] = 1.0f; fxList[13].params[1] = 0.0f; fxList[13].params[2] = 1.0f; fxList[13].params[3] = 0.5f;
+            fxSys[13].params[0] = 1.0f; fxSys[13].params[1] = 0.0f; fxSys[13].params[2] = 1.0f; fxSys[13].params[3] = 0.5f;
             break;
         case PUNCH_ECHO:      // DELAY: dotted 1/8 ("D1/8", kDelaySubdivName[3]), clean
-            fxList[5].params[0] = 0.8f; fxList[5].params[1] = 3.0f; fxList[5].params[2] = 0.45f; fxList[5].params[3] = 0.0f;
+            fxSys[5].params[0] = 0.8f; fxSys[5].params[1] = 3.0f; fxSys[5].params[2] = 0.45f; fxSys[5].params[3] = 0.0f;
             break;
-        case PUNCH_WOBBLE:    // TAPE: a deep wow, some flutter (Sloop's "tape wobble")
-            fxList[9].params[0] = 1.0f; fxList[9].params[1] = 0.6f; fxList[9].params[2] = 0.2f; fxList[9].params[3] = 1.0f;
+        case PUNCH_RAND:      // RAND: the grid's RAND cell's values (the first one), else its factory 50 % / 30 %
+            for (int c = 0; c < FX_GRID; c++) if (fxIsRand(c)) {
+                fxSys[FX_RAND].params[0] = g_fxCell[c].s.v[MP_RH_PROB]; fxSys[FX_RAND].params[1] = g_fxCell[c].s.v[MP_RH_AMPL]; break;
+            }
             break;
         default: break;
     }
 }
 
-// Momentarily overrides fxList[punchFxSlot(kind)] with this punch effect's own settings.
-// Multiple grid keys can be held at once: each fxList[]-based opt reference-counts its
+// Momentarily overrides fxSys[punchFxSlot(kind)] with this punch effect's own settings.
+// Multiple grid keys can be held at once: each fxSys[]-based opt reference-counts its
 // underlying SLOT (several opts can share one slot — two sweeps and PHONE all target
 // FILT) — the snapshot (and fxOrderAdd, see its own comment below) is taken only on the
 // first opt to touch a given slot; later opts sharing that same slot just overwrite its
@@ -4942,10 +5325,10 @@ static void fxPunchApply(uint8_t opt) {
     if (idx == 255) { s_fxPunchHeld[opt] = false; return; }  // unrecognized — grid shows it, does nothing
     FxPunchSlotState& slot = s_fxPunchSlot[idx];
     if (slot.refCount == 0) {
-        slot.snapActive = fxList[idx].active;
-        memcpy(slot.snapParams, fxList[idx].params, sizeof(slot.snapParams));
+        slot.snapActive = fxSys[idx].active;
+        memcpy(slot.snapParams, fxSys[idx].params, sizeof(slot.snapParams));
         // amy_apply_ordered_fx() (amy.c) only calls amy_apply_filt()/amy_apply_wavefold_bus0()
-        // for slots present in fxOrderList[] — fxList[idx].active alone does NOT make FILT/REP/
+        // for slots present in fxOrderList[] — fxSys[idx].active alone does NOT make FILT/REP/
         // BITCRS's DSP run at all. fxOrderAdd() is otherwise only ever called from the normal
         // FX-menu toggle (overlayFxToggle()), so a slot never independently toggled on this
         // session stays silently absent from fxOrderList forever — this was the actual root
@@ -4955,12 +5338,12 @@ static void fxPunchApply(uint8_t opt) {
         if (!slot.snapActive) fxOrderAdd(idx);
     }
     slot.refCount++;
-    fxList[idx].active = true;
+    fxSys[idx].active = true;
     fxPunchSetKind(kind);
-    applyFxEffect(idx, true);
+    applyFxSys(idx, true);
 }
 
-// Restores whatever fxList[punchFxSlot(...)] was before fxPunchApply() — exactly, whether
+// Restores whatever fxSys[punchFxSlot(...)] was before fxPunchApply() — exactly, whether
 // that was off or already independently on (e.g. punching BITCRUSH while REP happened to
 // already be on persistently). REP(8)/BITCRS(9) both drive the one global wavefold gain,
 // and RES(13)/DELAY(5) both drive the one shared echo engine — if the OTHER one of such a
@@ -4973,7 +5356,7 @@ static void fxPunchRevert(uint8_t opt) {
     if (punchKindIsLooper(kind)) { fxPunchLooperUpdate(); return; }
     if (kind == PUNCH_BITCRUSH || kind == PUNCH_ALIAS) { fxPunchCrushUpdate(); return; }
     uint8_t idx = punchFxSlot(kind);
-    if (idx >= FX_COUNT) return;
+    if (idx >= FX_SYS_N) return;
     FxPunchSlotState& slot = s_fxPunchSlot[idx];
     if (slot.refCount == 0) return;  // defensive — shouldn't happen if held/refCount stay in sync
     slot.refCount--;
@@ -4982,12 +5365,12 @@ static void fxPunchRevert(uint8_t opt) {
         if (o >= 0) {
             if (kPunchFx[o].kind == PUNCH_LP_SWEEP || kPunchFx[o].kind == PUNCH_HP_SWEEP) s_fxPunchStartMs[o] = millis();
             fxPunchSetKind(kPunchFx[o].kind);
-            applyFxEffect(idx, true);
+            applyFxSys(idx, true);
         }
         return;
     }
-    fxList[idx].active = slot.snapActive;
-    memcpy(fxList[idx].params, slot.snapParams, sizeof(slot.snapParams));
+    fxSys[idx].active = slot.snapActive;
+    memcpy(fxSys[idx].params, slot.snapParams, sizeof(slot.snapParams));
     // Undo fxPunchApply()'s fxOrderAdd() — only if the punch itself added it (it wasn't
     // independently active before), so a slot the user had genuinely turned on via the
     // normal FX menu stays on and in order after the punch releases.
@@ -5000,7 +5383,7 @@ static void fxPunchRevert(uint8_t opt) {
         s_filtResByTyp[snapTi] = slot.snapParams[1];
         lpfSmoothCut = slot.snapParams[0];
     }
-    applyFxEffect(idx, true);
+    applyFxSys(idx, true);
 }
 
 // Called when the FX-trigger button itself is released after having held long enough to
@@ -5030,7 +5413,7 @@ static int8_t fxTriggerBtn(AppMode m) {
         case MODE_SAMPLE: case MODE_DRUM2:
         case MODE_DR2:
         case MODE_303S2: case MODE_BREAK: case MODE_GEST:
-        case MODE_303S: case MODE_SS2: case MODE_SYSEQ: case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR: case MODE_MPC:
+        case MODE_303S: case MODE_SS2: case MODE_SYSEQ: case MODE_SIREN: case MODE_DRUMS2: case MODE_ACOU: case MODE_POLYR: case MODE_MPC: case MODE_MPC2:
         case MODE_GEN:
         case MODE_DJ:   // F2: FX (the owner, 2026-12-02: "F1 play / pause, F2 FX, F3 file select, F4 rec")
         case MODE_DUO:  // (DJ's layout since 2026-12-02)
@@ -5038,9 +5421,8 @@ static int8_t fxTriggerBtn(AppMode m) {
         case MODE_NOOB: case MODE_NOOB2:
         case MODE_MICRO:   // F3: FX on the monitor (the owner, 2026-11-30)
         case MODE_LOOP:    // (MICRO's since 2026-12-02: a looper of the input)
-        case MODE_GENE:
+        case MODE_GENE: case MODE_SERUM:
         case MODE_SLICER:  // F3: FX (F2 its files, F4 its cuts)
-        case MODE_BEAT:    // F3: FX (F2 REC, F4 its options)
         case MODE_GRAIN:   // F3: FX (F2 its files, F4 its options)
 #ifdef GRVEP_HWV2
         case MODE_MIDI:    // F3: FX, twice the GAMME (2026-12-14)
@@ -5089,7 +5471,7 @@ static void modSlotApplyDirect(ModSlot &s, float sample) {
 
 static void modSlotRestore(ModSlot &s) {
     if (s.destKind == MODDEST_FX_PARAM) {
-        applyFxEffect(s.destA); // params[] already holds the true base value — just re-push it
+        fxCellPost(s.destA); // the cell's values hold the true base value — just re-push it
     } else if (s.destKind == MODDEST_MOD_WTPOS_B) {
         float base = modUsesAmbientBase() ? ambOscBPos : modOscBPos;
         audioModularSetWtPos(MOD3_OSCB_CH, base); // restore to the pot's own base position
@@ -5097,25 +5479,13 @@ static void modSlotRestore(ModSlot &s) {
 }
 
 void modSlotsTick10ms() {
-    // Two (or more) active slots can target DIFFERENT params of the SAME fx — e.g.
-    // FILT's Cutoff and Resonance automated independently. But applyFxEffect() sends
-    // ONE combined AMY event covering that fx's WHOLE params[] array, not a per-field
-    // write. The original design applied+restored each slot immediately, one at a time:
-    // slot A would set params[destB]=modulated, call applyFxEffect() (sending BOTH
-    // params, the other one still at its resting base), then restore params[destB] back
-    // to base. When slot B (same fx, different destB) then ran its OWN apply+restore
-    // cycle, its own applyFxEffect() call re-sent slot A's param at ITS resting base —
-    // silently undoing whatever slot A had just set moments earlier in the SAME tick.
-    // Net effect: only the LAST-processed slot's modulation ever actually reached AMY;
-    // reported directly as "setting an LFO on Resonance erases the one on Cutoff".
-    // Fix: stage every active FX_PARAM slot's modulated value into fxList[].params[]
-    // first, without applying yet, then call applyFxEffect() exactly ONCE per touched
-    // fx — by then every one of that fx's automated params already reflects this tick's
-    // modulation simultaneously — then restore params[] back to the true base.
-    bool  fxTouched[FX_COUNT] = {};
-    bool  paramTouched[FX_COUNT][4] = {};
-    float savedBase[FX_COUNT][4];
-
+    // Several slots can target different values of the same cell: each slot's modulated value is staged into the cell's values first,
+    // the cell sent ONCE, then the values put back (one at a time, the last slot's send undid the others: "setting an LFO on Resonance
+    // erases the one on Cutoff"). Since 2026-12-23 a slot's destB is the value's index in the module (rack.c's MP_), any page.
+    struct Saved { uint8_t c, mp; float v; };
+    Saved saved[MOD_SLOT_COUNT];
+    int nSaved = 0;
+    bool fxTouched[FX_GRID] = {};
     for (uint8_t i = 0; i < MOD_SLOT_COUNT; i++) {
         ModSlot &s = gModSlots[i];
         if (!s.active || s.depth < 0.005f) {
@@ -5133,30 +5503,31 @@ void modSlotsTick10ms() {
         s.wasActive = true;
 
         if (s.destKind == MODDEST_FX_PARAM) {
-            FxEffect &fx = fxList[s.destA];
-            float mn = fx.paramMin[s.destB], mx = fx.paramMax[s.destB];
-            float base = fx.params[s.destB];
-            if (!paramTouched[s.destA][s.destB]) {
-                savedBase[s.destA][s.destB] = base;
-                paramTouched[s.destA][s.destB] = true;
-            }
-            fx.params[s.destB] = base + s.depth * modExcursion(sample, base, mn, mx);
+            if (s.destA >= FX_GRID || s.destB >= MOD_PARAM_MAX) continue;
+            rack_slot_t &cs = g_fxCell[s.destA].s;
+            if (!rack_mparam_is_continuous((module_type_t)cs.type, s.destB)) continue;
+            bool seen = false;
+            for (int k = 0; k < nSaved; k++) if (saved[k].c == s.destA && saved[k].mp == s.destB) seen = true;
+            if (!seen) saved[nSaved++] = {s.destA, s.destB, cs.v[s.destB]};
+            const float base = rack_mparam_norm(&cs, s.destB);
+            rack_mparam_set_norm(&cs, s.destB, constrain(base + s.depth * modExcursion(sample, base, 0.0f, 1.0f), 0.0f, 1.0f));
             fxTouched[s.destA] = true;
         } else {
             modSlotApplyDirect(s, sample);
         }
     }
-    for (uint8_t fx = 0; fx < FX_COUNT; fx++) if (fxTouched[fx]) applyFxEffect(fx, true);
-    for (uint8_t fx = 0; fx < FX_COUNT; fx++)
-        for (uint8_t p = 0; p < 4; p++)
-            if (paramTouched[fx][p]) fxList[fx].params[p] = savedBase[fx][p];
+    for (uint8_t c = 0; c < FX_GRID; c++) if (fxTouched[c] && fxList[c].active) fxCellPost(c);
+    for (int k = nSaved - 1; k >= 0; k--) g_fxCell[saved[k].c].s.v[saved[k].mp] = saved[k].v;
 }
 
 void applyAllFx() {
-    // Reset all inactive effects first (so their "off" state is clean)
-    for (uint8_t i = 0; i < FX_COUNT; i++) if (!fxList[i].active) applyFxEffect(i);
-    // Apply active effects in activation order (last activated filter wins)
-    for (uint8_t i = 0; i < fxOrderCount; i++) applyFxEffect(fxOrderList[i]);
+    // Reset all inactive effects first (so their "off" state is clean), then the active ones in activation order
+    for (uint8_t i = 0; i < FX_SYS_N; i++) if (!fxSys[i].active) applyFxSys(i);
+    for (uint8_t c = 0; c < FX_GRID; c++) if (!fxList[c].active) applyFxEffect(c);
+    for (uint8_t i = 0; i < fxOrderCount; i++) {
+        const uint8_t e = fxOrderList[i];
+        if (e < FX_SYS_N) applyFxSys(e); else if (e >= 32 && e < 32 + FX_GRID) applyFxEffect((uint8_t)(e - 32));
+    }
 }
 
 static void fmtFloat(char* dst, size_t sz, float v) {
@@ -5174,23 +5545,21 @@ static void fmtFloat(char* dst, size_t sz, float v) {
 // first touch of any FX pot snap the parameter to wherever that integral happened to sit
 // (typically 0). FILT's Cut keeps its exponential curve. Returns true when the value changed.
 static bool fxPotDeltaApply(uint8_t fx, uint8_t p) {
+    if (fx >= FX_GRID) return false;
     FxEffect &e = fxList[fx];
     if (!e.paramNames[p][0]) return false;
     float d = pots[3 + p].rawDelta;
     if (fabsf(d) < 0.0001f) return false;
-    float mn = e.paramMin[p], mx = e.paramMax[p];
-    if (mx <= mn) return false;
-    bool expo = (fx == 0 && p == 0 && mn > 0.0f);
-    float cur = constrain(e.params[p], mn, mx);
-    float n = expo ? logf(cur / mn) / logf(mx / mn) : (cur - mn) / (mx - mn);
-    n = constrain(n + d, 0.0f, 1.0f);
-    e.params[p] = expo ? mn * powf(mx / mn, n) : mn + (mx - mn) * n;
-    // Same popup every other pot touch in the app uses (see potPopupShow()) — FX params
-    // used to only show in the always-on OVERLAY_FX param grid, a different-looking
-    // display than literally every other pot in the app, per the user's own report.
+    const int en = fxCellEnumN(fx, p);
+    if (en > 1) {   // an enum: its index steps (potEnum() in potLive() makes the knob's catch step it)
+        const int cur = (int)lroundf(constrain(e.params[p], 0.0f, 1.0f) * (float)(en - 1));
+        const int nx = grvClamp((int)lroundf(constrain(e.params[p] + d, 0.0f, 1.0f) * (float)(en - 1)), 0, en - 1);
+        if (nx == cur) { e.params[p] = constrain(e.params[p] + d, 0.0f, 1.0f); return false; }
+        e.params[p] = (float)nx / (float)(en - 1);
+    } else e.params[p] = constrain(e.params[p] + d, 0.0f, 1.0f);
+    // Same popup every other pot touch in the app uses (see potPopupShow())
     char vbuf[16];
-    if (const char* en = fxEnumName(fx, p)) { strncpy(vbuf, en, sizeof(vbuf)-1); vbuf[sizeof(vbuf)-1]='\0'; }
-    else fmtFloat(vbuf, sizeof(vbuf), e.params[p]);
+    if (!fxLibFormat(fx, p, vbuf, sizeof vbuf)) fmtFloat(vbuf, sizeof(vbuf), e.params[p]);
     potPopupShow(e.paramNames[p], vbuf);
     return true;
 }
@@ -5245,6 +5614,7 @@ static bool grvSdBegin() {
 }
 String sdPath       = "/";
 String sdFiles[32];
+static constexpr int kMediaRows = 12;   // MEDIA's browser: its lines (sdBrowserDraw())
 bool   sdFileIsDir[32];
 int    sdFileCount  = 0, sdCursor = 0, sdScroll = 0;
 String sampleMap[KBD_NOTE_ROWS][KBD_COLS];
@@ -5358,9 +5728,13 @@ static void dr2LenChange(bool twice) {   // DRUM2: x2 / /2 (8 <-> 16), as the ot
 }
 static int seqCurLen() {
     switch (currentMode) {
-        case MODE_DRUMS2: return dxPolyOn() ? -1 : dxLen();   // (POLY: each drum its own)
+        case MODE_DRUMS2: return dxPolyOn() ? -1 : dxLen();
+        case MODE_ACOU: return dx2::dxPolyOn() ? -1 : dx2::dxLen();   // (POLY: each drum its own)
         case MODE_RACK: return rkLen();
+        case MODE_SERUM: return serseq::rkLen();
         case MODE_SIREN: return srLen();
+        case MODE_SLICER: return slqLen();
+        case MODE_MICRO: return smqLen();
         case MODE_SS2: return ss2SeqView ? ss2PatLen : -1;
         case MODE_DRUM2: return drum2PatLen;
         default: return -1;
@@ -5369,8 +5743,12 @@ static int seqCurLen() {
 static void seqLenChange(bool twice) {
     switch (currentMode) {
         case MODE_DRUMS2: dxLenChange(twice); break;
+        case MODE_ACOU: dx2::dxLenChange(twice); break;
         case MODE_RACK: rkLenChange(twice); break;
+        case MODE_SERUM: serseq::rkLenChange(twice); break;
         case MODE_SIREN: srLenChange(twice); break;
+        case MODE_SLICER: slqLenChange(twice); break;
+        case MODE_MICRO: smqLenChange(twice); break;
         case MODE_SS2: ss2LenChange(twice); break;
         case MODE_DRUM2: dr2LenChange(twice); break;
         default: break;
@@ -5790,6 +6168,7 @@ static void usbMscExit() {
 #if CONFIG_TINYUSB_MSC_ENABLED
     msc.mediaPresent(false);
     delay(200);  // let any callback already running in the USB task finish before the card handle is torn down
+    Serial.printf("[USB] media hidden; multi-block failures %u\n", (unsigned)s_usbFastFail);
 #endif
     usbMscActive = false; usbMscPending = false;
     SD.end();
@@ -5907,7 +6286,7 @@ static bool anyFxActive() {
 // déjà affichés"; "afficher plus d'infos sur les modulateurs, les formes d'ondes"): the three rows of cells in their family's colour,
 // the selected module's name, K1-K4's four values with their gauges (no pop-up), its picture (the friend's ui_graphs.c) and its links.
 static uint8_t rackFamCol(module_type_t t) {
-    static const uint8_t kCol[] = {GC_GREEN, GC_VIOLET, GC_ORANGE, GC_CYAN};
+    static const uint8_t kCol[] = {GC_GREEN, GC_VIOLET, GC_ORANGE, GC_CYAN, GC_YELLOW};
     for (int f = 0; f < kRackFamCount; f++)
         for (int k = 0; k < kRackFamilies[f].n; k++) if (kRackFamilies[f].types[k] == t) return kCol[f];
     return GC_WHITE;
@@ -6102,7 +6481,7 @@ static int rackSlotCost(const rack_t *r, int i) {
         if (x.type == t && (int)lrintf(s.v[x.param]) == x.val) { v += x.d[k][0]; sh += x.d[k][1]; }
     if (v < 0) v = 0;
     if (sh < 0) sh = 0;
-    if (t == MOD_FM1SRC || t == MOD_INPUT) return sh;                     // Felucca's part / the input: once
+    if (t == MOD_FM1SRC || t == MOD_INPUT || rack_is_mode_module(t)) return sh;   // Felucca's part / the input / a mode's bus: once
     if (t == MOD_OSC || t == MOD_SAMPLER) {
         const int w = grvClamp((int)lrintf(s.v[MP_OC_WAVE]), 0, OC_WAVE_COUNT - 1);
         int c = t == MOD_OSC ? kRkWaveCost[w] : v;
@@ -6117,7 +6496,7 @@ static int rackTypeCost(const rack_t *r, module_type_t t, int row) {
     if ((int)t >= MOD_TYPE_COUNT) return 0;
     const int k = rkRateIdx(), nv = synth_config_voices(&r->cfg);
     const int v = kRkTypeCost[t][k][0], sh = kRkTypeCost[t][k][1];
-    if (t == MOD_FM1SRC || t == MOD_INPUT) return sh;
+    if (t == MOD_FM1SRC || t == MOD_INPUT || rack_is_mode_module(t)) return sh;
     if (t == MOD_OSC) { int c = kRkWaveCost[0]; if (k) c = c * kRkWaveEco / 1000; return c * nv; }
     if (rack_is_modulator(t)) return v * nv;
     if (row >= RACK_BRANCHES || rack_type_shared_only(t)) return sh ? sh : v;
@@ -6129,7 +6508,7 @@ static bool rackRowExcited(const rack_t *r, int row) {
     for (int i = 0; i < r->count; i++) {
         if (r->slot[i].row != row) continue;
         const module_type_t t = (module_type_t)r->slot[i].type;
-        if (t == MOD_OSC || t == MOD_SAMPLER || t == MOD_DX7 || t == MOD_STRSRC || t == MOD_FM1SRC || t == MOD_INPUT) return false;
+        if (t == MOD_OSC || t == MOD_SAMPLER || t == MOD_DX7 || t == MOD_STRSRC || t == MOD_FM1SRC || t == MOD_INPUT || rack_is_mode_module(t)) return false;
         if (rack_slot_is_audio(r, i)) audio = true;
     }
     return audio;
@@ -6154,15 +6533,17 @@ static uint8_t rackPriceCol(int d) { return d <= 80 ? GC_GREEN : d <= 100 ? GC_Y
 static void rackDrawMenu(const rack_t *r, int y) {
     const int nf = rackMenuFams(r);
     const int tw = 128 / nf;
-    static const uint8_t kCol[] = {GC_GREEN, GC_VIOLET, GC_ORANGE, GC_CYAN, GC_YELLOW};
+    static const uint8_t kCol[] = {GC_GREEN, GC_VIOLET, GC_ORANGE, GC_CYAN, GC_YELLOW, GC_WHITE};
+    // six tabs (MODES, 2026-12-19) do not fit their names: four letters each then
+    static const char *const kShort[] = {"SRC", "FILT", "MOD", "FX", "MODE", "PRST"};
     for (int fp = 0; fp < nf; fp++) {
         const int f = rackFamAt(fp);
-        const char *nm = f < kRackFamCount ? kRackFamilies[f].name : kRackPresetFam;
+        const char *nm = nf > 5 ? kShort[f < kRackFamCount ? f : kRackFamCount] : f < kRackFamCount ? kRackFamilies[f].name : kRackPresetFam;
         int x = fp * tw;
         if (f == rackPickFam) { oled.drawBox(x, y, tw - 1, 8); oled.setDrawColor(0); }
         oled.drawStr(x + (tw - 1 - oled.getStrWidth(nm)) / 2, y + 6, nm);
         oled.setDrawColor(1);
-        colRect(x, y, tw - 1, 8, kCol[f < 5 ? f : 4]);
+        colRect(x, y, tw - 1, 8, kCol[f < kRackFamCount ? f : kRackFamCount]);
     }
     oled.drawHLine(0, y + 9, 128);
     const int ni = rackMenuItems(r, rackPickFam);
@@ -6345,7 +6726,10 @@ static void rackDrawScreen() {
         const module_type_t t = (module_type_t)r->slot[sel].type;
         if (!rackDelAsk) {
             char nm[8]; rackCellName(r, sel, nm, sizeof nm);
-            snprintf(buf, sizeof(buf), "%s  %s", nm, rack_type_name(t));
+            const int fk0 = rackFocusKind(), fnp0 = fk0 >= 0 ? rfPages(fk0) : 0;
+            if (fk0 >= 0 && rackPage >= 1 && fnp0 > 0)   // DRUMS / MPC: the drum last struck and its sound page
+                snprintf(buf, sizeof(buf), "%s %s %s%s", nm, rfDrumName(fk0), rfPageName(fk0, (rackPage - 1) % fnp0), rfRecOn(fk0) ? " REC" : "");
+            else snprintf(buf, sizeof(buf), "%s  %s", nm, rack_type_name(t));
             oled.drawStr(0, yT, buf);
             colRect(0, yT - 6, 128, 7, rackFamCol(t));
             buf[0] = 0;
@@ -6353,6 +6737,16 @@ static void rackDrawScreen() {
             char pr[24]; snprintf(pr, sizeof pr, "$%d%s", rackDollars(rackSlotCost(r, sel)), buf);
             oled.setDrawColor(0); oled.drawBox(126 - oled.getStrWidth(pr), yT - 6, oled.getStrWidth(pr) + 2, 7); oled.setDrawColor(1);
             oled.drawStr(127 - oled.getStrWidth(pr), yT, pr);
+        }
+        const int fk = rackFocusKind(), fnp = fk >= 0 ? rfPages(fk) : 0;
+        if (fk >= 0 && rackPage >= 1 && fnp > 0) {   // DRUMS / MPC: the drum last struck, its sound page (src/modes/rack_modes.inc)
+            const int pg = (rackPage - 1) % fnp;
+            for (int p = 0; p < 4; p++) {
+                char v[16]; float nm = 0.0f;
+                rfFmt(fk, pg, p, v, sizeof v, &nm);
+                rackKnobCell(p, yK, rfLabel(fk, pg, p), v, nm, false);
+            }
+            return;
         }
         for (int p = 0; p < 4; p++) {
             const int i = rackPageParam(r, sel, p);
@@ -6664,7 +7058,7 @@ static void rackPageStep(int d) {
     hwv2Banner("PAGE", pb, -1.0f);
 #endif
 }
-static void rackOctave(int d) {
+[[maybe_unused]] static void rackOctave(int d) {   // (unused on HWV2 since 2026-12-19: the octave is BEAT's line)
     noteMap.setOctave((int8_t)(noteMap.getOctave() + d));
     char ob[8]; snprintf(ob, sizeof(ob), "%+d", noteMap.getOctave());
 #ifdef GRVEP_HWV2
@@ -6672,6 +7066,57 @@ static void rackOctave(int d) {
 #else
     potPopupShow("OCTAVE", ob);
 #endif
+}
+// F4 (HWV2, 2026-12-19, the owner: "accéder à leurs interfaces via le mode RACK, via le bouton F4"): on a GrvEP mode placed in the rack, that
+// mode opens (as from GEST: B1 held / encoder B's push come back, gestDrillBack = RACK); elsewhere a reminder of where the octave went.
+static AppMode rackModeOf(int t) {
+    switch (t) {
+        case MOD_MFM1: case MOD_MDX7: return MODE_FELUCA;
+        case MOD_MDRUMS: return MODE_DRUMS2;
+        case MOD_MMPC: return MODE_MPC;
+        case MOD_MSIREN: return MODE_SIREN;
+        default: return MODE_COUNT;
+    }
+}
+static int rackFocusKind() {
+    rack_t *r = audioRack();
+    if (!r || rackPicking || rackLinking || menuOpen) return -1;
+    const int sl = rackSelSlot(r);
+    if (sl == RACK_NONE) return -1;
+    const int t = r->slot[sl].type;
+    return t == MOD_MDRUMS ? RF_DRUMS : t == MOD_MMPC ? RF_MPC : t == MOD_MSIREN ? RF_SIREN : -1;
+}
+static void rackF4() {
+    rack_t *r = audioRack();
+    const int sl = r ? rackSelSlot(r) : RACK_NONE;
+    const int t = sl != RACK_NONE ? r->slot[sl].type : -1;
+    if (rackModeOf(t) == MODE_COUNT) {
+#ifdef GRVEP_HWV2
+        hwv2Banner("F4", "MODES: INTERFACE", -1.0f);
+#endif
+        return;
+    }
+    gestDrillDown = true; gestDrillBack = MODE_RACK;
+    gestDrillFm = t == MOD_MDX7 ? 1 : 0;
+    gestDrillTarget = rackModeOf(t);   // (loop() switches)
+}
+// RACK's notes (the keys, its sequencer, the chords, MIDI): its graph, and the GrvEP note modes placed in it (FM1 / DX7: their own
+// instrument, the mode itself; 2026-12-19, picked: "joue les modules à notes")
+static uint8_t rkModeNotes() {
+    rack_t *r = audioRack();
+    uint8_t m = 0;
+    if (r) for (int i = 0; i < r->count; i++) if (!r->slot[i].cut) { if (r->slot[i].type == MOD_MFM1) m |= 1; if (r->slot[i].type == MOD_MDX7) m |= 2; }
+    return m;
+}
+static void rkNoteOn(uint8_t note, float vel) {
+    audioRackNoteOn(note, vel);
+    const uint8_t m = rkModeNotes();
+    for (uint8_t t = 0; t < 2; t++) if (m & (1 << t)) fmNoteOn(t, note, (uint8_t)grvClamp((int)lroundf(vel * 127.0f), 1, 127));
+}
+static void rkNoteOff(uint8_t note) {
+    audioRackNoteOff(note);
+    const uint8_t m = rkModeNotes();
+    for (uint8_t t = 0; t < 2; t++) if (m & (1 << t)) fmNoteOff(t, note);
 }
 // K1-K4's places for HWV2's catch: the page's values.
 static bool rackPotLive(int i, char *out, size_t n, float *norm) {
@@ -6694,6 +7139,8 @@ static bool rackPotLive(int i, char *out, size_t n, float *norm) {
         *norm = rackSynthNorm(r, it);
         return true;
     }
+    { const int fk = rackFocusKind(); const int np = fk >= 0 ? rfPages(fk) : 0;
+      if (fk >= 0 && rackPage >= 1 && np > 0) { rfFmt(fk, (rackPage - 1) % np, i, out, n, norm); return true; } }
     const int sl = rackSelSlot(r);
     const int idx = sl == RACK_NONE ? -1 : rackPageParam(r, sl, i);
     if (idx < 0) return false;
@@ -6800,7 +7247,7 @@ static CtrlLabels ctrlLabelsForLogical(AppMode m) {
         case MODE_MASTER:   // P2 the track, P4-P7 the first 4 tracks playing (mixPotName())
             return {"PISTE", mixPotName(0), mixPotName(1), mixPotName(2), mixPotName(3), "PLAY", "-", "-", "0 dB"};
         case MODE_FELUCA: {
-            if (fxList[fxSelected].active)
+            if (s_overlay == OVERLAY_FX && fxList[fxSelected].active)   // (the grid open only, 2026-12-21)
                 return {"SON", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "FX", "PLAY", "REC", "OCT"};
             if (fm1Browsing) return {"SON", "-", "-", "-", "-", "FX", "PLAY", "ANNUL", "CHOISIR"};
             if (fm1IsKit(fm1Inst)) {
@@ -6823,7 +7270,7 @@ static CtrlLabels ctrlLabelsForLogical(AppMode m) {
             if (r && rackSynthSel(r)) {   // the FM / STRINGS cell: its values, page by page
                 for (int p = 0; p < 4; p++) { RackSynItem it = rackSynthItem(r, rackPage, p); if (it.kind != RKS_NONE) pl[p] = rackSynthLabel(it); }
 #ifdef GRVEP_HWV2
-                return {"PAGE", pl[0], pl[1], pl[2], pl[3], "FX", "PLAY", "OCT", "REC"};
+                return {"PAGE", pl[0], pl[1], pl[2], pl[3], "FX", "PLAY", "-", "REC"};
 #else
                 if (rackPicking) return {p2, pl[0], pl[1], pl[2], pl[3], "FX", "-", "AJOUT", "ANNUL"};
                 return {p2, pl[0], pl[1], pl[2], pl[3], "FX", "PAGE", "SYNTH", "-"};
@@ -6833,9 +7280,13 @@ static CtrlLabels ctrlLabelsForLogical(AppMode m) {
             if (sl != RACK_NONE && rackLinking && r->slot[sl].id != rackLinkSrc) {
                 uint8_t li[16]; const int n = rackLinkTargets(r, sl, li);
                 for (int p = 0; p < 4; p++) if (rackPage * 4 + p < n) pl[p] = rack_param_name((module_type_t)r->slot[sl].type, li[rackPage * 4 + p]);
-            } else if (sl != RACK_NONE && !rackLinking)
-                for (int p = 0; p < 4; p++) { const int i = rackPageParam(r, sl, p); if (i >= 0) pl[p] = i == RACK_P_TGT ? "DEST" : rackMpLabel(&r->slot[sl], i); }
-            return {"PAGE", pl[0], pl[1], pl[2], pl[3], "FX", "PLAY", "OCT", "REC"};
+            } else if (sl != RACK_NONE && !rackLinking) {
+                const int fk = rackFocusKind(), np = fk >= 0 ? rfPages(fk) : 0;
+                if (fk >= 0 && rackPage >= 1 && np > 0) for (int p = 0; p < 4; p++) pl[p] = rfLabel(fk, (rackPage - 1) % np, p);   // (DRUMS / MPC's drum)
+                else for (int p = 0; p < 4; p++) { const int i = rackPageParam(r, sl, p); if (i >= 0) pl[p] = i == RACK_P_TGT ? "DEST" : rackMpLabel(&r->slot[sl], i); }
+            }
+            // F4: a GrvEP mode's interface (2026-12-19; the octave is BEAT's line)
+            return {"PAGE", pl[0], pl[1], pl[2], pl[3], "FX", "PLAY", sl != RACK_NONE && rackModeOf(r->slot[sl].type) != MODE_COUNT ? "MODE" : "-", "REC"};
 #else
             if (sl != RACK_NONE) {
                 module_type_t t = (module_type_t)r->slot[sl].type;
@@ -6847,7 +7298,11 @@ static CtrlLabels ctrlLabelsForLogical(AppMode m) {
 #endif
         }
         case MODE_EXP:
+#ifdef GRVEP_HWV2   // (B1-B3: ENVELOPPE / GATE / OCTAVE, 2026-12-20)
+            return {"-", "CUTOFF", "RESO", "FOLD", "REVERB", "RESET", "-", "FX", "-"};
+#else
             return {"SHAPE", "CUTOFF", "RESO", "FOLD", "REVERB", "RESET", "-", "OCT-", "OCT+"};
+#endif
         case MODE_GEN:
             if (s_overlay == OVERLAY_FX && fxList[fxSelected].active)
                 return {"TEXTURE PARAM", fxParamName(0), fxParamName(1), fxParamName(2), fxParamName(3), "PAUSE", "FX", "-", "-"};
@@ -6996,7 +7451,6 @@ static const int kGestPotN = 1;   // the screen's names of P4..P7: K1..K4 on HWV
 #else
 static const int kGestPotN = 4;
 #endif
-static volatile uint8_t gestDrillFm = 0;   // the FM track a double tap on the FM1 / DX7 row opens
 static int gestDrillSeq() {   // the sequencer (gestSeqVol[]'s index) of the mode drilled into from GEST, else -1
     if (!gestDrillDown) return -1;
     if (currentMode == MODE_FELUCA) return fmSi(fmEd);
@@ -7019,12 +7473,13 @@ static bool     s_volCaught = true;
 static void mixGainApply(int b, float d);
 static int modeBus(AppMode m) {
     switch (m) {
-        case MODE_DRUM2: case MODE_DRUMS2: case MODE_POLYR: case MODE_MPC: return MIX_DRUMS;
+        case MODE_DRUM2: case MODE_DRUMS2: case MODE_ACOU: case MODE_POLYR: case MODE_MPC: case MODE_MPC2: return MIX_DRUMS;
         case MODE_303S: case MODE_303S2:                                           return MIX_303;
         case MODE_FELUCA:                                                          return fmEd ? MIX_FM2 : MIX_FM1;
         case MODE_SS2: case MODE_SAMPLE: case MODE_STONE: case MODE_GRANULAR2:
-        case MODE_BREAK: case MODE_DJ: case MODE_LOOP: case MODE_SLICER: case MODE_BEAT: case MODE_GRAIN: return MIX_SAMPLES;
+        case MODE_BREAK: case MODE_DJ: case MODE_LOOP: case MODE_SLICER: case MODE_GRAIN: return MIX_SAMPLES;
         case MODE_RACK:                                                            return MIX_RACK;
+        case MODE_SERUM:                                                           return MIX_303;   // (the old 303's bus, MASTER's SERUM track)
         case MODE_SIREN:                                                           return MIX_SIREN;
         case MODE_NOOB: case MODE_NOOB2: case MODE_LIGHTPLAY:                      return MIX_SYNTH;
         default:                                                                   return -1;
@@ -7150,12 +7605,12 @@ static void drawVolPopup() {
 // patterns (the shared clock). The meters read each source's peak (audioBusPeak()); a source that sounded in the last
 // 1.5 s is drawn "active". The gains apply in every mode and are kept in the flash ("grvep" / "mixer"), written 2 s
 // after the last change.
-static const char* const kMixName[MIX_COUNT] = {"SYNTH", "DRUMS", "SAMPL", "303", "FM1", "DX7", "RACK", "SIREN"};
+static const char* const kMixName[MIX_COUNT] = {"SYNTH", "DRUMS", "SAMPL", "SERUM", "FM1", "DX7", "RACK", "SIREN"};   // (303 -> SERUM, its bus, 2026-12-22)
 static const uint8_t kMixHue[MIX_COUNT] = {0, 160, 213, 85, 21, 45, 128, 190};
-static const int8_t kMixSeq[MIX_COUNT] = {-1, 0, 3, 1, 2, SEQ_FM2, -1, -1};   // each track's sequencer (seqPatSelect()), -1: none
+static const int8_t kMixSeq[MIX_COUNT] = {-1, 0, 3, -1, 2, SEQ_FM2, -1, -1};   // each track's sequencer (seqPatSelect()), -1: none
 // The joystick click opens the selected track's mode (the owner, 2026-11-19: "le clic sur une ligne dans le mode
 // master accède au mode en question"), as the menu would (dispatchMenuItem()); the click there comes back (mixDrill).
-static const MenuItem kMixMenu[MIX_COUNT] = {MENU_NOOB, MENU_DRUMS2, MENU_SS2, MENU_303S2, MENU_FELUCA, MENU_FM2, MENU_RACK, MENU_SIREN};
+static const MenuItem kMixMenu[MIX_COUNT] = {MENU_NOOB, MENU_DRUMS2, MENU_SS2, MENU_SERUM, MENU_FELUCA, MENU_FM2, MENU_RACK, MENU_SIREN};
 static bool mixDrill = false;               // the current mode was opened from MASTER: its click returns there
 constexpr float kMixDbMin = -36.0f, kMixDbMax = 12.0f, kMixDbPerTurn = 24.0f;
 constexpr float kMixMeterFloor = -48.0f;    // dBFS at the meters' bottom
@@ -7249,6 +7704,7 @@ static void mixerTick() {
 static void mixPatStep(int b, int d) {
     if (b == MIX_DRUMS) { dxPatStep(d); return; }
     if (b == MIX_SIREN) { srMixStep(d); return; }
+    if (b == MIX_303) { serseq::rkPatStep(d); return; }   // SERUM's own sequencer
     const int si = kMixSeq[b];
     if (si < 0) { msgShow(kMixName[b], "PAS DE MOTIF"); return; }
     if (si == 2 || si == SEQ_FM2) {   // FM1 / FM2: at the bar's end while playing (long patterns start at their step 1)
@@ -7356,6 +7812,36 @@ static void drawSs2Slots(int y) {
     }
 }
 
+// The shared SD list (sdFiles[]: SAMPS, MEDIA, FM1's bank) drawn as SAMPL's browser (2026-12-22, the owner: "je veux que le navigateur de
+// fichiers dans SAMPL soit le même partout, il est bien (notament dans SAMPS)"): the folder on a grey bar (y0..y0+7), then `rows` lines
+// of 8 px in 5x7, the cursor's inverted; folders [in brackets] sand, files cyan, ".." grey, RECORD INPUT red; `hint` under them.
+// (rows = hwv2SdBrowserLines()'s for that mode: encoder B scrolls by it.)
+static void sdBrowserDraw(int y0, int rows, const char* hint, const char* upLabel = nullptr) {
+    char b[48];
+    oled.setFont(u8g2_font_4x6_tf);
+    snprintf(b, sizeof b, "%.31s", sdPath.c_str());
+    oled.drawStr(0, y0 + 7, b);
+    colRect(0, y0, 128, 8, GC_GREY);
+    oled.setFont(u8g2_font_5x7_tf);
+    for (int i = 0; i < rows && sdScroll + i < sdFileCount; i++) {
+        const int fi = sdScroll + i, y = y0 + 8 + i * 8;
+        const bool rec = sdFiles[fi] == kSdRecLine, up = sdFiles[fi] == "..", dir = sdFileIsDir[fi] && !rec && !up;
+        if (rec) snprintf(b, sizeof b, "%s", kSdRecLine);
+        else if (up) snprintf(b, sizeof b, "%s", upLabel ? upLabel : "..");
+        else snprintf(b, sizeof b, dir ? "[%.23s]" : " %.24s", sdFiles[fi].c_str());
+        if (fi == sdCursor) { oled.drawBox(0, y, 128, 8); oled.setDrawColor(0); }
+        oled.drawStr(1, y + 7, b);
+        oled.setDrawColor(1);
+        colRect(0, y, 128, 8, rec ? GC_RED : up ? GC_GREY : dir ? GC_SAND : GC_CYAN);
+    }
+    if (sdFileCount <= 1) oled.drawStr(4, y0 + 31, "(PAS DE FICHIER)");
+    if (hint) {
+        oled.setFont(u8g2_font_4x6_tf);
+        oled.drawStr(0, y0 + 8 + rows * 8 + 7, hint);
+        colRect(0, y0 + 8 + rows * 8, 128, 8, GC_GREY);
+    }
+}
+
 // The screen: per source its pot, name (inverted while it sounds), gain and a level meter (the 0 dBFS end on the
 // right; the gain's own 0 dB is the tick under it).
 static void drawMixer(char *buf, size_t bufSz) {
@@ -7378,9 +7864,10 @@ static void drawMixer(char *buf, size_t bufSz) {
         else if (mixDb[b] <= kMixDbMin + 0.01f) snprintf(buf, bufSz, "OFF");
         else                               snprintf(buf, bufSz, "%+.1fdB", mixDb[b]);
         oled.drawStr(126 - oled.getStrWidth(buf), y + 7, buf);
-        if (kMixSeq[b] >= 0 || b == MIX_SIREN) {                       // its pattern (DRUMS: TRIBE's; SIREN its own)
+        if (kMixSeq[b] >= 0 || b == MIX_SIREN || b == MIX_303) {       // its pattern (DRUMS: TRIBE's; SIREN, SERUM their own)
             char pb[8]; snprintf(pb, sizeof pb, "M%d", b == MIX_DRUMS ? dxShownPat() + 1
                                                      : b == MIX_SIREN ? srMixPat() + 1
+                                                     : b == MIX_303 ? serseq::rkCurPat() + 1
                                                                        : gestActPat[kMixSeq[b]] + 1);
             oled.drawStr(nx + nw + 4, y + 7, pb);
         }
@@ -7517,7 +8004,7 @@ void switchMode(AppMode newMode) {
     if (currentMode==MODE_NOOB2) {
         noo2AllNotesOff(); // also covered by the shared gModSlots leave-hook's audioModularAllNotesOff() below, but this clears noo2Voices[] bookkeeping too
     }
-    if (currentMode==MODE_RACK) { if (audioRack()) rackLinkEnd(audioRack()); audioRackExit(); rackPicking = false; rackDelAsk = false; }
+    if (currentMode==MODE_RACK) { if (audioRack()) rackLinkEnd(audioRack()); rfExit(); audioRackExit(); rackPicking = false; rackDelAsk = false; }
     if (currentMode == MODE_FELUCA && newMode != MODE_FELUCA) { fm1Rec = false; fm1Browsing = false; fmT[fmEd].oct = noteMap.getOctave(); }
     fm1ClearAsk = false;   // the clear popup belongs to the mode left
     // FM1's SD kit keeps the sample keys while its pattern may play in the background; SAMPL / SAMPS take them back
@@ -7548,7 +8035,7 @@ void switchMode(AppMode newMode) {
     // Hand the reverb back to the FX grid's own REVERB state on every mode change, before
     // the new mode's entry hook optionally sets its own — otherwise a hidden 20-60% reverb
     // leaked into every mode visited afterwards (caught by tests/sim/06).
-    if (audioReady) applyFxEffect(2, true);
+    if (audioReady) applyFxSys(2, true);
     memset(activeNotes,0,sizeof(activeNotes));
     arpNoteCount=0; arpIdx=0; arpCurrent=0; arpUdDir=true;
     s_overlay = OVERLAY_NONE; s_overlayCloseAt = 0;
@@ -7609,8 +8096,8 @@ void switchMode(AppMode newMode) {
         gModSlots[4].rateHz = ambLfoRate;
         gModSlots[4].depth = ambLfoDepth;
         gModSlots[4].active = true;
-        if (!fxList[2].active) { fxList[2].active = true; fxLastActivated = 2; fxOrderAdd(2); }
-        if (!fxList[3].active) { fxList[3].active = true; fxLastActivated = 3; fxOrderAdd(3); }
+        if (!fxSys[2].active) { fxSys[2].active = true; fxOrderAdd(2); }
+        if (!fxSys[3].active) { fxSys[3].active = true; fxOrderAdd(3); }
         applyAllFx();
         noo2Reseed();
     }
@@ -7838,6 +8325,38 @@ static void noobSetVoice(uint8_t voice) {
 
 
 // ==================== MENU ====================
+// MENU_RESET (2026-12-22, the owner: "un mode RESET, qui, quand clique dessus, redémarre le synthé"): the settings waiting for their
+// debounced save written, a screen, then the restart. The simulator starts itself again (the test runner only counts: g_resetCount).
+int g_resetCount = 0; bool g_resetNoExec = false;
+#if defined(SIMULATOR) && defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#elif defined(SIMULATOR) && defined(_WIN32)
+#include <process.h>
+#elif defined(SIMULATOR)
+#include <unistd.h>
+#endif
+static void grvSettingsSave();
+static void grvRestart(const char* title = "RESET", const char* text = "REDEMARRAGE") {
+    if (g_setSaveAt) { grvSettingsSave(); g_setSaveAt = 0; }
+    g_resetCount++;
+    if (g_resetNoExec) return;
+    menuOpen = false;
+    msgShow(title, text);
+    drawScreen(true);
+    delay(400);
+#if !defined(SIMULATOR)
+    esp_restart();
+#elif defined(__EMSCRIPTEN__)
+    emscripten_run_script("location.reload()");
+#elif defined(__ANDROID__)
+    exit(0);
+#elif defined(_WIN32)
+    _execl(_pgmptr, _pgmptr, (char*)nullptr);
+#else
+    execl("/proc/self/exe", "grvep_sim", (char*)nullptr);
+#endif
+}
+
 static void dispatchMenuItem(MenuItem item) {
     menuOpen = false;
     menuOnTabBar = true;
@@ -7863,14 +8382,19 @@ static void dispatchMenuItem(MenuItem item) {
         case MENU_MICRO:     switchMode(MODE_MICRO);     break;
         case MENU_DUO:       switchMode(MODE_DUO);       break;
         case MENU_DRUMS2:    switchMode(MODE_DRUMS2);    break;
+        case MENU_ACOU:      switchMode(MODE_ACOU);      break;
+        case MENU_SERUM:     switchMode(MODE_SERUM);     break;
+        case MENU_MPC2:      switchMode(MODE_MPC2);      break;
+        case MENU_XFER:      switchMode(MODE_XFER);      break;
         case MENU_POLYR:     switchMode(MODE_POLYR);     break;
         case MENU_MPC:       switchMode(MODE_MPC);       break;
         case MENU_HPCAL:     switchMode(MODE_HPCAL);     break;
+        case MENU_FXLIB:     switchMode(MODE_FXLIB);     break;
+        case MENU_RESET:     grvRestart();               break;
         case MENU_GENE:      switchMode(MODE_GENE);      break;
         case MENU_NOISE:     switchMode(MODE_NOISE);     break;
         case MENU_SLICER:    switchMode(MODE_SLICER);    break;
         case MENU_LOAD:      switchMode(MODE_LOAD);      break;
-        case MENU_BEAT:      switchMode(MODE_BEAT);      break;
         case MENU_LOOP:      switchMode(MODE_LOOP);      break;
         case MENU_MASTER:    switchMode(MODE_MASTER);    break;
         case MENU_GRANULAR2: switchMode(MODE_GRAIN);       break;   // (2026-12-08: the new GRANU, src/modes/grain.inc; MODE_GRANULAR2 off the menu)
@@ -8195,37 +8719,52 @@ static const int8_t kOctOpts[] = {-2, -1, 0, 1};
 // In fxList[]'s order: measured on the board on 2026-11-17 (the audio load each FX added, one after the other, under a
 // held FM1 chord, the DAC muted), +10 %; never under the silent benchmark's (build flag GRVEP_FX_BENCH, fxBenchRun():
 // each FX alone, warm cache). With the FX chain and its engine modules in IRAM, 13 FX fit under 70 %.
-static const uint16_t kFxCostUs[] = {48, 112, 115, 112, 96, 80, 64, 112, 35, 145, 35, 35, 50, 25, 25, 112};
-static_assert(sizeof(kFxCostUs) / sizeof(kFxCostUs[0]) == 16, "one cost a grid cell");
+static const uint16_t kFxCostUs[] = {83, 120, 115, 112, 96, 60, 64, 112, 35, 145, 35, 35, 50, 25, 25, 112,
+                                     0,     // RAND: no audio
+                                     // the rack's modules, from RACK's measures (rack_prices.inc: row M after a saw), to measure on the master chain
+                                     260, 120, 90, 45, 50, 45,
+                                     54, 10, 130};   // SAT GAIN CAB (2026-12-23, from rack_prices.inc)
+static_assert(sizeof(kFxCostUs) / sizeof(kFxCostUs[0]) == FX_LIB_N, "one cost a module of the library");
+static const uint16_t kFxSysCostUs[] = {48, 112, 115, 112, 96, 80, 64, 112, 35, 145, 35, 35, 50, 25, 25, 112, 0};   // the built-in FX (board, 2026-11-17)
 static void msgShow(const char* label, const char* text);
-static void overlayFxToggle(uint8_t opt) {
-    fxSelected = opt;
-    const float cost = opt < sizeof(kFxCostUs) / sizeof(kFxCostUs[0]) ? kFxCostUs[opt] / 1451.0f : 0.1f;
+static float fxLoadMax() {
     // METAL: the owner accepts its crackles rather than refused FX (2026-12-01: "accepter les craquements"): only past a full block
-    const float loadMax = currentMode == MODE_DRUMS2 || currentMode == MODE_POLYR || currentMode == MODE_MPC ? 1.0f : qFxLoadMax();
-    if (!fxList[opt].active && audioLoad() > 0.0f && audioLoad() + cost > loadMax) {   // (FX_LOAD_MAX: NORMAL's; the quality profile, MODE_PARAM)
+    return currentMode == MODE_DRUMS2 || currentMode == MODE_ACOU || currentMode == MODE_POLYR || currentMode == MODE_MPC || currentMode == MODE_MPC2 ? 1.0f : qFxLoadMax();
+}
+// A cell of F3's grid on / off (its module made / freed by applyFxEffect()), refused past the CPU's budget.
+static void overlayFxToggle(uint8_t opt) {
+    if (opt >= FX_GRID) return;
+    fxSelected = opt;
+    const float cost = kFxCostUs[fxLibOf(opt)] / 1451.0f;
+    if (!fxList[opt].active && audioLoad() > 0.0f && audioLoad() + cost > fxLoadMax()) {   // (FX_LOAD_MAX: NORMAL's; the quality profile, MODE_PARAM)
         char b[16]; snprintf(b, sizeof b, "CPU %d%%", (int)lroundf(audioLoad() * 100.0f));
         msgShow("FX REFUSE", b);
         Serial.printf("OVL FX[%d] refused: audio load %.2f\n", opt, audioLoad());
         return;
     }
     fxList[opt].active = !fxList[opt].active;
-    if (fxList[opt].active) {
-        fxLastActivated = (int8_t)opt;
+    if (fxList[opt].active) { fxLastActivated = (int8_t)opt; fxOrderAdd((uint8_t)(32 + opt)); }
+    else fxOrderRemove((uint8_t)(32 + opt));
+    applyFxEffect(opt);
+    if (!fxList[opt].active) fxOrderRemove((uint8_t)(32 + opt));   // (refused: the memory)
+    Serial.printf("OVL FX[%d] %s %s\n", opt, fxList[opt].name, fxList[opt].active?"ON":"OFF");
+}
+// A built-in FX on / off (R1-R3's macros): the same budget.
+static void fxSysToggle(uint8_t opt) {
+    if (opt >= FX_SYS_N) return;
+    const float cost = kFxSysCostUs[opt] / 1451.0f;
+    if (!fxSys[opt].active && audioLoad() > 0.0f && audioLoad() + cost > fxLoadMax()) {
+        char b[16]; snprintf(b, sizeof b, "CPU %d%%", (int)lroundf(audioLoad() * 100.0f));
+        msgShow("FX REFUSE", b);
+        return;
+    }
+    fxSys[opt].active = !fxSys[opt].active;
+    if (fxSys[opt].active) {
         fxOrderAdd(opt);
-        if (opt == 9) fxList[9].params[0] = 8.0f;  // BITCRS: reset to 8 bits (mild) on activation
-        // FILT: don't let the LADDER "special mode" silently persist across a
-        // deactivate/reactivate cycle — always come back up as plain LPF, so re-enabling
-        // FILT never surprises you with the exotic resonant filter unless you
-        // deliberately dial Typ back to LADDER again.
-        if (opt == 0) fxList[0].params[3] = 0.0f;
+        if (opt == 0) fxSys[0].params[3] = 0.0f;   // (FILT comes back as LPF)
     } else fxOrderRemove(opt);
-    // Always use applyAllFx() on toggle so that filter-sharing FX (FILT/DISTORT) don't
-    // corrupt each other: applyAllFx resets all inactive then re-applies all active in
-    // order, guaranteeing consistent AMY filter state.
     applyAllFx();
-    if (opt == 0 && fxList[0].active) lpfSmoothCut = fxList[0].params[0];
-    Serial.printf("OVL FX[%d] %s\n", opt, fxList[opt].active?"ON":"OFF");
+    if (opt == 0 && fxSys[0].active) lpfSmoothCut = fxSys[0].params[0];
 }
 
 #ifdef GRVEP_FX_BENCH
@@ -8241,16 +8780,16 @@ static void fxBenchOne(const char *label) {
     Serial.printf("[FXBENCH] %-12s avg %4u us  worst %4u us  (%4.1f %%)\n", label, (unsigned)a, (unsigned)w, a * 100.0f / 1451.0f);
 }
 static void fxBenchSet(int i, bool on) {
-    if (fxList[i].active == on) return;
-    fxList[i].active = on;
+    if (fxSys[i].active == on) return;     // the built-in FX (2026-12-23: F3's cells are RACK modules, priced in rack_prices.inc)
+    fxSys[i].active = on;
     if (on) fxOrderAdd((uint8_t)i); else fxOrderRemove((uint8_t)i);
-    applyFxEffect((uint8_t)i, true);
+    applyFxSys((uint8_t)i, true);
 }
 static void fxBenchRun() {
-    const int n = (int)(sizeof(fxList) / sizeof(fxList[0]));
+    const int n = FX_SYS_N - 1;   // not RAND
     Serial.println("[FXBENCH] start");
     fxBenchOne("NONE");
-    for (int i = 0; i < n; i++) { fxBenchSet(i, true); fxBenchOne(fxList[i].name); fxBenchSet(i, false); }
+    for (int i = 0; i < n; i++) { fxBenchSet(i, true); fxBenchOne(fxSys[i].name); fxBenchSet(i, false); }
     struct V { int fx, param; float v; const char *label; };
     static const V kVar[] = {
         {0, 3, 1, "FILT HPF"}, {0, 3, 2, "FILT BPF"}, {0, 3, 3, "FILT LADDER"},
@@ -8259,12 +8798,12 @@ static void fxBenchRun() {
         {5, 3, 1, "DELAY TAPE"}, {5, 3, 2, "DELAY RESO"},
     };
     for (const V &v : kVar) {
-        const float keep = fxList[v.fx].params[v.param];
-        fxList[v.fx].params[v.param] = v.v;
-        fxBenchSet(v.fx, true); applyFxEffect((uint8_t)v.fx, true);
+        const float keep = fxSys[v.fx].params[v.param];
+        fxSys[v.fx].params[v.param] = v.v;
+        fxBenchSet(v.fx, true); applyFxSys((uint8_t)v.fx, true);
         fxBenchOne(v.label);
         fxBenchSet(v.fx, false);
-        fxList[v.fx].params[v.param] = keep; applyFxEffect((uint8_t)v.fx, true);
+        fxSys[v.fx].params[v.param] = keep; applyFxSys((uint8_t)v.fx, true);
     }
     for (int i = 0; i < n; i++) fxBenchSet(i, true);
     fxBenchOne("ALL 16");
@@ -8279,11 +8818,30 @@ static void fxBenchRun() {
 // gesture (turn it on + jump straight to automating it) rather than requiring a separate
 // short-press first. Reuses overlayFxToggle() for the activation since we already know
 // it's currently off here, so that call only ever flips it false->true.
+// The automation's value to start on: the page shown's first continuous one (rack.c's index), else the module's first.
+static uint8_t fxModFirstParam(uint8_t c) {
+    if (c >= FX_GRID) return 0;
+    const module_type_t t = (module_type_t)g_fxCell[c].s.type;
+    for (int k = 0; k < 4; k++) { const int mp = fxCellMp(c, k); if (mp >= 0 && rack_mparam_is_continuous(t, mp)) return (uint8_t)mp; }
+    uint8_t l[MOD_PARAM_MAX]; const int n = fxCellParams(c, l);
+    for (int j = 0; j < n; j++) if (rack_mparam_is_continuous(t, l[j])) return l[j];
+    return 0;
+}
+// The automation's next / previous continuous value of the cell's module (JX, K4 in FX > LFO).
+static uint8_t fxModStepParam(uint8_t c, uint8_t cur, int d) {
+    if (c >= FX_GRID) return cur;
+    const module_type_t t = (module_type_t)g_fxCell[c].s.type;
+    uint8_t l[MOD_PARAM_MAX], cl[MOD_PARAM_MAX]; const int n = fxCellParams(c, l);
+    int m = 0, at = 0;
+    for (int j = 0; j < n; j++) if (rack_mparam_is_continuous(t, l[j])) { if (l[j] == cur) at = m; cl[m++] = l[j]; }
+    if (!m) return cur;
+    return cl[((at + d) % m + m) % m];
+}
 static void overlayFxEnterAutomation(uint8_t opt) {
     if (!fxList[opt].active) overlayFxToggle(opt);
     fxSelected = opt;
-    s_fxModEditParam = 0;
-    s_fxModEditSlot = modSlotFindFxParam(opt, 0);
+    s_fxModEditParam = fxModFirstParam(opt);   // (the page's first continuous value)
+    s_fxModEditSlot = modSlotFindFxParam(opt, s_fxModEditParam);
     s_fxModProfileIdx = -1;
     s_overlay = OVERLAY_FX_MOD;
     Serial.printf("OVL FX_MOD enter fx=%d\n", opt);
@@ -8296,7 +8854,7 @@ static void overlayFxEnterAutomation(uint8_t opt) {
 // already does — two clicks toggle `active` twice, net unchanged).
 void overlayFxKeyRelease(uint8_t row, uint8_t col) {
     if (col < 4) return; // not a slot cell in the FX grid
-    uint8_t opt = (uint8_t)((3 - row) + (uint8_t)(7 - col) * 4);
+    uint8_t opt = (uint8_t)((3 - row) + (7 - col) * 4);   // (the cell)
     if (opt != s_fxPressOpt) return; // release doesn't match the currently-armed press
     if (!s_fxLongPressFired) {
         overlayFxToggle(opt);
@@ -8393,8 +8951,8 @@ void overlayKeyPress(uint8_t row, uint8_t col) {
             // (overlayFxKeyRelease(), called from the key-event loop on release); holding
             // past it opens the automation editor instead (polled in loop(), see
             // s_fxPressOpt) — see overlayFxToggle()/overlayFxEnterAutomation() below.
-            if (opt < FX_COUNT) {
-                s_fxPressOpt = opt;
+            if (opt < FX_GRID) {
+                s_fxPressOpt = opt;   // (the cell)
                 s_fxPressStartMs = millis();
                 s_fxLongPressFired = false;
             }
@@ -8490,19 +9048,7 @@ void overlayKeyPress(uint8_t row, uint8_t col) {
         case OVERLAY_SEQB2: {
             // bx[0-8]: FX toggles, bx[9-11]: octave (pitched modes), bx[12-15]: mode preset
             if (opt < FX_COUNT) {
-                fxSelected = opt;
-                fxList[opt].active = !fxList[opt].active;
-                if (fxList[opt].active) {
-                    fxLastActivated = (int8_t)opt;
-                    fxOrderAdd(opt);
-                    if (opt == 9) fxList[9].params[0] = 8.0f;  // BITCRS: reset to 8 bits on activation
-                    // FILT: don't let the LADDER "special mode" silently persist across a
-                    // deactivate/reactivate cycle — see the OVERLAY_FX toggle path above.
-                    if (opt == 0) fxList[0].params[3] = 0.0f;
-                } else fxOrderRemove(opt);
-                applyAllFx();
-                if (opt == 0 && fxList[0].active) lpfSmoothCut = fxList[0].params[0];
-                Serial.printf("SEQB2 FX[%d] %s\n", opt, fxList[opt].active?"ON":"OFF");
+                overlayFxToggle(opt);   // (2026-12-23: the cell's own toggle)
                 s_overlayCloseAt = 0;  // keep overlay open after FX toggle
                 return;
             } else if (opt >= 9 && opt < 12) {
@@ -8565,10 +9111,10 @@ static void synthTemplateInitPresetBrowser(AppMode m) {
 static int seqIsPlaying() {
     switch (currentMode) {
         case MODE_DRUM2: case MODE_303S: case MODE_303S2: case MODE_GEST: case MODE_SS2: case MODE_SYSEQ: case MODE_MASTER:
-        case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR: case MODE_GENE: case MODE_MPC:
+        case MODE_SIREN: case MODE_DRUMS2: case MODE_ACOU: case MODE_POLYR: case MODE_GENE: case MODE_MPC: case MODE_MPC2:
             return drum2Playing ? 1 : 0;
         case MODE_DR2:    return dr2Playing ? 1 : 0;
-        case MODE_FELUCA: case MODE_RACK: return fm1Playing ? 1 : 0;
+        case MODE_FELUCA: case MODE_RACK: case MODE_SERUM: return fm1Playing ? 1 : 0;
         case MODE_BREAK:  return breakBrowsing ? -1 : (breakPlaying ? 1 : 0);
         default:          return -1;
     }
@@ -8579,6 +9125,9 @@ static void seqTransportToggle(bool local) {
     switch (currentMode) {
         case MODE_FELUCA:   // the shared clock, as DRUMS
         case MODE_RACK:     // (its sequencer, 2026-12-10)
+        case MODE_SERUM:    // (RACK's sequencer, 2026-12-22)
+        case MODE_SLICER:   // (its sequencer, 2026-12-22)
+        case MODE_MICRO:    // (SAMPL's, 2026-12-22)
         case MODE_DRUM2:
             // ANIM view (SD browse) removed along with drum2View — B1 is now
             // unconditionally play/stop, same as DRUMS2/DRUMS3.
@@ -8654,7 +9203,7 @@ static void seqTransportToggle(bool local) {
                    for(uint8_t i=0;i<syseqActiveCnt;i++) synsNoteOff(syseqActive[i]); syseqActiveCnt=0; syseqActiveIsFull=false;
                    if(s303CurNote){audioT303NoteOff(s303CurNote);s303CurNote=0;} t303SlideActive=false; audioT303PitchBend(1.0f); ss2CurSlot=0xFF; }
             break;
-        case MODE_SS2: case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR: case MODE_GENE: case MODE_MPC:
+        case MODE_SS2: case MODE_SIREN: case MODE_DRUMS2: case MODE_ACOU: case MODE_POLYR: case MODE_GENE: case MODE_MPC: case MODE_MPC2:
             drum2Playing = !drum2Playing;
             if (drum2Playing) { drum2Step=0; drum2LastStepMs=millis(); ss2CurSlot=0xFF; }
             else {
@@ -8758,6 +9307,9 @@ static void handleButtonLogical(uint8_t btn, bool pressed);
 // at once (the punch grid on press). The menu and MIDI keep the buttons as they are (MIDI: B2 is the sustain pedal).
 // REC / LOAD (src/project.inc)
 static void ldMove(int d);
+static bool flEnc(int ea, int eb);   // src/modes/fxlib.inc: B the cell's FX, A the cell
+static bool flModeBtn(int i, char* lbl, size_t n, bool act);
+static bool xfModeBtn(int i, char* lbl, size_t n, bool act);   // src/modes/transfer.inc
 static bool ldEnc(int ea, int eb);   // src/project.inc: LOAD (the presets) - true: encoder A taken (naming)
 static void ldPushB();
 static void ldLoad();
@@ -8765,6 +9317,7 @@ static void pjOpen();
 static void pjClose();
 static bool pjIsOpen();
 static void pjButton(int i);
+static void pjLoopStep();   // REC's one loop: the pattern's step 1 (src/project.inc)
 static void pjDraw();
 static void pjTick();
 static void pjCaptureFrame();
@@ -8789,6 +9342,7 @@ void handleButton(uint8_t rawBtn, bool pressed) {
         armed[phys] = !menuOpen; pressMode[phys] = currentMode;
 #ifdef GRVEP_HWV2
         if (phys != 1) s_bmF2At = 0;   // another button between F2's two taps: no double tap (BEAT)
+        if (phys != 3) s_arF4At = 0;   // (ARPEGE: the same for F4's)
 #endif
         if (pjIsOpen()) { pjFnKey(phys); armed[phys] = false; g_physJoyUsed[phys] = true; return; }   // (the REC panel: F4 its list, else closed)
         if (fm1ClearAsk && fm1ClearByEnc) { fm1ClearAskClose(false); armed[phys] = false; g_physJoyUsed[phys] = true; return; }   // (its release: nothing)
@@ -8812,6 +9366,24 @@ void handleButton(uint8_t rawBtn, bool pressed) {
         s_bmSecond = s_bmF2At && (int32_t)(millis() - s_bmF2At) < 0 && currentMode == s_bmF2Mode;
         s_bmF2At = 0;
     }
+    // F4 double-tapped in a note mode = the ARPEGE panel (src/arp_menu.inc), the same way; F4 pressed with it open closes it
+    static bool s_arSecond = false;
+    if (phys == 3 && pressed) {
+        if (arIsOpen()) { arClose(); s_arF4At = 0; armed[phys] = false; return; }
+        s_arSecond = s_arF4At && (int32_t)(millis() - s_arF4At) < 0 && currentMode == s_arF4Mode;
+        s_arF4At = 0;
+    }
+    if (phys == 3 && !pressed && s_arSecond) {
+        s_arSecond = false;
+        const bool tap = armed[phys] && !g_physJoyUsed[phys] && !g_physLong[phys] && pressMode[phys] == currentMode
+                         && g_physPressMs[phys] && millis() - g_physPressMs[phys] < 300;
+        if (tap) {
+            noteMap.setOctave(s_arF4Oct);   // (the 1st tap's octave undone; RACK's F4 only showed a banner)
+            arOpen();
+            g_physPressMs[phys] = 0; armed[phys] = false;
+            return;
+        }
+    }
     if (phys == 1 && !pressed && s_bmSecond) {
         s_bmSecond = false;
         const bool tap = armed[phys] && !g_physJoyUsed[phys] && !g_physLong[phys] && pressMode[phys] == currentMode
@@ -8831,7 +9403,8 @@ void handleButton(uint8_t rawBtn, bool pressed) {
     armed[phys] = false;
     if (used) return;
 #ifdef GRVEP_HWV2
-    if (phys == 1 && bmMode(currentMode)) { s_bmF2At = millis() + 350; s_bmF2Lb = lb; s_bmF2Mode = currentMode; bmF2Snap(); }   // (a 2nd press within: BEAT)
+    if (phys == 1 && bmMode(currentMode)) { s_bmF2At = millis() + 350; s_bmF2Lb = lb; s_bmF2Mode = currentMode; }   // (a 2nd press within: BEAT)
+    if (phys == 3 && arpModeOk(currentMode)) { s_arF4At = millis() + 350; s_arF4Mode = currentMode; s_arF4Oct = noteMap.getOctave(); }   // (ARPEGE)
 #endif
     handleButtonLogical(lb, true);
     handleButtonLogical(lb, false);
@@ -9021,7 +9594,7 @@ static void handleButtonLogical(uint8_t btn, bool pressed) {
                     }
                     case MODE_DRUM2: case MODE_DR2:
                     case MODE_303S: case MODE_303S2: case MODE_BREAK: case MODE_GEST:
-                    case MODE_SS2: case MODE_SYSEQ: case MODE_MASTER: case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR: case MODE_MPC: case MODE_GENE:
+                    case MODE_SS2: case MODE_SYSEQ: case MODE_MASTER: case MODE_SIREN: case MODE_DRUMS2: case MODE_ACOU: case MODE_POLYR: case MODE_MPC: case MODE_MPC2: case MODE_GENE:
                         seqTransportToggle(true);
                         break;
                     case MODE_GEN:
@@ -9378,8 +9951,8 @@ static void handleButtonLogical(uint8_t btn, bool pressed) {
                     // B1-B3: rackModeBtn()
             rackDelAsk = false;
             if (btn==1) seqTransportToggle(true);
-            if (btn==3) rkRecToggle();
-            if (btn==2) { noteMap.nextOctave(); rackOctave(0); }
+            if (btn==3) { const int fk = rackFocusKind(); if (fk >= 0) rfRecToggle(fk); else rkRecToggle(); }   // (on DRUMS / MPC / SIREN: that mode's REC, 2026-12-21)
+            if (btn==2) rackF4();   // (2026-12-19: the selected GrvEP mode's interface; the octave is in BEAT's panel, F2 twice)
             break;
 #endif
             if (btn==1 && !rackPicking) { rackPage = (uint8_t)((rackPage + 1) % rackPageCount(r)); rackPotsPickup(); }
@@ -9524,12 +10097,14 @@ static void handleButtonLogical(uint8_t btn, bool pressed) {
                 expFxMask=0;
                 if (audioReady) { audioSetShape(SHAPE_SAW); audioSetEnvelope(envTable[ENV_NORMAL]); expApplyFx(); audioSetFilter(0.0f,1.5f); }
             }
+#ifndef GRVEP_HWV2   // (HWV2: the octave is B3, 2026-12-20)
             if (btn==2) {  // B3: octave down
                 if (expColSel[6] > 0) expColSel[6]--;
             }
             if (btn==3) {  // B4: octave up
                 if (expColSel[6] < 3) expColSel[6]++;
             }
+#endif
             break;
         default: break;
     }
@@ -9538,8 +10113,7 @@ static void handleButtonLogical(uint8_t btn, bool pressed) {
 // ==================== ENCODER READING ====================
 static uint8_t s_potEnumN = 0;   // (potEnum(): HWV2's catch, below; set on both boards by the modes' potLive())
 static void potEnum(int n) { s_potEnumN = (uint8_t)(n > 1 && n < 256 ? n : 0); }
-static bool btPotLive(int i, char* out, size_t n, float* norm);   // BEAT / GRANU (both boards)
-static void btEncPush();
+// GRANU (both boards)
 static bool grPotLive(int i, char* out, size_t n, float* norm);
 static void grPush();
 #ifdef GRVEP_HWV2
@@ -9588,12 +10162,12 @@ static void midiRKnob(int m, float pos) {
 static float hwv2MacroTarget(int m) {   // R1..R3's value, 0..1
     if (currentMode == MODE_MIDI && !menuOpen) return hwv2KnobPos(5 + m);   // (MIDI: R1-R3 are CCs, no catch)
     if (m == 0) {
-        const FxEffect& f = fxList[0];
+        const FxEffect& f = fxSys[0];
         if (!f.active || f.params[3] > 1.5f) return 0.5f;
         if (f.params[3] < 0.5f) return kHwFiltLo * constrain(logf(f.params[0] / 100.0f) / logf(180.0f), 0.0f, 1.0f);
         return kHwFiltHi + (1.0f - kHwFiltHi) * constrain(logf(f.params[0] / 30.0f) / logf(8000.0f / 30.0f), 0.0f, 1.0f);
     }
-    const FxEffect& f = fxList[m == 1 ? 2 : 5];
+    const FxEffect& f = fxSys[m == 1 ? 2 : 5];
     return f.active ? constrain(f.params[0], 0.0f, 1.0f) : 0.0f;
 }
 static char     s_hwBanLab[16], s_hwBanVal[16];
@@ -9607,37 +10181,37 @@ static void hwv2Banner(const char* lab, const char* val, float bar) {
     s_hwBanCol = lab[0] == 'R' && lab[1] >= '1' && lab[1] <= '3' ? kGrvKnobCol[5 + lab[1] - '1'] : GC_WHITE;
     s_volPopupUntilMs = s_hwBanUntil;   // (the screen redraws while the volume banner shows)
 }
-static void overlayFxToggle(uint8_t opt);
+static void fxSysToggle(uint8_t opt);
 static void hwv2MacroApply(int m, float pos) {
     if (currentMode == MODE_MIDI && !menuOpen) { midiRKnob(m, pos); return; }
     char v[16];
     if (m == 0) {
-        FxEffect& f = fxList[0];
+        FxEffect& f = fxSys[0];
         if (pos >= kHwFiltLo && pos <= kHwFiltHi) {
-            if (f.active) overlayFxToggle(0);
+            if (f.active) fxSysToggle(0);
             hwv2Banner("R1 FILTRE", "OFF", 0.5f);
             return;
         }
-        if (!f.active) { overlayFxToggle(0); if (!f.active) return; }   // (refused: the CPU)
+        if (!f.active) { fxSysToggle(0); if (!f.active) return; }   // (refused: the CPU)
         if (pos < kHwFiltLo) { f.params[3] = 0.0f; f.params[0] = 100.0f * powf(180.0f, pos / kHwFiltLo); }
         else                 { f.params[3] = 1.0f; f.params[0] = 30.0f * powf(8000.0f / 30.0f, (pos - kHwFiltHi) / (1.0f - kHwFiltHi)); }
-        applyFxEffect(0, true);
+        applyFxSys(0, true);
         if (f.params[0] >= 1000.0f) snprintf(v, sizeof v, "%s %.1fk", pos < kHwFiltLo ? "LP" : "HP", f.params[0] / 1000.0f);
         else snprintf(v, sizeof v, "%s %.0f", pos < kHwFiltLo ? "LP" : "HP", f.params[0]);
         hwv2Banner("R1 FILTRE", v, pos);
         return;
     }
     const uint8_t fx = m == 1 ? 2 : 5;
-    FxEffect& f = fxList[fx];
+    FxEffect& f = fxSys[fx];
     const char* lab = m == 1 ? "R2 REVERB" : "R3 DELAY";
     if (pos < 0.02f) {
-        if (f.active) overlayFxToggle(fx);
+        if (f.active) fxSysToggle(fx);
         hwv2Banner(lab, "OFF", 0.0f);
         return;
     }
-    if (!f.active) { overlayFxToggle(fx); if (!f.active) return; }
+    if (!f.active) { fxSysToggle(fx); if (!f.active) return; }
     f.params[0] = pos;
-    applyFxEffect(fx, true);
+    applyFxSys(fx, true);
     snprintf(v, sizeof v, "%.0f%%", pos * 100.0f);
     hwv2Banner(lab, v, pos);
 }
@@ -9653,8 +10227,11 @@ static int hwv2PatSi() {   // the mode's fm1ClearSi, -1: no patterns
     switch (currentMode) {
     case MODE_SIREN:  return 7;
     case MODE_DRUMS2: return 10;
+    case MODE_ACOU:   return 15;
     case MODE_POLYR:  return 11;
     case MODE_MPC:    return 13;
+    case MODE_MPC2:   return 17;
+    case MODE_SERUM:  return 16;   // (B pushed: SUPPRIMER PAT; B turned: the preset)
     case MODE_GENE:   return 14;   // (B pushed: NOUVELLE POPULATION, B turned: the genome to play)
     case MODE_RACK:   return rackPicking ? -1 : 12;   // (2026-12-11, the owner: "supprimer le pattern via un clic avec confirmation"; the menu open: B picks)
     case MODE_FELUCA: return 2;
@@ -9669,8 +10246,10 @@ static void hwv2PatStep(int d) {
     switch (currentMode) {
     case MODE_SIREN: mixPatStep(MIX_SIREN, d); break;
     case MODE_DRUMS2: dxPatStep(d); break;
+    case MODE_ACOU: dx2::dxPatStep(d); break;
     case MODE_POLYR: pyPatStep(d); break;
     case MODE_MPC: mpPatStep(d); break;
+    case MODE_MPC2: dx2::mpPatStep(d); break;
     case MODE_GENE: gePatStep(d); break;
     case MODE_FELUCA:
         fm1PatSelect((fm1Queued >= 0 ? fm1Queued : fm1Cur) + d);
@@ -9717,9 +10296,6 @@ static void lpPush();
 static bool slEnc(int ea, int eb);
 static bool slModeBtn(int i, char* lbl, size_t n, bool act);
 static void slBtnHold(int i, bool on);
-static bool btEnc(int ea, int eb);           // BEAT (beat.inc)
-static bool btModeBtn(int i, char* lbl, size_t n, bool act);
-static void btBtnHold(int i, bool on);
 static void grEnc(int ea, int eb);           // GRANU (grain.inc)
 static bool grModeBtn(int i, char* lbl, size_t n, bool act);
 // SLICER / SAMPL: B1..B3 held 0.5 s (on), then released (off)
@@ -9741,7 +10317,7 @@ static int hwv2SdBrowserLines() {
     case MODE_SAMPLE: return 8;
     case MODE_STONE: return stoneList ? 7 : 0;
     case MODE_GRANULAR2: { for (uint8_t i = 0; i < GRAN2_MAX_SAMPLES; i++) if (gran2[i].computed) return 7; return 13; }
-    case MODE_VID: return !vidPlaying && !mediaAudioPlaying ? 8 : 0;
+    case MODE_VID: return !vidPlaying && !mediaAudioPlaying ? kMediaRows : 0;
     case MODE_BREAK: return breakBrowsing ? 12 : 0;
     case MODE_SS2: return ss2SeqView ? 0 : 7;
     case MODE_FELUCA: return fm1Browsing ? 7 : 0;
@@ -9827,8 +10403,18 @@ static void hwv2PotsToAccum() {
         // K1..K4: the old endless pot's turn; caught by a crossing, only the part beyond the value
         // At an end, the value goes to its end, exactly (whatever the steps lost on the way: a mode's own rounding, the thresholds;
         // not past it: a mode keeping a step's leftover, MICRO's K4, then came back from the end a step off)
-        if ((pos >= 1.0f && d > 0.0f) || (pos <= 0.0f && d < 0.0f)) pots[2 + k].accum += (pos - t) * 100.0f;
-        else pots[2 + k].accum += (fabsf(pos - t) < fabsf(d) ? pos - t : d) * 100.0f;
+        // The value kept on the knob (2026-12-23, the owner: "si je suis à 50% d'une valeur d'un potard, je n'arrive pas à aller au 100%,
+        // ça bloque vers 80%, je suis obligé de revenir à 0%"): a mode takes the turn on its own scale (FM1's knobs: 100 steps a turn,
+        // whatever the instrument's range), so its value drifted from the knob (behind: stuck short of the end once the catch let it go;
+        // ahead: at its end with the knob at 80 %). Past kFollow from the knob the value is brought back to it: the gap when it fell
+        // behind, nothing (it waits) when it ran ahead.
+        constexpr float kFollow = 0.02f;
+        const float gap = pos - t - pots[2 + k].accum * 0.01f;   // (minus what was sent and not taken yet)
+        float inc = d;
+        if ((pos >= 1.0f && d > 0.0f) || (pos <= 0.0f && d < 0.0f)) inc = pos - t;
+        else if (fabsf(pos - t) < fabsf(d)) inc = pos - t;                 // (just caught by a crossing: only the part beyond the value)
+        else if (fabsf(gap) > kFollow) inc = gap * d > 0.0f ? gap : 0.0f;
+        pots[2 + k].accum += inc * 100.0f;
     }
     init = true;
     // in the menu: A = P2, B = its items (P3), as before. Outside: A the tempo, 1 BPM a detent (5 turned fast) (the owner, 2026-11-30:
@@ -9840,7 +10426,8 @@ static void hwv2PotsToAccum() {
         return;
     }
     if (smIsOpen() && (ea || eb)) { smEnc(ea, eb); ea = eb = 0; }   // GAMME: B the line, A its value
-    if (ea || eb) s_bmF2At = 0;   // a detent between F2's two taps: no double tap
+    if (ea || eb) s_bmF2At = s_arF4At = 0;   // a detent between F2's (F4's) two taps: no double tap
+    if (arIsOpen() && (ea || eb)) { arEnc(ea, eb); ea = eb = 0; }   // ARPEGE: the same
     if (bmIsOpen() && (ea || eb)) { bmEnc(ea, eb); ea = eb = 0; }   // BEAT: the same
     if (pjIsOpen() && eb) { pjEnc(eb); eb = 0; }   // the REC panel: B its projects
     if (currentMode == MODE_MICRO && s_overlay == OVERLAY_NONE) { if (ea || eb) micEnc(ea, eb); return; }   // MICRO: the start / end
@@ -9851,12 +10438,18 @@ static void hwv2PotsToAccum() {
     if (currentMode == MODE_SLICER && s_overlay == OVERLAY_NONE && (ea || eb)) { if (slEnc(ea, eb)) ea = 0; eb = 0; }   // SLICER: A / B the window's start / end; its files / F4's lines (A their values)
     if (currentMode == MODE_GRAIN && s_overlay == OVERLAY_NONE) { if (ea || eb) grEnc(ea, eb); return; }
     if (phShowing() && s_overlay == OVERLAY_NONE && (ea || eb)) { phEnc(ea, eb); ea = eb = 0; }   // MEDIA's photo: A the zoom, B the next / previous one   // GRANU: A the position, B the scan's speed (the files / options: their lines)
-    if (currentMode == MODE_BEAT && s_overlay == OVERLAY_NONE && (ea || eb)) { if (btEnc(ea, eb)) ea = 0; eb = 0; }   // BEAT: B the sequence / F4's lines (A their values)
     if (currentMode == MODE_LOAD && s_overlay == OVERLAY_NONE && (ea || eb)) { if (ldEnc(ea, eb)) ea = 0; eb = 0; }
+    if (currentMode == MODE_FXLIB && s_overlay == OVERLAY_NONE && (ea || eb)) { flEnc(ea, eb); ea = eb = 0; }
     if (currentMode == MODE_RACK && s_overlay == OVERLAY_NONE && eb && hwv2EncPushHeld(1) && !rackPicking) {   // RACK: B turned while pushed = the page
         s_hwv2BTurned = true; if (fm1ClearAsk && fm1ClearByEnc) fm1ClearAskClose(false); rackPageStep(eb); eb = 0;
     }
     if (currentMode == MODE_RACK && s_overlay == OVERLAY_NONE && eb && !hwv2EncPushHeld(1)) { if (fm1ClearAsk && fm1ClearByEnc) fm1ClearAskClose(false); rackEnc(eb); eb = 0; }   // RACK: the pattern / the menu's item   // RACK: B the page / the menu's item   // LOAD: B the list; naming: A / B the two words
+    if (currentMode == MODE_SERUM && s_overlay == OVERLAY_NONE && eb) {   // SERUM: B the preset, turned while pushed the page (2026-12-22)
+        const bool ph = hwv2EncPushHeld(1);
+        if (ph) s_hwv2BTurned = true;
+        if (fm1ClearAsk && fm1ClearByEnc) fm1ClearAskClose(false);
+        seEnc(eb, ph); eb = 0;
+    }
     if (currentMode == MODE_GEST && s_overlay == OVERLAY_NONE && eb && !hwv2EncPushHeld(1) && gestSongEnc(eb)) eb = 0;   // GEST's SONG: B the cursor
     if (eb) { const int vl = hwv2SdBrowserLines(); if (vl) { hwv2SdCursorMove(eb, vl); eb = 0; } }             // a file browser: B its cursor
     if (ea) {
@@ -9870,6 +10463,10 @@ static void hwv2PotsToAccum() {
     if (eb) {
         if (hwv2EncPushHeld(1)) { s_hwv2BTurned = true; pots[1].accum += eb * HWV2_ENC_DETENT_VALUE * 100.0f; }
         else if (hwv2Fm1Inst()) { if (fm1ClearAsk && fm1ClearByEnc) fm1ClearAskClose(false); fm1InstStep(eb); }   // FM1 / FM2: the instrument
+        else if (currentMode == MODE_SIREN && s_overlay == OVERLAY_NONE) {   // SIREN: the steps 1-8 / 9-16 (B1-B2 are the patterns, 2026-12-22)
+            if (fm1ClearAsk && fm1ClearByEnc) fm1ClearAskClose(false);
+            if (!hwv2Short8()) hwv2SetPage(eb > 0 ? (hwv2Page() | 1) : (hwv2Page() & ~1));
+        }
         else if (hwv2PatSi() >= 0) { if (fm1ClearAsk && fm1ClearByEnc) fm1ClearAskClose(false); for (int i = 0; i < abs(eb); i++) hwv2PatStep(eb > 0 ? 1 : -1); }
         else pots[1].accum += eb * HWV2_ENC_DETENT_VALUE * 100.0f;
     }
@@ -9898,9 +10495,10 @@ static void hwv2KnobLeds(float* kv, uint8_t* caught) {
 // first board's left half, the low notes).
 int hwv2LayoutFor(AppMode m) {
     switch (m) {
-    case MODE_DRUM2: case MODE_SS2: case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR: return HWV2_LAYOUT_FOLD;
+    case MODE_DRUM2: case MODE_SS2: case MODE_SIREN: case MODE_DRUMS2: case MODE_ACOU: case MODE_POLYR: return HWV2_LAYOUT_FOLD;
     case MODE_FELUCA: return fm1IsKit(fm1Inst) ? HWV2_LAYOUT_COLS : HWV2_LAYOUT_NOTES;   // (a kit: its 32 sample keys, two pages)
-    case MODE_LIGHTPLAY: case MODE_RACK: case MODE_SYSEQ: case MODE_MIDI: return HWV2_LAYOUT_NOTES;   // (MICRO: COLS, its 16 samples)
+    case MODE_RACK: return rackFocusKind() >= 0 ? HWV2_LAYOUT_COLS : HWV2_LAYOUT_NOTES;   // (DRUMS / MPC's pads, 2026-12-20)
+    case MODE_LIGHTPLAY: case MODE_SYSEQ: case MODE_MIDI: case MODE_SERUM: return HWV2_LAYOUT_NOTES;   // (MICRO: COLS, its 16 samples)
     case MODE_SLICER: return slPitchOn() ? HWV2_LAYOUT_NOTES : HWV2_LAYOUT_COLS;     // (PITCH PLAY: F4 twice, 2026-12-10)
     default: return HWV2_LAYOUT_COLS;
     }
@@ -9916,8 +10514,8 @@ int hwv2LayoutFor(AppMode m) {
 // old click; in the menu: select). Each button's label is in the strip (hwv2DrawStrip()).
 static bool hwv2ColsUsesHalf(AppMode m) {   // a COLS mode whose keys' right half does something
     switch (m) {
-    case MODE_SAMPLE: case MODE_MICRO: case MODE_LOOP: case MODE_DUO: case MODE_GENE: case MODE_NOISE: case MODE_DJ: case MODE_SLICER: case MODE_BEAT: case MODE_GRAIN: case MODE_LOAD: case MODE_PARAM: case MODE_INPUT: case MODE_BATTERY: case MODE_SYSINFO: case MODE_VID: case MODE_LIGHT: case MODE_LIGHTPLAY:
-    case MODE_LANIM: case MODE_ANIM: case MODE_PCMCLEAN: case MODE_USB: case MODE_IMPORT: case MODE_GEST: case MODE_HPCAL: case MODE_MPC:
+    case MODE_SAMPLE: case MODE_MICRO: case MODE_LOOP: case MODE_DUO: case MODE_GENE: case MODE_NOISE: case MODE_DJ: case MODE_SLICER: case MODE_GRAIN: case MODE_LOAD: case MODE_PARAM: case MODE_INPUT: case MODE_BATTERY: case MODE_SYSINFO: case MODE_VID: case MODE_LIGHT: case MODE_LIGHTPLAY:
+    case MODE_LANIM: case MODE_ANIM: case MODE_PCMCLEAN: case MODE_USB: case MODE_IMPORT: case MODE_GEST: case MODE_HPCAL: case MODE_MPC: case MODE_MPC2: case MODE_FXLIB: case MODE_EXP: case MODE_XFER:
         return false;
     default: return true;
     }
@@ -9925,7 +10523,7 @@ static bool hwv2ColsUsesHalf(AppMode m) {   // a COLS mode whose keys' right hal
 static const char* hwv2FoldAltName(AppMode m, bool alt) {
     switch (m) {
     case MODE_SS2:   return alt ? "ALTER" : "PADS";
-    case MODE_SIREN: case MODE_DRUMS2: case MODE_POLYR: return alt ? "PAD9-16" : "PAD1-8";
+    case MODE_SIREN: case MODE_DRUMS2: case MODE_ACOU: case MODE_POLYR: return alt ? "PAD9-16" : "PAD1-8";
     case MODE_LOOP:  return alt ? "TR9-16" : "TR1-8";
     default:         return alt ? "ALTER" : "DRUMS";
     }
@@ -9961,8 +10559,29 @@ static bool midiModeBtn(int i, char* lbl, size_t n, bool act) {
 static bool hwv2ModeBtn(int i, char* lbl, size_t n, bool act) {
     if (menuOpen) return false;
     if (pjIsOpen()) { if (act) pjButton(i); pjBtnLabel(i, lbl, n); return true; }   // the REC panel
+    // F3's grid (2026-12-23, the owner: "un système de page dans le menu F3 via B1-3. B1 pour changer de page, B2 pour accéder au lfo du
+    // FX, comme si on appuyait maintenu le fx, et B3 pour reset le fx"): on the cell picked (fxSelected); in FX > LFO, B2 comes back
+    if (s_overlay == OVERLAY_FX || s_overlay == OVERLAY_FX_MOD) {
+        const uint8_t c = fxSelected < FX_GRID ? fxSelected : 0;
+        if (s_overlay == OVERLAY_FX_MOD) {
+            if (i != 1) return false;
+            if (act) { s_overlay = OVERLAY_FX; s_overlayCloseAt = 0; }
+            snprintf(lbl, n, "RETOUR"); return true;
+        }
+        if (act) {
+            if (i == 0) {
+                const int np = fxCellPages(c);
+                if (np > 1) { fxCellStore(c); g_fxCell[c].page = (uint8_t)((g_fxCell[c].page + 1) % np); fxCellLoadPage(c); fxLastActivated = c; }
+            } else if (i == 1) overlayFxEnterAutomation(c);
+            else { fxCellReset(c); if (fxList[c].active) applyFxEffect(c, true); msgShow(fxCellName(c), "REGLAGES D'USINE"); }
+        }
+        if (i == 0) snprintf(lbl, n, fxCellPages(c) > 1 ? "PAGE %d" : "PAGE", g_fxCell[c].page + 1);
+        else snprintf(lbl, n, i == 1 ? "LFO" : "RESET");
+        return true;
+    }
     if (currentMode == MODE_MICRO && s_overlay == OVERLAY_NONE) return micModeBtn(i, lbl, n, act);
     if (currentMode == MODE_GENE && s_overlay == OVERLAY_NONE) return geModeBtn(i, lbl, n, act);
+    if (currentMode == MODE_SERUM && s_overlay == OVERLAY_NONE) return seModeBtn(i, lbl, n, act);
     if (currentMode == MODE_NOISE && s_overlay == OVERLAY_NONE) return noModeBtn(i, lbl, n, act);
     if (currentMode == MODE_HPCAL && s_overlay == OVERLAY_NONE) return hcModeBtn(i, lbl, n, act);
     if (currentMode == MODE_PARAM && s_overlay == OVERLAY_NONE) return peModeBtn(i, lbl, n, act);
@@ -9970,23 +10589,42 @@ static bool hwv2ModeBtn(int i, char* lbl, size_t n, bool act) {
     if (currentMode == MODE_LOOP && s_overlay == OVERLAY_NONE) return lpModeBtn(i, lbl, n, act);
     if (currentMode == MODE_DUO && s_overlay == OVERLAY_NONE) return duoModeBtn(i, lbl, n, act);
     if (currentMode == MODE_SLICER && s_overlay == OVERLAY_NONE) return slModeBtn(i, lbl, n, act);
-    if (currentMode == MODE_BEAT && s_overlay == OVERLAY_NONE) return btModeBtn(i, lbl, n, act);
     if (currentMode == MODE_GRAIN && s_overlay == OVERLAY_NONE) return grModeBtn(i, lbl, n, act);
     if (currentMode == MODE_LOAD && s_overlay == OVERLAY_NONE) return ldModeBtn(i, lbl, n, act);
+    if (currentMode == MODE_FXLIB && s_overlay == OVERLAY_NONE) return flModeBtn(i, lbl, n, act);
+    if (currentMode == MODE_XFER && s_overlay == OVERLAY_NONE) return xfModeBtn(i, lbl, n, act);
     if (currentMode == MODE_DRUMS2 && s_overlay == OVERLAY_NONE) return dxModeBtn(i, lbl, n, act);
+    if (currentMode == MODE_ACOU && s_overlay == OVERLAY_NONE) return dx2::dxModeBtn(i, lbl, n, act);
     if (currentMode == MODE_POLYR && s_overlay == OVERLAY_NONE) return pyModeBtn(i, lbl, n, act);
     if (currentMode == MODE_MPC && s_overlay == OVERLAY_NONE) return mpModeBtn(i, lbl, n, act);
+    if (currentMode == MODE_MPC2 && s_overlay == OVERLAY_NONE) return dx2::mpModeBtn(i, lbl, n, act);
     if (currentMode == MODE_RACK && s_overlay == OVERLAY_NONE) return rackModeBtn(i, lbl, n, act);
+    if (currentMode == MODE_EXP && s_overlay == OVERLAY_NONE) {   // EXP: ENVELOPPE / GATE / OCTAVE (2026-12-20)
+        static const char *const kEnv[] = {"FAST", "NRM", "PAD", "PLK"}, *const kGate[] = {"SHT", "MED", "LNG", "HLD"},
+                                 *const kOct[] = {"-2", "-1", "0", "+1"};
+        static const EnvPreset kExpEnvs[] = {ENV_FAST, ENV_NORMAL, ENV_PAD, ENV_PLUCK};
+        const int g = i == 0 ? 1 : i == 1 ? 3 : 6;
+        if (act) {
+            expColSel[g] = (uint8_t)((expColSel[g] + 1) % 4);
+            if (g == 1 && audioReady) audioSetEnvelope(envTable[(uint8_t)kExpEnvs[expColSel[1]]]);
+        }
+        snprintf(lbl, n, "%s %s", i == 0 ? "ENV" : i == 1 ? "GATE" : "OCT",
+                 (i == 0 ? kEnv : i == 1 ? kGate : kOct)[expColSel[g] % 4]);
+        return true;
+    }
     if (currentMode == MODE_MIDI && s_overlay == OVERLAY_NONE) return midiModeBtn(i, lbl, n, act);
     if (currentMode == MODE_GEST && s_overlay == OVERLAY_NONE) return gestSongModeBtn(i, lbl, n, act);
     if (currentMode == MODE_VID && s_overlay == OVERLAY_NONE && phModeBtn(i, lbl, n, act)) return true;   // MEDIA's photo
-    if (hwv2Fm1Inst()) {   // FM1 / FM2: the patterns
+    // FM1 / FM2: the patterns; SIREN the same (2026-12-22, the owner: "pour SIREN, je veux utiliser F4 pour PAD 1-8 / 9-16, et B1-3 comme
+    // dans FM1 / DX7": its pads' page on F4, the steps' on encoder B)
+    if (hwv2Fm1Inst() || (currentMode == MODE_SIREN && s_overlay == OVERLAY_NONE)) {
         const bool ask = fm1ClearAsk && fm1ClearByEnc;
+        const uint8_t csi = currentMode == MODE_SIREN ? 7 : 2;
         if (i == 0) { if (act) { if (ask) fm1ClearAskClose(false); else hwv2PatStep(-1); } snprintf(lbl, n, "<PAT"); return true; }
         if (i == 1) { if (act) { if (ask) fm1ClearAskClose(false); else hwv2PatStep(1); } snprintf(lbl, n, "PAT>"); return true; }
         if (act) {
             if (ask) { fm1ClearSel = 0; fm1ClearAskClose(true); }
-            else if (!fm1ClearAsk) { fm1ClearAskOpen(2); fm1ClearSel = 0; fm1ClearByEnc = true; s_fm1ClearByB3 = true; }
+            else if (!fm1ClearAsk) { fm1ClearAskOpen(csi); fm1ClearSel = 0; fm1ClearByEnc = true; s_fm1ClearByB3 = true; }
         }
         snprintf(lbl, n, "SUPPR");
         return true;
@@ -9998,7 +10636,9 @@ static bool hwv2ModeBtn(int i, char* lbl, size_t n, bool act) {
         if (i == 1) { if (act) hwv2SetPage(pg ^ 2); snprintf(lbl, n, "%s", hwv2FoldAltName(currentMode, hwv2Page() & 2)); return true; }
         return false;
     }
-    if (lay == HWV2_LAYOUT_COLS && i == 0 && hwv2ColsUsesHalf(currentMode)) {
+    // (not under a grid overlay, FX / punch / ...: its 16 cells are on the keys, no page; 2026-12-22, the owner: "dans F3 pour les FX,
+    // supprime le B1 pour page 1/2 / 2/2")
+    if (lay == HWV2_LAYOUT_COLS && i == 0 && hwv2ColsUsesHalf(currentMode) && s_overlay == OVERLAY_NONE) {
         if (act) hwv2SetPage(pg ^ 1);
         snprintf(lbl, n, "%s", (hwv2Page() & 1) ? "TOUCH 2/2" : "TOUCH 1/2");
         return true;
@@ -10019,11 +10659,19 @@ static void hwv2QuickTick() {
         if (back) hwv2SetPage(s_lastPage[0]);
     } else if (!menuOpen && !gridOvl) { s_lastPage[0] = hwv2Page(); s_pageMode = currentMode; }
     if (!menuOpen && !gridOvl && hwv2Short8() && (hwv2Page() & 1)) hwv2SetPage(hwv2Page() & ~1);   // (8 steps: steps 1-8)
+    {   // a grid overlay over a COLS mode on its keys' 2nd half: the overlay on the first (no B1 page there), the mode's page back after
+        static bool s_ovlWas = false; static int s_ovlPage = 0; static AppMode s_ovlMode = MODE_COUNT;
+        if (gridOvl && !s_ovlWas) { s_ovlPage = hwv2Page(); s_ovlMode = currentMode; if (hwv2Page() & 1) hwv2SetPage(hwv2Page() & ~1); }
+        else if (gridOvl && (hwv2Page() & 1)) hwv2SetPage(hwv2Page() & ~1);
+        else if (!gridOvl && s_ovlWas && !menuOpen && s_ovlMode == currentMode && lay == HWV2_LAYOUT_COLS) hwv2SetPage(s_ovlPage);
+        s_ovlWas = gridOvl;
+    }
     // encoder A's push: the menu
     static bool aWas = false;
     const bool a = hwv2EncPushHeld(0);
     if (a && !aWas && smIsOpen()) smClose();   // (GAMME: closed, nothing else)
     else if (a && !aWas && bmIsOpen()) bmClose();   // (BEAT: the same)
+    else if (a && !aWas && arIsOpen()) arClose();   // (ARPEGE: the same)
     else if (a && !aWas && pjIsOpen()) pjClose();   // (the REC panel: closed, nothing else)
     else if (a && !aWas && fm1ClearAsk && fm1ClearByEnc) fm1ClearAskClose(false);   // (the popup: cancelled, nothing else)
     else if (a && !aWas && !menuOpen && currentMode == MODE_DJ && s_overlay == OVERLAY_NONE) djPush(0);
@@ -10049,6 +10697,7 @@ static void hwv2QuickTick() {
         const int si = hwv2PatSi();
         if (smIsOpen()) smPushB();   // GAMME: the next value
         else if (bmIsOpen()) bmPushB();   // BEAT: the next value
+        else if (arIsOpen()) arPushB();   // ARPEGE: the next value
         else if (pjIsOpen()) pjPushB();   // the REC panel: its projects, then the one picked loaded
         else if (fm1ClearAsk && fm1ClearByEnc) { fm1ClearSel = 0; fm1ClearAskClose(true); }
         else if (currentMode == MODE_LOAD && s_overlay == OVERLAY_NONE) ldPushB();   // the picked preset loaded (naming: its name written)
@@ -10073,9 +10722,10 @@ static void hwv2QuickTick() {
     // A mode opened from GEST (DRUM, 303S, FM1, DX7; 2026-12-16, the owner: "l'appui prolongé sur B1 fasse comme le clic encodeur B"):
     // B1 acts at its release, held 0.5 s it goes back to GEST as encoder B's push does there (s_bhG: the presses taken that way)
     static uint8_t s_bh = 0, s_bhFired = 0, s_bhG = 0; static uint32_t s_bhAt[3] = {};
-    const bool holdMode = !menuOpen && s_overlay == OVERLAY_NONE && (currentMode == MODE_MICRO || currentMode == MODE_SLICER || currentMode == MODE_BEAT);
+    const bool holdMode = !menuOpen && s_overlay == OVERLAY_NONE && (currentMode == MODE_MICRO || currentMode == MODE_SLICER);
     const bool gestBack = !menuOpen && s_overlay == OVERLAY_NONE && gestDrillDown
-                       && (currentMode == MODE_DRUM2 || currentMode == MODE_DRUMS2 || currentMode == MODE_303S2 || currentMode == MODE_FELUCA || currentMode == MODE_SS2);
+                       && (currentMode == MODE_DRUM2 || currentMode == MODE_DRUMS2 || currentMode == MODE_ACOU || currentMode == MODE_303S2 || currentMode == MODE_FELUCA || currentMode == MODE_SS2
+                           || currentMode == MODE_MPC || currentMode == MODE_MPC2 || currentMode == MODE_SIREN);   // (MPC, SIREN: opened from RACK, 2026-12-19)
     for (int i = 0; i < 3; i++) if (q & (1 << i)) {
         const bool g = gestBack && i == 0;
         if (holdMode || g) { s_bh |= (uint8_t)(1 << i); s_bhFired &= (uint8_t)~(1 << i); s_bhAt[i] = nowQ;
@@ -10087,7 +10737,7 @@ static void hwv2QuickTick() {
         const bool g = s_bhG & (1 << i);
         auto hold = [&](bool on) {
             if (g) { if (on && gestDrillDown) { gestDrillDown = false; gestDrillReturn = true; switchMode(gestDrillBack); } return; }
-            if (currentMode == MODE_MICRO) micBtnHold(i, on); else if (currentMode == MODE_SLICER) slBtnHold(i, on); else if (currentMode == MODE_BEAT) btBtnHold(i, on); else if (currentMode == MODE_RACK) rackBtnHold(i, on); };
+            if (currentMode == MODE_MICRO) micBtnHold(i, on); else if (currentMode == MODE_SLICER) slBtnHold(i, on); else if (currentMode == MODE_RACK) rackBtnHold(i, on); };
         if (!hwv2ButtonHeld(i + 1)) {
             s_bh &= (uint8_t)~(1 << i); s_bhG &= (uint8_t)~(1 << i);
             if (fired) hold(false);
@@ -10108,16 +10758,19 @@ uint8_t modeAccent(AppMode m) {
         case MODE_DRUM2:                                              return GC_ORANGE;
         case MODE_SS2:                                                     return GC_LIME;
         case MODE_SIREN:                                                                   return GC_RED;
-        case MODE_DRUMS2:                                                                  return GC_ORANGE;
+        case MODE_DRUMS2: case MODE_ACOU:                                                  return GC_ORANGE;
         case MODE_POLYR:                                                                   return GC_CYAN;
-        case MODE_MPC:                                                                     return GC_ORANGE;
+        case MODE_MPC: case MODE_MPC2:                                                     return GC_ORANGE;
+        case MODE_FXLIB:                                                                   return GC_YELLOW;
+        case MODE_XFER:                                                                    return GC_CYAN;
         case MODE_GENE:                                                                    return GC_VIOLET;
         case MODE_NOISE:                                                                   return GC_CYAN;
         case MODE_FELUCA:                                                                  return GC_CYAN;
         case MODE_303S: case MODE_303S2:                                                 return GC_YELLOW;
         case MODE_GEST: case MODE_SYSEQ:                                  return GC_ORANGE;
-        case MODE_SAMPLE: case MODE_STONE: case MODE_GRANULAR2: case MODE_BREAK: case MODE_DJ: case MODE_MICRO: case MODE_LOOP: case MODE_DUO: case MODE_SLICER: case MODE_BEAT: case MODE_GRAIN: return GC_GREEN;
+        case MODE_SAMPLE: case MODE_STONE: case MODE_GRANULAR2: case MODE_BREAK: case MODE_DJ: case MODE_MICRO: case MODE_LOOP: case MODE_DUO: case MODE_SLICER: case MODE_GRAIN: return GC_GREEN;
         case MODE_RACK:                                                                    return GC_TEAL;
+        case MODE_SERUM:                                                                   return GC_PINK;
         case MODE_GEN: case MODE_EXP: return GC_VIOLET;
         case MODE_MASTER: case MODE_PARAM: case MODE_SYSINFO: case MODE_BATTERY: case MODE_MIDI: return GC_YELLOW;
         default:                                                                           return GC_CYAN;
@@ -10151,8 +10804,28 @@ static void hwv2BattIcon(int x, int y) {          // x, y: the icon's top left (
     colRect(x - 22, y, 44, 9, col, GC_BLACK);
 }
 static void hwv2DrawStrip() {
-    if (uiIndus()) { indusStrip(); if (menuOpen) hwv2BattIcon(104, 134); return; }
+    if (uiIndus()) { indusStrip(); if (menuOpen) hwv2BattIcon(104, 134); g_stripSlim = false; return; }
     hwv2ColTheme();
+    if (g_stripSlim && !menuOpen) {   // FM1 / DX7's sequencer down to y 151: only B1-B3's row (no BPM, no F row: the mode has them)
+        g_stripSlim = false; g_fRowDrawn = false;
+        colFillUnset(128, 151, GC_WHITE, GC_UNSET);
+        oled.setDrawColor(0); oled.drawBox(0, 152, 128, 8); oled.setDrawColor(1);
+        colRect(0, 152, 128, 8, GC_GREY, GC_BLACK);
+        static const uint8_t kBtnCol[3] = {GC_ORANGE, GC_CYAN, GC_YELLOW};
+        char b[24];
+        for (int i = 0; i < 3; i++) {
+            char l[12];
+            if (!hwv2ModeBtn(i, l, sizeof l, false)) continue;
+            const int x = i * 44;
+            oled.setFont(u8g2_font_4x6_tf);
+            snprintf(b, sizeof b, "B%d %s", i + 1, l);
+            oled.drawStr(x + 1, 158, b);
+            colRect(x, 152, 40, 8, kBtnCol[i], GC_BLACK);
+        }
+        oled.setFont(u8g2_font_6x10_tf);
+        return;
+    }
+    g_stripSlim = false;
     oled.setDrawColor(0); oled.drawBox(0, 128, 128, 32); oled.setDrawColor(1);
     colRect(0, 128, 128, 32, GC_GREY, GC_BLACK);
     colRect(0, 128, 128, 8, menuOpen ? GC_CYAN : modeAccent(currentMode), GC_BLACK);   // (the line on top: the mode's colour)
@@ -10194,6 +10867,125 @@ static void hwv2DrawStrip() {
         colRect(x, 152, 40, 8, kBtnCol[i], GC_BLACK);
     }
     oled.setFont(u8g2_font_6x10_tf);
+}
+// FM1 / DX7's sequencer on HWV2 (2026-12-22, the owner: "laisser plus de place au séquenceur, afin de mieux visualiser les notes
+// enregistrées [...] la moitié inférieure de l'écran [...] la petite zone de texte inutile, ainsi que l'affichage du BPM, on peut tout
+// supprimer au profit d'un nouvel affichage du séquenceur plus complet"): y 80..151 (the strip keeps only B1-B3: g_stripSlim).
+//   81..87  the pattern (P1, >2 queued), the step (playing, or the cursor) / the length, REC, ARP, and the cursor step's notes
+//   89..146 a piano roll of the shown page's 16 steps (8 px each): each note a bar over its length, at its pitch (the pattern's range,
+//           12 semitones at least, a row 1..5 px), the C's dotted across, the beats dotted down; the notes sounding yellow, the cursor
+//           an orange column (stopped, or moved while playing)
+//   148..151 the whole pattern: its filled steps, the shown page bracketed, the playhead
+// The roll itself, shared by FM1 / DX7 and SERUM (RACK's sequencer, 2026-12-22): `nt(st, k)` / `ln(st, k)` the pattern's notes and
+// lengths, the info row's baseline at infoY, the roll from top over H px, the overview at ovY..ovY + 3.
+struct SeqRollView {
+    int L, page, poly, cur, cursor, patIdx, queued, oct;
+    bool playing, curShown, rec, kit;
+    int infoY, top, H, ovY;
+};
+template <class NoteF, class LenF>
+static void seqRollDraw(const SeqRollView& v, NoteF nt, LenF ln) {
+    const int L = v.L, cur = v.cur, p0 = v.page;
+    const bool kit = v.kit, curShown = v.curShown;
+    const int oct = v.oct;
+    const int cols = std::min((int)FM1_PAGE, L), W = 128 / cols;   // (a pattern of 8: 16 px a step)
+    char buf[48];
+    // the range
+    int lo = 127, hi = 0, nNotes = 0;
+    for (int st = 0; st < L; st++) for (int k = 0; k < v.poly; k++) if (nt(st, k)) {
+        const int n = nt(st, k); lo = std::min(lo, n); hi = std::max(hi, n); nNotes++;
+    }
+    if (!nNotes) { lo = 60 - oct; hi = 71 - oct; }   // (an empty pattern: the octave the keys play)
+    if (hi - lo < 11) { const int c = (lo + hi) / 2; lo = c - 5; hi = lo + 11; }
+    const int span = hi - lo + 1, top = v.top, H = v.H;
+    const int rowH = grvClamp(H / span, 1, 5);
+    const int y0 = top + (H - rowH * span) / 2;    // (the roll centred)
+    auto yOf = [&](int n) { return y0 + (hi - std::min(std::max(n, lo), hi)) * rowH; };
+    // the info row
+    const int iy = v.infoY;
+    oled.setFont(u8g2_font_4x6_tf);
+    char qb[6] = "";
+    if (v.queued >= 0) snprintf(qb, sizeof qb, ">%d", v.queued + 1);
+    const int pos = (v.playing && !curShown ? cur : v.cursor) + 1;
+    int o = snprintf(buf, sizeof buf, "P%d%s %02d/%d", v.patIdx + 1, qb, pos, L);
+    oled.drawStr(0, iy, buf);
+    int x = oled.getStrWidth(buf) + 4;
+    if (v.rec) { oled.drawStr(x, iy, "REC"); colRect(x, iy - 6, 12, 7, GC_RED); x += 16; }
+    if (arpOn()) { oled.drawStr(x, iy, "ARP"); colRect(x, iy - 6, 12, 7, GC_ORANGE); x += 16; }
+    colRect(0, iy - 6, oled.getStrWidth(buf) + 1, 7, GC_CYAN);
+    if (curShown) {   // the cursor step's notes, right-aligned
+        const int cs = v.cursor < L ? v.cursor : 0;
+        o = 0; buf[0] = 0;
+        for (int k = 0; k < v.poly && o < (int)sizeof buf - 6; k++) if (nt(cs, k)) {
+            const int n = std::max(0, nt(cs, k) + oct);
+            if (kit) o += snprintf(buf + o, sizeof buf - o, "%sT%d", o ? " " : "", n - FM1_KIT_NOTE0 + 1);
+            else o += snprintf(buf + o, sizeof buf - o, "%s%s%d", o ? " " : "", kNoteNames[n % 12], n / 12 - 1);
+        }
+        if (!o) snprintf(buf, sizeof buf, "-");
+    } else if (nNotes && !kit) {   // playing (SUIVI): the pattern's range
+        const int a = std::max(0, lo + oct), z = std::max(0, hi + oct);
+        snprintf(buf, sizeof buf, "%s%d-%s%d", kNoteNames[a % 12], a / 12 - 1, kNoteNames[z % 12], z / 12 - 1);
+    } else buf[0] = 0;
+    if (buf[0]) {
+        const int w = oled.getStrWidth(buf);
+        if (128 - w > x) { oled.drawStr(128 - w, iy, buf); colRect(128 - w, iy - 6, w, 7, GC_WHITE); }
+    }
+    // the grid: the beats (every 4 steps) and the C's
+    for (int k = 4; k < cols; k += 4) for (int y = top; y < top + H; y += 2) oled.drawPixel(k * W, y);
+    if (!kit) for (int n = lo; n <= hi; n++) if (((n + oct) % 12 + 12) % 12 == 0) {
+        const int y = yOf(n) + rowH - 1;
+        for (int xx = 1; xx < 128; xx += 3) oled.drawPixel(xx, y);
+    }
+    colRect(0, top, 128, H, GC_DARK);
+    // the cursor's column
+    if (curShown && v.cursor >= p0 && v.cursor < p0 + cols) {
+        const int cx = (v.cursor - p0) * W;
+        oled.drawFrame(cx, top - 1, W, H + 2);
+        colRect(cx, top - 1, W, H + 2, GC_ORANGE);
+    }
+    // the steps past the length
+    for (int k = 0; k < cols; k++) if (p0 + k >= L) { oled.drawPixel(k * W + W / 2, top + H / 2); }
+    // the notes (those that start before the page and reach into it too)
+    for (int st = 0; st < L; st++) for (int k = 0; k < v.poly; k++) {
+        const int n = nt(st, k);
+        if (!n) continue;
+        const int len = std::max(1, (int)ln(st, k));
+        if (st + len <= p0 || st >= p0 + cols) continue;
+        const int xa = (st - p0) * W + 1, xb = (st + len - p0) * W - 1;   // (a 2 px gap before the next)
+        const int x0 = std::max(0, xa), x1 = std::min(127, xb);
+        if (x1 < x0) continue;
+        const int y = yOf(n), h = rowH >= 3 ? rowH - 1 : rowH;
+        oled.drawBox(x0, y, x1 - x0 + 1, h);
+        const bool sounding = v.playing && cur >= st && cur < st + len;
+        colRect(x0, y, x1 - x0 + 1, h, sounding ? GC_YELLOW : (curShown && st == v.cursor ? GC_WHITE : GC_CYAN));
+    }
+    if (!nNotes) {
+        const char* t = v.rec ? (v.playing ? "JOUE: ENREGISTRE" : "TOUCHE = 1 PAS, JOY> TENIR") : "VIDE  -  F2 REC";
+        oled.drawStr(64 - oled.getStrWidth(t) / 2, top + H / 2 + 3, t);
+        colRect(0, top + H / 2 - 3, 128, 7, GC_GREY);
+    }
+    // the whole pattern
+    const int oy = v.ovY;
+    for (int st = 0; st < L; st++) {
+        bool any = false;
+        for (int k = 0; k < v.poly; k++) any |= nt(st, k) != 0;
+        if (any) oled.drawVLine(st * 128 / L, oy + 2, 2);
+    }
+    const int ga = p0 * 128 / L, gb = std::min(L, p0 + (int)FM1_PAGE) * 128 / L - 1;
+    oled.drawHLine(ga, oy, gb - ga + 1);
+    colRect(0, oy, 128, 4, GC_GREY);
+    if (v.playing) { const int px = cur * 128 / L; oled.drawBox(px, oy, std::max(1, 128 / L), 4); colRect(px, oy, 4, 4, GC_YELLOW); }
+    g_stripSlim = true;
+}
+static void fmDrawSeqRoll() {
+    const bool kit = fm1IsKit(fm1Inst);
+    SeqRollView v{};
+    v.L = fm1CurLen(); v.page = fm1ShownPage() * FM1_PAGE; v.poly = FM1_POLY; v.cur = fm1Step; v.cursor = fm1RecCursor;
+    v.patIdx = fm1Cur; v.queued = fm1Queued; v.oct = kit ? 0 : 12 * noteMap.getOctave();
+    v.playing = fm1Playing; v.curShown = !fm1Playing || fm1View >= 0; v.rec = fm1Rec; v.kit = kit;
+    v.infoY = 87; v.top = 89; v.H = 58; v.ovY = 148;
+    const Fm1Step* pat = fm1Pat;
+    seqRollDraw(v, [&](int st, int k) { return (int)pat[st].note[k]; }, [&](int st, int k) { return (int)pat[st].len[k]; });
 }
 #endif
 
@@ -10295,7 +11087,7 @@ static void drawClearAsk() {   // the sequencers' "Effacer PAT ? OK <-> ANNULER"
     oled.setDrawColor(0); oled.drawBox(8, 44, 112, 40); oled.setDrawColor(1);
     colBgRect(8, 44, 112, 40, GC_UNSET);   // (opaque over a screen's canvas)
     oled.drawFrame(8, 44, 112, 40);
-    const int pn = (fm1ClearSi == 7 ? srCurPat() : fm1ClearSi == 10 ? dxCurPat() : fm1ClearSi == 11 ? pyCurPat() : fm1ClearSi == 12 ? rkCurPat() : fm1ClearSi == 13 ? mpCurPat() : fm1ClearSi == 14 ? geCurPat()
+    const int pn = (fm1ClearSi == 7 ? srCurPat() : fm1ClearSi == 10 ? dxCurPat() : fm1ClearSi == 15 ? dx2::dxCurPat() : fm1ClearSi == 11 ? pyCurPat() : fm1ClearSi == 12 ? rkCurPat() : fm1ClearSi == 16 ? serseq::rkCurPat() : fm1ClearSi == 13 ? mpCurPat() : fm1ClearSi == 17 ? dx2::mpCurPat() : fm1ClearSi == 14 ? geCurPat()
                   : fm1ClearSi == 2 ? fm1Cur : gestActPat[fm1ClearSi]) + 1;
     if (fm1ClearByEnc) {   // (HWV2's encoder B: its push again validates, anything else cancels)
         if (fm1ClearSi == 14) snprintf(b, sizeof(b), "NOUVELLE POPULATION");   // (GENE)
@@ -10355,11 +11147,25 @@ static void drawMsg() {
 // loudest and expanded (x^1.5: a kick stands out of a sustained pad). The first board (no canvas): the 1-bit columns as before.
 // v: `n` columns 0..255 (linear peaks, or isDb: -48..0 dB); playX: the playhead's column (the columns left of it dimmed), -1 none;
 // dimA..dimB: the columns outside it dimmed too (LOOP: its window), -1 none.
-static void wavePaint(bool hw, int x0, int y, int n, int h, const uint8_t* v, int playX, uint8_t accent, bool isDb, int dimA = -1, int dimB = -1) {
+// avg (2026-12-22, the owner on SLICER: "ça l'affiche comme un gros pâté"): each column's mean level, or null. Given, the column is its
+// peak in grey (linear) around a body at that level (coloured by it): a dense song no longer fills the view, its dynamics show.
+static void wavePaint(bool hw, int x0, int y, int n, int h, const uint8_t* v, int playX, uint8_t accent, bool isDb, int dimA = -1, int dimB = -1,
+                      const uint8_t* avg = nullptr) {
     int mx = 0;
     for (int i = 0; i < n; i++) if (v[i] > mx) mx = v[i];
     const float norm = isDb ? 1.0f / 255.0f : 1.0f / (float)(mx > 64 ? mx : 64);   // (a quiet view gains x4 at most)
     const int mid = y + h / 2, hh = h / 2 - 1;
+    if (avg && hw && !isDb) {
+        for (int i = 0; i < n; i++) {
+            const float lp = std::min(1.0f, (float)v[i] * norm), la = std::min(lp, (float)avg[i] * norm);
+            const int hp = (int)(lp * (float)hh + 0.5f), ha = (int)(la * (float)hh + 0.5f), x = x0 + i;
+            const bool past = (playX >= 0 && i < playX) || (dimA >= 0 && (i < dimA || i >= dimB));
+            const uint8_t body = past ? GC_GREY : la < 0.3f ? GC_BLUE : la < 0.65f ? accent : GC_YELLOW;
+            for (int dy = -hp; dy <= hp; dy++) colBgPx(x, mid + dy, abs(dy) <= ha ? body : (past ? GC_DARK : GC_GREY));
+            if (!hp) colBgPx(x, mid, past ? GC_DARK : GC_BLUE);
+        }
+        return;
+    }
     for (int i = 0; i < n; i++) {
         float l = (float)v[i] * norm; if (l > 1.0f) l = 1.0f;
         l = l * sqrtf(l);
@@ -10432,34 +11238,50 @@ static bool noPotLive(int i, char* out, size_t n, float* norm);   // src/modes/n
 static bool hcPotLive(int i, char* out, size_t n, float* norm);   // src/modes/hpcal.inc
 static bool micPotLive(int i, char* out, size_t n, float* norm);  // src/modes/micro.inc
 static bool potLive(int i, char* out, size_t n, float* norm) {
-    if (s_overlay == OVERLAY_FX_MOD) {   // FX > LFO: K4 the parameter modulated (its place among the FX's named ones)
-        if (i != 3) return false;
-        const FxEffect& fx = fxList[fxSelected];
+    if (s_overlay == OVERLAY_FX_MOD) {   // FX > LFO: K4 the parameter modulated (its place among the module's continuous values)
+        if (i != 3 || fxSelected >= FX_GRID) return false;
+        uint8_t l[MOD_PARAM_MAX]; const int np = fxCellParams(fxSelected, l);
         int k = 0, cur = 0;
-        for (uint8_t p = 0; p < 4; p++) if (fx.paramNames[p][0]) { if (p == s_fxModEditParam) cur = k; k++; }
-        snprintf(out, n, "%s", fx.paramNames[s_fxModEditParam]);
+        for (int j = 0; j < np; j++) if (rack_mparam_is_continuous((module_type_t)g_fxCell[fxSelected].s.type, l[j])) { if (l[j] == s_fxModEditParam) cur = k; k++; }
+        snprintf(out, n, "%s", rack_mparam_label((module_type_t)g_fxCell[fxSelected].s.type, s_fxModEditParam));
         *norm = k > 1 ? cur / (float)(k - 1) : 0.5f;
         potEnum(k);
         return true;
     }
     const bool fxPots = (s_overlay == OVERLAY_FX && fxList[fxSelected].active) || anyFxActive() && (currentMode == MODE_SS2 || currentMode == MODE_DRUM2);   // (SIREN, DRUMS: the FX's only while the
                                           // FX grid is open, as their pots: an FX left on showed its values in their pop-up, 2026-12-03)
-    if (fxPots) {   // P4-P7 are the FX's (applyFxPots(fxSelected))
+    if (fxPots && fxSelected < FX_GRID) {   // P4-P7 are the FX's (applyFxPots(fxSelected))
         const FxEffect& e = fxList[fxSelected];
-        if (!e.paramNames[i][0] || e.paramMax[i] <= e.paramMin[i]) return false;
-        const float v = constrain(e.params[i], e.paramMin[i], e.paramMax[i]);
-        const bool expo = fxSelected == 0 && i == 0 && e.paramMin[i] > 0.0f;
-        *norm = expo ? logf(v / e.paramMin[i]) / logf(e.paramMax[i] / e.paramMin[i]) : (v - e.paramMin[i]) / (e.paramMax[i] - e.paramMin[i]);
-        if (const char* en = fxEnumName(fxSelected, (uint8_t)i)) { snprintf(out, n, "%s", en); potEnum((int)lroundf(e.paramMax[i] - e.paramMin[i]) + 1); }
-        else fmtFloat(out, n, e.params[i]);
+        if (!e.paramNames[i][0]) return false;
+        *norm = constrain(e.params[i], 0.0f, 1.0f);
+        if (!fxLibFormat(fxSelected, i, out, n)) fmtFloat(out, n, e.params[i]);
+        const int en = fxCellEnumN(fxSelected, i);
+        if (en > 1) potEnum(en);
         return true;
     }
     switch (currentMode) {
+        case MODE_FELUCA: {   // FM1 / DX7 (2026-12-23): the instrument's own values, so K1-K4 catch them (the catch compared the knob
+                              // with pots[].value, unrelated: a value at 70 caught at 50 % and ran to its end with the knob at 80 %)
+            if (fm1Browsing) return false;
+            if (fm1IsKit(fm1Inst)) {
+                if (i == 0) { snprintf(out, n, "%+d", (int)lroundf(fm1KitTune)); *norm = constrain((fm1KitTune + 24.0f) / 48.0f, 0.0f, 1.0f); return true; }
+                if (i == 1) { snprintf(out, n, "x%.2f", fm1KitDecay); *norm = constrain((log2f(fm1KitDecay) + 3.0f) / 5.0f, 0.0f, 1.0f); return true; }
+                return false;
+            }
+            int mn, mx; fmKnobRange(i, &mn, &mx);
+            const float v = feKnobAcc[0] >= 0.0f ? feKnobAcc[i] : (float)audioFeKnobValue(i, fmEd);
+            snprintf(out, n, "%d", (int)lroundf(v));
+            *norm = mx > mn ? constrain((v - mn) / (float)(mx - mn), 0.0f, 1.0f) : 0.0f;
+            return true;
+        }
         case MODE_SIREN: return srPotLive(i, out, n, norm);
         case MODE_DRUMS2: return dxPotLive(i, out, n, norm);
+        case MODE_ACOU: return dx2::dxPotLive(i, out, n, norm);
         case MODE_POLYR: return pyPotLive(i, out, n, norm);
         case MODE_MPC:   return mpPotLive(i, out, n, norm);
+        case MODE_MPC2:  return dx2::mpPotLive(i, out, n, norm);
         case MODE_RACK:  return rackPotLive(i, out, n, norm);
+        case MODE_SERUM: return sePotLive(i, out, n, norm);
         case MODE_LOOP:  return lpPotLive(i, out, n, norm);
         case MODE_MICRO: return micPotLive(i, out, n, norm);
         case MODE_DUO:   return duoPotLive(i, out, n, norm);
@@ -10468,7 +11290,6 @@ static bool potLive(int i, char* out, size_t n, float* norm) {
         case MODE_NOISE: return noPotLive(i, out, n, norm);
         case MODE_HPCAL: return hcPotLive(i, out, n, norm);
         case MODE_SLICER: return slPotLive(i, out, n, norm);
-        case MODE_BEAT: return btPotLive(i, out, n, norm);
         case MODE_GRAIN: return grPotLive(i, out, n, norm);
         case MODE_303S2:   // (2026-12-04, the owner: the automation in 303S too) RESO ENVMOD DECAY CUTOFF, their places from the values
             switch (i) {
@@ -10511,9 +11332,36 @@ static bool potLive(int i, char* out, size_t n, float* norm) {
     }
 }
 
+#ifdef GRVEP_HWV2
+// K1-K4's values already on the mode's screen: no popup over them (2026-12-22, the owner: "éviter la redondance de pop up de réglage
+// de K1-4, si les infos sont déja affiché à l'écran"). Only the mode's own screen: an overlay (FX grid, GAMME / BEAT / ARPEGE...) or
+// the menu open keeps the popup.
+static bool potPopupOnScreen() {
+    if (s_overlay != OVERLAY_NONE || menuOpen) return false;
+    switch (currentMode) {
+        case MODE_FELUCA:   // the instrument's rows (a generated kit: TUNE / DECAY); not the bank browser nor an SD kit
+            return !fm1Browsing && (!fm1IsKit(fm1Inst) || fm1Kit(fm1Inst) < FM1_GEN_KITS);
+        case MODE_RACK: case MODE_DRUMS2: case MODE_ACOU: case MODE_SIREN: case MODE_MPC: case MODE_MPC2: case MODE_GENE: case MODE_POLYR: case MODE_SERUM:
+        case MODE_MICRO: case MODE_LOOP: case MODE_GRAIN: case MODE_SLICER:
+            return true;
+        default: return false;
+    }
+}
+#endif
+// The runner's `potpopup`: 1 while the K popup shows (HWV2: not over the mode's own values).
+int simtPotPopup() {
+    if (millis() >= s_potPopupUntilMs || s_potPopupSlot < 0) return 0;
+#ifdef GRVEP_HWV2
+    if (potPopupOnScreen()) return 0;
+#endif
+    return 1;
+}
 static void drawPotPopup() {
     drawMsg();
     if (millis() >= s_potPopupUntilMs || s_potPopupSlot < 0) return;
+#ifdef GRVEP_HWV2
+    if (potPopupOnScreen()) return;
+#endif
     CtrlLabels L = ctrlLabelsFor(currentMode);
     const char* labels[4] = {L.p4, L.p5, L.p6, L.p7};
 
@@ -10699,7 +11547,7 @@ void drawScreen(bool blockWait) {
     if (s_overlay == OVERLAY_FX_MOD) {
         FxEffect &fx = fxList[fxSelected];
         oled.setFont(u8g2_font_6x10_tf);
-        char hdr[24]; snprintf(hdr, sizeof(hdr), "%s > %s", fx.name, fx.paramNames[s_fxModEditParam]);
+        char hdr[24]; snprintf(hdr, sizeof(hdr), "%s > %s", fx.name, rack_mparam_label((module_type_t)g_fxCell[fxSelected].s.type, s_fxModEditParam));
         oled.drawStr(2, 11, hdr);
         oled.drawHLine(0, 14, 128);
 
@@ -10772,7 +11620,11 @@ void drawScreen(bool blockWait) {
         }
         oled.drawStr(2, 100, "Joy X: param  Joy Y: profile");
         oled.drawStr(2, 108, assigned ? "Keys: play notes" : "P4: raise depth");
+#ifdef GRVEP_HWV2
+        oled.drawStr(2, 116, "B2: back to FX");   // (2026-12-23: hwv2ModeBtn()'s RETOUR)
+#else
         oled.drawStr(2, 116, "B1: back to FX");
+#endif
 
         if (s_displayTaskHandle) xTaskNotifyGive(s_displayTaskHandle);
         return;
@@ -10798,11 +11650,12 @@ void drawScreen(bool blockWait) {
             int x = gc * gcw, y = gr * gch;
             oled.setClipWindow(x, y, x + gcw - 1, y + gch - 1);
             oled.drawFrame(x, y, gcw, gch);  // grid line separating every label, not just active ones
-            if (i < (int)FX_COUNT) {
-                bool active = fxList[i].active;
+            {
+                const uint8_t fi = (uint8_t)i;   // (the cell)
+                bool active = fxList[fi].active;
                 if (active) { oled.drawBox(x + 1, y + 1, gcw - 2, gch - 2); oled.setDrawColor(0); }
                 oled.setFont(u8g2_font_4x6_tf);
-                const char* nm = fxCellName((uint8_t)i);
+                const char* nm = fxCellName(fi);
                 oled.drawStr(x + 2, y + gch - 3, nm);
                 if (active) oled.setDrawColor(1);
             }
@@ -10820,7 +11673,9 @@ void drawScreen(bool blockWait) {
             int panelY = gch * grows + 2;
             oled.setFont(u8g2_font_6x10_tf);
             char hdr[24];
-            snprintf(hdr, sizeof(hdr), "*%s", fxdn);
+            const int npg = fxCellPages(fxLastActivated);
+            if (npg > 1) snprintf(hdr, sizeof(hdr), "*%s  %d/%d", fxdn, g_fxCell[fxLastActivated].page + 1, npg);
+            else snprintf(hdr, sizeof(hdr), "*%s", fxdn);
             oled.drawStr(2, panelY + 9, hdr);
 #ifdef GRVEP_HWV2
             // its 4 params under the grid (the owner, 2026-11-30: "on n'arrive pas à visualiser et par conséquent régler les paramètres
@@ -10849,7 +11704,12 @@ void drawScreen(bool blockWait) {
         if (fxMenuHasOctave()) {
             char ob[40]; snprintf(ob, sizeof(ob), "keys=on/off JY=oct  Oct:%+d", noteMap.getOctave());
             oled.drawStr(0, 127, ob);
-        } else oled.drawStr(0, 127, "keys=on/off hold=LFO B2=close");
+        } else
+#ifdef GRVEP_HWV2
+            oled.drawStr(0, 127, "keys=on/off hold=LFO");   // (B1-B3 in the strip: PAGE LFO RESET, hwv2ModeBtn())
+#else
+            oled.drawStr(0, 127, "keys=on/off hold=LFO B2=close");
+#endif
 #ifdef GRVEP_HWV2
         if (!(fxLastActivated >= 0 && (int)fxSelected == fxLastActivated && fxList[fxSelected].active))   // (the params are on screen)
 #endif
@@ -11022,11 +11882,11 @@ void drawScreen(bool blockWait) {
                 // col7 (bx 0-3): FX 0-3   col6 (bx 4-7): FX 4-7
                 // col5 (bx 8-11): FX 8 + octave (bx9-11)
                 // col4 (bx 12-15): mode preset (shape/wave)
-                for (int i = 0; i < (int)FX_COUNT; i++) {
+                for (int i = 0; i < 16 && i < (int)FX_COUNT; i++) {
                     bx[i].avail = true;
                     bx[i].sel   = fxList[i].active;
                     if (i == 0) {
-                        strncpy(bx[i].l1, fxFiltTypName(), sizeof(bx[i].l1)-1);
+                        strncpy(bx[i].l1, fxCellName((uint8_t)i), sizeof(bx[i].l1)-1);
                     } else {
                         char a[4]; strncpy(a, fxList[i].name, 3); a[3]='\0';
                         strncpy(bx[i].l1, a, sizeof(bx[i].l1)-1);
@@ -11258,20 +12118,19 @@ void drawScreen(bool blockWait) {
                     // Status / hint lines
                     if(nErr > 0){
                         uint32_t freeKb = (uint32_t)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
-                        const char* eStr = errType == KEY_ERR_ALLOC ? "RAM" : errType == KEY_ERR_FORMAT ? "fmt" : "I/O";
+                        const char* eStr = errType == KEY_ERR_ALLOC ? "RAM" : errType == KEY_ERR_FORMAT ? "fmt" : errType == KEY_ERR_EMPTY ? "vide" : "I/O";
                         snprintf(buf, sizeof(buf), "!%u %s %ukB", nErr, eStr, (unsigned)freeKb);
                         oled.drawStr(0, 111, buf);
                     } else {
                         const FxEffect& selFx = fxList[fxSelected];
                         if(selFx.active){
                             {
-                            const char* sfxdn = (fxSelected==0) ? fxFiltTypName() : selFx.name;
+                            const char* sfxdn = fxCellName(fxSelected);
                             char fxLine[33]; snprintf(fxLine, sizeof(fxLine), "[%.3s]", sfxdn);
                             for(int p = 0; p < 4; p++){
                                 if(!selFx.paramNames[p][0]) continue;
                                 char fv[6];
-                                if(fxSelected==0&&p==3) strncpy(fv,fxFiltTypName(),sizeof(fv)-1);
-                                else fmtFloat(fv,sizeof(fv),selFx.params[p]);
+                                if(!fxLibFormat(fxSelected,p,fv,sizeof fv)) fmtFloat(fv,sizeof(fv),selFx.params[p]);
                                 char ent[9]; snprintf(ent, sizeof(ent), " %.2s:%.4s", selFx.paramNames[p], fv);
                                 if(strlen(fxLine) + strlen(ent) < sizeof(fxLine) - 1)
                                     strcat(fxLine, ent);
@@ -11390,9 +12249,7 @@ void drawScreen(bool blockWait) {
                         struct { const char* name; char val[8]; } pp[4]; int np = 0;
                         for (int p = 0; p < 4; p++) {
                             if (!fx.paramNames[p][0]) continue;
-                            if (fxSelected == 0 && p == 3) {
-                                strncpy(pp[np].val, fxFiltTypName(), sizeof(pp[np].val)-1);
-                            } else {
+                            if (fxLibFormat(fxSelected, p, pp[np].val, sizeof pp[np].val)) {} else {
                                 float v = fx.params[p];
                                 if      (v >= 1000.f) snprintf(pp[np].val, 8, "%.0fk", v / 1000.f);
                                 else if (v >= 10.f)   snprintf(pp[np].val, 8, "%.0f",  v);
@@ -11401,7 +12258,7 @@ void drawScreen(bool blockWait) {
                             pp[np].name = fx.paramNames[p]; np++;
                         }
                         char l1[32] = {}, l2[32] = {};
-                        const char* fxdn = (fxSelected==0) ? fxFiltTypName() : fx.name;
+                        const char* fxdn = fxCellName(fxSelected);
                         int o1 = snprintf(l1, sizeof(l1), "%s%s:", fx.active ? "*" : "-", fxdn);
                         for (int i = 0; i < np && i < 2; i++)
                             o1 += snprintf(l1 + o1, sizeof(l1) - o1, " %.3s=%s", pp[i].name, pp[i].val);
@@ -11490,7 +12347,7 @@ void drawScreen(bool blockWait) {
                     // real elapsed-seconds rate for this mode, not visible here).
                     if (uint8_t err = audioDJLoadError())
                         snprintf(buf, sizeof(buf), "Erreur chargement (%s)",
-                                 err == KEY_ERR_FORMAT ? "format" : err == KEY_ERR_ALLOC ? "memoire" : "carte SD");
+                                 err == KEY_ERR_FORMAT ? "format" : err == KEY_ERR_EMPTY ? "fichier vide" : err == KEY_ERR_ALLOC ? "memoire" : "carte SD");
                     else
                         snprintf(buf, sizeof(buf), "Chargement... %.1fs decodees",
                                  (float)audioDJGetDecodedFrames() / 20000.0f);
@@ -11523,13 +12380,13 @@ void drawScreen(bool blockWait) {
                     for (uint8_t fi = 0; fi < FX_COUNT; fi++) if (fxList[fi].active) { anyFxDisp = true; break; }
                     if (anyFxDisp) {
                         const FxEffect& fx = fxList[fxSelected];
-                        const char* fxdn = (fxSelected==0) ? fxFiltTypName() : fx.name;
+                        const char* fxdn = fxCellName(fxSelected);
                         char l1[32] = {};
                         int o1 = snprintf(l1, sizeof(l1), "%s%s:", fx.active ? "*" : "-", fxdn);
                         for (int p = 0; p < 4 && p < 2; p++) {
                             if (!fx.paramNames[p][0]) continue;
                             char v[8];
-                            if (fxSelected==0 && p==3) strncpy(v, fxFiltTypName(), sizeof(v)-1);
+                            if (fxLibFormat(fxSelected, p, v, sizeof v)) {}
                             else if (fx.params[p] >= 1000.f) snprintf(v, 8, "%.0fk", fx.params[p]/1000.f);
                             else snprintf(v, 8, "%.2f", fx.params[p]);
                             o1 += snprintf(l1+o1, sizeof(l1)-o1, " %.3s=%s", fx.paramNames[p], v);
@@ -11683,8 +12540,7 @@ void drawScreen(bool blockWait) {
                     if(!fxList[fi].active) continue;
                     if(fxstr[0]) strncat(fxstr," ",sizeof(fxstr)-strlen(fxstr)-1);
                     char a[4];
-                    if(fi==0){ strncpy(a, fxFiltTypName(), sizeof(a)-1); a[3]='\0'; }
-                    else{ strncpy(a,fxList[fi].name,3); a[3]='\0'; }
+                    strncpy(a, fxCellName(fi), 3); a[3]='\0';
                     strncat(fxstr,a,sizeof(fxstr)-strlen(fxstr)-1);
                 }
                 if(!fxstr[0]) strncpy(fxstr,"--",3);
@@ -11945,8 +12801,7 @@ void drawScreen(bool blockWait) {
                     if(!fxList[fi].active) continue;
                     if(fxstr[0]) strncat(fxstr," ",sizeof(fxstr)-strlen(fxstr)-1);
                     char a[4];
-                    if(fi==0){ strncpy(a, fxFiltTypName(), sizeof(a)-1); a[3]='\0'; }
-                    else{ strncpy(a,fxList[fi].name,3); a[3]='\0'; }
+                    strncpy(a, fxCellName(fi), 3); a[3]='\0';
                     strncat(fxstr,a,sizeof(fxstr)-strlen(fxstr)-1);
                 }
                 if(!fxstr[0]) strncpy(fxstr,"--",3);
@@ -12014,8 +12869,7 @@ void drawScreen(bool blockWait) {
                       if(!fxList[fi].active) continue;
                       if(nfx++) strncat(s3fxstr," ",sizeof(s3fxstr)-strlen(s3fxstr)-1);
                       char a[4];
-                      if(fi==0){ strncpy(a, fxFiltTypName(), sizeof(a)-1); a[3]='\0'; }
-                      else{ strncpy(a,fxList[fi].name,3); a[3]='\0'; }
+                      strncpy(a, fxCellName(fi), 3); a[3]='\0';
                       strncat(s3fxstr,a,sizeof(s3fxstr)-strlen(s3fxstr)-1);
                   }
                   if(!s3fxstr[0]) strncpy(s3fxstr,"--",3);
@@ -12263,24 +13117,21 @@ void drawScreen(bool blockWait) {
                 } else {
                     // ═══ SS2 FILES VIEW — the file browser ════
                     oled.setFont(u8g2_font_5x7_tf);
-                    snprintf(buf,sizeof(buf),"SAMPS FICHIERS %.12s",sdPath.c_str());
+                    snprintf(buf,sizeof(buf),"SAMPS FICHIERS");
                     oled.drawStr(0,7,buf);
                     oled.drawHLine(0,9,128);
                     drawBtnRow(MODE_SS2, 17);
+                    sdBrowserDraw(18, 7, nullptr);   // (SAMPL's browser, 2026-12-22)
+                    drawSs2Slots(91);
                     oled.setFont(u8g2_font_4x6_tf);
-                    for(int i=0;i<7&&(i+sdScroll)<sdFileCount;i++){
-                        int fi=i+sdScroll; bool sel=(fi==sdCursor);
-                        snprintf(buf,sizeof(buf),"%c%.26s",
-                                 sel?'>':(sdFileIsDir[fi]?'[':' '),sdFiles[fi].c_str());
-                        oled.drawStr(0,25+i*7,buf);
-                        if(sel) oled.drawHLine(0,26+i*7,128);
-                    }
-                    oled.drawHLine(0,74,128);
-                    drawSs2Slots(77);
                     snprintf(buf,sizeof(buf),"PAD %d: %.22s",sp+1,fn);
-                    oled.drawStr(0,96,buf);
-                    oled.drawStr(0,112,"CLIC/TOUCHE BAS: FICHIER->PAD");
-                    oled.drawStr(0,119,"B4: LES PAS   B2: AUTO 8");
+                    oled.drawStr(0,108,buf);
+#ifdef GRVEP_HWV2
+                    oled.drawStr(0,115,"B: CHOISIR  TOUCHE BAS: -> PAD");
+#else
+                    oled.drawStr(0,115,"CLIC: CHOISIR TOUCHE BAS: -> PAD");
+#endif
+                    oled.drawStr(0,122,"B4: LES PAS   B2: AUTO 8");
                 }
                 break;
             }
@@ -12308,14 +13159,7 @@ void drawScreen(bool blockWait) {
                 if (!kit && !fmEd && fe_inst_mono(fm1Inst)) oled.drawStr(127 - oled.getStrWidth("GLIDE"), 29, "GLIDE");   // mono, sliding
                 oled.drawHLine(0, 39, 128);
                 if (fm1Browsing) {                         // the bank browser: the folder, its sub-folders
-                    oled.drawStr(0, 46, sdPath.c_str());
-                    for (int i = 0; i < 7 && i + sdScroll < sdFileCount; i++) {
-                        const int fi = i + sdScroll, y = 54 + i * 8;
-                        if (fi == sdCursor) { oled.drawBox(0, y - 6, 128, 8); oled.setDrawColor(0); }
-                        oled.drawStr(2, y, sdFiles[fi] == ".." ? "..   (B4 : ce dossier)" : sdFiles[fi].c_str());
-                        oled.setDrawColor(1);
-                    }
-                    oled.drawStr(0, 114, "JX>ouvrir <remonter B4:choisir");
+                    sdBrowserDraw(40, 7, "JX>OUVRIR <REMONTER B4:CHOISIR", "..   (B4 : CE DOSSIER)");   // (SAMPL's browser, 2026-12-22)
                     break;
                 }
                 if (kit && fm1Kit(fm1Inst) < FM1_GEN_KITS) {
@@ -12337,6 +13181,10 @@ void drawScreen(bool blockWait) {
                     if (mx > mn) oled.drawBox(64, y - 5, (int)(63.0f * (float)(v - mn) / (float)(mx - mn)), 5);
                 }
                 oled.drawHLine(0, 79, 128);
+#ifdef GRVEP_HWV2
+                fmDrawSeqRoll();   // the sequencer, down to y 151 (2026-12-22)
+                break;
+#endif
                 // the shown page's 16 steps (long patterns, 2026-11-25), then the pages: the shown one filled, a line under
                 // the one that plays
                 const int pg = fm1ShownPage(), npg = fm1Pages(), cur = fm1Step;
@@ -12542,9 +13390,7 @@ void drawScreen(bool blockWait) {
                         struct { const char* name; char val[8]; } pp[4]; int np = 0;
                         for (int p = 0; p < 4; p++) {
                             if (!fx.paramNames[p][0]) continue;
-                            if (fxSelected == 0 && p == 3) {
-                                strncpy(pp[np].val, fxFiltTypName(), sizeof(pp[np].val)-1);
-                            } else {
+                            if (fxLibFormat(fxSelected, p, pp[np].val, sizeof pp[np].val)) {} else {
                                 float v = fx.params[p];
                                 if      (v >= 1000.f) snprintf(pp[np].val, 8, "%.0fk", v / 1000.f);
                                 else if (v >= 10.f)   snprintf(pp[np].val, 8, "%.0f",  v);
@@ -12554,7 +13400,7 @@ void drawScreen(bool blockWait) {
                         }
                         // Line 1 (y=119): FX name + first 2 params
                         char l1[32] = {}, l2[32] = {};
-                        const char* fxdn = (fxSelected==0) ? fxFiltTypName() : fx.name;
+                        const char* fxdn = fxCellName(fxSelected);
                         int o1 = snprintf(l1, sizeof(l1), "%s%s:", fx.active ? "*" : "-", fxdn);
                         for (int i = 0; i < np && i < 2; i++)
                             o1 += snprintf(l1 + o1, sizeof(l1) - o1, " %.3s=%s", pp[i].name, pp[i].val);
@@ -12838,22 +13684,14 @@ void drawScreen(bool blockWait) {
                 } else {
                     oled.setFont(u8g2_font_4x6_tf);
                     char pb[32];
-                    snprintf(pb, sizeof(pb), "MEDIA %.22s", sdPath.c_str());
+                    snprintf(pb, sizeof(pb), "MEDIA");
                     oled.drawStr(0, 7, pb);
                     oled.drawHLine(0, 9, 128);
                     if (!sdReady) {
                         oled.drawStr(10, 40, "SD not found");
                         oled.drawStr(10, 55, "Click = retry");
                     } else {
-                        for (int i = 0; i < 10 && (i + sdScroll) < sdFileCount; i++) {
-                            int idx = i + sdScroll; bool sel = (idx == sdCursor);
-                            char line[29];
-                            if (sdFileIsDir[idx]) snprintf(line, sizeof(line), "%c[%.24s]", sel?'>':' ', sdFiles[idx].c_str());
-                            else                  snprintf(line, sizeof(line), "%c%.26s",    sel?'>':' ', sdFiles[idx].c_str());
-                            oled.drawStr(0, 17 + i * 7, line);
-                            if (sel) oled.drawHLine(0, 18 + i * 7, 128);
-                        }
-                        oled.drawStr(0, 122, "B1=back  click=play");
+                        sdBrowserDraw(10, kMediaRows, "B: OUVRIR   B1: RETOUR");   // (SAMPL's browser, 2026-12-22)
                     }
                 }
                 break;
@@ -12913,6 +13751,19 @@ void drawScreen(bool blockWait) {
                     snprintf(arpBuf, sizeof(arpBuf), "%3d", arpBpm);
                 }
 
+#ifdef GRVEP_HWV2
+                {   // HWV2 (2026-12-20): the values under the field (the sidebar did not fit the screen's last 7 pixels)
+                    static const char *const kEnvS[] = {"FAST", "NRM", "PAD", "PLK"}, *const kGateS[] = {"SHT", "MED", "LNG", "HLD"};
+                    char l1[40], l2[40], fx[20] = "";
+                    for (int i = 0; i < 4; i++) if (expFxMask & (1 << i)) { strcat(fx, kExpFxN[i]); strcat(fx, " "); }
+                    snprintf(l1, sizeof l1, "%s  ARP %s %s  %s  OCT%s", kExpWave[expColSel[0] % 4], kExpArp[expColSel[2] % 4],
+                             arpBuf, kExpScale[expColSel[5] % 4], kExpOct[expColSel[6] % 4]);
+                    snprintf(l2, sizeof l2, "ENV %s  GATE %s  %s", kEnvS[expColSel[1] % 4], kGateS[expColSel[3] % 4], fx);
+                    oled.drawStr(0, 119, l1);
+                    oled.drawStr(0, 126, l2);
+                }
+                break;
+#endif
                 // Sidebar: wave / arp mode / scale / octave / arp BPM
                 oled.drawStr(121, 15, kExpWave[expColSel[0]%4]);
                 oled.drawStr(121, 28, kExpArp[expColSel[2]%4]);
@@ -13409,6 +14260,7 @@ void drawScreen(bool blockWait) {
     pjDraw();   // the REC panel / the recording's tag (src/project.inc)
     smDraw();   // GAMME (src/scale_menu.inc)
     bmDraw();   // BEAT (src/beat_menu.inc)
+    arDraw();   // ARPEGE (src/arp_menu.inc)
 #ifdef GRVEP_HWV2
     irDraw();   // RECORD INPUT's box (src/modes/inrec.inc)
 #endif
@@ -13472,7 +14324,7 @@ static void updateLedsAndShow()
     if (s_overlay == OVERLAY_FX_PUNCH) {
         for (int r=0;r<KBD_NOTE_ROWS;r++) for (int c=4;c<KBD_COLS;c++) {
             int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-            int li=(idx>=0&&idx<NUM_LEDS+4)?crdToIdx(idx,0):-1;
+            int li=(idx>=0&&idx<KBD_GRID_IDX)?crdToIdx(idx,0):-1;
             if (li<0||li>=NUM_LEDS) continue;
             uint8_t opt = (uint8_t)((3 - r) + (7 - c) * 4);
             bool held = s_fxPunchHeld[opt];
@@ -13491,7 +14343,7 @@ static void updateLedsAndShow()
             MenuKey k = menuKeyAt((uint8_t)r, (uint8_t)c);
             if (k == MK_NONE) continue;
             int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-            int li=(idx>=0&&idx<NUM_LEDS+4)?crdToIdx(idx,0):-1;
+            int li=(idx>=0&&idx<KBD_GRID_IDX)?crdToIdx(idx,0):-1;
             if (li<0||li>=NUM_LEDS) continue;
             uint8_t v = keyState[r][c] ? 255 : 120;
             CRGB col = (k == MK_BACK) ? kShownRed : (k == MK_OK) ? kShownBlue : CRGB(160, 160, 160);
@@ -13503,6 +14355,17 @@ static void updateLedsAndShow()
     // opens) would immediately overwrite it.
     if(!menuOpen && s_overlay != OVERLAY_FX_PUNCH){
         if (kModes[currentMode].leds) kModes[currentMode].leds();
+        else if (currentMode == MODE_RACK && s_overlay == OVERLAY_NONE && rackFocusKind() >= 0) {   // DRUMS / MPC's pads (2026-12-20)
+            const int fk = rackFocusKind();
+            for (int r = 0; r < KBD_NOTE_ROWS; r++) for (int c = 0; c < KBD_COLS; c++) {
+                const int gr = KBD_ROWS - 1 - r, gc = KBD_COLS - 1 - c, idx = gr * KBD_COLS + gc;
+                const int li = (idx >= 0 && idx < KBD_GRID_IDX) ? crdToIdx(idx, 0) : -1;
+                if (li < 0 || li >= NUM_LEDS) continue;
+                const int st = rfLed(fk, (uint8_t)r, (uint8_t)c);
+                const uint8_t h = fk == RF_DRUMS ? 20 : fk == RF_SIREN ? 245 : 150;
+                leds[li] = keyState[r][c] ? CRGB(255, 255, 255) : st == 2 ? CHSV(h, 220, 230) : st == 1 ? CHSV(h, 220, 40) : CRGB(0, 0, 0);
+            }
+        }
         else if (noteLedMode()) noteKeyLeds();
         else switch(currentMode){
             case MODE_LIGHTPLAY: {
@@ -13565,7 +14428,7 @@ static void updateLedsAndShow()
                 unsigned long now = millis();
                 for(int r=0;r<KBD_NOTE_ROWS;r++) for(int c=0;c<KBD_COLS;c++){
                     int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-                    int li=(idx>=0&&idx<NUM_LEDS+4)?crdToIdx(idx,0):-1;
+                    int li=(idx>=0&&idx<KBD_GRID_IDX)?crdToIdx(idx,0):-1;
                     if(li<0||li>=NUM_LEDS) continue;
                     // col=7(left)=pad0(KK1) … col=0(right)=pad7(RDE)
                     uint8_t padIdx = (uint8_t)(KBD_COLS - 1 - c);
@@ -13625,7 +14488,7 @@ static void updateLedsAndShow()
             case MODE_SYSEQ: {
                 for(int r=0;r<KBD_NOTE_ROWS;r++) for(int c=0;c<KBD_COLS;c++){
                     int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-                    int li=(idx>=0&&idx<NUM_LEDS+4)?crdToIdx(idx,0):-1;
+                    int li=(idx>=0&&idx<KBD_GRID_IDX)?crdToIdx(idx,0):-1;
                     if(li<0||li>=NUM_LEDS) continue;
                     uint8_t note = noteMap.getMidiNote(r, c);
                     bool playing = false;
@@ -13639,7 +14502,7 @@ static void updateLedsAndShow()
             case MODE_303S: {
                 for(int r=0;r<KBD_NOTE_ROWS;r++) for(int c=0;c<KBD_COLS;c++){
                     int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-                    int li=(idx>=0&&idx<NUM_LEDS+4)?crdToIdx(idx,0):-1;
+                    int li=(idx>=0&&idx<KBD_GRID_IDX)?crdToIdx(idx,0):-1;
                     if(li<0||li>=NUM_LEDS) continue;
                     if (s303SeqView) {
                         if (r >= 2) {
@@ -13690,7 +14553,7 @@ static void updateLedsAndShow()
                 const uint8_t sp = ss2SelSlot < SS2_SLOTS ? ss2SelSlot : 0;
                 for(int r=0;r<KBD_NOTE_ROWS;r++) for(int c=0;c<KBD_COLS;c++){
                     int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-                    if(idx<0||idx>=NUM_LEDS+4) continue;
+                    if(idx<0||idx>=KBD_GRID_IDX) continue;
                     int li=crdToIdx(idx,0);
                     if(li<0||li>=NUM_LEDS) continue;
                     const uint8_t pad=(uint8_t)(KBD_COLS-1-c);
@@ -13731,7 +14594,7 @@ static void updateLedsAndShow()
                 static const uint8_t kModHue[3] = {220, 40, 130};  // row0=OFFBEAT,row1=ACCENT,row2=SLIDE
                 for(int r=0;r<KBD_NOTE_ROWS;r++) for(int c=0;c<KBD_COLS;c++){
                     int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-                    int li=(idx>=0&&idx<NUM_LEDS+4)?crdToIdx(idx,0):-1;
+                    int li=(idx>=0&&idx<KBD_GRID_IDX)?crdToIdx(idx,0):-1;
                     if(li<0||li>=NUM_LEDS) continue;
                     bool isRest=(r==3&&c==0);
                     bool isModKey=(c==0&&r<=2);
@@ -13776,7 +14639,7 @@ static void updateLedsAndShow()
                 uint8_t activeVariant = held ? heldVariant : 0;
                 for (int r=0; r<KBD_NOTE_ROWS; r++) for (int c=0; c<KBD_COLS; c++) {
                     int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-                    int li=(idx>=0&&idx<NUM_LEDS+4)?crdToIdx(idx,0):-1;
+                    int li=(idx>=0&&idx<KBD_GRID_IDX)?crdToIdx(idx,0):-1;
                     if (li<0||li>=NUM_LEDS) continue;
                     uint8_t slice   = (uint8_t)(KBD_COLS-1-c);
                     uint8_t variant = (uint8_t)(KBD_NOTE_ROWS-1-r);
@@ -13793,7 +14656,7 @@ static void updateLedsAndShow()
                 for (int r=0; r<KBD_NOTE_ROWS; r++) for (int c=0; c<KBD_COLS; c++) {
                     int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c;
                     int idx=gr*KBD_COLS+gc;
-                    int li=(idx>=0&&idx<NUM_LEDS+4)?crdToIdx(idx,0):-1;
+                    int li=(idx>=0&&idx<KBD_GRID_IDX)?crdToIdx(idx,0):-1;
                     if(li<0||li>=NUM_LEDS) continue;
                     const int b = KBD_COLS-1-c;
                     if (b >= MIX_COUNT) { leds[li] = CRGB::Black; continue; }
@@ -13813,7 +14676,7 @@ static void updateLedsAndShow()
                 for (int r=0; r<KBD_NOTE_ROWS; r++) for (int c=0; c<KBD_COLS; c++) {
                     int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c;
                     int idx=gr*KBD_COLS+gc;
-                    int li=(idx>=0&&idx<NUM_LEDS+4)?crdToIdx(idx,0):-1;
+                    int li=(idx>=0&&idx<KBD_GRID_IDX)?crdToIdx(idx,0):-1;
                     if(li<0||li>=NUM_LEDS) continue;
                     uint8_t seqIdx = (uint8_t)(KBD_NOTE_ROWS-1-r);
                     uint8_t pat    = (uint8_t)(KBD_COLS-1-c);
@@ -13839,7 +14702,7 @@ static void updateLedsAndShow()
                 for(int r=0;r<KBD_ROWS;r++) for(int c=0;c<KBD_COLS;c++){
                     int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c;
                     int idx=gr*KBD_COLS+gc;
-                    if(idx<0||idx>=NUM_LEDS+4) continue;
+                    if(idx<0||idx>=KBD_GRID_IDX) continue;
                     int li=crdToIdx(idx,0);
                     if(li<0||li>=NUM_LEDS) continue;
                     const int rn = midiModeKeyNote(r, c);   // a note received: the key that sends it, coloured by its velocity
@@ -13868,7 +14731,7 @@ static void updateLedsAndShow()
                     gran2KeyInfo((uint8_t)r, (uint8_t)c, si, sl, rev);
                     int gr = KBD_ROWS - 1 - r, gc = KBD_COLS - 1 - c;
                     int idx = gr * KBD_COLS + gc;
-                    int li = (idx >= 0 && idx < NUM_LEDS + 4) ? crdToIdx(idx, 0) : -1;
+                    int li = (idx >= 0 && idx < KBD_GRID_IDX) ? crdToIdx(idx, 0) : -1;
                     if (li < 0 || li >= NUM_LEDS) continue;
                     if (si >= g2NumSamp || !gran2[si].computed) { leds[li] = CHSV(0, 0, 5); continue; }
                     // If reverse buffer failed to allocate (PSRAM exhausted), show faint gray.
@@ -13913,7 +14776,7 @@ static void updateLedsAndShow()
                     if (si != gran2LoadTarget) continue;
                     int gr = KBD_ROWS - 1 - r, gc = KBD_COLS - 1 - c;
                     int idx = gr * KBD_COLS + gc;
-                    int li = (idx >= 0 && idx < NUM_LEDS + 4) ? crdToIdx(idx, 0) : -1;
+                    int li = (idx >= 0 && idx < KBD_GRID_IDX) ? crdToIdx(idx, 0) : -1;
                     if (li < 0 || li >= NUM_LEDS) continue;
                     if (!gran2[si].computed && !keyState[r][c]) leds[li] = CHSV(35, 200, 15);
                 }
@@ -13922,7 +14785,7 @@ static void updateLedsAndShow()
             case MODE_SAMPLE: {
                 for(int r=0;r<KBD_NOTE_ROWS;r++) for(int c=0;c<KBD_COLS;c++){
                     int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-                    int li=(idx>=0&&idx<NUM_LEDS+4)?crdToIdx(idx,0):-1;
+                    int li=(idx>=0&&idx<KBD_GRID_IDX)?crdToIdx(idx,0):-1;
                     if(li<0||li>=NUM_LEDS) continue;
                     uint8_t kidx=(uint8_t)(r*8+c);
                     bool loaded = audioKeyLoaded(kidx) && sampleMap[r][c].length()>0;
@@ -13954,10 +14817,20 @@ static void updateLedsAndShow()
                 uint8_t arpSpdRows = (uint8_t)(expPosX * 4.0f + 0.5f);  // 0-4, 0=slowest
                 for (int r=0;r<KBD_NOTE_ROWS;r++) for (int c=0;c<KBD_COLS;c++) {
                     int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-                    int li=(idx>=0&&idx<NUM_LEDS+4)?crdToIdx(idx,0):-1;
+                    int li=(idx>=0&&idx<KBD_GRID_IDX)?crdToIdx(idx,0):-1;
                     if (li<0||li>=NUM_LEDS) continue;
                     uint8_t h = kExpColHue[c];
                     bool active;
+#ifdef GRVEP_HWV2
+                    {   // the 4 x 4's groups (kExpHwGroup): their hue, the value lit
+                        const int g = kExpHwGroup[c];
+                        if (g < 0) continue;
+                        const uint8_t hg = kExpColHue[g];
+                        const bool on = g == 4 ? (bool)((expFxMask >> r) & 1) : expColSel[g] == (uint8_t)r;
+                        leds[li] = on ? CHSV(hg, 230, 220) : CHSV(hg, 200, 25);
+                        continue;
+                    }
+#endif
                     if (c == 4)      active = (bool)((expFxMask >> r) & 1);  // FX multi-toggle
                     else if (c == 7) active = ((uint8_t)r < arpSpdRows);     // arp speed meter
                     else             active = (expColSel[c] == (uint8_t)r);
@@ -13978,7 +14851,7 @@ static void updateLedsAndShow()
                 uint8_t hue = kVoiceHue[genVoice % GEN_VOICE_COUNT];
                 for (int r=0;r<KBD_NOTE_ROWS;r++) for (int c=0;c<KBD_COLS;c++) {
                     int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-                    int li=(idx>=0&&idx<NUM_LEDS+4)?crdToIdx(idx,0):-1;
+                    int li=(idx>=0&&idx<KBD_GRID_IDX)?crdToIdx(idx,0):-1;
                     if (li<0||li>=NUM_LEDS) continue;
                     bool held = activeNotes[r][c] != 0;
                     bool genCol = ((uint8_t)c == genLastCol);
@@ -14006,7 +14879,7 @@ static void updateLedsAndShow()
                     // roll's own left-to-right sweep (per the user's own report that the two
                     // displays disagreeing on direction was confusing).
                     int gr=KBD_ROWS-1-r, gc=c, idx=gr*KBD_COLS+gc;
-                    int li=(idx>=0&&idx<NUM_LEDS+4)?crdToIdx(idx,0):-1;
+                    int li=(idx>=0&&idx<KBD_GRID_IDX)?crdToIdx(idx,0):-1;
                     if (li<0||li>=NUM_LEDS) continue;
                     const NooEvent& e = nooHistory[(nooHistoryPos + c) % 8];
                     bool newest = (c == KBD_COLS - 1);
@@ -14019,7 +14892,7 @@ static void updateLedsAndShow()
             case MODE_NOOB2: {
                 for (int r=0;r<KBD_NOTE_ROWS;r++) for (int c=0;c<KBD_COLS;c++) {
                     int gr=KBD_ROWS-1-r, gc=c, idx=gr*KBD_COLS+gc;
-                    int li=(idx>=0&&idx<NUM_LEDS+4)?crdToIdx(idx,0):-1;
+                    int li=(idx>=0&&idx<KBD_GRID_IDX)?crdToIdx(idx,0):-1;
                     if (li<0||li>=NUM_LEDS) continue;
                     const NooEvent& e = noo2History[(noo2HistoryPos + c) % 8];
                     bool newest = (c == KBD_COLS - 1);
@@ -14048,7 +14921,7 @@ static void updateLedsAndShow()
                                                                   : 32;
                 for (int r=0;r<KBD_NOTE_ROWS;r++) for (int c=0;c<KBD_COLS;c++) {
                     int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-                    if (idx<0||idx>=NUM_LEDS+4) continue;
+                    if (idx<0||idx>=KBD_GRID_IDX) continue;
                     int li=crdToIdx(idx,0);
                     if (li<0||li>=NUM_LEDS) continue;
                     CRGB col = CRGB::Black;
@@ -14162,7 +15035,7 @@ static void updateLedsAndShow()
             default:
                 for(int r=0;r<KBD_NOTE_ROWS;r++) for(int c=0;c<KBD_COLS;c++){
                     int gr=KBD_ROWS-1-r, gc=KBD_COLS-1-c, idx=gr*KBD_COLS+gc;
-                    if(idx<0||idx>=NUM_LEDS+4) continue;
+                    if(idx<0||idx>=KBD_GRID_IDX) continue;
                     int li=crdToIdx(idx,0);
                     if(li<0||li>=NUM_LEDS) continue;
                     if (kbdLayout == KBD_LAYOUT_PIANO) {
@@ -14191,7 +15064,7 @@ static void updateLedsAndShow()
                 int gr = KBD_ROWS - 1 - (int)r2;
                 int gc = KBD_COLS - 1 - (int)c2;
                 int idx = gr * KBD_COLS + gc;
-                int ledIdx = (idx >= 0 && idx < NUM_LEDS + 4) ? crdToIdx(idx, 0) : -1;
+                int ledIdx = (idx >= 0 && idx < KBD_GRID_IDX) ? crdToIdx(idx, 0) : -1;
                 if (ledIdx < 0 || ledIdx >= NUM_LEDS) continue;
                 bool sel = (currentShape == (SynthShape)opt);
                 leds[ledIdx] = sel ? CHSV(35, 255, 255) : CHSV((uint8_t)(opt * 8), 255, 255);
@@ -14207,12 +15080,12 @@ static void updateLedsAndShow()
             int gr = KBD_ROWS - 1 - (int)r;
             int gc = KBD_COLS - 1 - (int)c;
             int idx = gr * KBD_COLS + gc;
-            int ledIdx = (idx >= 0 && idx < NUM_LEDS + 4) ? crdToIdx(idx, 0) : -1;
+            int ledIdx = (idx >= 0 && idx < KBD_GRID_IDX) ? crdToIdx(idx, 0) : -1;
             if (ledIdx < 0 || ledIdx >= NUM_LEDS) continue;
             bool show = false, sel = false; uint8_t hue = 0;
             switch (s_overlay) {
                 case OVERLAY_FX:
-                    if (opt < FX_COUNT) { show=true; sel=fxList[opt].active; hue=(uint8_t)(opt*32); }
+                    if (opt < FX_GRID) { show=true; sel=fxList[opt].active; hue=(uint8_t)(fxLibOf(opt)*32); }
                     break;
                 case OVERLAY_SCALE_ARP:
                     if (opt < 4 && opt < (uint8_t)SCALE_COUNT)  { show=true; sel=(noteMap.getScale()==(Scale)opt);         hue=100; }
@@ -14260,7 +15133,13 @@ static void updateLedsAndShow()
 
     // MIDI IN: the keys that play the notes the computer holds, coloured by velocity (a rainbow, red at 0 % to
     // violet at 100 %), over the mode's own lighting. A note the grid doesn't have (scale, octave) lights nothing.
-    if (!menuOpen && currentMode != MODE_MIDI) {
+    // HWV2 (2026-12-22, the owner: "dans SIREN, les éléments 1 7 et 11 sont anormalement allumés"): only where the keys play notes
+    // (the NOTES layout); a drum mode's pads are not notes, a held MIDI note lit three of them in SIREN.
+    bool midiKeysShow = !menuOpen && currentMode != MODE_MIDI;
+#ifdef GRVEP_HWV2
+    if (hwv2LayoutFor(currentMode) != HWV2_LAYOUT_NOTES) midiKeysShow = false;
+#endif
+    if (midiKeysShow) {
         bool any = false;
         for (int n = 0; n < 128 && !any; n++) any = midiInVel[n] != 0;
         for (int r = 0; any && r < KBD_NOTE_ROWS; r++) for (int c = 0; c < KBD_COLS; c++) {
@@ -14414,7 +15293,7 @@ static bool notePreviewSafeDuringFxOverlay() {
 static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
 {
 #ifdef GRVEP_HWV2
-    if (pressed) s_bmF2At = 0;   // a key between F2's two taps: no double tap (BEAT)
+    if (pressed) s_bmF2At = s_arF4At = 0;   // a key between F2's (F4's) two taps: no double tap (BEAT, ARPEGE)
     if (irActive()) { if (pressed) irStopReq(); return; }   // RECORD INPUT from a browser: a key stops it (inrec.inc)
 #endif
     // OVERLAY_FX and OVERLAY_FX_MOD are deliberately exempted (for modes where it's safe
@@ -14471,7 +15350,7 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
                 // up unfiltered even while FILT shows active), since audioApplyFilterToStone()
                 // is only ever called when the FX itself changes, not on every new note. Cheap
                 // to re-assert unconditionally here since it's just re-sending the same state.
-                if (fxList[0].active) applyFxEffect(0);
+                if (fxSys[0].active) applyFxSys(0);
             } else {
                 audioStoneNoteOff(note);
             }
@@ -15017,6 +15896,7 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
             break;
         }
         case MODE_FELUCA: {
+            if (arpKey(row, col, pressed)) break;   // the arpeggiator holds the key's notes (src/arp_menu.inc)
             // The note stored at press time is the one released (B4 may change the octave while a key is held).
             if (pressed && chordOn(currentMode)) {   // GAMME's chords: the key's chord, strummed (src/scale_menu.inc)
                 const uint8_t note = noteMap.getMidiNote(row, col);
@@ -15052,6 +15932,11 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
             break;
         }
         case MODE_RACK: {
+            {   // DRUMS / MPC's pads while the cursor is on their module (a note held from before still ends as a note)
+                const int fk = rackFocusKind();
+                if (fk >= 0 && (pressed || !activeNotes[row][col])) { rfKey(fk, row, col, pressed); break; }
+            }
+            if (arpKey(row, col, pressed)) break;   // the arpeggiator (src/arp_menu.inc)
             uint8_t note = noteMap.getMidiNote(row, col);
             if (pressed && chordOn(currentMode)) {   // GAMME's chords (src/scale_menu.inc)
                 uint8_t ch[4];
@@ -15063,10 +15948,10 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
             }
             if (!pressed && chordKeyHeld(row, col)) { chordKeyOff(row, col); rkChordRelease(row, col); break; }
             if (pressed) {
-                activeNotes[row][col] = note; audioRackNoteOn(note, 0.85f);
+                activeNotes[row][col] = note; rkNoteOn(note, 0.85f);
                 rkRecordPress(row, col, (uint8_t)grvClamp((int)note - 12 * noteMap.getOctave(), 1, 127), 108);   // (REC: without the octave)
             } else {
-                if (activeNotes[row][col]) { audioRackNoteOff(activeNotes[row][col]); activeNotes[row][col] = 0; }
+                if (activeNotes[row][col]) { rkNoteOff(activeNotes[row][col]); activeNotes[row][col] = 0; }
                 rkRecordRelease(row, col);
             }
             break;
@@ -15135,6 +16020,10 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
             break;
         case MODE_EXP:
             if (pressed) {
+#ifdef GRVEP_HWV2
+                if (kExpHwGroup[col] < 0) break;
+                col = (uint8_t)kExpHwGroup[col];   // the key's group (kExpHwGroup)
+#endif
                 if (col == 4) {
                     // FX column: multi-toggle (each row independent)
                     expFxMask ^= (uint8_t)(1 << row);
@@ -15275,13 +16164,14 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
 // directly with their own pitch and velocity (not through the 4x8 grid's scale): each mode's engine, as
 // its keys reach it in handleNoteKeyAudio(). MODE_MIDI keeps its LaunchPad-style LED protocol instead.
 // The test runner feeds the same parser ("midi" command, simtMidi()).
-enum MidiInRoute : uint8_t { MIR_NONE, MIR_SYNTH, MIR_STONE, MIR_RACK, MIR_MOD, MIR_FE };
+enum MidiInRoute : uint8_t { MIR_NONE, MIR_SYNTH, MIR_STONE, MIR_RACK, MIR_MOD, MIR_FE, MIR_SERUM };
 static uint8_t midiInHeld[128] = {};   // 0 = not held, else the MidiInRoute that started it + 1
 
 static MidiInRoute midiInRouteFor(AppMode m) {
     switch (m) {
         case MODE_MIDI:    return MIR_NONE;
         case MODE_RACK:    return MIR_RACK;
+        case MODE_SERUM:   return MIR_SERUM;
         case MODE_FELUCA: case MODE_SYSEQ: return MIR_FE;
         case MODE_STONE:   return MIR_STONE;
         case MODE_NOOB2: return MIR_MOD;
@@ -15296,7 +16186,8 @@ static void midiInPlay(MidiInRoute rt, uint8_t note, float vel, bool on) {
     switch (rt) {
         case MIR_SYNTH: if (on) audioNoteOn(note, vel); else audioNoteOff(note); break;
         case MIR_STONE: if (on) audioStoneNoteOn(note, vel); else audioStoneNoteOff(note); break;
-        case MIR_RACK:  if (on) audioRackNoteOn(note, vel); else audioRackNoteOff(note); break;
+        case MIR_RACK:  if (on) rkNoteOn(note, vel); else rkNoteOff(note); break;
+        case MIR_SERUM: if (on) seNoteOn(note, vel); else seNoteOff(note); break;
         case MIR_FE:    if (currentMode == MODE_FELUCA) {   // FM1 / FM2 shown: its own note path (a kit: GM's 36.. on its keys)
                             if (on) fmNoteOn(fmEd, note, (uint8_t)constrain((int)lroundf(vel * 127.0f), 1, 127)); else fmNoteOff(fmEd, note);
                         } else { if (on) audioFeNoteOn(note, vel, 0); else audioFeNoteOff(note, 0); }
@@ -15624,6 +16515,7 @@ void setup() {
     }
     menuRecentLoad();
     grvSettingsLoad(true);   // the general settings (MODE_PARAM): the BPM, the volume, the quality, the interface
+    fxCellsInit();            // F3's 16 cells: each a RACK module of the library at its defaults (2026-12-23)
     hcLoad();                 // the speaker's EQ (MODE_HPCAL)
     Serial.printf("[ECO] the audio at %d Hz\n", audioSampleRate());   // (the quality's rate: audioInit() starts at it)
 #if CONFIG_TINYUSB_MSC_ENABLED
@@ -15667,7 +16559,13 @@ void setup() {
     s_oledDone = xSemaphoreCreateBinary();
     xSemaphoreGive(s_oledDone); // pre-give: first drawScreen can start immediately
     bootTaskCheck(xTaskCreatePinnedToCore(audioHandlerTask, "audioHdlr", 5120, nullptr, 22, &s_audioHandlerHandle, 0), "audioHdlr");   // (8192 until 2026-12-04: 2.4 KB used at most, keys in 15 modes; the internal RAM is short)
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+    // its stack in PSRAM (2026-12-18: the internal heap was ~11 KB after boot, where card writes and fopen() fail): it never writes the
+    // flash (a task whose stack is in PSRAM must not: the cache is off meanwhile) and passes no stack buffer to a DMA
+    bootTaskCheck(xTaskCreatePinnedToCoreWithCaps(ledUpdateTask, "led", 3072, nullptr, 4, &s_ledTaskHandle, 0, MALLOC_CAP_SPIRAM), "led");
+#else
     bootTaskCheck(xTaskCreatePinnedToCore(ledUpdateTask,    "led",       3072, nullptr,  4, &s_ledTaskHandle, 0), "led");
+#endif
     // disp: 2048 left 296 bytes never used under a mixed load (RACK FM + FX, DRUMS, FM1, ALEA, MASTER, DIAG; board 2026-11-24)
 #if defined(GRVEP_HWV2) && !defined(SIMULATOR)
     { extern void hwv2DisplaySetupAgain(); hwv2DisplaySetupAgain(); }   // a cold start's panel ignores its first setup (src/hwv2/display_hwv2.cpp)
@@ -15695,7 +16593,7 @@ void setup() {
     menuOpen = true; menuRow = 0; menuCol = 0; menuOnTabBar = true;
 
 #if defined(ESP_PLATFORM) && !defined(SIMULATOR)
-    bootTaskCheck(xTaskCreatePinnedToCore(midiClockTask, "midiclk", 2048, nullptr, 5, nullptr, 0), "midiclk");
+    bootTaskCheck(xTaskCreatePinnedToCoreWithCaps(midiClockTask, "midiclk", 2048, nullptr, 5, nullptr, 0, MALLOC_CAP_SPIRAM), "midiclk");   // (its stack in PSRAM: as "led")
 #endif
     if (bootError()[0]) {
         // The popup needs the display task; without it, the message is drawn once from here.
@@ -16155,7 +17053,11 @@ static void modePotsDispatch() {
                 // HWV2 (2026-12-18, the owner: "je ne veux plus que le joystick serve à changer les patternes ou la longueur, on peut
                 // le faire via le menu de F2. je veux utiliser le joystick pour du bending"): the joystick is the sound, always (bend /
                 // filter); the patterns are encoder B / B1-B2, the length F2's BEAT menu. The popup and the bank browser keep it.
-                if (!fm1ClearAsk && !fm1Browsing) {
+                if (!fm1ClearAsk && !fm1Browsing && fm1Rec && !fm1Playing) {   // REC stopped: JX the sequence (fm1StepJoy(), 2026-12-22)
+                    fm1StepJoy(jx);
+                    audioFeJoy(0.0f, 0.0f, fmEd); midiFeJoyOut(0.0f, 0.0f);
+                    jx = jy = 0.0f;
+                } else if (!fm1ClearAsk && !fm1Browsing) {
                     audioFeJoy(jx, jy, fmEd); midiFeJoyOut(jx, jy);
                     jx = jy = 0.0f;
                 } else { audioFeJoy(0.0f, 0.0f, fmEd); midiFeJoyOut(0.0f, 0.0f); }
@@ -16223,15 +17125,19 @@ static void modePotsDispatch() {
                     feApplySound();
                     msgShow(fm1CatName(fm1Inst), fm1Name(fm1Inst));
                 }
-                if (fxList[fxSelected].active) { applyFxPots(fxSelected); break; }
+                // K1-K4 = the FX's only while the FX grid is open (2026-12-21, the owner: "il y a un lien en trop entre les K1-4 de
+                // l'instrument et les K1-4 du FX [...] si je quitte ce menu pour revenir à l'instrument, avec potentiellement des FX actifs,
+                // je veux que les K1-4 règlent l'instrument"): any FX on took them, and an automation lane of the instrument then moved the
+                // FX once one was switched on (its context: no grid open), and a lane of an FX turned off moved the instrument
+                if (s_overlay == OVERLAY_FX || s_overlay == OVERLAY_FX_MOD) { if (s_overlay == OVERLAY_FX && fxList[fxSelected].active) applyFxPots(fxSelected); break; }
                 if (fm1IsKit(fm1Inst)) {                 // a generated kit: P4 = TUNE (+-24 a turn), P5 = DECAY
                     char vb[12];
                     if (fabsf(pots[3].rawDelta) >= 0.0005f) {
-                        fm1KitTune = constrain(fm1KitTune + pots[3].rawDelta * 24.0f, -24.0f, 24.0f);
+                        fm1KitTune = constrain(fm1KitTune + pots[3].rawDelta * kFm1KitTuneTurn, -24.0f, 24.0f);
                         snprintf(vb, sizeof vb, "%+d", (int)lroundf(fm1KitTune)); potPopupShow("TUNE", vb);
                     }
                     if (fabsf(pots[4].rawDelta) >= 0.0005f) {
-                        fm1KitDecay = constrain(fm1KitDecay * exp2f(pots[4].rawDelta * 3.0f), 0.125f, 4.0f);
+                        fm1KitDecay = constrain(fm1KitDecay * exp2f(pots[4].rawDelta * kFm1KitDecTurn), 0.125f, 4.0f);
                         snprintf(vb, sizeof vb, "x%.2f", fm1KitDecay); potPopupShow("DECAY", vb);
                     }
                     break;
@@ -16338,6 +17244,17 @@ static void modePotsDispatch() {
                     rackLp[0] = pots[1].value;
                 }
 #endif
+                {   // DRUMS / MPC's drum (its sound pages after the module's own, src/modes/rack_modes.inc)
+                    const int fk = rackFocusKind(), np = fk >= 0 ? rfPages(fk) : 0;
+                    if (fk >= 0 && rackPage >= 1 && np > 0) {
+                        for (int p = 0; p < 4; p++) {
+                            const float d = pots[3 + p].rawDelta;
+                            if (fabsf(d) < 0.0001f) continue;
+                            if (rfPot(fk, (rackPage - 1) % np, p, d)) { rackLastK = (int8_t)p; rackLastKMs = millis(); }
+                        }
+                        break;
+                    }
+                }
                 // K1-K4: the page's values, no pop-up (they are on the screen; the cell turned is lit)
                 for (int p = 0; p < 4; p++) {
                     const int i = rackPageParam(r, sl, p);
@@ -16355,6 +17272,7 @@ static void modePotsDispatch() {
                         for (int st = rackVpSteps(1 + p, key, d, 0.06f); st; st += st > 0 ? -1 : 1)
                             moved |= rack_mparam_adjust(rs, i, st > 0 ? 1 : -1);
                     }
+                    if (moved) dlSyncEdited(rs, i);   // (a Delay: Time by hand / its Sync)
                     if (moved && t == MOD_DX7 && i == MP_DX_PATCH) rackDxSync(rs);   // (a new patch: its own Algo / Fb)
                     if (moved && t == MOD_FM1SRC && i == MP_F1_INST) rackF1Sync(rs);   // (a new instrument: its own knobs)
                     if (moved) { changed = true; if (!g_autoReplay) { rackLastK = (int8_t)p; rackLastKMs = millis(); } }   // (a replayed automation: not lit)
@@ -16390,11 +17308,24 @@ static void modePotsDispatch() {
                 // touch, so it must be told explicitly to stay quiet here.
                 bool coldStartEx = (lp3ex < 0.0f);
                 // Pot 1: shape (same as SYNTH)
+#ifndef GRVEP_HWV2   // (HWV2: P2 is not a knob, its value an unbounded sum: it picked a shape past the table, EXP went mute, 2026-12-20;
+                    //  the wave is the ONDE keys there)
                 if (fabsf(pots[1].value-lp1ex)>0.01f) {
                     lp1ex=pots[1].value;
-                    uint8_t si=(uint8_t)(pots[1].value*((uint8_t)SHAPE_COUNT-0.01f));
+                    const int si = grvClamp((int)(pots[1].value*((uint8_t)SHAPE_COUNT-0.01f)), 0, (int)SHAPE_COUNT - 1);
                     audioSetShape((SynthShape)si);
                 }
+#else
+                (void)lp1ex;
+                {   // the ONDE keys' wave, sent again at each entry (the engine kept the last mode's shape; the board's EXP was near silent)
+                    static uint32_t s_expSeen = 0;
+                    if (millis() - s_expSeen > 300 && audioReady) {
+                        static const SynthShape kExpShapes[] = {SHAPE_SAW, SHAPE_SQUARE, SHAPE_SINE, SHAPE_NOISE_WHITE};
+                        audioSetShape(kExpShapes[expColSel[0] & 3]);
+                    }
+                    s_expSeen = millis();
+                }
+#endif
                 // Pot 3: filter cutoff (200Hz–8kHz exp) — texture
                 if (fabsf(pots[3].value-lp3ex)>0.005f) {
                     lp3ex=pots[3].value;
@@ -16556,6 +17487,7 @@ static void modePotsDispatch() {
         }
 }
 
+volatile uint32_t g_loopWorstUs = 0;   // (loop()'s longest gap since the bridge read it)
 void loop() {
     audioReportFlush();   // the audio task's statistics lines
 #if defined(GRVEP_HW_TEST) && !defined(SIMULATOR)
@@ -16568,6 +17500,12 @@ void loop() {
     // starve the idle task and the card loader below it.
     vTaskDelay(1);
 #endif
+    {   // the longest gap between two passes, ms (the bridge's "loopworst", read and reset: the UI's slowdowns)
+        static uint32_t last = 0;
+        const uint32_t t = micros();
+        if (last && t - last > g_loopWorstUs) g_loopWorstUs = t - last;
+        last = t;
+    }
     midiService();        // the computer's notes and clock, our clock out (MIDI CLOCK, top of the file)
     potPopupFrameTick();  // snapshot pots[] BEFORE readPots() refreshes them — see its own comment
     // Both ticks can trigger background SD reads (grain decode, .pcm16 cache building) —
@@ -16803,7 +17741,7 @@ void loop() {
     // Press-down edge: act immediately for ALL contexts
     if (click && !lastClick && !joyLongFired) {
         if (gestDrillDown && !menuOpen &&
-            (currentMode==MODE_DRUM2||currentMode==MODE_DRUMS2||currentMode==MODE_303S2||currentMode==MODE_FELUCA||currentMode==MODE_SS2)) {
+            (currentMode==MODE_DRUM2||currentMode==MODE_DRUMS2||currentMode==MODE_ACOU||currentMode==MODE_303S2||currentMode==MODE_FELUCA||currentMode==MODE_SS2||currentMode==MODE_MPC||currentMode==MODE_MPC2||currentMode==MODE_SIREN)) {
             gestDrillDown=false;
             gestDrillReturn=true;
             switchMode(gestDrillBack);
@@ -17045,9 +17983,6 @@ void loop() {
         } else if (currentMode == MODE_GRAIN && s_overlay == OVERLAY_NONE) {    // GRANU: FREEZE (its files: pick, its options: the value)
             grPush();
             joyLongFired = true;
-        } else if (currentMode == MODE_BEAT && s_overlay == OVERLAY_NONE) {     // BEAT: the keys' page (the options: the value)
-            btEncPush();
-            joyLongFired = true;
         } else if (currentMode==MODE_BREAK && sdReady) {
             // Same joystick-click-to-confirm convention as every other SD browser above
             // (SAMPLE/STONE/SS2/VID/GRANULAR2/DJ) — a key press on the grid is NOT how any
@@ -17159,7 +18094,7 @@ void loop() {
         const bool rhythmJoy = currentMode == MODE_DRUM2 || currentMode == MODE_GEST
                             || (currentMode == MODE_SS2 && ss2SeqView) || currentMode == MODE_SYSEQ
                             || (currentMode == MODE_DR2 && dr2Instrument != DR2_INSTR_T303);
-        const bool joyOwn = !rhythmJoy || menuOpen || g_physHeld[0] || g_physHeld[1] || g_physHeld[3] || bmIsOpen() || smIsOpen()
+        const bool joyOwn = !rhythmJoy || menuOpen || g_physHeld[0] || g_physHeld[1] || g_physHeld[3] || bmIsOpen() || smIsOpen() || arIsOpen()
                          || currentMode == MODE_DRUM2;   // the joystick plays the drum (drumJoyTick())
         float jx   = joyOwn ? 0.0f : constrain(cachedJoyX/64.0f, -1.0f, 1.0f);
         float jy   = joyOwn ? 0.0f : constrain(cachedJoyY/64.0f, -1.0f, 1.0f);
@@ -17167,6 +18102,7 @@ void loop() {
         // this 16th's length: BEAT's groove (src/beat_menu.inc), the joystick's swing on the odd 16ths as before
         float factor  = bmStepFactor(drum2Step, swing);
         unsigned long waitMs = (unsigned long)fmaxf(10.0f, 60000.0f / bpmF() / 4.0f * factor);
+        g_nextStepAt = extClockActive() ? 0 : drum2LastStepMs + waitMs;   // (the screen's frame waits for it: below)
         static uint32_t drum2Seen16 = 0;
         if(seqStepDue(drum2LastStepMs, waitMs, drum2Seen16)){
             drum2Step = (drum2Step + 1) % DR2_STEPS;
@@ -17262,6 +18198,9 @@ void loop() {
             geStepPlay();   // GENE's phrase (src/modes/gene.inc): its patterns written / queued before the tracks play this step
             for (uint8_t t = 0; t < FM_TRACKS; t++) fmStepPlay(t);   // FM1 (the 3rd track, in place of SYNS) and FM2
             rkStepPlay();   // RACK's sequence (src/modes/rack_seq.inc)
+            serseq::rkStepPlay();   // SERUM's (the same file in namespace serseq)
+            slqStepPlay();  // SLICER's (src/modes/slicer.inc)
+            smqStepPlay();  // SAMPL's (src/modes/micro.inc)
             audioFxStepSync(drum2Step);   // the synced FX (SLICER, DUCK, TREMOLO) on the shared clock's steps
             // ---- 303S notes at same shared step (always, regardless of current view) ----
             {
@@ -17295,9 +18234,13 @@ void loop() {
             }
 
             srStepTick();         // SIREN's pads (src/modes/siren.inc)
+            // the metronome (BEAT's panel, 2026-12-19): each beat while the shared clock plays, in a sequencer mode
+            if (g_set.metro && (drum2Step & 3) == 0 && bmMode(currentMode)) bmMetroClick(drum2Step == 0);
             dxStepTick();         // DRUMS's (src/modes/drums2.inc)
+            dx2::dxStepTick();    // DRUMS2's (2026-12-22)
             pyStepTick();         // POLY's (src/modes/polyr.inc)
             lpStepTick();         // LOOP's slices, in its mode (src/modes/loop.inc)
+            pjLoopStep();         // REC's one loop waiting for the pattern's step 1 (src/project.inc)
 
             // ---- SS2 (SAMPS) pads at same shared step (always, regardless of current view) ----
             {
@@ -17646,8 +18589,10 @@ void loop() {
 
     srLoopTick();
     dxLoopTick();
+    dx2::dxLoopTick();
     pyLoopTick();
     mpLoopTick();   // MPC's loops and FX keys (src/modes/mpc.inc)
+    dx2::mpLoopTick();   // MPC2's (2026-12-23)
     geLoopTick();
     gestSongLoopTick();   // GEST's SONG (src/modes/gest_song.inc)
 
@@ -17665,8 +18610,18 @@ void loop() {
     pjTick();          // REC: the audio to the card, the screen's file (src/project.inc)
     chordTick();       // GAMME's strum: the chords' notes due
     rackInputPoll();   // RACK's IN: the codec's input / PGA (src/modes/micro.inc)
+    {   // the input processed only where it is used (audioInputUse(): ~75 us of every block otherwise)
+        const AppMode m = currentMode;
+        bool in = m == MODE_MICRO || m == MODE_LOOP || m == MODE_DUO || m == MODE_HPCAL || m == MODE_GRAIN || m == MODE_SLICER;
+#ifdef GRVEP_HWV2
+        in = in || irActive();
+#endif
+        audioInputUse(in);
+    }
     smTick();          // GAMME: the joystick; closed by the menu or a mode without notes
     bmTick();          // BEAT: the same
+    arTick();          // ARPEGE: the same
+    arpTick();         // the arpeggiator's notes
     bmF2Tick();        // BEAT: F2's tap, once no second one came
 
     // ---- SAMPLE LOOP: retrigger held keys ----
@@ -17911,6 +18866,9 @@ void loop() {
 
         if (currentMode==MODE_RACK) { audioRackTick(); if (audioRackTakeFull()) msgShow("RACK", "PLEIN"); }
         rkSeqPoll();
+        serseq::rkSeqPoll();
+        slqPoll();      // (SLICER's pattern: its slices end with the transport)
+        smqPoll();      // (SAMPL's)
         { static bool fm1Was = false; if (fm1Was && !drum2Playing) for (uint8_t t = 0; t < FM_TRACKS; t++) fmPatternRelease(t); fm1Was = drum2Playing; }
 
         readPots();
@@ -17956,8 +18914,7 @@ void loop() {
                 if(bpm<40) bpm=40; if(bpm>600) bpm=600;
                 lpBpm=pots[2].value;
                 Serial.printf("B:%d\n", bpm);
-                if(fxList[5].active && audioReady) applyFxEffect(5); // re-sync delay to new BPM
-                if(fxList[7].active && audioReady) applyFxEffect(7); // re-sync resecho to new BPM
+                if(fxSys[5].active && audioReady) applyFxSys(5); // re-sync delay to new BPM
             }
         }
 
@@ -18005,9 +18962,9 @@ void loop() {
             const bool shapeMoved = fabsf(pots[5].rawDelta) > 0.0001f; // P6 shape
             if (fabsf(pots[6].rawDelta) > 0.0001f) {   // P7 / K4: the parameter modulated (the owner, 2026-12-03: "pour le FX > LFO, je
                                                          // veux que le K4 sélectionne le paramètre à moduler"), the FX's named ones over a turn
-                const FxEffect& fx = fxList[fxSelected];
-                uint8_t ids[4]; int n = 0, cur = 0;
-                for (uint8_t p = 0; p < 4; p++) if (fx.paramNames[p][0]) { if (p == s_fxModEditParam) cur = n; ids[n++] = p; }
+                uint8_t l[MOD_PARAM_MAX], ids[MOD_PARAM_MAX]; int n = 0, cur = 0;
+                const int nl = fxCellParams(fxSelected, l);
+                for (int j = 0; j < nl; j++) if (rack_mparam_is_continuous((module_type_t)g_fxCell[fxSelected].s.type, l[j])) { if (l[j] == s_fxModEditParam) cur = n; ids[n++] = l[j]; }
                 if (n > 1) {
                     float& acc = potAcc(6, 0x7F00 + fxSelected);
                     acc += pots[6].rawDelta * (float)n;
@@ -18026,7 +18983,7 @@ void loop() {
                 s.destA = fxSelected; s.destB = s_fxModEditParam;
                 static int fmKey = -1;
                 static float ratePos = 0.0f, rateSeen = -1.0f, shapeAcc = 0.0f;
-                const int key = s_fxModEditSlot * 256 + fxSelected * 8 + s_fxModEditParam;
+                const int key = s_fxModEditSlot * 4096 + fxSelected * 32 + s_fxModEditParam;
                 if (depthMoved) {
                     s.depth = constrain(s.depth + pots[3].rawDelta, 0.0f, 1.0f);
                     s.active = s.depth > 0.005f;
@@ -18070,6 +19027,15 @@ void loop() {
         // The synced FX's tempo (TREMOLO, SLICER, DUCK run at audio rate on it since 2026-11-16: TREMOLO used to step
         // the volume pot's output here every 10 ms, audible as a staircase).
         if (audioReady) audioFxClock(bpmF());
+        {   // a synced Delay's Time follows the tempo (dlSyncPin(): F3's cells and the rack)
+            static int s_dlBpm = -1;
+            const int b = (int)lroundf(bpmF());
+            if (audioReady && b != s_dlBpm) {
+                s_dlBpm = b;
+                for (int c = 0; c < FX_GRID; c++) if (dlSyncPin(&g_fxCell[c].s)) fxCellLoadPage(c);
+                if (rack_t* rr = audioRack()) for (int i = 0; i < rr->count; i++) dlSyncPin(&rr->slot[i]);
+            }
+        }
 
         // FX-punch sweep ramp (LP SWEEP / HP SWEEP) — FILT's cutoff moves continuously
         // from closed to open over the hold, instead of sitting at one fixed value like
@@ -18091,11 +19057,11 @@ void loop() {
                 // Half a bar (2 beats) at the current tempo — 1 s at 120 BPM (2026-12-01, the owner: "LP/HP sweep soient 2 fois plus
                 // rapide"; it was a bar).
                 float t = constrain((millis()-s_fxPunchStartMs[o])*bpm/120000.0f, 0.0f, 1.0f);
-                float mn = fxList[0].paramMin[0], mx = fxList[0].paramMax[0];
-                fxList[0].params[0] = (pk==PUNCH_LP_SWEEP)
+                float mn = fxSys[0].paramMin[0], mx = fxSys[0].paramMax[0];
+                fxSys[0].params[0] = (pk==PUNCH_LP_SWEEP)
                     ? mn * powf(mx/mn, t)   // LP: closed(low cut) -> open(high cut)
                     : mx * powf(mn/mx, t);  // HP: closed(high cut) -> open(low cut)
-                applyFxEffect(0, true);
+                applyFxSys(0, true);
             }
         }
 
@@ -18134,17 +19100,16 @@ void loop() {
         // oscillated (visible in the FX0 FILT log line) but the audio never reflected it.
         // While automation owns this param, its own per-tick apply is already the "current"
         // value — the anti-zipper's job (smoothing a human turning a pot) doesn't apply.
-        if (fxList[0].active && audioReady) {
-            int8_t cutModSlot = modSlotFindFxParam(0, 0);
-            bool cutAutomated = (cutModSlot >= 0 && gModSlots[cutModSlot].active);
+        if (fxSys[0].active && audioReady) {
+            const bool cutAutomated = false;   // (the built-in FILT: the punch, R1; the automation is the cells')
             if (!cutAutomated) {
                 // Converge raw cutoff (anti-zipper)
-                lpfSmoothCut += (fxList[0].params[0] - lpfSmoothCut) * 0.5f;
+                lpfSmoothCut += (fxSys[0].params[0] - lpfSmoothCut) * 0.5f;
                 float effCut = lpfSmoothCut;
-                uint8_t ti = (uint8_t)constrain((int)roundf(fxList[0].params[3]), 0, 3);
+                uint8_t ti = (uint8_t)constrain((int)roundf(fxSys[0].params[3]), 0, 3);
                 bool ladder = (ti == 3);
                 float nativeRes, ladderRes;
-                filtResonances(fxList[0].params[1], fxList[0].paramMin[1], fxList[0].paramMax[1], nativeRes, ladderRes);
+                filtResonances(fxSys[0].params[1], fxSys[0].paramMin[1], fxSys[0].paramMax[1], nativeRes, ladderRes);
                 if (ladder) {
                     audioSetLadderFilter(effCut, ladderRes, true);
                 } else {
@@ -18153,7 +19118,7 @@ void loop() {
             } else {
                 // Keep in sync with the static base so turning automation back off resumes
                 // smoothing from a sane starting point instead of an old, stale value.
-                lpfSmoothCut = fxList[0].params[0];
+                lpfSmoothCut = fxSys[0].params[0];
             }
         }
 
@@ -18453,15 +19418,9 @@ void loop() {
             if (millis() - lastFxModNav >= 200) {
                 float nx = cachedJoyX / 64.0f;
                 float ny = cachedJoyY / 64.0f;
-                FxEffect &fx = fxList[fxSelected];
-                int8_t np = -1;
-                if (nx < -0.3f) {
-                    for (int8_t p = (int8_t)s_fxModEditParam - 1; p >= 0; p--)
-                        if (fx.paramNames[p][0] != '\0') { np = p; break; }
-                } else if (nx > 0.3f) {
-                    for (int8_t p = (int8_t)s_fxModEditParam + 1; p < 4; p++)
-                        if (fx.paramNames[p][0] != '\0') { np = p; break; }
-                }
+                int np = -1;
+                if (nx < -0.3f || nx > 0.3f) np = fxModStepParam(fxSelected, s_fxModEditParam, nx < 0.0f ? -1 : 1);
+                if (np == (int)s_fxModEditParam) np = -1;
                 if (np >= 0) {
                     s_fxModEditParam = (uint8_t)np;
                     s_fxModEditSlot = modSlotFindFxParam(fxSelected, s_fxModEditParam);
@@ -18542,6 +19501,9 @@ void loop() {
                 }
             } else if (r && seqLenJoy()) {   // F2 held + JY: the sequence's length x2 / /2
                 rackNavMs = millis();
+            } else if (r && rkStepKeysHeld()) {   // REC stopped, keys held: JX lengthens / shortens their notes (rkStepJoy(), 2026-12-22)
+                rkStepJoy(nx);
+                rackNavMs = millis();
             } else if (r && (joyUnderHold(3), true) && millis() - rackNavMs >= 220) {
                 // The joystick alone moves the cursor (2026-11-24, the owner: no B4 to hold; it was under B4 held since
                 // 2026-11-18). B4 held + the joystick still works: joyUnderHold() marks the hold used (no action at release).
@@ -18620,7 +19582,7 @@ void loop() {
             uint8_t visLines=(currentMode==MODE_GRANULAR2&&!gran2AnyComputed)?13
                             :(currentMode==MODE_GRANULAR2)?7
                             :(currentMode==MODE_STONE||currentMode==MODE_DJ)?7
-                            :(currentMode==MODE_BREAK)?12:8;
+                            :(currentMode==MODE_BREAK)?12:(currentMode==MODE_VID)?kMediaRows:8;
             if(millis()-lastSdNav>=150){
                 if(ny<-0.3f&&sdCursor>0){sdCursor--;if(sdCursor<sdScroll)sdScroll=sdCursor;lastSdNav=millis();}
                 if(ny>0.3f&&sdCursor<sdFileCount-1){sdCursor++;if(sdCursor>=(int)(sdScroll+visLines))sdScroll=sdCursor-visLines+1;lastSdNav=millis();}
@@ -18660,7 +19622,12 @@ void loop() {
         lastScr = millis();
     }
     { unsigned long scrMs = (bpm > 250) ? 200UL : 100UL;
-      if(millis()-lastScr>=scrMs){lastScr=millis();drawScreen();} }
+      // a frame (~10 ms of core 0 on the board, 30-40 under the audio's load) does not start just before the shared clock's next step:
+      // the step would wait for it (2026-12-18, measured with the bridge's "steplate": steps 20-45 ms late, 95 at worst, in GENE / DRUMS);
+      // the frame follows the step instead, 60 ms late at most
+      const int32_t toStep = drum2Playing && g_nextStepAt ? (int32_t)(g_nextStepAt - millis()) : 1000;
+      const bool stepSoon = toStep > -3 && toStep < 30 && millis() - lastScr < scrMs + 60;
+      if(millis()-lastScr>=scrMs && !stepSoon){lastScr=millis();drawScreen();} }
 
 #ifdef SIMULATOR
     // ---- SIMULATOR ON-SCREEN LABELS (150ms) ----
@@ -18744,7 +19711,7 @@ void loop() {
 // handleButton(), the FX grid's toggle — so a test exercises the real code, not a copy.
 bool simtSetMode(const char* name) {
     static const struct { const char* n; AppMode m; } kAlias[] = {
-        {"303S2", MODE_303S2}, {"DRUMS2", MODE_DRUMS2}, {"FM2", MODE_FELUCA}, {"DX7", MODE_FELUCA}, {"GRAIN", MODE_GRAIN},
+        {"303S2", MODE_303S2}, {"FM2", MODE_FELUCA}, {"DX7", MODE_FELUCA}, {"GRAIN", MODE_GRAIN},
     };
     int found = -1;
     for (auto& a : kAlias) if (!strcasecmp(a.n, name)) found = a.m;
@@ -18790,7 +19757,7 @@ void simtButton(uint8_t btn, bool down) { if (btn >= 1 && btn <= 4) handleButton
 #ifdef GRVEP_HWV2
 int   simtHwCaught(int k) { return k >= 0 && k < HWV2_KNOBS && s_hwCaught[k] ? 1 : 0; }   // knob k (1..4 K1..K4, 5..7 R1..R3) has caught its value
 int   simtHwTarget(int k) { return k >= 1 && k <= 4 ? (int)lroundf(hwv2KTarget(k - 1) * 1000.0f) : -1; }   // K1..K4: the value they edit, x 1000
-float simtHwFx(int fx, int p) { return fx >= 0 && fx < FX_COUNT && fxList[fx].active ? fxList[fx].params[p & 3] : -1.0f; }   // -1: off
+float simtHwFx(int fx, int p) { return fx >= 0 && fx < FX_SYS_N && fxSys[fx].active ? fxSys[fx].params[p & 3] : -1.0f; }   // -1: off (the built-in FX R1-R3 drive)
 #endif
 int   simtOctave() { return noteMap.getOctave(); }   // (both boards: the bridge's octave metric)
 float simtGVol() { return gVolGlobal; }
@@ -18806,32 +19773,56 @@ void simtSetGVol(float v) {   // (HWV2: the volume is the knob's, so the knob is
 #endif
 }   // the board's test bridge ("vol"): the master volume, 1 = unity
 float simtPotValue(uint8_t pot) { return pot >= 1 && pot <= 7 ? pots[pot - 1].value : -1.0f; }   // pot 1..7's value (expect potN)
-static int simtFxIndex(const char* name) {
-    for (int i = 0; i < FX_COUNT; i++) if (!strcasecmp(fxList[i].name, name)) return i;
+// The tests' FX by name (2026-12-23: F3's cells): the first cell holding that module of the library ("REVERB", "FILT"...).
+static int simtFxIndex(const char* name, bool place = false) {
+    for (int i = 0; i < FX_COUNT; i++) if (fxList[i].name && !strcasecmp(fxList[i].name, name)) return i;
+    if (place) for (int l = 0; l < FX_LIB_N; l++) if (!strcasecmp(kFxLib[l].name, name)) {   // not in the grid: into the last cell (its
+        if (fxList[FX_GRID - 1].active) overlayFxToggle(FX_GRID - 1);                       //   module only: g_set.fxGrid untouched,
+        fxCellSetLib(FX_GRID - 1, l);                                                         //   the board's settings never written)
+        return FX_GRID - 1;
+    }
     return -1;
 }
+uint32_t simtFxRandHits() { return s_rndHits; }   // RAND's draws since boot (notes / hits played off their values)
+int simtFxGrid(int cell) { return cell >= 0 && cell < FX_GRID ? fxLibOf(cell) : -1; }      // F3's cell -> the library's module
 bool simtFx(const char* name, bool on) {
-    int i = simtFxIndex(name);
+    int i = simtFxIndex(name, on);
     if (i < 0) return false;
     if (fxList[i].active != on) overlayFxToggle((uint8_t)i);
     return true;
 }
-// The runner's "fxlfo NAME": the FX's LFO editor open (FX > LFO, as a long press on its cell), and the parameter it modulates (1-based)
-bool simtFxLfo(const char* name) { const int i = simtFxIndex(name); if (i < 0) return false; overlayFxEnterAutomation((uint8_t)i); return true; }
-uint32_t simtDelayType() { return (uint32_t)fxIdx(fxList[5], 3, 4); }   // the runner's "dlytyp": DELAY's type (0 CLEAN .. 3 PING PONG)
+// The runner's "fxlfo NAME": the FX's LFO editor open (FX > LFO, as a long press on its cell), and the parameter it modulates (rack.c's
+// index + 1)
+bool simtFxLfo(const char* name) { const int i = simtFxIndex(name, true); if (i < 0) return false; overlayFxEnterAutomation((uint8_t)i); return true; }
+uint32_t simtDelayType() { const int i = simtFxIndex("DELAY"); return i < 0 ? 0u : (uint32_t)lroundf(g_fxCell[i].s.v[MP_DL_PONG]); }   // "dlytyp": the DELAY cell's Pong
 uint32_t simtFxLfoParam() { return s_overlay == OVERLAY_FX_MOD ? s_fxModEditParam + 1u : 0u; }
+// The runner's "fxvNAMEp": the cell's module's value p (rack.c's index), in the rack's units x 1000 (-1: unknown); "fxsel": the cell picked
+int simtFxVal(const char* name, int p) {
+    const int i = simtFxIndex(name);
+    if (i < 0 || p < 0 || p >= MOD_PARAM_MAX) return -1;
+    fxCellStore(i);
+    return (int)lroundf(g_fxCell[i].s.v[p] * 1000.0f);
+}
+int simtFxSel() { return fxSelected; }
+int simtFxPage() { return fxSelected < FX_GRID ? g_fxCell[fxSelected].page : -1; }
+// "fxparam NAME P V": the cell's module's value P (rack.c's index) at V, in the rack's units (Hz, ms, 0..1, an enum's index)
 bool simtFxParam(const char* name, int p, float v) {
     int i = simtFxIndex(name);
-    if (i < 0 || p < 0 || p > 3) return false;
-    fxList[i].params[p] = v;
+    if (i < 0 || p < 0 || p >= MOD_PARAM_MAX) return false;
+    fxCellStore(i);
+    g_fxCell[i].s.v[p] = v;
+    dlSyncEdited(&g_fxCell[i].s, p);   // (a Delay: its Time by hand turns the Sync off, the Sync sets its Time)
+    fxCellLoadPage(i);
     applyFxEffect((uint8_t)i, true);
-    if (i == 0 && p == 0) lpfSmoothCut = v;   // skip the 10 ms anti-zipper glide
     return true;
 }
-void simtFxOrder(char* out, size_t cap) {
+void simtFxOrder(char* out, size_t cap) {   // the chain: the cells' names, a built-in one's with a '#'
     size_t n = 0; out[0] = 0;
-    for (int i = 0; i < fxOrderCount && n + 12 < cap; i++)
-        n += snprintf(out + n, cap - n, "%s%s", i ? ">" : "", fxList[fxOrderList[i]].name);
+    for (int i = 0; i < fxOrderCount && n + 12 < cap; i++) {
+        const uint8_t e = fxOrderList[i];
+        if (e < FX_SYS_N) n += snprintf(out + n, cap - n, "%s#%s", i ? ">" : "", fxSys[e].name);
+        else n += snprintf(out + n, cap - n, "%s%s", i ? ">" : "", fxList[e - 32].name);
+    }
 }
 bool simtShape(const char* name) {
     for (int s = 0; s < SHAPE_COUNT; s++) if (!strcasecmp(shapeNames[s], name)) {
@@ -18954,6 +19945,7 @@ uint32_t simtSeqLong(int k) {
         case 4: { uint32_t n = 0; for (int st = 0; st < fm1CurLen(); st++) n += fm1StepHasNote(fm1Pat[st]); return n; }
         case 5: return fm1View + 1u;
         case 6: { uint32_t n = 0; for (int st = 0; st < fm1CurLen(); st++) for (int k = 0; k < FM1_POLY; k++) n += fm1Pat[st].note[k] != 0; return n; }   // (every note: a chord counts its notes)
+        case 7: { uint32_t m = 0; for (int st = 0; st < fm1CurLen(); st++) for (int k = 0; k < FM1_POLY; k++) if (fm1Pat[st].note[k]) m = std::max(m, (uint32_t)fm1Pat[st].len[k]); return m; }   // (the longest note, in steps)
         case 10: return fm1Rec ? 1u : 0u;
         case 11: return fm1RecCursor + 1u;
         case 16: return (uint32_t)fm1Inst + 1u;
@@ -18966,11 +19958,22 @@ uint32_t simtSeqLong(int k) {
 #if CONFIG_TINYUSB_MIDI_ENABLED
         case 25: return (uint32_t)(midiPotSel + 1);   // MIDI: the CC page's line + 1 (0: closed), the octave
         case 26: return midiOctave;
+        case 27: { uint32_t n = 0; for (int i = 0; i < 128; i++) n += midiInVel[i] != 0; return n; }   // MIDI notes held from outside
 #endif
     }
     return 0;
 }
 // The LED under key (row, col) as 0xRRGGBB (same index math as updateLedsAndShow()).
+#ifdef GRVEP_HWV2
+// The 16 keys' LEDs as the chain holds them, rows from the top (the runner's padleds; the bridge's, 2026-12-23)
+void simtPadLeds(char* out, int n) {
+    static const int kL[4][4] = {{22, 21, 20, 19}, {23, 24, 25, 26}, {30, 29, 28, 27}, {31, 32, 33, 34}};
+    int o = 0; out[0] = 0;
+    for (int r = 0; r < 4 && o < n - 8; r++) for (int k = 0; k < 4 && o < n - 8; k++) {
+        const CRGB& x = leds[kL[r][k]]; o += snprintf(out + o, n - o, "%s%02X%02X%02X", k ? "," : (r ? " | " : ""), x.r, x.g, x.b);
+    }
+}
+#endif
 uint32_t simtKeyLed(uint8_t r, uint8_t c) {
     int li = crdToIdx((KBD_ROWS - 1 - r) * KBD_COLS + (KBD_COLS - 1 - c), 0);
     if (li < 0 || li >= NUM_LEDS) return 0;
@@ -19000,7 +20003,7 @@ void     simtStacks(char* out, size_t n) {
              (unsigned)(s_displayTaskHandle ? uxTaskGetStackHighWaterMark(s_displayTaskHandle) : 0), (unsigned)audioSideStackFree());
 }
 // FILT's type (0 LP, 1 HP, 2 BP...) and whether it is on: the punch sweeps' slot.
-int      simtFiltType() { return fxList[0].active ? (int)lroundf(fxList[0].params[3]) : -1; }
+int      simtFiltType() { return fxSys[0].active ? (int)lroundf(fxSys[0].params[3]) : -1; }
 // RACK: every OSC of the rack on wave `w` (0..OC_WAVE_COUNT-1; OC_FIRST_MI.. = the MI models); false when there is none.
 bool     simtRackWave(int w) {
     rack_t *r = audioRack();
@@ -19024,6 +20027,15 @@ bool     simtRackAdd(int row, const char *code) {
     if (t == MOD_FM1SRC) rackF1Sync(&r->slot[pos]);
     rackNormalizeParaEnv(r);
     if (!audioRackApply()) { rack_delete(r, pos); rackNormalizeParaEnv(r); audioRackApply(); return false; }
+    return true;
+}
+// EXP: a group's value (expColSel[g]); g 8 = the FX mask; -1 elsewhere (2026-12-20)
+int      simtExpSel(int g) { if (currentMode != MODE_EXP) return -1; return g >= 8 ? expFxMask : (g >= 0 && g < 8 ? expColSel[g] : -1); }
+// RACK: the cursor on row ROW (0, 1, 2 = M), column COL (2026-12-19: F4 on a module)
+bool     simtRackCursor(int row, int col) {
+    rack_t *r = audioRack();
+    if (currentMode != MODE_RACK || !r || row < 0 || row >= RACK_ROWS) return false;
+    rackRow = (int8_t)row; rackCol = (int8_t)col; rackClampCursor(r);
     return true;
 }
 // RACK: an empty rack (rack_clear(): no module, the default settings), the cursor at the start (the CPU measures, 2026-12-12).
@@ -19062,9 +20074,18 @@ bool     simtRackVal(const char *code, int idx, float val) {
         if (strcmp(rack_type_code((module_type_t)r->slot[s].type), code)) continue;
         if (idx < 0 || idx >= rack_mparam_count((module_type_t)r->slot[s].type)) return false;
         r->slot[s].v[idx] = val;
+        dlSyncEdited(&r->slot[s], idx);   // (a Delay: Time by hand / its Sync)
         return audioRackApply();
     }
     return false;
+}
+float    simtRackValGet(const char *code, int idx) {   // the last module of that type's value idx x 1000, -1 none
+    rack_t *r = audioRack();
+    if (!r) return -1.0f;
+    for (int s = r->count - 1; s >= 0; s--)
+        if (!strcmp(rack_type_code((module_type_t)r->slot[s].type), code))
+            return idx >= 0 && idx < MOD_PARAM_MAX ? r->slot[s].v[idx] * 1000.0f : -1.0f;
+    return -1.0f;
 }
 // RACK: the last module of type `from` (a modulator) aimed at target `param` (its list of modulatable values: rack.c's {"Dens", "Mix"}...)
 // of the last module of type `to`, as K4's DEST does.
@@ -19151,6 +20172,15 @@ static int recHighest(const char* prefix) {
 #include "modes/micro.inc"
 #include "modes/drum_voices.inc"   // METAL / MACHINE's patches (the modes merged into DRUMS, 2026-12-09)
 #include "modes/drums2.inc"
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#pragma GCC diagnostic ignored "-Wunused-variable"
+namespace dx2 {   // DRUMS2 (2026-12-22): the same file again, its ACOUSTIC drums, its own patterns and state (MODE_ACOU)
+#define DX_INST2
+#include "modes/drums2.inc"
+#undef DX_INST2
+}
+#pragma GCC diagnostic pop
 #include "modes/polyr.inc"    // (after DRUMS2's: its names and colours)
 #include "modes/loop.inc"
 #include "modes/dj.inc"
@@ -19158,11 +20188,28 @@ static int recHighest(const char* prefix) {
 #include "modes/inrec.inc"    // (after micro.inc and dj.inc: MICRO's input settings, DJ's browser)
 #include "modes/duo.inc"
 #include "modes/gene.inc"   // the genetic generator (2026-12-18; MOD's place, mod.inc deleted)
-#include "modes/beat.inc"   // (after micro.inc: SAMPL's kit)
 #include "modes/grain.inc"  // (after browser.inc / micro.inc: the files, the input's settings)
 #include "modes/rack_seq.inc"   // RACK's sequencer (2026-12-10)
+namespace serseq {   // SERUM's sequencer (2026-12-22): the same file again, its own patterns and state
+#define RK_MODE MODE_SERUM
+#define RK_NOTE_ON seNoteOn
+#define RK_NOTE_OFF seNoteOff
+#define RK_NAME "SERUM"
+#include "modes/rack_seq.inc"
+}
+#include "modes/serum.inc"   // SERUM (2026-12-22; after its sequencer)
 #include "modes/hpcal.inc"   // the speaker's calibration (2026-12-14; after drums2.inc / micro.inc: DRUMS's kit, the input)
 #include "modes/mpc.inc"   // finger drumming (2026-12-16; after drums2.inc: DRUMS's kit)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#pragma GCC diagnostic ignored "-Wunused-variable"
+namespace dx2 {   // MPC2 (2026-12-23): the same file again inside DRUMS2's namespace: DRUMS2's realistic drums, its own loops and state
+#define MP_INST2
+#include "modes/mpc.inc"
+#undef MP_INST2
+}
+#pragma GCC diagnostic pop
+#include "modes/rack_modes.inc"   // RACK: DRUMS / MPC played and set from the rack (2026-12-20)
 #include "modes/param_eq.inc"   // PARAM's EQ SPK / EQ JACK pages (2026-12-16; after hpcal.inc: its EQ, DRUMS's kit)
 #include "theme_sprites.inc"   // a theme's sprites (sprites.bin), before the menus that draw them
 #include "menu_game.inc"
@@ -19171,16 +20218,20 @@ static int recHighest(const char* prefix) {
 #include "menu_styles.inc"     // the list, the carousel (after menu_game.inc: its icons)
 #include "modes/photo.inc"   // MEDIA's photos in colour (2026-12-17)
 #include "modes/gest_song.inc"   // GEST's SONG (2026-12-17; before project.inc: its state is saved)
+#include "modes/fxlib.inc"   // F3's 16 cells from the FX library (2026-12-19)
+#include "modes/transfer.inc"   // WIFI: the card over Wi-Fi (2026-12-23)
 #include "project.inc"   // REC (B1 + B3) and MODE_LOAD (after the modes: their state)
 #include "scale_menu.inc"   // GAMME: the keyboard's scale (FX double-tapped)
 #include "beat_menu.inc"    // BEAT: the sequencers' length and groove (F2 double-tapped)
+#include "arp_menu.inc"     // ARPEGE: the arpeggiator (F4 double-tapped)
 
 // The runner's seq16: every 16-step sequencer's patterns at 16 steps, the default before 2026-12-03 (the tests written for it start with it,
 // as DRUMS's tribe16 was): SIREN, SAMPS / DRUM2 (live and GEST's bank), FM1 / FM2 (their 8 -> 16).
 void dxSeq16();   // modes/drums2.inc
+namespace dx2 { void dxSeq16(); }
 void simtSeq16() {
     g_seqInitLen = 16;
-    dxSeq16();   // (what is allocated later starts at 16; nothing allocated here: an allocated sequencer plays in the background)
+    dxSeq16(); dx2::dxSeq16();   // (what is allocated later starts at 16; nothing allocated here: an allocated sequencer plays in the background)
     if (srMem) memset(srMem->plen, SR_STEPS, sizeof srMem->plen);
     ss2PatLen = SS2_STEPS; drum2PatLen = DR2_STEPS;
     for (int p = 0; p < GEST_PATS; p++) { g_sampsPats[p].len = SS2_STEPS; g_drumPats[p].len = DR2_STEPS; }

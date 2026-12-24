@@ -20,6 +20,28 @@
 // nearest step); the joystick alone: JX every hit's pitch, JY its length; F4 held + JX the patterns, JY down clear.
 // The screen: the picked drum's whole pattern in rows of 8 (1 / 2 / 4 / 8 rows), a triangle on the row the keys show.
 
+// DRUMS2 (2026-12-22, the owner: "un mode DRUMS2, comme DRUMS, mais avec des drums beaucoup plus réalistes"; picked: a mode of its own):
+// this file is compiled twice, once for DRUMS and once inside namespace dx2 with DX_INST2 defined (main.cpp, after the first): the same
+// sequencer, keys and pages with their own patterns, kit and state, its drums the ACOUSTIC models only (src/acoustic_dsp.inc, its pads
+// 16..31). DRUMS can pick the ACOUSTIC models too (its pads 0..15).
+#undef DX_MODE
+#undef DX_ENG
+#undef DX_MLO
+#undef DX_NAME
+#undef DX_Q
+#ifdef DX_INST2
+#define DX_Q    ::dx2::      // (a call whose argument is a global class, String...: its argument-dependent lookup also finds DRUMS's)
+#define DX_MODE MODE_ACOU
+#define DX_ENG  16           // its pads on the ACOUSTIC engine
+#define DX_MLO  DX_M_ACOU    // its models: the ACOUSTIC ones
+#define DX_NAME "DRUMS2"
+#else
+#define DX_MODE MODE_DRUMS2
+#define DX_ENG  0
+#define DX_MLO  0
+#define DX_NAME "DRUMS"
+#define DX_Q
+#endif
 #define DX_PADS   16
 #define DX_MT     8          // a bank's drums (the name stays: POLY's METAL drums are its first 8)
 #define DX_STEPS  64
@@ -29,14 +51,15 @@
 #define DX_HIST   4          // a sample drum's sounds before (the history)
 #define DX_SMP_MAX_SEC 5.0f  // a drawn sample: under 5 s (ALEA's)
 
-// The models, one list: DRUMS's 8, METAL's 7, MACHINE's 16, SAMPLE
+// The models, one list: DRUMS's 8, METAL's 7, MACHINE's 16, SAMPLE, ACOUSTIC's 12 (2026-12-22)
 #define DX_M_DRUM  0
 #define DX_M_METAL 8
 #define DX_M_MACH  (DX_M_METAL + METAL_MODELS)
 #define DX_M_SMP   (DX_M_MACH + MACHINE_MODELS)
-#define DX_MODELS  (DX_M_SMP + 1)
-enum : uint8_t { DXS_DRUM, DXS_METAL, DXS_MACH, DXS_SMP };
-static inline uint8_t dxSrcOf(uint8_t m) { return m < DX_M_METAL ? DXS_DRUM : m < DX_M_MACH ? DXS_METAL : m < DX_M_SMP ? DXS_MACH : DXS_SMP; }
+#define DX_M_ACOU  (DX_M_SMP + 1)
+#define DX_MODELS  (DX_M_ACOU + ACOU_MODELS)
+enum : uint8_t { DXS_DRUM, DXS_METAL, DXS_MACH, DXS_SMP, DXS_ACOU };
+static inline uint8_t dxSrcOf(uint8_t m) { return m < DX_M_METAL ? DXS_DRUM : m < DX_M_MACH ? DXS_METAL : m < DX_M_SMP ? DXS_MACH : m == DX_M_SMP ? DXS_SMP : DXS_ACOU; }
 
 // A step's condition (TRIG's): it plays only when it holds
 enum : uint8_t { DXC_ALWAYS, DXC_P12, DXC_P25, DXC_P50, DXC_P75,
@@ -133,8 +156,13 @@ static bool dxPolyOn() { return dxPolyOf(dxCur); }
 static void dxPyReset() { for (int p = 0; p < DX_PADS; p++) { dxPyLast[p] = -1; dxPyPlayed[p] = 0; } }
 static const char* const kDxPyName[4] = {"LONGUEUR", "BASE", "REMPLISSAGE", "ALTERATION"};
 
+#ifdef DX_INST2
+static const char* const kDxPadName[DX_PADS] = {"KICK", "SNARE", "CL.HAT", "OP.HAT", "TOM 1", "TOM 2", "TOM 3", "CRASH",
+                                               "RIM", "SNARE2", "PED.HAT", "RIDE", "COWBELL", "KICK2", "TAMB", "SHAKER"};
+#else
 static const char* const kDxPadName[DX_PADS] = {"KICK", "RIM", "SNARE", "CLAP", "SNARE2", "LOWTOM", "CL.HH", "FL.TOM",
                                                "KK1", "SN1", "CHH", "OHH", "ZAP", "SWP", "BLP", "RIS"};
+#endif
 static const char* const kDxAltName[4] = {"NRM", "50%", "RND", "DBL"};
 static const char* const kDxDrPar[4] = {"PITCH", "DECAY", "NIVEAU", "MODELE"};
 static const char* const kDxSmpPar[4] = {"PITCH", "LONGUEUR", "NIVEAU", "MODELE"};
@@ -150,6 +178,9 @@ static uint8_t dxLenOf(uint8_t pad) { return !dxMem ? SEQ_DEF_LEN : dxPolyOn() ?
 static uint8_t dxLen() { return dxLenOf(dxSel); }   // (POLY: the picked drum's)
 static uint8_t dxPages() { return (uint8_t)((dxLen() + 7) / 8); }
 static uint8_t dxFactoryModel(uint8_t pad) {   // the factory kit's model of this drum
+#ifdef DX_INST2
+    MachinePatch q; acKitPatch(pad, q); return (uint8_t)(DX_M_ACOU + q.model);
+#endif
     if (pad >= DX_MT) return (uint8_t)(DX_M_DRUM + pad - DX_MT);
     MetalPatch p; mtFactoryPatch(pad, p); return (uint8_t)(DX_M_METAL + p.model % METAL_MODELS);
 }
@@ -157,9 +188,10 @@ static const char* dxModelName(uint8_t m) {
     if (m < DX_M_METAL) return kDrum2Labels[m - DX_M_DRUM];
     if (m < DX_M_MACH) return kMtModelName[m - DX_M_METAL];
     if (m < DX_M_SMP) return kMcModelName[m - DX_M_MACH];
+    if (m >= DX_M_ACOU) return kAcModelName[(m - DX_M_ACOU) % ACOU_MODELS];
     return "SAMPLE";
 }
-static const char* dxFamilyName(uint8_t m) { static const char* const k[4] = {"DRUMS", "METAL", "MACHINE", "SAMPLE"}; return k[dxSrcOf(m)]; }
+static const char* dxFamilyName(uint8_t m) { static const char* const k[5] = {"DRUMS", "METAL", "MACHINE", "SAMPLE", "ACOUSTIC"}; return k[dxSrcOf(m)]; }
 static const char* dxFileName(uint8_t pad) {
     const char* p = dxMem->path[pad]; if (!p[0]) return "";
     const char* s = strrchr(p, '/'); return s ? s + 1 : p;
@@ -175,6 +207,7 @@ static void dxSendPad(uint8_t i) {
     if (!dxMem || i >= DX_PADS) return;
     if (dxSrc(i) == DXS_METAL) audioMetalSetPad(i, dxMem->mp[i]);
     else if (dxSrc(i) == DXS_MACH) audioMachineSetPad(i, dxMem->mc[i]);
+    else if (dxSrc(i) == DXS_ACOU) audioAcouSetPad((uint8_t)(DX_ENG + i), dxMem->mc[i]);   // (an ACOUSTIC drum's patch: mc[])
 }
 static void dxSmpLoad(uint8_t pad) {   // a SAMPLE drum's file into its key
     if (!dxMem || pad >= DX_PADS || dxSmpKey[pad] < 0 || !dxMem->path[pad][0]) return;
@@ -199,7 +232,11 @@ static int dxSmpCount(int except) { int n = 0; if (dxMem) for (int p = 0; p < DX
 
 static void dxFactoryPad(uint8_t i) {   // a drum's factory sound (its steps untouched)
     mtFactoryPatch(i, dxMem->mp[i]);
+#ifdef DX_INST2
+    acKitPatch(i, dxMem->mc[i]);
+#else
     mcFactoryPatch(i, dxMem->mc[i]);
+#endif
     dxMem->model[i] = dxFactoryModel(i);
     dxMem->dPitch[i] = 0; dxMem->dDecay[i] = 0; dxMem->dLevel[i] = 80;
     dxMem->path[i][0] = 0; dxMem->arm[i] = 0; dxMem->mute[i] = 0;
@@ -219,9 +256,21 @@ static void dxEnsure() {
     auto on = [](int pat, int pad, std::initializer_list<int> st, uint8_t alt = 0) {
         for (int s : st) { dxMem->st[pat][pad][s] = (uint8_t)(DX_ON | (alt << 1)); }
     };
+#ifdef DX_INST2
+    // DRUMS2: a rock beat, a funk groove with ghost notes, a shuffle on the ride, a fill on the toms (a step's level: lk[...][2])
+    auto lv = [](int pat, int pad, std::initializer_list<int> st, int level) { for (int s : st) dxMem->lk[pat][pad][s][2] = (int8_t)level; };
+    on(1, 0, {0, 8, 10}); on(1, 1, {4, 12}); on(1, 2, {0, 2, 4, 6, 8, 10, 12}); on(1, 3, {14}); on(1, 7, {0});
+    lv(1, 2, {2, 6, 10}, 55); lv(1, 7, {0}, 70);
+    on(2, 0, {0, 3, 10}); on(2, 1, {4, 7, 9, 12, 15}); on(2, 2, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15});
+    lv(2, 1, {7, 9, 15}, 28); lv(2, 2, {1, 3, 5, 7, 9, 11, 13, 15}, 45);
+    on(3, 11, {0, 3, 4, 7, 8, 11, 12, 15}); on(3, 10, {4, 12}); on(3, 0, {0, 10}); on(3, 1, {4, 12}); on(3, 9, {7, 15});
+    lv(3, 11, {3, 7, 11, 15}, 50); lv(3, 9, {7, 15}, 30); lv(3, 0, {10}, 60);
+    on(4, 0, {0, 8}); on(4, 1, {4}); on(4, 2, {0, 2, 4, 6}); on(4, 4, {8, 9}); on(4, 5, {10, 11}); on(4, 6, {12, 13, 14}); on(4, 1, {15}); on(4, 7, {0});
+#else
     on(1, 0, {0, 8}); on(1, 9, {4, 12}); on(1, 10, {2, 6, 10, 14}); on(1, 3, {12}, 1);
     on(2, 8, {0, 6, 10}); on(2, 2, {4, 12}); on(2, 6, {0, 2, 4, 6, 8, 10, 12, 14}); on(2, 6, {7}, 2); on(2, 11, {14}, 3);
     on(3, 0, {0, 8}); on(3, 5, {3, 11}); on(3, 7, {6, 14}); on(3, 12, {7}); on(3, 13, {0}); on(3, 14, {10, 15}, 2);
+#endif
     for (uint8_t i = 0; i < DX_PADS; i++) dxSendPad(i);
     if (!dxPy && (dxPy = (DxPoly*)audioModeMem(sizeof(DxPoly))) != nullptr) {
         memset(dxPy, 0, sizeof(DxPoly));
@@ -394,7 +443,7 @@ static void dxpTick() {
         const int k = dxpDirUses(dxpPath.c_str());   // variety: a folder the drums already use is refused by chance
         if (k && dxpDiv < DX_DIVERSE_TRIES && random(1 + 2 * k) != 0) { dxpDiv++; dxpFail(); return; }
         if (dxpPathUsed(path.c_str(), pad) && dxpFails < DX_PICK_TRIES / 2) { if (another()) continue; return; }
-        dxpDone(pad, path);
+        DX_Q dxpDone(pad, path);
         return;
     }
 }
@@ -437,11 +486,13 @@ static float dxSmpLenMs(int dec) { return dec >= 63 ? 0.0f : 30.0f * powf(100.0f
 // One hit: vel 0..1 (85 % = a step's own level unset), semi / decMul from the step (and the alterations, the joystick's burst).
 static void dxHit(uint8_t pad, float vel, float semi = 0.0f, float decMul = 1.0f) {
     if (!dxMem || pad >= DX_PADS || vel <= 0.001f) return;
+    fxRandHit(vel, semi, decMul);   // RAND (the FX library, main.cpp)
     dxFlashMs[pad] = millis(); dxHits++;
     const uint8_t m = dxMem->model[pad];
     switch (dxSrcOf(m)) {
         case DXS_METAL: audioMetalHit(pad, vel, semi, decMul); return;
         case DXS_MACH:  audioMachineHit(pad, vel, semi, decMul); return;
+        case DXS_ACOU:  audioAcouHit((uint8_t)(DX_ENG + pad), vel, semi, decMul); return;
         case DXS_SMP: {
             if (dxSmpKey[pad] < 0 || !dxMem->path[pad][0]) return;
             const uint8_t k = (uint8_t)(DX_SMP_KEY_BASE + dxSmpKey[pad]);
@@ -469,6 +520,7 @@ static void dxChoke(uint8_t pad, uint8_t fadeMs) {
     switch (dxSrcOf(m)) {
         case DXS_METAL: audioMetalChoke(pad, fadeMs); return;
         case DXS_MACH:  audioMachineChoke(pad, fadeMs); return;
+        case DXS_ACOU:  audioAcouChoke((uint8_t)(DX_ENG + pad), fadeMs); return;
         case DXS_SMP:   if (dxSmpKey[pad] >= 0) audioStopKey((uint8_t)(DX_SMP_KEY_BASE + dxSmpKey[pad])); return;
         default:        audioDrum2Choke((uint8_t)(m - DX_M_DRUM), fadeMs); return;
     }
@@ -493,7 +545,7 @@ static void dxHitStep(uint8_t pat, uint8_t pad, uint8_t step) {
 }
 
 // ==================== DRUMS: the sequencer ====================
-static bool dxFill() { return currentMode == MODE_DRUMS2 && g_physHeld[3]; }   // F4 held
+static bool dxFill() { return currentMode == DX_MODE && g_physHeld[3]; }   // F4 held
 static bool dxCondOk(uint8_t p, uint8_t c) {
     bool ok;
     switch (c) {
@@ -615,7 +667,7 @@ static void dxLoopTick() {   // loop(), every mode: the draws, the samples' load
             dxPick(p, !dxWantPlay[p]);
             continue;
         }
-        if (dxWantPlay[p] && dxLoaded[p]) { dxWantPlay[p] = false; if (currentMode == MODE_DRUMS2) dxHit(p, 0.85f); }
+        if (dxWantPlay[p] && dxLoaded[p]) { dxWantPlay[p] = false; if (currentMode == DX_MODE) dxHit(p, 0.85f); }
         else if (!dxLoaded[p] && audioKeyError(k) && (dxpQueue & (1u << p)) == 0 && dxpPad != (int8_t)p) {
             dxMem->path[p][0] = 0; audioStopKey(k);       // unreadable: drawn again
             dxPick(p, !dxWantPlay[p]); dxWantPlay[p] = false;
@@ -641,11 +693,11 @@ static void dxLoopTick() {   // loop(), every mode: the draws, the samples' load
 static void dxQueue(uint8_t pat) {
     pat %= DX_PATS;
     char v[6]; snprintf(v, sizeof v, "P%d", pat + 1);
-    if (!drum2Playing || pat == dxCur) { dxCur = pat; dxQueued = -1; dxOrg = dxBars; dxLoops = 0; dxFiredAny = false; if (dxPage >= dxPages()) dxPage = 0; bigPopupShow("DRUMS  MOTIF", v, ""); }
-    else { dxQueued = (int8_t)pat; bigPopupShow("DRUMS  MOTIF", v, "A LA FIN DE LA MESURE"); }
+    if (!drum2Playing || pat == dxCur) { dxCur = pat; dxQueued = -1; dxOrg = dxBars; dxLoops = 0; dxFiredAny = false; if (dxPage >= dxPages()) dxPage = 0; bigPopupShow(DX_NAME "  MOTIF", v, ""); }
+    else { dxQueued = (int8_t)pat; bigPopupShow(DX_NAME "  MOTIF", v, "A LA FIN DE LA MESURE"); }
 }
 // GEST's DRUMS row (2026-12-17, the owner: "dans GEST > DRUM, je n'accède pas réellement au menu DRUMS"): the row shows and picks
-// DRUMS's own patterns (no longer DRUM2's), a double tap opens MODE_DRUMS2. Picked: at once while stopped, else at the bar's end, no popup.
+// DRUMS's own patterns (no longer DRUM2's), a double tap opens DX_MODE. Picked: at once while stopped, else at the bar's end, no popup.
 static void dxGestPick(uint8_t pat) {
     dxEnsure();
     if (!dxMem) return;
@@ -713,10 +765,10 @@ static void dxPatClear() {
 static void dxLenChange(bool twice) {
     dxEnsure();
     if (!dxMem) return;
-    if (dxPolyOn()) { bigPopupShow("DRUMS  POLY", "PAR DRUM", "B3: RYTHME K1"); return; }
+    if (dxPolyOn()) { bigPopupShow(DX_NAME "  POLY", "PAR DRUM", "B3: RYTHME K1"); return; }
     const uint8_t L = dxLen();
-    if (twice && L * 2 > DX_STEPS) { bigPopupShow("DRUMS  LONGUEUR", "64 PAS", "LE MAXIMUM"); return; }
-    if (!twice && L <= SEQ_DEF_LEN) { bigPopupShow("DRUMS  LONGUEUR", "8 PAS", "LE MINIMUM"); return; }
+    if (twice && L * 2 > DX_STEPS) { bigPopupShow(DX_NAME "  LONGUEUR", "64 PAS", "LE MAXIMUM"); return; }
+    if (!twice && L <= SEQ_DEF_LEN) { bigPopupShow(DX_NAME "  LONGUEUR", "8 PAS", "LE MINIMUM"); return; }
     bool back = false;
     if (twice) {
         for (int p = 0; p < DX_PADS && !back; p++) for (int s = L; s < 2 * L && !back; s++) back = dxMem->st[dxCur][p][s] || dxHasLock(dxCur, (uint8_t)p, (uint8_t)s);
@@ -727,28 +779,29 @@ static void dxLenChange(bool twice) {
     }
     dxMem->len[dxCur] = (uint8_t)(twice ? L * 2 : L / 2);
     if (dxPage >= dxPages()) dxPage = 0;
-    seqLenPopup("DRUMS", dxMem->len[dxCur], twice, back);
+    seqLenPopup(DX_NAME, dxMem->len[dxCur], twice, back);
 }
 // B1: the next 8 steps on the keys
 static void dxPageNext() {
     dxPage = (uint8_t)((dxPage + 1) % dxPages());
     char v[12], sub[16]; snprintf(v, sizeof v, "%d / %d", dxPage + 1, dxPages()); snprintf(sub, sizeof sub, "PAS %d-%d", dxPage * 8 + 1, dxPage * 8 + 8);
-    bigPopupShow("DRUMS  PAGE", v, sub);
+    bigPopupShow(DX_NAME "  PAGE", v, sub);
 }
 // B3: the sound's next page (METAL 5, MACHINE 2, DRUMS / SAMPLE 1)
 // (by drum and page: MPC's B3 edits its pads' drums with them, 2026-12-18)
 static uint8_t dxSndPagesOf(uint8_t p) {
     if (!dxMem) return 1;
-    switch (dxSrc(p)) { case DXS_METAL: return MT_PAGES; case DXS_MACH: return MC_PAGES; default: return 1; }
+    switch (dxSrc(p)) { case DXS_METAL: return MT_PAGES; case DXS_MACH: case DXS_ACOU: return MC_PAGES; default: return 1; }
 }
 static const char* dxSndLabelOf(uint8_t p, uint8_t snd) {
     if (!dxMem) return "SON";
-    switch (dxSrc(p)) { case DXS_METAL: return kMtPageName[snd % MT_PAGES]; case DXS_MACH: return kMcPageName[snd % MC_PAGES]; default: return "SON"; }
+    switch (dxSrc(p)) { case DXS_METAL: return kMtPageName[snd % MT_PAGES]; case DXS_MACH: case DXS_ACOU: return kMcPageName[snd % MC_PAGES]; default: return "SON"; }
 }
 static const char* dxParNameOf(uint8_t p, uint8_t snd, int k) {
     switch (dxSrc(p)) {
         case DXS_METAL: return kMtParamName[snd % MT_PAGES][k];
         case DXS_MACH:  return kMcParamName[snd % MC_PAGES][k];
+        case DXS_ACOU:  return kAcParamName[snd % MC_PAGES][k];
         case DXS_SMP:   return kDxSmpPar[k];
         default:        return kDxDrPar[k];
     }
@@ -764,17 +817,17 @@ static void dxBankFlip() {
     dxSel ^= DX_MT;
     if (dxSnd >= dxSndPages()) dxSnd = 0;
     if (dxPage >= dxPages()) dxPage = 0;
-    bigPopupShow("DRUMS  BANQUE", dxSel < DX_MT ? "1" : "2", dxSel < DX_MT ? "DRUMS 1-8" : "DRUMS 9-16");
+    bigPopupShow(DX_NAME "  BANQUE", dxSel < DX_MT ? "1" : "2", dxSel < DX_MT ? "DRUMS 1-8" : "DRUMS 9-16");
 }
 static void dxAltPopup(uint8_t a, const char* what) { bigPopupShow(what, kDxAltName[a & 3], a == 0 ? "NORMAL" : a == 1 ? "UNE FOIS SUR DEUX" : a == 2 ? "HAUTEUR AU HASARD" : "DOUBLE"); }
 static int dxFirstHeld() { for (int s = 0; s < DX_STEPS; s++) if (dxHeld >> s & 1) return s; return -1; }
 // A drum's model changed (K4 on the first page): its sound from the new family's factory values (a METAL / MACHINE drum moved within
 // its family keeps its settings / its tune and level), a SAMPLE drum gets a key and a sound drawn
 static void dxSetModel(uint8_t pad, int m) {
-    m = grvClamp(m, 0, DX_MODELS - 1);
+    m = grvClamp(m, DX_MLO, DX_MODELS - 1);
     const uint8_t old = dxMem->model[pad], so = dxSrcOf(old), sn = dxSrcOf((uint8_t)m);
     if (m == old) return;
-    if (sn == DXS_SMP && dxSmpCount(pad) >= DX_SMP_KEYS) { bigPopupShow("DRUMS  SAMPLE", "8 MAX", "8 DRUMS SAMPLE AU PLUS"); return; }
+    if (sn == DXS_SMP && dxSmpCount(pad) >= DX_SMP_KEYS) { bigPopupShow(DX_NAME "  SAMPLE", "8 MAX", "8 DRUMS SAMPLE AU PLUS"); return; }
     dxMem->model[pad] = (uint8_t)m;
     switch (sn) {
         case DXS_METAL: {
@@ -791,6 +844,12 @@ static void dxSetModel(uint8_t pad, int m) {
             const float tune = dxMem->mc[pad].tune, lvl = dxMem->mc[pad].level;
             mcFactoryPatch(m - DX_M_MACH, dxMem->mc[pad]);
             if (so == DXS_MACH) { dxMem->mc[pad].tune = tune; dxMem->mc[pad].level = lvl; }
+            break;
+        }
+        case DXS_ACOU: {
+            const float tune = dxMem->mc[pad].tune, lvl = dxMem->mc[pad].level;
+            acModelPatch(m - DX_M_ACOU, dxMem->mc[pad]);
+            if (so == DXS_ACOU) { dxMem->mc[pad].tune = tune; dxMem->mc[pad].level = lvl; }
             break;
         }
         case DXS_SMP:
@@ -827,7 +886,7 @@ static void dxResetKit() {
     dxSmpAssign(false);
     for (uint8_t i = 0; i < DX_PADS; i++) dxSendPad(i);
     dxSnd = 0;
-    bigPopupShow("DRUMS", "D'USINE", "LES 16 SONS REMIS");
+    bigPopupShow(DX_NAME, "D'USINE", "LES 16 SONS REMIS");
 }
 static bool dxUsesFill() {
     for (int p = 0; p < DX_PADS; p++) for (int s = 0; s < dxLen(); s++)
@@ -885,6 +944,7 @@ static bool dxModeBtn(int i, char* lbl, size_t n, bool act) {
     }
     return false;
 }
+static void dxRecHit(uint8_t pad);
 static void dxKey(uint8_t row, uint8_t col, bool pressed) {
     dxEnsure();
     if (!dxMem || row >= KBD_NOTE_ROWS || col >= KBD_COLS) return;
@@ -940,7 +1000,11 @@ static void dxKey(uint8_t row, uint8_t col, bool pressed) {
     if (dxSnd >= dxSndPages()) dxSnd = 0;
     if (dxPage >= dxPages()) dxPage = 0;
     dxHitAlt(pad, dxMem->arm[pad], 0.9f, 0.0f, 1.0f);
-    if (dxRec && drum2Playing) {                    // REC: on the nearest step, with its armed alteration
+    dxRecHit(pad);
+}
+// REC: a drum struck by hand written on its nearest step, with its armed alteration (dxKey(); RACK's focus, src/modes/rack_modes.inc)
+static void dxRecHit(uint8_t pad) {
+    if (dxRec && drum2Playing && dxMem && pad < DX_PADS) {
         const unsigned long stepMs = (unsigned long)(60000.0f / bpmF() / 4.0f);
         const bool next = millis() - drum2LastStepMs > stepMs / 2;
         uint8_t s;
@@ -958,11 +1022,12 @@ static void dxFmtOf(uint8_t p, uint8_t dxSnd, int k, char* o, size_t n, float* n
     const uint8_t src = dxSrc(p);
     if (dxSnd == 0 && k == 3) {
         const uint8_t m = dxMem->model[p];
-        snprintf(o, n, "%s", dxModelName(m)); *norm = m / (float)(DX_MODELS - 1); potEnum(DX_MODELS);
+        snprintf(o, n, "%s", dxModelName(m)); *norm = (m - DX_MLO) / (float)(DX_MODELS - 1 - DX_MLO); potEnum(DX_MODELS - DX_MLO);
         return;
     }
     if (src == DXS_METAL) { mtFmtP(dxMem->mp[p], kMtSlot[(dxSnd * 4 + k) % (MT_PAGES * 4)], o, n, norm); return; }
     if (src == DXS_MACH) { mcFmtP(dxMem->mc[p], (dxSnd % MC_PAGES) * 4 + k, o, n, norm); return; }
+    if (src == DXS_ACOU) { acFmtP(dxMem->mc[p], (dxSnd % MC_PAGES) * 4 + k, o, n, norm); return; }
     switch (k) {
         case 0:  snprintf(o, n, "%+d DEMI", dxMem->dPitch[p]); *norm = (dxMem->dPitch[p] + 24) / 48.0f; break;
         case 1:
@@ -1010,7 +1075,7 @@ static bool dxPotLive(int i, char* out, size_t n, float* norm) {
 static bool dxSndEdit(uint8_t p, uint8_t dxSnd, int k, float d, float& acc) {
     const uint8_t src = dxSrc(p);
     if (dxSnd == 0 && k == 3) {                // the model, one list
-        acc += d * (float)DX_MODELS * 0.75f;
+        acc += d * (float)(DX_MODELS - DX_MLO) * 0.75f;
         const int m = (int)acc; acc -= (float)m;
         if (!m) return false;
         dxSetModel(p, (int)dxMem->model[p] + m);
@@ -1019,6 +1084,9 @@ static bool dxSndEdit(uint8_t p, uint8_t dxSnd, int k, float d, float& acc) {
         dxSendPad(p);
     } else if (src == DXS_MACH) {
         mcEditP(dxMem->mc[p], (dxSnd % MC_PAGES) * 4 + k, d, acc);
+        dxSendPad(p);
+    } else if (src == DXS_ACOU) {
+        acEditP(dxMem->mc[p], (dxSnd % MC_PAGES) * 4 + k, d, acc);
         dxSendPad(p);
     } else {
         acc += d * (k == 0 ? 48.0f : k == 1 ? 127.0f : 100.0f);
@@ -1146,7 +1214,7 @@ static void dxPots() {
         const float d = pots[3 + k].rawDelta;
         if (fabsf(d) < 0.0005f) continue;
         if (dxRyPage()) {
-            float& acc = potAcc(3 + k, MODE_DRUMS2 * 4096 + 63 * 64 + dxSel);
+            float& acc = potAcc(3 + k, DX_MODE * 4096 + 63 * 64 + dxSel);
             static const float kPer[4] = {(float)DX_PY_MAXLEN, (float)DX_PY_RATES, 16.0f, 4.0f};
             acc += d * kPer[k] * (k == 2 ? (float)dxLenOf(dxSel) / 16.0f : 1.0f);
             const int m = (int)acc; acc -= (float)m;
@@ -1156,7 +1224,7 @@ static void dxPots() {
             potPopupShow(kDxPyName[k], vb);
             continue;
         }
-        if (dxSndEdit(dxSel, dxSndReal(), k, d, potAcc(3 + k, MODE_DRUMS2 * 4096 + dxSnd * 64 + dxSel))) {
+        if (dxSndEdit(dxSel, dxSndReal(), k, d, potAcc(3 + k, DX_MODE * 4096 + dxSnd * 64 + dxSel))) {
             char vb[16]; float nm; dxFmt(k, vb, sizeof vb, &nm);
             potPopupShow(dxParName(k), vb);
         }
@@ -1209,8 +1277,8 @@ static const uint8_t kDxFamCol[4] = {GC_ORANGE, GC_SAND, GC_TEAL, GC_LIME};   //
 static void dxDraw(char* buf, size_t bufN) {
     dxEnsure();
     oled.setFont(u8g2_font_5x7_tf);
-    if (dxQueued >= 0) snprintf(buf, bufN, "DRUMS %s %d  P%d>P%d", drum2Playing ? "[>]" : "[ ]", bpm, dxCur + 1, dxQueued + 1);
-    else               snprintf(buf, bufN, "DRUMS %s %d  P%d", drum2Playing ? "[>]" : "[ ]", bpm, dxCur + 1);
+    if (dxQueued >= 0) snprintf(buf, bufN, DX_NAME " %s %d  P%d>P%d", drum2Playing ? "[>]" : "[ ]", bpm, dxCur + 1, dxQueued + 1);
+    else               snprintf(buf, bufN, DX_NAME " %s %d  P%d", drum2Playing ? "[>]" : "[ ]", bpm, dxCur + 1);
     oled.drawStr(0, 7, buf);
     if (!dxMem) { oled.setFont(u8g2_font_6x10_tf); oled.drawStr(22, 60, "MEMOIRE PLEINE"); return; }   // (the sequencers' reserve: audioModeMem())
     const uint8_t L = dxLen(), sp = dxSel;
@@ -1220,7 +1288,7 @@ static void dxDraw(char* buf, size_t bufN) {
     oled.drawStr(127 - oled.getStrWidth(buf), 7, buf);
     oled.drawHLine(0, 9, 128);
 #ifndef GRVEP_HWV2
-    drawBtnRow(MODE_DRUMS2, 17);
+    drawBtnRow(DX_MODE, 17);
     const int gTop = 18;
 #else
     const int gTop = 11;
@@ -1278,7 +1346,7 @@ static void dxDraw(char* buf, size_t bufN) {
         snprintf(buf, bufN, "%.13s%s", dxMem->path[sp][0] ? dxFileName(sp) : "(AUCUN)", busy ? "..." : "");
     } else {   // its name, then its model's when they differ (the factory drum named after its model: once)
         const char* pn = dxPadName(sp); const char* mn = dxModelName(dxMem->model[sp]);
-        snprintf(buf, bufN, "%s %s", pn, (src == DXS_METAL || src == DXS_MACH) && strcmp(pn, mn) ? mn : "");
+        snprintf(buf, bufN, "%s %s", pn, (src == DXS_METAL || src == DXS_MACH || src == DXS_ACOU) && strcmp(pn, mn) ? mn : "");
     }
     oled.drawStr(0, 68, buf);
     oled.setFont(u8g2_font_5x7_tf);
@@ -1323,7 +1391,7 @@ static void dxLeds() {
     const unsigned long now = millis();
     for (int r = 0; r < KBD_NOTE_ROWS; r++) for (int c = 0; c < KBD_COLS; c++) {
         int gr = KBD_ROWS - 1 - r, gc = KBD_COLS - 1 - c, idx = gr * KBD_COLS + gc;
-        if (idx < 0 || idx >= NUM_LEDS + 4) continue;
+        if (idx < 0 || idx >= KBD_GRID_IDX) continue;
         int li = crdToIdx(idx, 0);
         if (li < 0 || li >= NUM_LEDS) continue;
         if (!dxMem) { leds[li] = CHSV(0, 0, 0); continue; }
@@ -1349,7 +1417,7 @@ static void dxLeds() {
             if (keyState[r][c] || now - dxFlashMs[pad] < 80) leds[li] = CHSV(hue, 180, 255);
             else if (dxMem->mute[pad]) leds[li] = CHSV(0, 255, 20);
             else if (pad == dxSel) leds[li] = CHSV(hue, 200, 120);
-            else if (dxPadUsed(pad)) leds[li] = CHSV(hue, 220, 40);
+            else if (dxPadUsed(pad)) leds[li] = CHSV(hue, 220, 70); // (70, not 40: FastLED squares the value on the board, 40 -> 6 on one channel for a pure hue (pads 1 / 7 / 11) but 3 + 3 for the others: those three stood out, 2026-12-23)
             else                   leds[li] = CHSV(0, 0, 0);
         }
     }

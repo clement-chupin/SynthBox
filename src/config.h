@@ -52,11 +52,15 @@ enum AppMode : uint8_t {
     MODE_SLICER,
     MODE_LOAD,      // a project saved by REC (B1 + B3) loaded, its mode entered (2026-12-04, src/project.inc)    // a sample cut at its transients into 8 slices, forward and reversed on the keys (2026-12-04, src/modes/slicer.inc)
     MODE_GRAIN,     // GRANU since 2026-12-08: a granular sampler on one buffer, after the Evil Pet (src/modes/grain.inc)
-    MODE_BEAT,      // finger drumming on SAMPL's keys recorded in real time, after the MPC Sample (2026-12-08, src/modes/beat.inc)
     MODE_DRUMS2,    // "DRUMS" since 2026-12-09: the old DRUMS (TRIBE) and METAL merged, TRIG / ALEA / MACHINE gone; 16 drums (2026-12-08, src/modes/drums2.inc; not MODE_DRUM2)
     MODE_POLYR,     // "POLY": DRUMS2 with a length and a time base per drum, polymeter / polyrhythm (2026-12-09, src/modes/polyr.inc)
     MODE_HPCAL,     // "HP": the speaker's calibration with a microphone, its EQ (2026-12-14, src/modes/hpcal.inc)
     MODE_MPC,       // "MPC": finger drumming, drum and bass: a sound at the press and at the release, FX held, taps looped (2026-12-16, src/modes/mpc.inc)
+    MODE_FXLIB,     // "FX": F3's 16 cells picked from the FX library (2026-12-19, src/modes/fxlib.inc)
+    MODE_ACOU,      // "DRUMS2": DRUMS's sequencer on realistic drums (modal synthesis), its own patterns and kit (2026-12-22, drums2.inc in namespace dx2)
+    MODE_SERUM,     // "SERUM": a 4-operator wavetable FM synth for techno, RACK's sequencer (2026-12-22, src/modes/serum.inc, src/serum_dsp.inc)
+    MODE_MPC2,      // "MPC2": MPC on DRUMS2's realistic drums (2026-12-23, mpc.inc again in namespace dx2)
+    MODE_XFER,      // "WIFI": the card over Wi-Fi, a web page to send / receive files (2026-12-23, src/modes/transfer.inc, src/hwv2/wifi_xfer.cpp)
     MODE_COUNT
 };
 
@@ -98,11 +102,16 @@ enum MenuItem : uint8_t {
     MENU_NOISE,
     MENU_SLICER,
     MENU_LOAD,
-    MENU_BEAT,
     MENU_DRUMS2,
     MENU_POLYR,
     MENU_HPCAL,
     MENU_MPC,
+    MENU_FXLIB,
+    MENU_ACOU,       // DRUMS2 (2026-12-22)
+    MENU_RESET,      // restarts the synth (2026-12-22, the owner: "un mode RESET, qui, quand clique dessus, redémarre le synthé")
+    MENU_SERUM,      // SERUM (2026-12-22)
+    MENU_MPC2,       // MPC2 (2026-12-23)
+    MENU_XFER,       // WIFI (2026-12-23)
     MENU_ITEM_COUNT
 };
 // Two entries say "303S": MENU_303S (index 13) is the original step-sequencer mode, never
@@ -129,7 +138,7 @@ static const char* menuLabels[] = {   // in MenuItem's order
     "NOOB2",
     "BREAK",
     "RACK","FM1","MASTR",
-    "DX7","SIREN","PARAM","INPUT","MICRO","LOOP","DUO","GENE","NOISE","SLICER","LOAD","BEAT","DRUMS","POLY","HP","MPC"
+    "DX7","SIREN","PARAM","INPUT","MICRO","LOOP","DUO","GENE","NOISE","SLICER","LOAD","DRUMS","POLY","HP","MPC","FX","DRUMS2","RESET","SERUM","MPC2","WIFI"
 };
 static_assert(sizeof(menuLabels) / sizeof(menuLabels[0]) == MENU_ITEM_COUNT, "menuLabels[] follows MenuItem");
 #define MENU_ROWS ((MENU_ITEM_COUNT + MENU_COLS - 1) / MENU_COLS)

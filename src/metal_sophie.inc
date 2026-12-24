@@ -84,6 +84,9 @@ struct MetVoice {
     float amp_env, pitch_env, attack, feedback_z, filter_low, filter_band, noise_z, base_hz, velocity;
     float crush_hold; int crush_count;
     float delay_lp; int delay_pos;
+    float sus, sus_mul;   // GrvEP: a held pad's floor (audioMetalSetPadHold()): the level stops falling there, then fades by sus_mul
+    uint8_t capFade;      // GrvEP: faded out by the load governor's cap (metalSetCap())
+    uint8_t held;         // GrvEP: its key held (audioMetalSetPadHold()'s keep): given up last; its choke clears it
     int pad_index;
     MetalPatch patch;
     uint32_t age, rng;
@@ -96,6 +99,8 @@ struct MetVoice {
 };
 MetVoice g_met[kMetVoices];
 int16_t *g_metDelay = nullptr;             // kMetVoices x kMetDelayLen (PSRAM)
+static float g_metPadSus[METAL_ENGINE_PADS], g_metPadSusSec[METAL_ENGINE_PADS];   // GrvEP: audioMetalSetPadHold()
+static bool g_metPadKeep[METAL_ENGINE_PADS];
 MetalPatch *g_metPads = nullptr;           // GrvEP: METAL_ENGINE_PADS in PSRAM (metalAlloc()); the pads' patches (UI-written; Live tails follow them); GrvEP: 16..23 DRUMS2's
 float g_metControlSlew = 0, g_metFeedbackSlew = 0, g_metControlSlewH = 0, g_metFeedbackSlewH = 0;
 int g_metStealSamples = 1, g_metStealSamplesH = 1;
@@ -113,19 +118,40 @@ MetHit g_metHits[kMetHitN];
 std::atomic<uint32_t> g_metHitW{0};
 uint32_t g_metHitR = 0;
 
+std::atomic<uint8_t> g_metCap{kMetVoices};   // GrvEP (2026-12-18, MPC's cymbals on the board: 4 long voices took the 2nd core whole, the task
+                                             // watchdog rebooted it): the load governor's cap (feVoiceGovern(), metalSetCap()); the voices past it fade out
 std::atomic<uint8_t> g_metMaxVoices{4};   // GrvEP: the quality profile's (audioSetQuality(): ECO 3, NORMAL 4, HAUTE 6; board 2026-12-01: 6 = 0.85)
 // GrvEP (2026-12-02, the owner: "un kick avec un gros delay [...] si je le joue 4 fois de suite, ça fait un gros grésillement"): a pad
 // hit again takes its own sounding voice (a drum machine's re-trigger, the steal's crossfade from its tail) instead of another one:
 // four long kicks in a row were four voices (~300 us each) under a DELAY, the board's load 1.08 and ~60 dropouts a second.
-MetVoice *metAllocate(int pad) {
-    MetVoice *oldest = &g_met[0];
-    const int nv = g_metMaxVoices.load(std::memory_order_relaxed);
-    for (int i = 0; i < nv && i < kMetVoices; ++i) if (g_met[i].active && g_met[i].pad_index == pad) return &g_met[i];
-    for (int i = 0; i < nv && i < kMetVoices; ++i) {
-        if (!g_met[i].active) return &g_met[i];
-        if (g_met[i].age < oldest->age) oldest = &g_met[i];
+// GrvEP (2026-12-19, the owner: "si je maintiens un élément ouvert en en jouant un autre, ça peut fermer le premier prématurément"): the
+// voice given up is the least worth keeping (`metKeep()`): a held pad's (sus > 0: MPC's open charley) last, then the quietest; it was
+// the oldest, so a hat held under 3 more hits (NORMAL's 4 voices, 2 under the governor) was the one cut.
+static inline float metKeep(const MetVoice &v) { return (v.held || v.sus > 0.0f ? 10.0f : 0.0f) + v.amp_env * v.velocity; }
+static int metLive(int *weakest) {   // the voices sounding and not fading out; *weakest = the least worth keeping of them
+    int n = 0, w = -1;
+    for (int i = 0; i < kMetVoices; ++i) {
+        const MetVoice &v = g_met[i];
+        if (!v.active || v.capFade) continue;
+        ++n;
+        if (w < 0 || metKeep(v) < metKeep(g_met[w])) w = i;
     }
-    return oldest;
+    if (weakest) *weakest = w;
+    return n;
+}
+MetVoice *metAllocate(int pad) {
+    int nv = g_metMaxVoices.load(std::memory_order_relaxed);
+    const int cap = g_metCap.load(std::memory_order_relaxed);
+    if (cap < nv) nv = cap < 1 ? 1 : cap;
+    for (int i = 0; i < kMetVoices; ++i) if (g_met[i].active && !g_met[i].capFade && g_met[i].pad_index == pad) return &g_met[i];
+    int weakest;
+    if (metLive(&weakest) >= nv && weakest >= 0) return &g_met[weakest];
+    int fading = -1;   // a free slot, else the quietest voice fading out
+    for (int i = 0; i < kMetVoices; ++i) {
+        if (!g_met[i].active) return &g_met[i];
+        if (fading < 0 || g_met[i].amp_env < g_met[fading].amp_env) fading = i;
+    }
+    return &g_met[fading < 0 ? 0 : fading];
 }
 // trigger_voice()
 void metTrigger(int pad_index, int note, float vel, float tuneOfs, float decayMul) {
@@ -157,6 +183,9 @@ void metTrigger(int pad_index, int note, float vel, float tuneOfs, float decayMu
     v->metal_env = 1.0f;
     v->base_hz = metClamp(440.0f * exp2f(((float)note - 69.0f) / 12.0f) * exp2f((v->patch.tune + tuneOfs) / 12.0f), 20.0f, 10000.0f);
     v->amp_env = 1.0f;
+    v->held = g_metPadKeep[pad_index];
+    v->sus = g_metPadSus[pad_index];   // GrvEP: a held pad (MPC's open charley): rings while held, until its choke
+    v->sus_mul = v->sus > 0.0f ? expf(logf(0.00012f) / (fmaxf(g_metPadSusSec[pad_index], 0.1f) * sr)) : 1.0f;
     v->pitch_env = 1.0f;
     v->attack = 0.0f;
     v->rng = metXor(&g_metRng) ^ ((uint32_t)note << 16) ^ (uint32_t)(vel * 127.0f);
@@ -215,7 +244,7 @@ inline void metControl(MetVoice *v) {
         const float rate = hz * v->r1 * (1.0f + metal * 2.5f);
         v->index = fminf(v->index, bandwidth / fmaxf(rate, 1.0f));
     }
-    const float fc = 40.0f * powf(400.0f, v->cutoff_s * 0.01f);
+    const float fc = fminf(40.0f * powf(400.0f, v->cutoff_s * 0.01f), 0.25f * (float)kSampleRate);   // GrvEP: under fs / 4 (ECO 16 kHz: sin(pi) closed it; past 0.16 fs the 0.95 clamp holds anyway)
     v->f = metClamp(2.0f * metSinT(kMetPi * fc / (float)kSampleRate), 0.001f, 0.95f);   // (the full rate's: at half the rate the filter runs twice)
     v->q = metClamp(1.0f - v->resonance_s * 0.009f, 0.05f, 1.0f);
     v->cutPos = metClamp(v->cutoff_s * 0.01f, 0.0f, 1.0f);
@@ -228,6 +257,7 @@ inline float metRenderVoice(MetVoice *v, int16_t *dly) {
     const int shaped = p->metal_decay > 0 || (p->model >= 4 && p->model <= 5);
     const int smooth = p->feedback_mode == 1;
     v->amp_env *= v->amp_mul;
+    if (v->amp_env < v->sus) { v->sus *= v->sus_mul; v->amp_env = v->sus; }   // GrvEP: a held pad's floor
     v->pitch_env *= v->pitch_mul;
     v->metal_env *= v->metal_mul;
     if (v->metal_env < 0.000001f) v->metal_env = 0.0f;
@@ -376,9 +406,21 @@ bool metalRender(q15 *L, q15 *R, int n) {
                 const float sr = v.half ? (float)kSampleRate * 0.5f : (float)kSampleRate;
                 const float m = expf(logf(0.00012f) / (metClamp(h.decayMul, 0.003f, 1.0f) * sr));
                 if (m < v.amp_mul) v.amp_mul = m;
+                v.sus = 0.0f; v.held = 0;   // (a held pad's floor goes with its choke)
             }
         } else metTrigger(h.pad, h.note, h.vel, h.tune, h.decayMul);
         g_metHitR++;
+    }
+    {   // GrvEP: the governor's cap: the voices past it, the least worth keeping first (metKeep()), fade out over ~15 ms
+        const int cap = g_metCap.load(std::memory_order_relaxed);
+        int w;
+        while (metLive(&w) > (cap < 1 ? 1 : cap) && w >= 0) {
+            MetVoice &v = g_met[w];
+            const float sr = v.half ? (float)kSampleRate * 0.5f : (float)kSampleRate;
+            const float m = expf(logf(0.00012f) / (0.015f * sr));
+            if (m < v.amp_mul) v.amp_mul = m;
+            v.sus = 0.0f; v.capFade = 1;
+        }
     }
     int sounding = 0;
     for (const MetVoice &v : g_met) sounding += v.active;
@@ -439,6 +481,15 @@ void metalAlloc() {   // audioInit(), before the arena: the voices' Ring delays 
     else Serial.println("metal: no memory for its Ring delays (Ring off)");
 }
 void audioMetalSetPad(uint8_t pad, const MetalPatch &p) { if (pad < METAL_ENGINE_PADS && g_metPads) g_metPads[pad] = p; }
+// GrvEP: a pad that holds (MPC's open charley, the owner: "allonge la HAT tant que la touche est tenue"): its voices' level stops at
+// `sus` (0 = off), then fades to silence over `sec`; the pad's choke (audioMetalChoke()) ends it. Read at each hit. `keep`: its voices
+// are held until the choke (any charley's press: a ride held too), given up last when the voices are full (metKeep()).
+void audioMetalSetPadHold(uint8_t pad, float sus, float sec, bool keep) {
+    if (pad >= METAL_ENGINE_PADS) return;
+    g_metPadKeep[pad] = keep;
+    g_metPadSusSec[pad] = sec;
+    g_metPadSus[pad] = sus;
+}
 void audioMetalHit(uint8_t pad, float velocity, float tuneOfs, float decayMul) {
     if (pad >= METAL_ENGINE_PADS) return;
     const uint32_t t = g_metHitW.fetch_add(1, std::memory_order_relaxed);
@@ -454,5 +505,13 @@ void audioMetalChoke(uint8_t pad, float fadeMs) {
     h.seq.store(t + 1, std::memory_order_release);
 }
 void metalSetHalfRate(bool half) { g_metHalf.store(half, std::memory_order_relaxed); }
+void metalSetCap(int n) { g_metCap.store((uint8_t)(n < 1 ? 1 : n > kMetVoices ? kMetVoices : n), std::memory_order_relaxed); }
+int metalCap() { const int c = g_metCap.load(std::memory_order_relaxed), m = g_metMaxVoices.load(std::memory_order_relaxed); return c < m ? c : m; }
+int metalMaxVoices() { return g_metMaxVoices.load(std::memory_order_relaxed); }
 void metalSetVoices(int n) { g_metMaxVoices.store((uint8_t)(n < 1 ? 1 : n > kMetVoices ? kMetVoices : n), std::memory_order_relaxed); }
 int audioMetalSounding() { return g_metSounding.load(std::memory_order_relaxed); }
+float audioMetalPadAmp(uint8_t pad) {   // GrvEP (tests): the loudest envelope of the voices sounding engine pad `pad` (0: none)
+    float a = 0.0f;
+    for (int i = 0; i < kMetVoices; ++i) if (g_met[i].active && g_met[i].pad_index == pad) a = fmaxf(a, g_met[i].amp_env * g_met[i].velocity);
+    return a;
+}

@@ -1,0 +1,98 @@
+# SLICER's sequencer (2026-12-22, le propriétaire : « je veux que B1 et B2 soit utilisé pour les play et rec classique dans les patterns,
+# on utilise déja le clic encodeur pour sélectionné le sample » ; choisi : un séquenceur à lui, comme FM1). F1 = PLAY (l'horloge commune),
+# F2 = REC : à l'arrêt, pas à pas au curseur ; en lecture, au pas le plus proche. 4 motifs (F4 > MOTIF / EFFACER MOTIF), 16..64 pas
+# (F2 tenu + JY, ou le PAS de BEAT).
+sdbeat sl/k8.wav 4 120 100
+sleep 2000
+realtime on
+bpm 120
+mode SLICER
+wait 200
+slicer /sl/k8.wav
+wait 3000
+expect slstate == 3
+expect slqn == 0
+expect slqlen == 16
+# F2 à l'arrêt : REC pas à pas (les fichiers ne s'ouvrent plus)
+hwfn 2 press
+wait 400
+expect slqrec == 1
+expect slbrowse == 0
+hwpad 0 0 press
+wait 150
+hwpad 0 2 press
+wait 150
+expect slqn == 2
+expect slqcur == 2
+hwpad 3 1 press
+wait 150
+expect slqn == 3
+expect slqcur == 3
+show seq_pas
+# REC off, F1 : le motif joue ses portions
+hwfn 2 press
+wait 400
+expect slqrec == 0
+hwfn 1 press
+wait 100
+measure
+wait 2100
+show seq_joue
+expect slqhits >= 3
+expect rms > 200
+expect clip == 0
+hwfn 1 press
+wait 300
+# REC en lecture : la touche tombe sur le pas le plus proche
+hwfn 1 press
+wait 600
+hwfn 2 press
+wait 400
+expect slqrec == 1
+hwpad 1 1 press
+wait 300
+expect slqn == 4
+hwfn 2 press
+wait 400
+hwfn 1 press
+wait 300
+expect slqrec == 0
+# F2 tenu + JY haut : 32 pas (la nouvelle moitié une copie)
+hwfn 2 down
+wait 100
+joy 0 1
+wait 300
+joy 0 0
+wait 100
+hwfn 2 up
+wait 400
+expect slqlen == 32
+expect slqrec == 0
+expect slqn == 8
+# F4 > MOTIF (13e ligne en PORTIONS) : le motif 2, vide ; puis le 1 de nouveau
+hwfn 4 press
+wait 400
+enc B 12
+wait 100
+expect sloptid == 23
+enc A 1
+wait 100
+expect slqpat == 1
+expect slqn == 0
+expect slqlen == 16
+enc A -1
+wait 100
+expect slqpat == 0
+expect slqn == 8
+# EFFACER MOTIF : poussé deux fois
+enc B 1
+wait 100
+encpush B
+wait 100
+expect slqn == 8
+encpush B
+wait 100
+expect slqn == 0
+expect slqlen == 16
+hwfn 4 press
+wait 400

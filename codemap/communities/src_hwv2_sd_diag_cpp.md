@@ -1,12 +1,12 @@
 # src/hwv2/sd_diag.cpp
 
-src/hwv2/sd_diag.cpp, lines 21-124, 7 functions.
+src/hwv2/sd_diag.cpp, lines 21-134, 9 functions.
 
 > HWV2's card, diagnostics for the board bridge (proposition 21, 2026-12-04: writes fail with EIO after ~32 KB). Arduino's SD_MMC keeps its sdmmc_card_t private: reached here only, to send CMD13 (the card's status register) and to time a raw write of a sector's own content.
 
 Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (12)
 
-Called from: [src/hw_test.cpp](./src_hw_test_cpp.md) (7), [src/main.cpp § SEQUENCER TRANSPORT](./src_main_cpp_SEQUENCER_TRANSPORT.md) (1), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (1)
+Called from: [src/hw_test.cpp](./src_hw_test_cpp.md) (7), [src/main.cpp § USB MASS STORAGE STATE (MODE_USB)](./src_main_cpp_USB_MASS_STORAGE_STATE_MODE_USB.md) (4), [src/main.cpp § SEQUENCER TRANSPORT](./src_main_cpp_SEQUENCER_TRANSPORT.md) (1), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
@@ -16,4 +16,6 @@ Called from: [src/hw_test.cpp](./src_hw_test_cpp.md) (7), [src/main.cpp § SEQUE
 | 50 | `grvSdFatDiag(char* out, size_t n)` | FatFs itself (no VFS): the volume (type 3 FAT32 / 4 exFAT, sectors per cluster, clusters, FSINFO's free count and last cluster), then f_getfree (a full FAT s... | heap_caps_free, heap_caps_malloc |
 | 72 | `grvSdFatScan(char* out, size_t n)` | The whole first FAT read (read only), its invalid entries counted: 1 (FatFs's internal error), a pointer past the volume, and where they are; | heap_caps_free |
 | 103 | `grvSdStable(uint32_t fatOff, int reps, char* out, size_t n)` | The same 8 sectors read `reps` times (from the first FAT + `fatOff` sectors, read only): the reads that differ from the first one, the bits that differ in al... | heap_caps_free |
-| 122 | `grvSdCardSectors()` |  |  |
+| 124 | `grvSdReadSectors(void* buf, uint32_t sector, uint32_t count)` | MODE_USB's fast path (2026-12-23, the owner: "accélère le mode USB"): a run of whole sectors in one multi-block command (CMD18 / CMD25) instead of a command ... |  |
+| 128 | `grvSdWriteSectors(const void* buf, uint32_t sector, uint32_t count)` |  |  |
+| 132 | `grvSdCardSectors()` |  |  |

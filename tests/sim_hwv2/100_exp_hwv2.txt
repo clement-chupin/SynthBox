@@ -1,0 +1,56 @@
+# EXP sur HWV2 (2026-12-20, le propriétaire : « le mode EXP ne produit plus de sons, et je n'aime pas le page 1/2 2/2 via b1 ») : la grille
+# 4 x 4 = ONDE ARP GAMME FX de gauche à droite (la touche du bas = la 1re valeur), B1 / B2 / B3 = ENVELOPPE / GATE / OCTAVE (chaque appui
+# la suivante). Le son : le potard P2 (pas un potard sur HWV2, une somme sans borne) choisissait une forme hors de la table.
+realtime on
+mode EXP
+wait 600
+measure
+wait 1000
+show exp_son
+expect rms > 100
+expect clip == 0
+# ONDE : la 2e colonne de touches est l'ARP, la 1re l'onde ; en bas = la 1re valeur
+expect expsel0 == 0
+hwpad 2 0 press
+wait 100
+expect expsel0 == 1
+hwpad 1 1 press
+wait 100
+expect expsel2 == 2
+hwpad 0 2 press
+wait 100
+expect expsel5 == 3
+hwpad 3 3 press
+wait 100
+expect expselfx == 1
+hwpad 3 3 press
+wait 100
+expect expselfx == 0
+hwpad 3 1 press
+wait 100
+expect expsel2 == 0
+# B1 / B2 / B3
+expect expsel1 == 1
+hwbtn B1 press
+wait 100
+expect expsel1 == 2
+expect expsel3 == 0
+hwbtn B2 press
+wait 100
+expect expsel3 == 1
+expect expsel6 == 2
+hwbtn B3 press
+wait 100
+expect expsel6 == 3
+hwbtn B3 press
+wait 100
+expect expsel6 == 0
+# pas de page : B1 n'a pas changé la grille (ONDE reste sous la 1re colonne)
+hwpad 3 0 press
+wait 100
+expect expsel0 == 0
+measure
+wait 1000
+show exp_son2
+expect rms > 100
+expect clip == 0

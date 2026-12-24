@@ -12,7 +12,7 @@ Calls into: [src/hwv2/hwv2_map.cpp](./src_hwv2_hwv2_map_cpp.md) (13), [src/main.
 | 40 | `grv_start()` | setup() then loop() on their thread; 1 once started |  |
 | 51 | `grv_ready()` |  |  |
 | 52 | `grv_stop()` |  |  |
-| 55 | `grv_screen(uint32_t* out)` | The screen: 128 x 160 pixels, 0xRRGGBB each (the panel's colours: include/grv_color.h) | colPixel |
+| 55 | `grv_screen(uint32_t* out)` | The screen: 128 x 160 pixels, 0xRRGGBB each (the panel's colours: include/grv_color.h) | colPixelRgb |
 | 65 | `grv_leds(uint8_t* out)` | The chain's LEDs as coded (r, g, b each; |  |
 | 70 | `grv_pad(int r, int c, int down)` | The controls | hwv2InPad |
 | 71 | `grv_fn(int f, int down)` |  | hwv2InFn |

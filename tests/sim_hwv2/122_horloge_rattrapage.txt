@@ -1,0 +1,23 @@
+# 122 — l'horloge rattrape ses pas (2026-12-23, le propriétaire : « avec FM1 > ACID 303 + MPC2, on entend des saccades. j'aimerais un
+# mécanisme de rattrapage, même si le cpu bug ou quoi, rester dans le rythme malgré les instabilités de calculs ») : loop() bloquée
+# 220 ms (stall : l'audio et l'horloge continuent) : les pas manqués sont joués à la reprise et la grille continue où elle était
+# (avant : remise à « maintenant », un pas perdu et tout décalé). Bloquée plus de 250 ms : la grille repart de la reprise.
+bpm 120
+mode DRUMS
+wait 300
+hwfn 1 press
+wait 3000
+expect steps == 24
+stall 220
+wait 500
+expect steps == 28
+wait 1000
+expect steps == 36
+stall 600
+wait 1000
+expect steps == 40
+wait 1000
+expect steps == 48
+hwfn 1 press
+wait 200
+expect playing == 0

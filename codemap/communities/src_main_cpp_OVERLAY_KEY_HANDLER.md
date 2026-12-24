@@ -1,19 +1,23 @@
 # src/main.cpp § OVERLAY KEY HANDLER
 
-src/main.cpp, lines 8810-9203, 9 functions.
+src/main.cpp, lines 8730-9093, 13 functions.
 
-Calls into: [src/audio_engine.cpp](./src_audio_engine_cpp.md) (15), [src/main.cpp § MODULATION-SLOT ENGINE](./src_main_cpp_MODULATION_SLOT_ENGINE.md) (9), [src/main.cpp § FX PUNCH (Sloop-style momentary punch-in effects)](./src_main_cpp_FX_PUNCH_Sloop_style_momentary_punch_in_effects.md) (6), [src/main.cpp § MOD2 HELPERS](./src_main_cpp_MOD2_HELPERS.md) (6), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (3), [src/main.cpp § TB-303 STATE](./src_main_cpp_TB_303_STATE.md) (3), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (2), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (2), [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (1), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (1), [src/main.cpp § DJ MODE](./src_main_cpp_DJ_MODE.md) (1), [src/main.cpp § MODE_MASTER: the mixer](./src_main_cpp_MODE_MASTER_the_mixer.md) (1)
+Calls into: [src/audio_engine.cpp](./src_audio_engine_cpp.md) (17), [src/main.cpp § MODULATION-SLOT ENGINE](./src_main_cpp_MODULATION_SLOT_ENGINE.md) (9), [src/main.cpp § FX PUNCH (Sloop-style momentary punch-in effects)](./src_main_cpp_FX_PUNCH_Sloop_style_momentary_punch_in_effects.md) (7), [src/main.cpp § FX STATE](./src_main_cpp_FX_STATE.md) (4), [ritual/core/rack.c](./ritual_core_rack_c.md) (3), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (3), [src/main.cpp § MOD2 HELPERS](./src_main_cpp_MOD2_HELPERS.md) (3), [src/main.cpp § TB-303 STATE](./src_main_cpp_TB_303_STATE.md) (3), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (2), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (2), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (2), [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (1)
 
-Called from: [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (5), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (5), [src/modes/mod.inc](./src_modes_mod_inc.md) (2), [src/main.cpp § SETUP](./src_main_cpp_SETUP.md) (1)
+Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (7), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (6), [src/modes/fxlib.inc](./src_modes_fxlib_inc.md) (2), [src/main.cpp § SETUP](./src_main_cpp_SETUP.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 8810 | `overlayFxToggle(uint8_t opt)` | In fxList[]'s order: measured on the board on 2026-11-17 (the audio load each FX added, one after the other, under a held FM1 chord, the DAC muted), +10 %; | applyAllFx, audioFxBenchRun, audioFxBenchStartOutput, audioLoad, fxOrderAdd, fxOrderRemove, msgShow, qFxLoadMax |
-| 8846 | `fxBenchOne(const char *label)` | The FX benchmark (build flag GRVEP_FX_BENCH; | audioFxBenchRun |
-| 8852 | `fxBenchSet(int i, bool on)` |  | applyFxEffect, fxOrderAdd, fxOrderRemove |
-| 8858 | `fxBenchRun()` |  | applyFxEffect, audioFxBenchStartOutput, fxBenchOne, fxBenchSet |
-| 8891 | `overlayFxEnterAutomation(uint8_t opt)` | The FX grid's "long press" action: open the automation editor, activating the FX first if it wasn't already on — a long-press on an inactive slot is a single... | modSlotFindFxParam, overlayFxToggle |
-| 8906 | `overlayFxKeyRelease(uint8_t row, uint8_t col)` | Called on key RELEASE (not press) while OVERLAY_FX is open, from the key-event loop — performs the deferred short-click toggle if the long-press threshold wa... | millis, overlayFxToggle, resetFxLfo |
-| 8928 | `overlayFxPunchKeyRelease(uint8_t row, uint8_t col)` | Called on key RELEASE while OVERLAY_FX_PUNCH is open — momentary, not deferred like OVERLAY_FX's own long-press/double-click handling above: the effect is al... | fxPunchRevert, overlayKeyPress |
-| 8937 | `overlayKeyEvent(uint8_t row, uint8_t col, bool pressed)` | The key-event side of an open overlay (loop() and the test runner's "key"): bottom-row keys select options, other rows close it. | overlayFxKeyRelease, overlayFxPunchKeyRelease, overlayKeyPress |
-| 8949 | `overlayKeyPress(uint8_t row, uint8_t col)` |  | applyAllFx, audioAllNotesOff, audioClearAllKeys, audioLoadKey, audioSetEnvelope, audioSetShape, audioT303Params, audioT303PitchBend +15 |
+| 8730 | `fxLoadMax()` |  | qFxLoadMax |
+| 8735 | `overlayFxToggle(uint8_t opt)` | A cell of F3's grid on / off (its module made / freed by applyFxEffect()), refused past the CPU's budget. | applyFxEffect, audioLoad, fxLibOf, fxLoadMax, fxOrderAdd, fxOrderRemove, msgShow |
+| 8753 | `fxSysToggle(uint8_t opt)` | A built-in FX on / off (R1-R3's macros): the same budget. | applyAllFx, audioFxBenchRun, audioFxBenchStartOutput, audioLoad, fxLoadMax, fxOrderAdd, fxOrderRemove, msgShow |
+| 8776 | `fxBenchOne(const char *label)` | The FX benchmark (build flag GRVEP_FX_BENCH; | audioFxBenchRun |
+| 8782 | `fxBenchSet(int i, bool on)` |  | applyFxSys, fxOrderAdd, fxOrderRemove |
+| 8788 | `fxBenchRun()` |  | applyFxSys, audioFxBenchStartOutput, fxBenchOne, fxBenchSet |
+| 8822 | `fxModFirstParam(uint8_t c)` | The FX grid's "long press" action: open the automation editor, activating the FX first if it wasn't already on — a long-press on an inactive slot is a single... | fxCellMp, fxCellParams, rack_mparam_is_continuous |
+| 8831 | `fxModStepParam(uint8_t c, uint8_t cur, int d)` | The automation's next / previous continuous value of the cell's module (JX, K4 in FX > LFO). | fxCellParams, rack_mparam_is_continuous |
+| 8840 | `overlayFxEnterAutomation(uint8_t opt)` |  | fxModFirstParam, modSlotFindFxParam, overlayFxToggle |
+| 8855 | `overlayFxKeyRelease(uint8_t row, uint8_t col)` | Called on key RELEASE (not press) while OVERLAY_FX is open, from the key-event loop — performs the deferred short-click toggle if the long-press threshold wa... | millis, overlayFxToggle, resetFxLfo |
+| 8877 | `overlayFxPunchKeyRelease(uint8_t row, uint8_t col)` | Called on key RELEASE while OVERLAY_FX_PUNCH is open — momentary, not deferred like OVERLAY_FX's own long-press/double-click handling above: the effect is al... | fxPunchRevert, overlayKeyPress |
+| 8886 | `overlayKeyEvent(uint8_t row, uint8_t col, bool pressed)` | The key-event side of an open overlay (loop() and the test runner's "key"): bottom-row keys select options, other rows close it. | overlayFxKeyRelease, overlayFxPunchKeyRelease, overlayKeyPress |
+| 8898 | `overlayKeyPress(uint8_t row, uint8_t col)` |  | audioAllNotesOff, audioClearAllKeys, audioLoadKey, audioSetEnvelope, audioSetShape, audioT303Params, audioT303PitchBend, fxPunchApply +9 |

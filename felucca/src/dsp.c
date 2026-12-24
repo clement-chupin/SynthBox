@@ -13,15 +13,17 @@
 #if !defined(FS) || !defined(CTL)
 #error "dsp.c: the tables header (FS, CTL, ...) comes first"
 #endif
-#if FS < 32000 || FS > 192000
-#error "dsp.c: FS is supported from 32000 to 192000"
+#if FS < 16000 || FS > 192000   /* GrvEP-fusion: from 16000 (ECO, 2026-12-20; upstream 32000) */
+#error "dsp.c: FS is supported from 16000 to 192000"
 #endif
 #if FS != 44100 && !defined(FE_RATE_CONSTS)
 #error "dsp.c: FS is not 44100: make the tables header with tools/gen_engine_tables.py --fs FS (the rate constants)"
 #endif
 /* FE_OCT: octaves from 44.1 kHz to FS, rounded (0 at 32 .. 62.3 kHz, 1 to 124.7 kHz, 2 above): a one-pole
  * or a block-rate smoother written as a shift (x += (y - x) >> s) keeps its corner with s + FE_OCT */
-#if FS < 62367
+#if FS < 31183                  /* GrvEP-fusion: an octave below (16 kHz, ECO): the shifts one less (the smallest, 3, becomes 2) */
+#define FE_OCT (-1)
+#elif FS < 62367
 #define FE_OCT 0
 #elif FS < 124734
 #define FE_OCT 1

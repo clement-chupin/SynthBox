@@ -59,6 +59,7 @@ struct B {
     void cable(int src, int sp, int dst, Dst kind, int dp, q15 depth = kUnity, bool delayed = false) { if (!g.connect(src, sp, dst, kind, dp, depth, delayed)) ok = false; }
 };
 
+constexpr int kGrvModeIn = 119;   // GrvEP-fusion: GrvEP's ModeIn (src/grv_mode_in.h's T_GRV_MODEIN): a GrvEP mode's output (2026-12-19)
 constexpr int kGrvInput = 123;   // GrvEP-fusion: GrvEP's Input module (src/grv_input_in.h's T_GRV_INPUT): the audio input (2026-12-15)
 constexpr int kGrvExtIn = 121;   // GrvEP-fusion: GrvEP's ExtIn module (src/grv_ext_in.h's T_GRV_EXTIN), registered by audio_engine.cpp
 
@@ -185,6 +186,11 @@ int fx_type(int mod, bool voice) {
         case MOD_EROSION:  return voice ? -1 : T_EROSION;   // GrvEP-fusion
         case MOD_DGLITCH:  return voice ? -1 : T_DGLITCH;   // GrvEP-fusion
         case MOD_DELAY2:   return voice ? -1 : T_DELAY;     // GrvEP-fusion: the original Delay, off the menu (test 82 compares them)
+        case MOD_TAPE:     return voice ? -1 : 124;         // GrvEP-fusion (2026-12-19): the master's FX, GrvEP's modules (src/grv_master_fx.h's
+        case MOD_SLICER:   return voice ? -1 : 125;         //   T_GRV_TAPE .. T_GRV_CRUSH, registered by audio_engine.cpp)
+        case MOD_DUCK:     return voice ? -1 : 126;
+        case MOD_CRUSH:    return voice ? -1 : 127;
+        case MOD_DRIVE:    return voice ? -1 : 118;         // GrvEP-fusion (2026-12-23): src/grv_drive.h's T_GRV_DRIVE
         default:           return -1;
     }
 }
@@ -224,6 +230,7 @@ void fx_params(NodeDesc *n, const rack_slot_t &s) {
             n->param[DLY_MIX] = q(v[MP_DL_MIX]);
             n->param[DLY_PINGPONG] = static_cast<int32_t>(v[MP_DL_PONG]);
             n->param[DLY_TIME_MOD] = static_cast<int32_t>(std::lround(std::fmin(200.0, (double)v[MP_DL_TIME]))) * 16;   // GrvEP-fusion: a Time cable's full scale (2026-12-15)
+            n->param[DLY_SYNC] = rack_delay_sync_units(static_cast<int>(std::lround(v[MP_DL_SYNC])));   // GrvEP-fusion (2026-12-23): on the tempo
             n->param[DLY_DRY_KEEP] = 1;   // GrvEP-fusion: the dry always heard, Mix = the echoes' level (the owner, 2026-12-14)
             break;
         case MOD_REVERB:
@@ -254,6 +261,24 @@ void fx_params(NodeDesc *n, const rack_slot_t &s) {
             n->param[DGL_TYPE] = static_cast<int32_t>(v[MP_GX_TYPE]); n->param[DGL_DENSITY] = q(v[MP_GX_DENS]);
             n->param[DGL_DESTROY] = q(v[MP_GX_DEST]); n->param[DGL_MIX] = q(v[MP_GX_MIX]);
             break;
+        case MOD_TAPE:                                                       // GrvEP-fusion (2026-12-19): src/grv_master_fx.h's parameters
+            n->param[0] = q(v[MP_TP_WOW]); n->param[1] = q(v[MP_TP_FLUT]); n->param[2] = q(v[MP_TP_AGE]); n->param[3] = q(v[MP_TP_MIX]);
+            break;
+        case MOD_SLICER:
+            n->param[0] = static_cast<int32_t>(v[MP_SL_DIV]); n->param[1] = static_cast<int32_t>(v[MP_SL_PAT]);
+            n->param[2] = q(v[MP_SL_DEPTH]); n->param[3] = q(v[MP_SL_LEN]);
+            break;
+        case MOD_DUCK:
+            n->param[0] = static_cast<int32_t>(v[MP_DK_DIV]); n->param[1] = q(v[MP_DK_DEPTH]); n->param[2] = q(v[MP_DK_REL]);
+            break;
+        case MOD_CRUSH:
+            n->param[0] = static_cast<int32_t>(std::lround(v[MP_CR_BITS])); n->param[1] = static_cast<int32_t>(std::lround(v[MP_CR_DOWN]));
+            n->param[2] = q(v[MP_CR_MIX]);
+            break;
+        case MOD_DRIVE:                                                      // GrvEP-fusion (2026-12-23): src/grv_drive.h's parameters
+            n->param[0] = static_cast<int32_t>(v[MP_DV_TYPE]); n->param[1] = q(v[MP_DV_DRIVE]);
+            n->param[2] = static_cast<int32_t>(std::lround(v[MP_DV_TONE])); n->param[3] = q(v[MP_DV_LVL] * 0.5);
+            break;
         case MOD_EROSION:                                                    // GrvEP-fusion
             n->param[ERO_MODE] = static_cast<int32_t>(v[MP_ER_MODE]); n->param[ERO_FREQ] = fx_rate(v[MP_ER_FREQ]);
             n->param[ERO_WIDTH] = q(v[MP_ER_WIDTH]); n->param[ERO_AMOUNT] = q(v[MP_ER_AMT]); n->param[ERO_MIX] = q(v[MP_ER_MIX]);
@@ -277,6 +302,43 @@ void fx_params(NodeDesc *n, const rack_slot_t &s) {
 }
 
 }  // namespace
+
+// GrvEP-fusion (2026-12-19, the FX library: F3's grid plays the rack's FX modules on GrvEP's master chain): an FX module's stereo engine
+// type (-1: none) and its parameters written into `n` (only those the rack sets: the others keep what `n` held).
+int rack_fx_node(const rack_slot_t &s, NodeDesc *n) {
+    const int t = fx_type(s.type, false);
+    if (t >= 0 && n) fx_params(n, s);
+    return t;
+}
+
+// GrvEP-fusion (2026-12-23, F3's cells are RACK's modules): a mono module's engine type for ONE channel of GrvEP's master chain (two
+// instances, L and R) and its parameters: FILTER (Off = an open low-pass), SAT, COMB (the resonator at C4 + Crs: no note there). -1: not one.
+int rack_fx_node_mono(const rack_slot_t &s, NodeDesc *n) {
+    switch (s.type) {
+        case MOD_FILTER: {
+            const int type = static_cast<int>(s.v[MP_FL_TYPE]);
+            if (n) {
+                if (type <= FILT_OFF || type >= FILT_COUNT) filter_params(n, FILT_LP, 20000.0, 0.7);
+                else filter_params(n, type, s.v[MP_FL_CUT], s.v[MP_FL_RES]);
+            }
+            return T_FILTER_G;
+        }
+        case MOD_SAT:
+            if (n) sat_params(n, s);
+            return T_SHAPER_G;
+        case MOD_COMB:
+            if (n) {
+                n->param[CMB_TUNE] = 60 * kSemi + static_cast<int32_t>(std::lround(s.v[MP_RS_TUNE] * kSemi));
+                n->param[CMB_FEEDBACK] = std::max<int32_t>(-31000, std::min<int32_t>(31000, q(s.v[MP_RS_FB] / 100.0)));
+                n->param[CMB_DAMP] = hz_pitch(s.v[MP_RS_DAMP]);
+                n->param[CMB_INTERVAL] = static_cast<int32_t>(s.v[MP_RS_INT]);
+                n->param[CMB_MIX] = q(s.v[MP_RS_MIX]);
+            }
+            return T_COMB;
+        default:
+            return -1;
+    }
+}
 
 // The Pads section: Pads (buses Dry / A / B / C) -> the chains in the routing's order -> MasterOut. A chain is the rack's shared
 // builder without its envelopes: a filter or a saturator is a node per channel, an effect its stereo node.
@@ -402,14 +464,22 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
     };
     // One module of a shared part (a branch after its Para point, row M) on the running signal `r`, its envelopes gated by GateIn output
     // `gport`. Filter / saturator: one node (mono) or a pair (stereo, a channel each); an effect: its stereo node (the signal is stereo after it).
+    int mode_buses = 0;                                              // GrvEP-fusion: the GrvEP modes' buses already taken in this build (DRUMS / MPC share one)
     auto shared = [&](int i, Run2 &r, int gport) {
         const rack_slot_t &s = rack.slot[i];
         const int id = node_of(s.id);
-        if (s.type == MOD_FM1SRC || s.type == MOD_INPUT) {           // GrvEP-fusion: FM1 (the host's block, GrvEP's ExtIn) / the audio input (Input) added to the running signal
+        if (s.type == MOD_FM1SRC || s.type == MOD_INPUT || rack_is_mode_module(s.type)) {   // GrvEP-fusion: FM1 (the host's block, GrvEP's ExtIn) / the audio input (Input) / a GrvEP mode (ModeIn) added to the running signal
             if (s.cut) return;
-            const bool in = s.type == MOD_INPUT;
-            NodeDesc *x = b.add(id, in ? kGrvInput : kGrvExtIn);
+            const bool in = s.type == MOD_INPUT, md = rack_is_mode_module(s.type);
+            NodeDesc *x = b.add(id, md ? kGrvModeIn : in ? kGrvInput : kGrvExtIn);
             if (!x) return;
+            if (md) {                                                // its bus: 0 FM1, 1 DX7, 2 DRUMS (MPC too: the same bus, taken once), 3 SIREN
+                const int bus = s.type == MOD_MFM1 ? 0 : s.type == MOD_MDX7 ? 1 : s.type == MOD_MSIREN ? 3 : 2;
+                const bool taken = mode_buses & (1 << bus);
+                mode_buses |= 1 << bus;
+                x->param[0] = static_cast<int32_t>(std::lround(std::fmax(0.0, std::fmin(1.99, (double)s.v[MP_MD_LVL])) * 16384.0));
+                x->param[1] = taken ? -1 : bus;
+            } else
             x->param[0] = in ? static_cast<int32_t>(std::lround(std::fmax(0.0, std::fmin(1.99, (double)s.v[MP_IN_LVL])) * 16384.0)) : q(s.v[MP_F1_LVL]);
             outp[i] = Out{true, true, false, true, id, 0, id, 1, 0};
             if (r.n == 0) { r.set_stereo(id, 0, id, 1); return; }
@@ -543,7 +613,7 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
                 // GrvEP-fusion: an OSC on Mul after a source multiplies the sum (it adds no level of its own)
                 if ((rack.slot[i].type == MOD_OSC && !(n_sources && rack.slot[i].v[MP_OC_COMB] > 0.5f)) || rack.slot[i].type == MOD_SAMPLER) { n_sources++; own_env = false; }
                 else if (rack.slot[i].type == MOD_DX7 || rack.slot[i].type == MOD_STRSRC) n_sources++;   // GrvEP-fusion: their own envelopes
-                else if (rack.slot[i].type == MOD_FM1SRC || rack.slot[i].type == MOD_INPUT) fed = true;   // GrvEP-fusion: FM1 / IN alone builds the branch (its shared part)
+                else if (rack.slot[i].type == MOD_FM1SRC || rack.slot[i].type == MOD_INPUT || rack_is_mode_module(rack.slot[i].type)) fed = true;   // GrvEP-fusion: FM1 / IN / a mode alone builds the branch (its shared part)
                 else if (rack_slot_is_audio(&rack, i) && cable_in(i)) fed = true;
             }
             if (n_sources == 0) own_env = false;
@@ -899,7 +969,8 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
     for (int i = 0; i < rack.count; i++)
         if (rack.slot[i].row == ROW_M && rack_slot_is_audio(&rack, i)) {
             if (rack.slot[i].loose) { Run2 alone; alone.mono = m.mono; if (cable_in(i)) shared(i, alone, 0); }   // (outside the chain)
-            else if (m.n || cable_in(i)) shared(i, m, 0);            // (row M's envelopes: legato)
+            else if (m.n || cable_in(i) || rack.slot[i].type == MOD_FM1SRC || rack.slot[i].type == MOD_INPUT || rack_is_mode_module(rack.slot[i].type))
+                shared(i, m, 0);                                     // (row M's envelopes: legato) (GrvEP-fusion: FM1 / IN / a GrvEP mode start row M alone)
         }
     take(m.L, m.n, RN_MASTER, 0);
     take(m.R, m.n, RN_MASTER, 1);

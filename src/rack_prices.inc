@@ -36,6 +36,17 @@ static const uint16_t kRkTypeCost[][2][2] = {   // [type, rack.h's order][rate][
     {{0, 3930}, {0, 2600}},   // MOD_FM1SRC
     {{0, 540}, {0, 430}},   // MOD_DELAY2 (the original engine Delay, off the menu; not in mesure.txt: 2026-12-12's figure)
     {{0, 60}, {0, 50}},   // MOD_INPUT (an estimate: a copy a block; not measured)
+    {{0, 1000}, {0, 750}},   // MOD_TAPE (2026-12-19: the master FX's measures, kFxCostUs; not measured in RACK)
+    {{0, 170}, {0, 130}},   // MOD_SLICER (the same)
+    {{0, 170}, {0, 130}},   // MOD_DUCK (the same)
+    {{0, 240}, {0, 180}},   // MOD_CRUSH (the same)
+    {{0, 40}, {0, 30}},   // MOD_MFM1 (2026-12-19: a copy of the mode's block; the mode's own cost is not the rack's)
+    {{0, 40}, {0, 30}},   // MOD_MDX7
+    {{0, 40}, {0, 30}},   // MOD_MDRUMS
+    {{0, 40}, {0, 30}},   // MOD_MMPC
+    {{0, 40}, {0, 30}},   // MOD_MSIREN
+    {{0, 700}, {0, 520}},   // MOD_DRIVE (2026-12-23: the master DRIVE's kFxCostUs, 120 us; not measured in RACK)
+    {{0, 0}, {0, 0}},   // MOD_RANDHIT (no audio)
 };
 static_assert(sizeof(kRkTypeCost) / sizeof(kRkTypeCost[0]) == MOD_TYPE_COUNT, "a cost a module type (tools/rack_cost/parse.py)");
 static const uint16_t kRkWaveCost[OC_WAVE_COUNT] = {   // an OSC per voice at 44.1 kHz, by its menu wave (the row's nodes in)

@@ -7,7 +7,7 @@ micwhite 0.00015
 wait 2000
 # REC (F2), puis 4 prises enchaînées d'un même son continu (10 s)
 micin 440 0.1
-hwfn 2 press
+micarmtog
 wait 50
 hwpad 0 0 down
 wait 2500
@@ -23,7 +23,7 @@ wait 2500
 hwpad 0 3 up
 wait 300
 micin 440 0
-hwfn 2 press
+micarmtog
 wait 1000
 expect micfilled == 4
 # la prise 1 puis la prise 4, au même niveau

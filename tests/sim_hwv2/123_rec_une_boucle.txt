@@ -1,0 +1,78 @@
+# 123 — REC : une seule boucle (2026-12-23, le propriétaire : « si je double clic sur B1 pour lancer un enregistrement audio, je veux que ça
+# lance un enregistrement, mais d'une seule boucle sur les 8, 16, 32 ou 64 step. on devra donc attendre le début de la prochaine 0/x pour
+# enregistrer jusqu'à x/x ») : dans le panneau REC (B1 + B3), B1 deux fois = la prise attend le pas 1 du pattern du mode (ou le départ du
+# transport), enregistre exactement sa longueur (L pas au tempo) et s'arrête seule.
+bpm 120
+mode FM1
+wait 300
+expect playing == 0
+# arrêté : la boucle attend le départ ; F1 = le pas 1 ; le pattern de FM1 (8 pas ici) à 120 BPM = 1 s = 44100 échantillons
+expect fm1len == 8
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+expect pjopen == 1
+hwbtn B1 press
+wait 100
+hwbtn B1 press
+wait 200
+expect pjrec == 1
+expect pjloop == 1
+expect pjlooplen == 8
+wait 500
+expect pjrecn == 0
+# (une touche F ferme d'abord le panneau, sans son action)
+hwfn 1 press
+wait 100
+expect pjopen == 0
+hwfn 1 press
+wait 100
+expect playing == 1
+expect pjloop == 2
+expect pjloopn == 44100
+wait 600
+expect pjrec == 1
+wait 500
+expect pjrec == 0
+expect pjloop == 0
+expect pjrecn == 44100
+# en lecture : la boucle attend le prochain 0/8 (au plus 1 s), puis 1 s d'enregistrement
+wait 800
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+expect pjopen == 1
+hwbtn B1 press
+wait 100
+hwbtn B1 press
+wait 100
+expect pjrec == 1
+expect pjloop == 1
+wait 1050
+expect pjloop == 2
+wait 1100
+expect pjrec == 0
+expect pjrecn == 44100
+# B1 pendant l'attente : annulée (le panneau est resté ouvert)
+wait 400
+expect pjopen == 1
+hwbtn B1 press
+wait 100
+hwbtn B1 press
+wait 100
+expect pjloop == 1
+hwbtn B1 press
+wait 200
+expect pjrec == 0
+expect pjloop == 0
+hwfn 1 press
+wait 100
+hwfn 1 press
+wait 200
+expect playing == 0

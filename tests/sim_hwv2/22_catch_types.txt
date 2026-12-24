@@ -3,7 +3,7 @@
 # type de filtre, forme...) prend, une fois rattrapée, le choix que le potard montre, quelle que soit l'échelle de pas du mode.
 mode DRUMS
 wait 300
-# (le modèle du kick : 14, METAL KICK, sur une liste de 32 = 0.45 du potard ; tant que le potard ne l'a pas atteint ou croisé,
+# (le modèle du kick : 14, METAL KICK, sur une liste de 44 (DRUMS2 a ajouté ses 12 modèles ACOUSTIC) = 0.33 du potard ; tant que le potard ne l'a pas atteint ou croisé,
 # rien ne bouge)
 expect dxmod == 14
 knob K4 1.0
@@ -15,18 +15,18 @@ expect dxmod == 14
 # croisé : rattrapé, chaque position donne son modèle, dans les deux sens
 knob K4 0.3
 wait 300
-expect dxmod == 9
+expect dxmod == 13
 knob K4 0.0
 wait 300
 expect dxmod == 0
 knob K4 0.5
 wait 300
-expect dxmod >= 15
-expect dxmod <= 16
+expect dxmod >= 21
+expect dxmod <= 22
 knob K4 0.9
 wait 300
-expect dxmod >= 27
-expect dxmod <= 28
+expect dxmod >= 38
+expect dxmod <= 39
 # NOISE : la palette (K2) suit la position aussi
 mode NOISE
 wait 300

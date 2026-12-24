@@ -6,7 +6,7 @@ ritual/core/ui_graphs.c, lines 9-596, 23 functions (vendored: keep changes minim
 
 Calls into: [ritual/core/ui_graphs_glue.c](./ritual_core_ui_graphs_glue_c.md) (2), [ritual/core/ui_internal.h](./ritual_core_ui_internal_h.md) (2), [src/audio_engine.cpp § RACK (MODE_RACK)](./src_audio_engine_cpp_RACK_MODE_RACK.md) (1), [ritual/core/dx7.c](./ritual_core_dx7_c.md) (1), [ritual/core/rack.c](./ritual_core_rack_c.md) (1)
 
-Called from: [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (13), [ritual/core/ui_internal.h](./ritual_core_ui_internal_h.md) (9)
+Called from: [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (15), [ritual/core/ui_internal.h](./ritual_core_ui_internal_h.md) (9)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

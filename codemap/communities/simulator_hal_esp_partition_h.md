@@ -4,6 +4,8 @@ simulator/hal/esp_partition.h, lines 30-52, 5 functions (vendored: keep changes 
 
 > esp_partition stubs for GrvEP simulator — all operations return NULL/error
 
+Called from: [src/audio_engine.cpp](./src_audio_engine_cpp.md) (6), [src/modes/transfer.inc](./src_modes_transfer_inc.md) (1)
+
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
 | 30 | `esp_partition_find_first(int, int, const char*)` |  |  |

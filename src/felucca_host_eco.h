@@ -1,0 +1,34 @@
+/* ECO's host names (src/felucca_host_eco.c, 16 kHz since 2026-12-20); included before felucca_host.h it renames its declarations */
+#pragma once
+#define fe_init feeco_init
+#define fe_part feeco_part
+#define fe_load_inst feeco_load_inst
+#define fe_load_inst_hold feeco_load_inst_hold
+#define fe_knob_get feeco_knob_get
+#define fe_inst_knob feeco_inst_knob
+#define fe_knob_set feeco_knob_set
+#define fe_note_on feeco_note_on
+#define fe_note_off feeco_note_off
+#define fe_all_off feeco_all_off
+#define fe_set_joy feeco_set_joy
+#define fe_render feeco_render
+#define fe_active_mask feeco_active_mask
+#define fe_render_begin feeco_render_begin
+#define fe_render_voices feeco_render_voices
+#define fe_render_stopped feeco_render_stopped
+#define fe_render_end feeco_render_end
+#define fe_voices_active feeco_voices_active
+#define fe_voice_cap feeco_voice_cap
+#define fe_set_voice_cap feeco_set_voice_cap
+#define fe_voice_cap_of feeco_voice_cap_of
+#define fe_engine_name feeco_engine_name
+#define fe_inst_count feeco_inst_count
+#define fe_inst_name feeco_inst_name
+#define fe_inst_mono feeco_inst_mono
+#define fe_inst_gain feeco_inst_gain
+#define fe_inst_cat feeco_inst_cat
+#define fe_inst_engine feeco_inst_engine
+#define fe_cat_count feeco_cat_count
+#define fe_cat_name feeco_cat_name
+#define fe_knob_label feeco_knob_label
+#define fe_knob_range feeco_knob_range

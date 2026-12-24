@@ -417,6 +417,30 @@ src/modes/polyr.inc stays whole (`PyMem` and its `kPj[]` line "pyMem", `fm1Clear
 `METAL_ENGINE_PADS` 32, the runner's `py*` metrics, test sim_hwv2/50_poly, `mode POLY` in the runner; the CHATEAU theme's ONGLET still
 names it). Remove it together with those.
 
+## 3a20. The FX library and the metronome (2026-12-19)
+
+- **WOBBLE (the punch's cell)** became RAND (`PUNCH_RAND`, `FX_RAND`): its `fxPunchSetKind()` case is gone; nothing left in the engine.
+- **BEAT's own metronome** (`kBtMetro[]`, `btMetro`): the metronome is the BEAT panel's METRONOME line (`g_set.metro`, a level) for every
+  sequencer; BEAT's F4 options line shows / edits it. `kBtMetro` and `btMetro` are unused; `btMetro` is still in BEAT's own saved state.
+- **MPC's metronome**: `MpMem::metro` is now `bank` (F4 = DRUMS 1-8 / 9-16; the same byte, so an older project's metronome on loads
+  as the bank 9-16). `mpClick()` is gone.
+
+## 3a21. The modes as RACK modules (2026-12-19)
+
+- **`rackOctave`** (main.cpp): RACK's F4 octave on HWV2 is BEAT's OCTAVE line now; the variable is still read by the first board and
+  marked `[[maybe_unused]]`.
+- **Limit, not dead code**: DRUMS and MPC share the DRUMS bus (`g_grvModeIn[2]`), which also carries the Pads' sample keys (SAMPS,
+  MICRO): routing it into the rack takes them along. Separating them needs the Pads engine's voices tagged by owner.
+
+## 3a22. ECO at 16 kHz (2026-12-20)
+
+- **`felucca/src/fe_tables_32k.h`**: ECO's Felucca tables at 32 kHz, no longer included (`fe_tables_16k.h` now); its generator's
+  `--fs 32000` still makes it byte for byte.
+- **Braids' `sr32000` tables** (`engine/mi/braids/resources_sr.cpp`): no rate uses them whole any more; their
+  `lut_oscillator_increments` is 16 kHz's (an octave shift less, `braids_inc_sub`), the rest is unused.
+- **Limits, not dead code**: Braids' percussions (its snare / cymbal / kick, fixed-point decays) and the DUST / TWIN textures ring
+  longer or louder at 16 kHz; every DSP with a frequency above 8 kHz (ER Freq, RG's ring at 10 kHz...) is clamped there.
+
 ## 3b. Already deleted before this rule (recoverable from git `HEAD`, commit 0e77086)
 
 Deleted on 2026-11-13, before the owner asked to keep everything:

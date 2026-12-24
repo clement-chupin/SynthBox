@@ -1,0 +1,67 @@
+# RACK : les FX propres à la grille du master (2026-12-19, « les deux sens d'un coup ») deviennent des modules de la famille EFFET :
+# TP (Tape), SL (Slicer, sur l'horloge de RACK), DK (Duck), CR (Crush), toujours partagés (src/grv_master_fx.h, le même DSP que la
+# chaîne du master). Chacun est ajouté au neutre (Mix 0 / Dpth 0), puis réglé seul : le son change comme sur le master, sans saturer.
+# `rackval CODE IDX V` : la valeur IDX (ordre MP_ de rack.h) du dernier module de ce type.
+mode RACK
+wait 300
+expect racknodes == 11
+rackadd 2 TP
+rackadd 2 SL
+rackadd 2 DK
+rackadd 2 CR
+wait 300
+expect racknodes == 15
+rackval TP 3 0
+rackval SL 2 0
+rackval DK 1 0
+rackval CR 2 0
+key 1 0 down
+wait 400
+measure
+wait 1000
+show neutre
+expect rms > 2400
+expect bright < 0.17
+rackval CR 0 3
+rackval CR 1 8
+rackval CR 2 1
+wait 100
+measure
+wait 1000
+show crush
+expect bright > 0.2
+expect clip == 0
+rackval CR 2 0
+rackval SL 1 1
+rackval SL 2 1
+wait 100
+measure
+wait 1000
+show slicer
+expect rms < 1700
+expect rms > 1000
+expect clip == 0
+rackval SL 2 0
+rackval DK 1 1
+rackval DK 2 0.3
+wait 100
+measure
+wait 1000
+show duck
+expect rms < 2550
+expect rms > 1800
+expect clip == 0
+rackval DK 1 0
+rackval TP 0 1
+rackval TP 1 1
+rackval TP 2 1
+rackval TP 3 1
+wait 100
+measure
+wait 1000
+show tape
+expect bright < 0.12
+expect rms > 1500
+expect clip == 0
+key 1 0 up
+wait 300

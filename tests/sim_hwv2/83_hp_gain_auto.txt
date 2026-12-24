@@ -22,4 +22,4 @@ expect hceqminhz <= 4500
 hwfn 4 press
 wait 14000
 expect hcver == 1
-expect hcvermax <= 30
+expect hcvermax <= 40   # (3.4 dB since the protection's bells are wide, 2026-12-22)

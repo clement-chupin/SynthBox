@@ -1,6 +1,6 @@
 # engine/mi/braids/digital_oscillator.cpp
 
-engine/mi/braids/digital_oscillator.cpp, lines 52-2575, 2 functions (vendored: keep changes minimal and marked).
+engine/mi/braids/digital_oscillator.cpp, lines 52-2577, 2 functions (vendored: keep changes minimal and marked).
 
 > Copyright 2012 Emilie Gillet. Author: Emilie Gillet (emilie.o.gillet@gmail.com) Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 
@@ -9,4 +9,4 @@ Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (2), [engine
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
 | 52 | `DigitalOscillator::ComputePhaseIncrement(int16_t midi_pitch)` |  |  |
-| 74 | `DigitalOscillator::ComputeDelay(int16_t midi_pitch)` |  | ComputePhaseIncrement, Init, min |
+| 76 | `DigitalOscillator::ComputeDelay(int16_t midi_pitch)` |  | ComputePhaseIncrement, Init, min |

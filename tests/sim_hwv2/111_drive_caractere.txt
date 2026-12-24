@@ -1,0 +1,110 @@
+# 111 — DRIVE : le volume ne bouge pas, les types ont du caractère (2026-12-22, le propriétaire : « pour le FX d'overdrive, que ça
+# n'impacte pas le volume du son, et que les différents type d'overdrive aient bien plus de caractère »). Un accord FM1 (RMS 1000 sec) :
+# chaque type, Drv 0.5 et 1, reste à +-2.5 dB (le niveau comparé pondéré comme l'oreille : les aigus ajoutés comptent plus) et
+# s'éclaircit (brillance 0.08 sec) ; FOLD à fond le plus riche.
+# (2026-12-23: DRIVE is a RACK module, fxparam takes its values in rack.c's order: 0 Type, 1 Drv, 2 Tone, 3 Lvl)
+bpm 120
+mode FM1
+wait 100
+fm1inst 65
+key 1 3 down
+key 1 5 down
+wait 400
+measure
+wait 600
+expect rms > 950
+expect rms < 1050
+fx DRIVE on
+fxparam DRIVE 0 0
+fxparam DRIVE 1 0.5
+wait 400
+measure
+wait 600
+expect rms > 750
+expect rms < 1330
+expect clip == 0
+expect bright > 0.115
+fx DRIVE on
+fxparam DRIVE 0 0
+fxparam DRIVE 1 1.0
+wait 400
+measure
+wait 600
+expect rms > 750
+expect rms < 1330
+expect clip == 0
+expect bright > 0.115
+expect peak < 3000
+fx DRIVE off
+wait 200
+fx DRIVE on
+fxparam DRIVE 0 1
+fxparam DRIVE 1 0.5
+wait 400
+measure
+wait 600
+expect rms > 750
+expect rms < 1330
+expect clip == 0
+expect bright > 0.115
+fx DRIVE on
+fxparam DRIVE 0 1
+fxparam DRIVE 1 1.0
+wait 400
+measure
+wait 600
+expect rms > 750
+expect rms < 1330
+expect clip == 0
+expect bright > 0.115
+expect peak < 3000
+fx DRIVE off
+wait 200
+fx DRIVE on
+fxparam DRIVE 0 2
+fxparam DRIVE 1 0.5
+wait 400
+measure
+wait 600
+expect rms > 750
+expect rms < 1330
+expect clip == 0
+expect bright > 0.115
+fx DRIVE on
+fxparam DRIVE 0 2
+fxparam DRIVE 1 1.0
+wait 400
+measure
+wait 600
+expect rms > 750
+expect rms < 1330
+expect clip == 0
+expect bright > 0.115
+expect peak < 3000
+fx DRIVE off
+wait 200
+fx DRIVE on
+fxparam DRIVE 0 3
+fxparam DRIVE 1 0.5
+wait 400
+measure
+wait 600
+expect rms > 750
+expect rms < 1330
+expect clip == 0
+expect bright > 0.115
+fx DRIVE on
+fxparam DRIVE 0 3
+fxparam DRIVE 1 1.0
+wait 400
+measure
+wait 600
+expect rms > 750
+expect rms < 1330
+expect clip == 0
+expect bright > 0.115
+expect bright > 0.25
+fx DRIVE off
+wait 200
+key 1 3 up
+key 1 5 up

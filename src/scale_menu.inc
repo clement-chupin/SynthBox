@@ -19,14 +19,15 @@ static uint8_t s_smPlay[8], s_smPlayN = 0; static bool s_smPlayHeld = false;
 static int8_t s_chLastR = -1, s_chLastC = -1;   // the chord key pressed last (chordKeyOn())
 static void smPlayedScan();
 struct ChKey { uint8_t n, mode, track, vel; uint8_t note[CH_MAX]; uint32_t due[CH_MAX]; uint8_t sounding; };   // due 0: none pending
-static ChKey s_chKey[KBD_NOTE_ROWS][KBD_COLS];
+PSRAM_TABLE(s_chKey, ChKey[KBD_NOTE_ROWS][KBD_COLS]);   // (2026-12-22: PSRAM, the internal heap was ~10 KB)
+#define s_chKey PSRAM_TAB(s_chKey)
 static void chordNameOf(const uint8_t* n, int k, char* out, size_t sz);
 
 // The modes whose keys play notes through NoteMap (FM1 / FM2 but not a kit: its keys are sounds)
 static bool scaleNoteMode(AppMode m) {
     switch (m) {
         case MODE_FELUCA: return !fm1IsKit(fm1Inst);
-        case MODE_RACK: case MODE_SYSEQ: case MODE_303S: case MODE_303S2: case MODE_STONE: case MODE_LIGHTPLAY: return true;
+        case MODE_RACK: case MODE_SERUM: case MODE_SYSEQ: case MODE_303S: case MODE_303S2: case MODE_STONE: case MODE_LIGHTPLAY: return true;
 #ifdef GRVEP_HWV2
         case MODE_MIDI: return true;   // (2026-12-14: its keys in fourths and the GAMME, F3 twice)
 #endif
@@ -37,7 +38,7 @@ static bool scaleNoteMode(AppMode m) {
 }
 static bool smIsOpen() { return s_smOpen; }
 static AppMode s_smMode = MODE_SAMPLE; static uint8_t s_smEd = 0;   // the mode it was opened in (FM1 / DX7: its track)
-static void smOpen() { bmClose(); s_smOpen = true; s_smCur = 0; s_smMode = currentMode; s_smEd = fmEd; }   // (one panel at a time)
+static void smOpen() { bmClose(); arClose(); s_smOpen = true; s_smCur = 0; s_smMode = currentMode; s_smEd = fmEd; }   // (one panel at a time)
 static void smClose() { s_smOpen = false; }
 // The settings -> NoteMap (boot, and each change)
 static void scaleApplySettings() {
@@ -201,12 +202,12 @@ int simtPadNote(int r, int c) {
 static const int8_t kChordDeg[CHORD_COUNT][5] = {
     {0, -1}, {0, 2, 4, -1}, {0, 2, 4, 6, -1}, {0, 1, 4, -1}, {0, 3, 4, -1},
     {0, 2, 4, 8, -1}, {0, 2, 4, 5, -1}, {0, 4, 7, -1}, {0, 4, 9, -1}};
-static uint8_t s_chRef[2][128];   // [FM / RACK]: the held chords sounding each note
+static uint8_t s_chRef[3][128];   // [FM / RACK / SERUM]: the held chords sounding each note
 static std::mutex s_chMtx;   // the keys' task and loop(): a note's on and off never cross (the plays are inside it)
 
 static bool chordOn(AppMode m) {
     if (!g_set.chord || g_set.chord >= CHORD_COUNT) return false;
-    return (m == MODE_FELUCA && !fm1IsKit(fm1Inst)) || m == MODE_RACK;
+    return (m == MODE_FELUCA && !fm1IsKit(fm1Inst)) || m == MODE_RACK || m == MODE_SERUM;
 }
 // The chord on a note of the keyboard, ascending (returns its size)
 static int chordNotes(uint8_t note, uint8_t* out) {
@@ -227,15 +228,17 @@ static int chordNotes(uint8_t note, uint8_t* out) {
     return n;
 }
 static void chPlay(uint8_t mode, uint8_t t, uint8_t note, uint8_t vel, bool on) {
-    uint8_t& ref = s_chRef[mode == MODE_RACK][note];
+    uint8_t& ref = s_chRef[mode == MODE_SERUM ? 2 : mode == MODE_RACK][note];
     if (on) {
         if (ref < 255) ref++;
-        if (mode == MODE_RACK) { if (ref > 1) audioRackNoteOff(note); audioRackNoteOn(note, vel / 127.0f); }
+        if (mode == MODE_RACK) { if (ref > 1) rkNoteOff(note); rkNoteOn(note, vel / 127.0f); }
+        else if (mode == MODE_SERUM) { if (ref > 1) seNoteOff(note); seNoteOn(note, vel / 127.0f); }
         else { if (ref > 1) fmNoteOff(t, note); fmNoteOn(t, note, vel); midiNoteOn(note, vel, midiChannel); }
     } else {
         if (!ref) return;
         if (--ref) return;   // (another held chord still has it)
-        if (mode == MODE_RACK) audioRackNoteOff(note);
+        if (mode == MODE_RACK) rkNoteOff(note);
+        else if (mode == MODE_SERUM) seNoteOff(note);
         else { fmNoteOff(t, note); midiNoteOff(note, midiChannel); }
     }
 }
@@ -305,6 +308,7 @@ static void fm1ChordRec(uint8_t row, uint8_t col, int n) {
         s_chRecNote[row][col][i] = (uint8_t)grvClamp((int)s_chKey[row][col].note[i] - 12 * noteMap.getOctave(), 1, 127);
 }
 static void rkChordRec(uint8_t row, uint8_t col, int n) { fm1ChordRec(row, col, n); }
+static void seChordRec(uint8_t row, uint8_t col, int n) { fm1ChordRec(row, col, n); }
 static bool chRecHas(uint8_t row, uint8_t col, int n, uint8_t note) {
     for (int i = 0; i < n && i < CH_MAX; i++) if (s_chRecNote[row][col][i] == note) return true;
     return false;
@@ -328,6 +332,17 @@ static void rkChordRelease(uint8_t row, uint8_t col) {
     for (int i = 1; i < n && rkStepHeld; i++) rkStepHeld--;
     if (!r.on || n < 2 || !rkSeq) return;
     RkStep& st = rkSeq->st[rkCur][r.step];
+    const uint8_t len = st.len[r.slot];
+    for (int k = 0; k < RK_POLY; k++) if (k != r.slot && st.note[k] && chRecHas(row, col, n, st.note[k])) st.len[k] = len;
+}
+static void seChordRelease(uint8_t row, uint8_t col) {   // (SERUM's: RACK's on its sequencer, namespace serseq)
+    if (row >= KBD_NOTE_ROWS || col >= KBD_COLS) return;
+    const int n = s_chRecN[row][col]; s_chRecN[row][col] = 0;
+    const serseq::RkRecKey r = serseq::rkRecKey[row][col];
+    serseq::rkRecordRelease(row, col);
+    for (int i = 1; i < n && serseq::rkStepHeld; i++) serseq::rkStepHeld--;
+    if (!r.on || n < 2 || !serseq::rkSeq) return;
+    serseq::RkStep& st = serseq::rkSeq->st[serseq::rkCur][r.step];
     const uint8_t len = st.len[r.slot];
     for (int k = 0; k < RK_POLY; k++) if (k != r.slot && st.note[k] && chRecHas(row, col, n, st.note[k])) st.len[k] = len;
 }

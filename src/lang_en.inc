@@ -1,6 +1,12 @@
 // The UI's French -> English dictionary (MODE_PARAM's LANGUE: EN), generated sorted (byte order) for grvTr()'s binary search; the
 // phrases are matched first, longest first. Uppercase; grvTr() keeps each word's own case style.
 static const char* const kTrPhrases[][2] = {
+    {"UN AUTRE FICHIER SE CONVERTIT", "ANOTHER FILE IS CONVERTING"},
+    {"TROP DE FICHIERS", "TOO MANY FILES"},
+    {"NOUVEL ESSAI", "RETRY"},
+    {"FICHIER VIDE", "EMPTY FILE"},
+    {"0 OCTET D'AUDIO", "NO AUDIO DATA"},
+    {"EN ATTENTE", "WAITING"},
     {"ACTIF: DROITE OU B POUSSE: OUVRIR", "ON: RIGHT OR B PUSHED: OPEN"},
     {"L'EQ DU HAUT-PARLEUR, TOUJOURS", "THE SPEAKER'S EQ, ALWAYS"},
     {"LES GRAVES TROP BAS POUR LE HP", "BASS TOO LOW FOR THE SPEAKER"},
@@ -93,6 +99,7 @@ static const char* const kTrPhrases[][2] = {
     {"PAS DE", "NO"},
 };
 static const char* const kTrWords[][2] = {
+    {"ABANDON", "GAVE UP"},
     {"ABIME", "DAMAGED"},
     {"ACTIF", "ACTIVE"},
     {"AIDE", "HELP"},
@@ -393,6 +400,7 @@ static const char* const kTrWords[][2] = {
     {"RAFALE", "BURST"},
     {"RANG", "ROW"},
     {"RANGEE", "ROW"},
+    {"REDEMARRAGE", "RESTARTING"},
     {"REFUSEE", "REFUSED"},
     {"REGLAGE", "SETTING"},
     {"REGLAGES", "SETTINGS"},

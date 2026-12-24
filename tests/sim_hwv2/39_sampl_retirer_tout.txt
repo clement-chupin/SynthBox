@@ -4,7 +4,7 @@ realtime on
 mode MICRO
 wait 300
 micin 440 0.1
-hwfn 2 press
+micarmtog
 wait 50
 hwpad 0 0 press 600
 wait 200
@@ -13,7 +13,7 @@ wait 200
 hwpad 0 2 press 600
 wait 300
 micin 440 0
-hwfn 2 press
+micarmtog
 wait 500
 expect micfilled == 3
 # un appui court : la suppression d'une touche demandée (comme avant)
@@ -46,20 +46,20 @@ expect micdelask == 0
 expect micfilled == 0
 # aussi par F4 (2026-12-11, le propriétaire : « ajoute-le aussi dans le menu F4 ») : la dernière ligne VIDER LA GRILLE, B poussé, puis B3
 micin 440 0.1
-hwfn 2 press
+micarmtog
 wait 50
 hwpad 0 0 press 600
 wait 200
 hwpad 0 1 press 600
 wait 300
 micin 440 0
-hwfn 2 press
+micarmtog
 wait 500
 expect micfilled == 2
 hwfn 4 press
 wait 100
 expect micopt == 1
-enc B 20
+enc B 8
 wait 100
 expect micoptcur == 8
 # tourner A ne vide rien (une action : B poussé seulement)

@@ -39,7 +39,8 @@ expect seqlen == 8
 mode SIREN
 wait 200
 expect seqlen == 8
-hwbtn B1 press
+# (SIREN, 2026-12-22 : les pas 9-16 sur l'encodeur B, B1-B2 = les motifs)
+enc B 1
 wait 100
 expect page == 1
 hwfn 2 down
@@ -58,11 +59,12 @@ joy 0 0
 hwfn 2 up
 wait 100
 expect seqlen == 16
-hwbtn B1 press
+enc B 1
 wait 100
 expect page == 2
-hwbtn B1 press
+enc B -1
 wait 100
+expect page == 1
 hwfn 2 down
 wait 50
 joy 0 -1

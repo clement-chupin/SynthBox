@@ -63,8 +63,9 @@ expect slcut2 < 601
 hwbtn B1 press
 wait 50
 expect slmode == 1
-# F2 : les fichiers, dans le dossier du sample (« .. » en 1re ligne), le curseur sur lui ; le poussoir B le recharge
-hwfn 2 press
+# le poussoir B : les fichiers (F2 = REC depuis 2026-12-22), dans le dossier du sample (« .. » en 1re ligne), le curseur sur lui ; le
+# poussoir B le recharge
+slicerpush
 wait 100
 expect slbrowse == 1
 expect slcursor == 1

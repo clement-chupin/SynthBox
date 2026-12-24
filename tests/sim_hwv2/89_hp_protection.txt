@@ -44,7 +44,7 @@ measure
 wait 500
 show rose_protege
 expect rms < 550
-expect bright > 0.85
+expect bright > 0.75   # (0.80: the highs a -4 dB shelf since 2026-12-22)
 hwfn 2 press
 wait 200
 # PARAM > EQ SPK / EQ JACK (2026-12-16, le propriétaire : "2 menu : EQ SPK et EQ JACK qui ouvriront de quoi correctement et constament
@@ -52,8 +52,8 @@ wait 200
 mode PARAM
 wait 300
 expect parhp == 480
-expect parhi == -8
-expect parmid == -6
+expect parhi == -4
+expect parmid == -3
 joy 0 -1
 wait 2000
 joy 0 0

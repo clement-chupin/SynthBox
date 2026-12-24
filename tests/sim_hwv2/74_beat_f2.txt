@@ -124,29 +124,27 @@ mode RACK
 wait 200
 expect bmopen == 0
 # Un séquenceur unifié (2026-12-18, le propriétaire : « je veux un système unifié de séquenceur, que tous les séquenceurs puisse se régler
-# via le double clic de F2 ») : MPC et BEAT en MESURES, POLY / GEST le groove (leur longueur est par piste)
-# BEAT : MESURES 2 -> 4 (B poussé) ; REC lancé par la 1re frappe puis annulé : la séquence arrêtée à nouveau
-mode BEAT
+# via le double clic de F2 ») : MPC en MESURES, POLY / GEST le groove (leur longueur est par piste)
+# SAMPL (BEAT supprimé le 2026-12-22, ses séquences sont celles de SAMPL) : PAS 16 -> 32 -> 64 -> 16 ; le REC du 1er appui annulé
+mode MICRO
 wait 300
-expect beatplay == 0
-expect beatbars == 2
+expect smqlen == 16
 hwfn 2 press 60
 wait 80
 hwfn 2 press 60
 wait 100
 expect bmopen == 1
-expect beatrec == 0
-expect beatplay == 0
-expect bmlen == 2
+expect smqrec == 0
+expect bmlen == 16
 encpush B
 wait 50
-expect beatbars == 4
+expect smqlen == 32
 encpush B
 wait 50
-expect beatbars == 8
+expect smqlen == 64
 encpush B
 wait 50
-expect beatbars == 1
+expect smqlen == 16
 hwfn 2 press 60
 wait 100
 expect bmopen == 0
@@ -175,3 +173,41 @@ screen ppm /tmp/bm_poly.ppm
 hwfn 2 press 60
 wait 100
 expect bmopen == 0
+# METRONOME (2026-12-19, le propriétaire : « le réglage du métronome se fera dans le menu du F2 [...] avec un réglage de volume, à 0% =
+# désactivé ») : la dernière ligne du panneau, 0..100 % par 5 ; il bat chaque temps dès que l'horloge commune joue (REC ou non)
+mode DRUMS
+wait 300
+expect bmmetro == 0
+expect bmclicks == 0
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+expect bmopen == 1
+enc B 9
+wait 50
+enc A 4
+wait 50
+expect bmmetro == 20
+oled check golden/beat_panel_metro.pbm
+encpush A
+wait 100
+hwfn 1 press 60
+measure
+wait 2500
+expect bmclicks >= 3
+# un vrai clic mixé dans la sortie (2026-12-23, « même à 100%, on entend pas le métronome » : le charley de DRUMS sortait à ~1400 de crête à 100 %, ~300 à 20 %)
+expect peak > 2000
+expect clip == 0
+hwfn 1 press 60
+wait 200
+# à 0 % : coupé
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+enc B 9
+enc A -10
+expect bmmetro == 0
+encpush A
+wait 100
