@@ -1,0 +1,71 @@
+# RACK: an ENV with no target = the row's ADSR (2026-12-25, the owner: "je n'arrive pas à faire de système ADSR facilement, j'aimerais que
+# si on place un module enveloppe, avant ou après les modules en Target none, ça module le volume global des modules comme une enveloppe
+# adsr"): rack_graph.cpp, the row's amp envelope = that ENV (in place of the AMP ENV page). Its DEST reads VOLUME.
+mode RACK
+wait 300
+rackclear
+wait 100
+rackadd 0 OC
+wait 200
+# without it: the AMP ENV page (a fast attack): loud at once
+measure
+hwpad 1 0 down
+wait 80
+show rms
+expect rms > 800
+hwpad 1 0 up
+wait 1500
+# an ENV after the OSC, no target: attack 1 s, sustain full, release 50 ms
+rackadd 0 EN
+rackval EN 0 1000
+rackval EN 2 1
+rackval EN 4 50
+wait 300
+measure
+hwpad 1 0 down
+wait 80
+show rms
+# (a curved attack: ~27 % of the level after 80 ms of 1 s, 514 vs 1929 without the ENV)
+expect rms < 900
+wait 1400
+measure
+wait 300
+show rms
+expect rms > 800
+hwpad 1 0 up
+wait 300
+measure
+wait 200
+show rms
+expect rms < 50
+# the ENV BEFORE the OSC: the same
+rackclear
+wait 100
+rackadd 0 EN
+rackval EN 0 1000
+rackval EN 2 1
+rackval EN 4 50
+rackadd 0 OC
+wait 300
+measure
+hwpad 1 0 down
+wait 80
+expect rms < 900
+wait 1400
+measure
+wait 300
+expect rms > 800
+hwpad 1 0 up
+wait 500
+# a long release (2 s): the note rings on after the key
+rackval EN 4 2000
+wait 300
+hwpad 1 0 down
+wait 1500
+hwpad 1 0 up
+wait 300
+measure
+wait 300
+show rms
+expect rms > 300
+wait 3000

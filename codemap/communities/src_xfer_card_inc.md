@@ -16,13 +16,13 @@ Called from: [src/hwv2/wifi_xfer.cpp](./src_hwv2_wifi_xfer_cpp.md) (16), [src/mo
 | 45 | `xfPathOk(const char* p)` |  |  |
 | 51 | `xfJsonStr(char* out, size_t cap, size_t k, const char* s)` | a JSON string ("..."), escaped |  |
 | 63 | `xfListJson(const char* dir, char* out, size_t cap)` |  | millis, xfJsonStr |
-| 132 | `xfUpBegin(const char* path, uint32_t total)` |  | millis, sdReserveEnter, sdReserveLeave, xfPathOk, xfSetName |
+| 132 | `xfUpBegin(const char* path, uint32_t total)` |  | millis, remove, sdReserveEnter, sdReserveLeave, xfPathOk, xfSetName |
 | 145 | `xfUpWrite(const void* buf, size_t n)` |  | millis, write |
-| 152 | `xfUpEnd(bool ok)` |  | millis, sdReserveLeave |
+| 152 | `xfUpEnd(bool ok)` |  | millis, remove, sdReserveLeave |
 | 170 | `xfDlOpen(const char* path, uint32_t* size)` |  | millis, xfPathOk, xfSetName |
 | 180 | `xfDlRead(void* buf, size_t n)` |  | millis |
 | 187 | `xfDlClose(bool ok)` |  |  |
-| 195 | `xfRemove(const char* path)` |  | millis, xfPathOk |
+| 195 | `xfRemove(const char* path)` |  | millis, remove, xfPathOk |
 | 208 | `xfMkdir(const char* path)` |  | millis, xfPathOk |
 | 215 | `xfStart()` |  | xfWifiError, xfWifiStart |
 | 229 | `xfStop()` |  | xfWifiStop |

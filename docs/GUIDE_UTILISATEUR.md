@@ -197,6 +197,9 @@ et de l'Electribe), et dans FM1 c'est **B2 tenu + le joystick**.
 - **FM1** : 16, 32, 64 ou 128 pas. Le **joystick seul**, sans aucune touche tenue, déplace le curseur pas à pas et la page suit (haut / bas : le motif) ; une note tenue, le joystick revient au son (bend, filtre). Sous les 16 pas de l'écran, une case par page : pleine, la page affichée ; un
   trait dessous, celle qui joue. En REC à l'arrêt, choisir une page y met le cadre d'enregistrement (la prochaine
   note va sur son 1er pas).
+- **Plusieurs notes sur un même pas** (FM1, DX7, RACK, SERUM, depuis le 25/12/2026) : le pas retient **l'ordre dans lequel
+  elles ont été jouées**, et la relecture les rejoue dans cet ordre. Sur un son à glisse (ACID 303, REESE...), la note jouée en
+  premier glisse vers la suivante, comme au jeu. Rejouer une note déjà présente la fait passer en dernier.
 - **DRUMS** : de 8 à 64 pas, par **F2 tenu + le joystick** en haut / en bas (voir « DRUMS »).
 - **Changer de motif en lecture** (B4, B4 + joystick, MASTER) attend **la fin de la mesure**, et le nouveau motif
   part de **son pas 1** : une phrase de 64 pas démarre toujours au début.
@@ -384,6 +387,8 @@ Dans l'onglet AUTRE (l'ATELIER de la carte). Huit cartes, chacune avec son icôn
 | **LANGUE** | **FR** / **EN** : tout ce que l'écran affiche, traduit au moment de l'affichage (expressions courantes, puis mot à mot : un anglais parfois télégraphique ; les noms des sons et des modes restent tels quels) | tout de suite |
 | **SORTIES** (2e prototype) | **HP + JACK**, **JACK SEUL** (le haut-parleur éteint), **HP SEUL** (le jack coupé, sauf son canal gauche : le haut-parleur joue ce canal-là, c'est la carte qui le veut) | tout de suite |
 | **BOOST JACK** (2e prototype) | 0 à +12 dB de plus (par 3 dB) : le jack plus fort, mais plus compressé à fond. Les sorties du codec sont déjà à leur maximum et le haut-parleur partage la sortie du casque : il monte aussi s'il est allumé (JACK SEUL pour ne monter que le jack) | tout de suite |
+| **REC CANAUX** (2e prototype) | **MONO** / **STEREO** : les .wav enregistrés (SAMPL, LOOP, SLICER, ENREGISTRER L'ENTREE, DJ, REC). L'entrée est en stéréo quand son canal est sur les deux entrées, sinon le même son des deux côtés ; les pistes de REC restent en mono | à la prise suivante |
+| **REC FREQUENCE** (2e prototype) | 44,1 / 32 / 22,05 / 16 / 11,025 / 8 kHz : plus bas, des fichiers plus petits et un son plus sourd, « lo-fi ». Jamais plus que le son lui-même : en ECO, on enregistre à 16 kHz | à la prise suivante |
 
 Les profils de qualité :
 
@@ -517,6 +522,16 @@ la lecture. Les réglages sont gardés.
 quand on passe dans un autre mode ou au menu. Une touche jouée dans un autre mode à arpège (DX7 après FM1, par exemple) lui
 passe l'arpège ; ARPEGE sur OFF l'arrête.
 
+### Le tempo tapé (F2 tapé deux fois > TAP BPM)
+
+Dans le panneau BEAT (F2 tapé deux fois, dans tous les modes à séquenceur), la ligne **TAP BPM**, juste avant METRONOME : tapez le
+rythme sur **n'importe laquelle des 16 touches** (elles ne jouent pas de note sur cette ligne) ou en **poussant l'encodeur B**. Dès le
+3e tap, le tempo est réglé sur la moyenne de vos derniers taps (jusqu'à 8) ; la ligne affiche le nombre de taps et le tempo trouvé.
+Une pause de plus de 2 secondes, ou un tap très en avance / en retard sur les autres, commence une nouvelle série. Si la lecture
+tourne, chaque tap à partir du 3e **cale aussi les temps** de la groovebox sur les vôtres : tous les séquenceurs (DRUMS, FM1, MPC...)
+suivent. Seul le temps est calé, pas le « 1 » de la mesure. L'encodeur A (ou le joystick à gauche / droite) règle le tempo à 1 BPM près.
+Sous l'horloge MIDI d'un ordinateur, la ligne affiche MIDI et ne change rien.
+
 ## Enveloppes
 
 Plusieurs préréglages d'enveloppe (attaque/chute/maintien/relâchement) sont disponibles
@@ -567,6 +582,25 @@ Un effet de RACK sur la grille prend de la mémoire à sa première mise en rout
 « FX REFUSE / MEMOIRE PLEINE » s'affiche. Dans l'autre sens, RACK a maintenant **TAPE** (TP), **SLICER** (SL, sur le tempo),
 **DUCK** (DK, la pompe sur le temps) et **CRUSH** (CR) dans sa famille EFFET, avec les mêmes réglages que sur la grille.
 
+### L'OSC de RACK : Alias et Sync (depuis le 25/12/2026)
+
+- **Alias** (l'ancien « Q ») : comment une onde SAW, PULSE ou TRI est calculée. **Blep** est la plus propre, **Mip** coûte moins cher,
+  **Naive** est la plus brute (des fréquences parasites dans les aigus, un son plus sale).
+- **Sync** (Off / On) : le *hard sync* des synthés analogiques. Sur un OSC qui a un autre OSC avant lui sur sa ligne, **On** redémarre
+  sa forme d'onde à chaque période du **premier OSC de la ligne** : il joue à la hauteur de ce premier OSC, avec le timbre de sa propre
+  hauteur. Montez ou descendez son **Crs** (ou modulez-le avec un LFO ou une enveloppe) pour le balayage typique. Le premier OSC peut
+  rester à **Lvl 0** : on n'entend alors que l'OSC synchronisé. Seulement sur les ondes classiques (pas sur les moteurs ni les modèles).
+
+### Une enveloppe ADSR sur une ligne de RACK (depuis le 25/12/2026)
+
+Placez un module **ENV** sur la ligne 1 ou 2, n'importe où (avant ou après les autres), et laissez sa cible (**K4 DEST**) sur **VOLUME**
+(c'est ce qui s'affiche quand il n'a pas de cible) : il devient l'**enveloppe de volume de toute la ligne**. **Atk**, **Dec**, **Sus**,
+**Rel** règlent l'attaque, la chute, le maintien et la relâche de chaque note, comme sur un synthé classique. Sans ENV de ce genre, la
+ligne garde son enveloppe par défaut (attaque rapide). Un ENV qui vise un paramètre (le cutoff d'un filtre...) le module, lui, comme avant.
+
+**L'octave sur F4** : dans FM1, DX7, SERUM et RACK, F4 change l'octave du clavier ; un bandeau OCTAVE l'affiche, et la ligne du séquenceur
+indique OCT+1, OCT-1... Dans RACK, sur un module de mode (FM1, DX7, DRUMS, MPC, SIREN), F4 ouvre toujours son interface.
+
 ### Les modes dans RACK (depuis le 19/12/2026)
 
 Dans RACK, B1 ouvre le menu des modules : une 5e famille, **MODES**, propose **FM1**, **DX7**, **DRUMS**, **MPC** et **SIREN**.
@@ -609,13 +643,21 @@ tempo et une petite matrice de modulation donnent les sons de techno : basses ac
 
 - **25 presets** en 5 familles (BASS, LEAD, STAB, PAD, FX) : **encodeur B tourné**. Le nom et la famille sont en haut de l'écran,
   avec l'algorithme et la forme d'onde de l'opérateur 1.
-- **K1-K4** règlent la page affichée ; **B3** (ou B tourné en le tenant poussé) passe à la page suivante. Les 11 pages : **SON** (FM,
-  TABLE, CUTOFF, RESO), **OPERATEURS** (ALGO 1-8, FEEDBACK de l'opérateur 4, RATIO 2 et 3), **OPERATEURS 2** (RATIO 4, niveaux 2-4),
-  **TABLES** (la table de chaque opérateur), **FILTRE** (LP / BP / HP / OFF, DRIVE, ENV>FILT, SUIVI du clavier), **AMPLI** et **ENV 2**
-  (attaque, decay, sustain, relâche), **LFO** (vitesse : de 8 mesures à 1/32 sur le tempo, ou 0,1 à 16 Hz ; forme : SIN, TRI, DENT,
-  CARRE, HASARD, LISSE), **MATRICE A / B** (ENV2 et LFO vers le FM, la table, la hauteur, le cutoff ; la vélocité vers le FM ; 0 au
-  centre), **JEU** (POLY / MONO, GLIDE, DETUNE, NIVEAU).
-- Le **joystick** navigue : sans touche tenue, gauche / droite = la page, haut / bas = le preset (bas : le suivant), tenu il défile ; en REC à l'arrêt, gauche / droite déplace le curseur des pas. Une note tenue, il revient au son : gauche / droite plie la note (±2 demi-tons), vers le haut ajoute du FM.
+- **Les modules** (depuis le 25/12/2026) : l'écran montre le synthé en **12 blocs**, dans l'ordre du son, chacun avec un petit dessin
+  de son état :
+
+  | | | | |
+  |---|---|---|---|
+  | **OSC1** (sa table, MORPH, DETUNE) | **OP2** (ratio, niveau, table) | **OP3** (ratio, niveau, table) | **OP4** (ratio, niveau, table, FEEDBACK) |
+  | **FM** (ALGO 1-8, la quantité de FM, VEL>FM) | **FILT** (LP / BP / HP / OFF, CUTOFF, RESO, DRIVE ; page 2 : ENV>FILT, SUIVI) | **AMP** (attaque, decay, sustain, relâche) | **JEU** (POLY / MONO, GLIDE, NIVEAU) |
+  | **ENV2** (attaque, decay, sustain, relâche ; page 2 : vers le FM, vers la table) | **LF1** (vitesse, forme, vers le FM, vers la table ; page 2 : vers la hauteur) | **LF2** (vitesse, forme, vers le cutoff, vers le FM) | **PRST** (K1 le preset, K2 la famille) |
+
+  **Le joystick** (sans touche tenue) déplace le curseur d'un bloc à l'autre (la grille boucle) ; **K1-K4** règlent le bloc choisi,
+  dont les valeurs s'affichent dessous ; **B3** passe à sa 2e page quand il en a une (FILT, ENV2, LF1) ; **encodeur B tourné en le
+  tenant poussé** : le bloc suivant. Un LFO ou ENV2 qui ne module rien est dessiné en pointillés. Les vitesses de LFO : de 8 mesures à
+  1/32 sur le tempo, ou 0,1 à 16 Hz ; les formes : SIN, TRI, DENT, CARRE, HASARD, LISSE ; les quantités de modulation ont 0 au centre.
+- En REC à l'arrêt, joystick gauche / droite déplace le curseur des pas (haut / bas change toujours de ligne de blocs). Une note tenue,
+  le joystick revient au son : gauche / droite plie la note (±2 demi-tons), vers le haut ajoute du FM.
 - **Le séquenceur** est celui de RACK : **F1** PLAY, **F2** REC (à l'arrêt : saisie pas à pas au curseur ; F2 tenu + joystick haut /
   bas : x2 / /2 ; F2 deux fois : BEAT), **B1 / B2** le motif précédent / suivant, **encodeur B poussé** : SUPPRIMER PAT (poussé encore :
   effacé). **F3** les FX (deux fois : GAMME, avec les accords), **F4** l'octave (deux fois : ARPEGE).
@@ -866,6 +908,29 @@ un générateur de breakbeat joue les tranches tout seul, une par pas, en suivan
 - **B3** encore : retour aux tranches (K1-K4 = début, fin, vitesse, pitch). Le générateur continue si un DEROULE est choisi, sinon il
   s'arrête.
 
+**GRANU dans SLICER** (refait le 26/12/2026). **B3** encore après BREAK : le sample en **grains** (de petits morceaux superposés), comme
+BREAK le joue en tranches.
+
+- **F1** lance la lecture : **tout le sample** (sa fenêtre) défile sous une **tête de lecture** (le trait blanc), à la VITESSE de la
+  page LECTURE (x1 = le temps réel, 0 = figé, négatif = à l'envers). F1 encore : l'arrêt.
+- **Une touche tenue** fait **se concentrer** les grains sur sa tranche, le temps qu'on la tient ; au relâchement, ils reviennent à la
+  tête, qui a continué d'avancer derrière (le trait devient gris pendant ce temps). Plusieurs touches : les grains se répartissent sur
+  leurs tranches. À l'arrêt, une touche tenue joue sa tranche seule.
+- **B1 : le FOCUS**, ce que fait une touche tenue : **NUAGE** (les grains partout dans la tranche, une texture), **BOUCLE** (la tranche
+  bouclée en grains, à la vitesse), **FIGE** (figé sur son début, l'attaque ; SPRAY l'élargit), **SAUT** (la tête saute au début de la
+  tranche et continue de là, comme une touche de cue).
+- **B2 : la page** des K1 à K4 :
+  - **GRAIN** : TAILLE (5 ms à 1 s), DENSITE (grains par seconde), PITCH (±24 demi-tons), SPRAY (le hasard sur la place des grains) ;
+  - **LECTURE** : VITESSE de la tête, SPREAD (la largeur stéréo), DETUNE (le hasard sur la hauteur), ENVERS (la part de grains à
+    l'envers) ;
+  - **FOCUS** : ce qui change pendant qu'une touche est tenue : F.TAILLE et F.DENSITE (multipliées, x0,25 à x4), F.PITCH (±24 demi-tons
+    ajoutés), **FONDU** (0 à 2 s : le temps pour passer de la tête à la tranche et revenir ; les grains basculent petit à petit) ;
+  - **ENVELOPPE** : FORME (des grains doux ou percussifs), ATTAQUE et RELACHE (l'entrée et la sortie du son), NIVEAU.
+- **F4 > SYNC** : OFF, ou la fenêtre jouée sur 1, 2, 4, 8 ou 16 mesures (la vitesse suit le tempo) et la tête remise au début toutes les
+  N mesures. F4 garde aussi PITCH PLAY, COUPES, BUFFER, MOTIF et EFFACER MOTIF.
+- Le joystick : gauche / droite plie la hauteur des grains, haut / bas décale leur place.
+- MAINTIEN, FREEZE et DRONE ont disparu : la lecture du sample entier les remplace (une vitesse de 0 fige le son).
+
 L'analyse porte sur les 30 premières secondes du sample : sur un long morceau, les tranches sont dans ces 30 secondes. Moins
 d'attaques que de tranches : les plus longues tranches sont coupées en deux.
 
@@ -885,6 +950,11 @@ par pas, sur l'horloge commune (le tempo de l'encodeur A, en même temps que DRU
 
 Les motifs sont gardés dans les projets (REC : B1 + B3). Le séquenceur joue tant que SAMPL est affiché (ses touches reviennent aux
 autres modes quand on le quitte). Un projet enregistré dans BEAT s'ouvre dans SAMPL.
+
+**Une prise mal écrite sur la carte est jetée** (depuis le 25/12/2026) : si une écriture échoue pendant l'enregistrement, ou si la
+prise relue une fois fermée n'est pas celle enregistrée, l'écran affiche « CARTE / ECRITURE PERDUE: REESSAYER », la prise est
+supprimée et la touche reste comme avant : il suffit d'enregistrer à nouveau. Avant, une telle prise donnait une erreur de chargement
+ou un son strident.
 
 ## GRANU — un vrai sampler granulaire (refait le 08/12/2026)
 
@@ -1247,3 +1317,15 @@ obtenir des déclenchements de notes en rafale groupée, plutôt qu'éparpillés
   à l'œil — voir le README pour les détails.
 
 Bon jeu !
+
+## Le simulateur du site : micro et enregistrements
+
+Le simulateur du site (ordinateur, téléphone, tablette) peut prendre le **micro** de l'appareil comme entrée du synthé : sur téléphone,
+**☰ > Micro : activer** (sur ordinateur, le bouton **Micro : activer** de la barre). Le navigateur demande l'autorisation la première fois.
+Le micro remplace alors l'entrée de la carte : SAMPL (F2 REC puis une touche), LOOP, SLICER, GRANU, DUO, le module IN du RACK et
+ENREGISTRER L'ENTREE l'enregistrent comme sur l'instrument. Le son est brut, sans annulation d'écho : avec le haut-parleur du téléphone,
+l'écoute (F4 > ECOUTE dans SAMPL) peut faire larsen, un casque l'évite. **☰ > Micro : couper** le débranche.
+
+**☰ > Enregistrements** liste les prises et les projets (dossiers /REC et /PROJETS de la carte) : touchez-en un pour le télécharger. La
+carte du site vit dans la mémoire du navigateur : téléchargez ce que vous voulez garder, tout disparaît quand la page est rechargée.
+Le micro demande une page en https (le site l'est).

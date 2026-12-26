@@ -243,6 +243,7 @@ bool metric(const char* w, double& v) {
         {"micisfile",  [] { return (double)simtMicro(29); }},
         {"micnext",    [] { return (double)simtMicro(33); }},
         {"micretries", [] { return (double)simtMicro(34); }},
+        {"micbad", [] { return (double)simtMicro(47); }},   // SAMPL: takes thrown away (a write lost, 2026-12-25)
         {"micplayable", [] { return (double)simtMicro(35); }},
         {"micstage", [] { return (double)simtMicro(38); }},
         {"micretry", [] { return (double)simtMicro(39); }},
@@ -439,6 +440,8 @@ bool metric(const char* w, double& v) {
         {"metcap", [] { return (double)metalCap(); }},
         {"accap", [] { return (double)audioAcouCap(); }},
         {"sepreset", [] { return (double)simtSerum(0); }},
+        {"secell",   [] { return (double)simtSerum(4); }},
+        {"sepage",   [] { return (double)simtSerum(1); }},
         {"sevoices", [] { return (double)simtSerum(2); }},
         {"secap", [] { return (double)audioSerumCap(); }},
         {"secost", [] { return (double)audioSerumCostUs(); }},
@@ -528,6 +531,9 @@ bool metric(const char* w, double& v) {
         {"randhits",   [] { return (double)simtFxRandHits(); }},
         {"bmmetro",    [] { return (double)simtBeatMenu(13); }},
         {"bmclicks",   [] { return (double)simtBeatMenu(14); }},
+        {"bmtaps",     [] { return (double)simtBeatMenu(15); }},
+        {"bmtapshift", [] { return (double)simtBeatMenu(16); }},
+        {"bmtapline",  [] { return (double)simtBeatMenu(17); }},
         {"bmlen",      [] { return (double)simtBeatMenu(5); }},      // RACK: the rack's price in $ (100 = the CPU)
         {"loadb",      [] { return (double)audioSideLoad(); }},       // the 2nd core's render (FM1 / SIREN / METAL / MACHINE), 0..1 of a block
         {"dualcore",   [] { return (double)audioDualCore() + (audioSideActive() ? 2 : 0); }},   // 1 allowed, +2 in use now

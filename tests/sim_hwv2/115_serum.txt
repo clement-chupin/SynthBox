@@ -23,49 +23,75 @@ enc B 1
 expect sepreset == 1
 enc B -2
 expect sepreset == 24
-# B tourné poussé : la page ; B3 : la page suivante
-encpushturn B 1
+# les modules (2026-12-25, le propriétaire : « un système plus visuel, comme pour le mode rack, où on puisse naviguer entre plusieurs
+# module [...] via le joystick ») : 12 modules sur une grille 4 x 3 ; B tourné poussé : le module suivant ; B3 : sa page suivante
+expect secell == 0
+encpushturn B 5
+expect secell == 5
+expect sepage == 0
+hwbtn B3 press
+wait 100
 expect sepage == 1
 hwbtn B3 press
 wait 100
-expect sepage == 2
-encpushturn B -2
 expect sepage == 0
-# le joystick (aucune touche tenue) : JX la page, JY le preset (bas = le suivant), un pas par poussée, répété si tenu
+encpushturn B -5
+expect secell == 0
+# le joystick (aucune touche tenue) : le curseur des modules, un pas par poussée, répété si tenu ; la grille boucle ; le preset ne bouge pas
 joy 1 0
 wait 100
 joy 0 0
 wait 100
-expect sepage == 1
+expect secell == 1
 joy -1 0
 wait 100
 joy 0 0
 wait 100
-expect sepage == 0
+expect secell == 0
 joy 0 -1
 wait 100
 joy 0 0
 wait 100
-expect sepreset == 0
+expect secell == 4
 joy 0 1
 wait 100
 joy 0 0
 wait 100
+expect secell == 0
+joy 0 1
+wait 100
+joy 0 0
+wait 100
+expect secell == 8
+joy 0 -1
+wait 100
+joy 0 0
+wait 100
+expect secell == 0
 expect sepreset == 24
 joy 1 0
-wait 900
+wait 450
 joy 0 0
 wait 100
-expect sepage >= 3
+expect secell == 2
+oled check golden/serum_modules.pbm
+# le module FM : K2 = FM (S&H BLEEP : 25 %) : rattrapé, puis il suit le potard
+joy 0 -1
+wait 100
+joy 0 0
+wait 100
 joy -1 0
-wait 900
+wait 100
 joy 0 0
 wait 100
-expect sepage == 0
-# K1 = FM (S&H BLEEP : 25 %) : rattrapé, puis il suit le potard
+joy -1 0
+wait 100
+joy 0 0
+wait 100
+expect secell == 4
 expect separ0 == 250
-knob K1 0.25
-knob K1 0.8
+knob K2 0.25
+knob K2 0.8
 wait 100
 expect separ0 > 750
 # un accord de 4 notes sur DUB CHORD : 4 voix, pas d'écrêtage
@@ -82,7 +108,7 @@ expect peak < 30000
 # une touche tenue : le joystick est le son (bend), pas la navigation
 joy 1 0
 wait 600
-expect sepage == 0
+expect secell == 4
 expect sepreset == 11
 joy 0 0
 wait 100

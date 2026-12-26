@@ -29,13 +29,17 @@ static uint8_t s_peLine = 0;
 static uint8_t parSel = 0;                       // the card picked: 0 BPM 1 VOLUME 2 QUALITE 3 THEME 4 SCREEN 5 KEYS' LEDS 6 KNOBS' LEDS 7 LANGUE
                                                  // 8 SORTIES 9 BOOST JACK (HWV2, 2026-12-02)
                                                  // 10 EQ SPK 11 EQ JACK (HWV2, 2026-12-16: each opens its page, below)
+                                                 // 12 REC CANAUX 13 REC FREQUENCE (HWV2, 2026-12-25: the WAVs recorded, RecWav)
 #ifdef GRVEP_HWV2
-#define PAR_N 12
+#define PAR_N 14
 #else
 #define PAR_N 8
 #endif
-static const char* const kParName[12]  = {"BPM PAR DEFAUT", "VOLUME PAR DEFAUT", "QUALITE AUDIO", "THEME", "LUM ECRAN", "LED TOUCHES",
-                                          "LED POTARDS", "LANGUE", "SORTIES", "BOOST JACK", "EQ SPK", "EQ JACK"};
+static const char* const kParName[14]  = {"BPM PAR DEFAUT", "VOLUME PAR DEFAUT", "QUALITE AUDIO", "THEME", "LUM ECRAN", "LED TOUCHES",
+                                          "LED POTARDS", "LANGUE", "SORTIES", "BOOST JACK", "EQ SPK", "EQ JACK", "REC CANAUX", "REC FREQUENCE"};
+static void parRateStr(uint32_t hz, char* o, size_t n) {   // 44100 -> "44.1 kHz", 32000 -> "32 kHz"
+    if (hz % 1000) snprintf(o, n, "%u.%u kHz", (unsigned)(hz / 1000), (unsigned)(hz % 1000 / 100)); else snprintf(o, n, "%u kHz", (unsigned)(hz / 1000));
+}
 static const char* const kParOut[3]   = {"HP + JACK", "JACK SEUL", "HP SEUL"};
 static const char* const kParLang[2]  = {"FR", "EN"};
 static const char* const kParQual[3]  = {"ECO", "NORMAL", "HAUTE"};
@@ -57,6 +61,8 @@ static void parFmt(int k, char* o, size_t n) {
         case 8: snprintf(o, n, "%s", kParOut[grvOutMode()]); break;
         case 9: snprintf(o, n, "+%d dB", grvJackBoost()); break;
         case 10: case 11: snprintf(o, n, "%s >", (k == 10 ? g_set.spkOn : g_set.jkOn) ? "ON" : "OFF"); break;
+        case 12: snprintf(o, n, "%s", g_set.recCh ? "STEREO" : "MONO"); break;
+        case 13: parRateStr(kRecRates[g_set.recRate % kRecRateN], o, n); break;
         default: snprintf(o, n, "%s", kParLang[g_set.lang & 1]); break;
     }
 }
@@ -84,6 +90,8 @@ static void parStep(int d, bool big) {
         case 8: g_set.pad[0] = (uint8_t)constrain((int)grvOutMode() + d, 0, 2); grvSettingsApplyOutputs(); break;
         case 9: g_set.pad[1] = (uint8_t)constrain((int)grvJackBoost() + d * 3, 0, 12); grvSettingsApplyOutputs(); break;
         case 10: case 11: if (d > 0) peOpen(parSel - 10); return;   // (JX right: the page)
+        case 12: g_set.recCh = (uint8_t)constrain((int)g_set.recCh + d, 0, 1); break;
+        case 13: g_set.recRate = (uint8_t)constrain((int)g_set.recRate - d, 0, kRecRateN - 1); break;   // (right: a higher rate)
         default: g_set.lang = (uint8_t)constrain((int)g_set.lang + d, 0, 1); grvSettingsApplyBright(); break;
     }
     (void)big;
@@ -117,6 +125,8 @@ static void parButton(uint8_t btn, bool pressed) {
             case 8: g_set.pad[0] = 0; grvSettingsApplyOutputs(); break;
             case 9: g_set.pad[1] = 0; grvSettingsApplyOutputs(); break;
             case 10: case 11: peFactory(parSel - 10, -1); break;
+            case 12: g_set.recCh = kSetFactory.recCh; break;
+            case 13: g_set.recRate = kSetFactory.recRate; break;
             default: g_set.lang = kSetFactory.lang; grvSettingsApplyBright(); break;
         }
         grvSettingsChanged();
@@ -134,7 +144,7 @@ static void parPots() {
         return;
     }
     if (fabsf(acc[0]) >= 1.0f) { const int m = (int)acc[0]; acc[0] -= (float)m; parSel = (uint8_t)constrain((int)parSel + m, 0, PAR_N - 1); }
-    static const float kPerTurn[12] = {120.0f, 40.0f, 8.0f, 8.0f, 9.0f, 9.0f, 9.0f, 4.0f, 6.0f, 8.0f, 4.0f, 4.0f};   // P4: a turn = 120 BPM / 200 % / 8 choices / 10..100 %
+    static const float kPerTurn[14] = {120.0f, 40.0f, 8.0f, 8.0f, 9.0f, 9.0f, 9.0f, 4.0f, 6.0f, 8.0f, 4.0f, 4.0f, 4.0f, 6.0f};   // P4: a turn = 120 BPM / 200 % / 8 choices / 10..100 %
     acc[1] += pots[3].rawDelta * kPerTurn[parSel];
     while (fabsf(acc[1]) >= 1.0f) { const int d = acc[1] > 0 ? 1 : -1; acc[1] -= (float)d; parStep(d, false); }
 }
@@ -214,6 +224,17 @@ static void parIcon(int k, int x, int y) {
             if (k == 9) for (int i = 0; i < grvJackBoost() / 3; i++) oled.drawPixel(x + 15, y + 12 - i * 3);
             break;
         }
+        case 12: {   // one speaker or two
+            oled.drawBox(x + 1, y + 5, 2, 6); oled.drawTriangle(x + 3, y + 8, x + 6, y + 4, x + 6, y + 12);
+            if (g_set.recCh) { oled.drawBox(x + 13, y + 5, 2, 6); oled.drawTriangle(x + 13, y + 8, x + 10, y + 4, x + 10, y + 12); }
+            break;
+        }
+        case 13: {   // a wave sampled: as many dots as the rate is high
+            const int step = 1 + g_set.recRate % kRecRateN;
+            for (int i = 0; i <= 15; i += step) oled.drawBox(x + i, y + 8 - (int)lroundf(sinf(i * 0.42f) * 5.0f), 1 + (step > 3), 1 + (step > 3));
+            oled.drawHLine(x, y + 15, 16);
+            break;
+        }
         case 7: {   // the language
             oled.drawRFrame(x, y + 2, 16, 12, 2);
             oled.setFont(u8g2_font_4x6_tf);
@@ -268,17 +289,18 @@ static void parDraw(char* buf, size_t bufN) {
             const bool lo = (k == 0 && g_set.bpm <= 40) || (k == 1 && g_set.volPct == 0) || (k == 2 && g_set.quality == 0) || (k == 3 && parThemeIdx() == 0)
                             || (k == 4 && grvBrightPct() <= 10) || (k == 5 && grvBrightKeysPct() <= 10) || (k == 6 && grvBrightPotsPct() <= 10)
                             || (k == 7 && g_set.lang == 0) || (k == 8 && grvOutMode() == 0) || (k == 9 && grvJackBoost() == 0)
-                            || k == 10 || k == 11;
+                            || k == 10 || k == 11 || (k == 12 && !g_set.recCh) || (k == 13 && g_set.recRate == kRecRateN - 1);
             const bool hi = (k == 0 && g_set.bpm >= 300) || (k == 1 && g_set.volPct >= 200) || (k == 2 && g_set.quality == 2) || (k == 3 && parThemeIdx() >= parThemeN() - 1)
                             || (k == 4 && grvBrightPct() >= 100) || (k == 5 && grvBrightKeysPct() >= 100) || (k == 6 && grvBrightPotsPct() >= 100)
-                            || (k == 7 && g_set.lang == 1) || (k == 8 && grvOutMode() == 2) || (k == 9 && grvJackBoost() >= 12);
+                            || (k == 7 && g_set.lang == 1) || (k == 8 && grvOutMode() == 2) || (k == 9 && grvJackBoost() >= 12)
+                            || (k == 12 && g_set.recCh) || (k == 13 && g_set.recRate == 0);
             if (!lo) oled.drawTriangle(124 - w - 16, ay, 124 - w - 12, ay - 3, 124 - w - 12, ay + 3);
-            if (!hi && k < 10) oled.drawTriangle(124, ay, 120, ay - 3, 120, ay + 3);
+            if (!hi && (k < 10 || k > 11)) oled.drawTriangle(124, ay, 120, ay - 3, 120, ay + 3);
         }
         oled.setDrawColor(1);
     }
     // what the picked card does
-    static const char* const kDesc[12][2] = {
+    static const char* const kDesc[14][2] = {
         {"LE TEMPO AU DEMARRAGE", "B2: TOUT DE SUITE  B4: USINE"},
         {"LE VOLUME AU DEMARRAGE", "B2: TOUT DE SUITE  B4: USINE"},
         {nullptr, nullptr}, {nullptr, nullptr},
@@ -290,6 +312,8 @@ static void parDraw(char* buf, size_t bufN) {
         {"PLUS FORT, PLUS COMPRESSE A FOND;", "LE HP AUSSI S'IL EST ALLUME"},
         {"L'EQ DU HAUT-PARLEUR, TOUJOURS", "ACTIF: DROITE OU B POUSSE: OUVRIR"},
         {"L'EQ DU CASQUE (SORTIES:", "JACK SEUL): DROITE: OUVRIR"},
+        {"LES .WAV ENREGISTRES: ENTREE,", "SORTIE, REC (SES PISTES: MONO)"},
+        {"LES .WAV ENREGISTRES: MOINS,", "PLUS PETIT ET PLUS LO-FI"},
     };
     static const char* const kOutDesc[3][2] = {
         {"LE HAUT-PARLEUR ET LE JACK", "B4: USINE"},
@@ -313,7 +337,10 @@ static void parDraw(char* buf, size_t bufN) {
         {"UN JEU DE L'OIE, PUIS UNE", "LIGNE DE METRO PAR ONGLET"},
         {"UN THEME DE LA CARTE SD (/THEMES)", "SES MENUS, SES SPRITES, SA NAV"},
     };
-    const char* const* d = parSel == 2 ? kQualDesc[g_set.quality % 3] : parSel == 3 ? kUiDesc[g_set.theme[0] ? UI_COUNT : g_set.ui % UI_COUNT]
+    static char s_ecoD[36];
+    static const char* s_ecoDesc[2] = {"EN ECO, LE SON EST A 16 kHz:", s_ecoD};
+    if (parSel == 13 && kRecRates[g_set.recRate % kRecRateN] > audioSampleRate()) { char r[12]; parRateStr(audioSampleRate(), r, sizeof r); snprintf(s_ecoD, sizeof s_ecoD, "ENREGISTRE EN %s", r); }
+    const char* const* d = parSel == 13 && kRecRates[g_set.recRate % kRecRateN] > audioSampleRate() ? s_ecoDesc : parSel == 2 ? kQualDesc[g_set.quality % 3] : parSel == 3 ? kUiDesc[g_set.theme[0] ? UI_COUNT : g_set.ui % UI_COUNT]
                          : parSel == 8 ? kOutDesc[grvOutMode()] : kDesc[parSel];
     oled.setFont(u8g2_font_4x6_tf);
     oled.drawStr(0, 117, d[0]);
@@ -346,8 +373,16 @@ uint32_t simtParam(int k) {
         case 18: return g_set.spkHp * 10u;
         case 19: return (uint32_t)(int32_t)g_set.spkHi;
         case 20: return (uint32_t)(int32_t)g_set.spkMid;
+        case 60: return recFmtCh();                                  // the WAVs' channels (1 / 2) and rate (Hz: what is written)
+        case 61: return recFmtRate();
     }
     return peMetric(k);
+}
+void simtRecFmt(int ch, int hz) {   // the runner's "recfmt CH HZ" (the nearest rate of kRecRates[])
+    g_set.recCh = ch == 2 ? 1 : 0;
+    int best = 0;
+    for (int i = 1; i < kRecRateN; i++) if (abs((int)kRecRates[i] - hz) < abs((int)kRecRates[best] - hz)) best = i;
+    g_set.recRate = (uint8_t)best;
 }
 void simtSettingsReload() { grvSettingsLoad(true); }
 void simtSetUi(int ui) { g_set.ui = (uint8_t)(ui >= 0 && ui < UI_COUNT ? ui : UI_CLASSIC); g_set.theme[0] = 0; grvThemeApply(g_set.theme); }

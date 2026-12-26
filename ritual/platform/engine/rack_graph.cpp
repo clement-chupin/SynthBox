@@ -694,6 +694,17 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
                 set_run(xid);
             }
             int restore = -1;                                        // a loose module (outside the chain): the running signal put back after it
+            int sync_master = -1;                                    // GrvEP-fusion: the row's first OSC (a Sync On OSC after it follows its periods)
+            bool row_sync = false;                                   // (a Sync On classic OSC after it: the first runs at full level, Lvl after it)
+            {
+                int first = -1;
+                for (int j = 0; j < rack.count; j++) {
+                    const rack_slot_t &sj = rack.slot[j];
+                    if (sj.row != br || sj.type != MOD_OSC) continue;
+                    if (first < 0) { first = j; continue; }
+                    if (sj.v[MP_OC_SYNC] > 0.5f && rack_wave_id(static_cast<int>(sj.v[MP_OC_WAVE])) < OC_FIRST_ENGINE) row_sync = true;
+                }
+            }
             for (int i = 0; i < rack.count; i++) {
                 if (restore >= 0) { n_run = restore; restore = -1; }
                 if (!rack_slot_is_audio(&rack, i)) continue;
@@ -742,6 +753,10 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
                         lvl_idx = OSC_LEVEL;
                     }
                     b.cable(RN_NOTE, 0, id, Dst::In, 0);
+                    // GrvEP-fusion (2026-12-25, the owner: "un paramètre hard sync affin de forcer l'alignement de phase aux autres OSC"): a
+                    // classic wave with Sync On restarts its phase at each period of the row's first OSC (engine Osc's in 1)
+                    if (sync_master < 0) sync_master = id;
+                    else if (!mi && !eng && s.v[MP_OC_SYNC] > 0.5f) b.cable(sync_master, 0, id, Dst::In, 1);
                     tgt[i] = Target{id, mi ? static_cast<int>(MI_PITCH) : (eng ? static_cast<int>(OSCX_PITCH) : static_cast<int>(OSC_PITCH)), true};
                     const bool modulating = rack_mod_targets(&rack, i) > 0;
                     outp[i] = Out{true, false, false, false, id, 0, id, 0, 0};
@@ -753,6 +768,10 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
                         feed(aux, 0);
                         b.cable(id, 0, aux, Dst::In, 1);
                         set_run(aux);
+                    } else if (!modulating && !cable_out(i) && !s.cut && row_sync && id == sync_master) {
+                        // GrvEP-fusion: the row's master of a hard sync: its periods must reach the others at any Lvl (0 included)
+                        o->param[lvl_idx] = kUnity;
+                        if (!add_source(id, qd(s.v[MP_OC_LEVEL] * lvl_scale), aux)) break;
                     } else if (!modulating && !cable_out(i) && !s.cut) {
                         o->param[lvl_idx] = q(s.v[MP_OC_LEVEL] * lvl_scale);
                         if (!add_source(id, kUnity, aux)) break;
@@ -886,6 +905,35 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
             if (restore >= 0) n_run = restore;
             if (para && !global) split();                            // no processor: the whole chain is per voice, only the amp is shared
 
+            // GrvEP-fusion (2026-12-25, the owner: "si on place un module enveloppe, avant ou après les modules en Target none, ça module le
+            // volume global des modules comme une enveloppe adsr"): an ENV with no target in the row is the row's amp envelope in place of
+            // the AMP ENV page (its A D S R, hold, start, curves; its node, gated by the note), wherever it sits in the row
+            int amp_slot = -1;
+            for (int i = 0; i < rack.count && amp_slot < 0; i++)
+                if (rack.slot[i].row == br && rack.slot[i].type == MOD_ENV && rack_mod_targets(&rack, i) == 0) amp_slot = i;
+            auto row_env_params = [&](NodeDesc *e) {
+                if (amp_slot < 0) { amp_env_params(e); return; }
+                const rack_slot_t &es = rack.slot[amp_slot];
+                e->param[ENV_ATTACK] = ms_i(es.v[MP_EN_A]); e->param[ENV_DECAY] = ms_i(es.v[MP_EN_D]);
+                e->param[ENV_SUSTAIN] = q(es.v[MP_EN_S]); e->param[ENV_RELEASE] = ms_i(es.v[MP_EN_R]);
+                e->param[ENV_HOLD] = static_cast<int32_t>(es.v[MP_EN_HOLD]); e->param[ENV_START] = q(es.v[MP_EN_START]);
+                e->param[ENV_A_CURVE] = q(es.v[MP_EN_ACV] / 100.0); e->param[ENV_D_CURVE] = q(es.v[MP_EN_DCV] / 100.0);
+                e->param[ENV_R_CURVE] = q(es.v[MP_EN_RCV] / 100.0);
+            };
+            int row_env = -1;                                        // the per-voice row envelope's node (the ENV module's own id)
+            auto row_voice_env = [&]() -> bool {
+                if (amp_slot < 0) { if (!voice_amp_env()) return false; row_env = RN_AMP_ENV; return true; }
+                const int eid = node_of(rack.slot[amp_slot].id);
+                NodeDesc *e = b.add(eid, T_ENV);
+                if (!e) return false;
+                row_env_params(e);
+                b.cable(RN_NOTE, 1, eid, Dst::In, 0);
+                row_env = eid;
+                const int32_t tail = ms_i(rack.slot[amp_slot].v[MP_EN_R]) + 400;   // (the voice sounds on through its release)
+                if (tail > vo->param[VO_TAIL_MS]) vo->param[VO_TAIL_MS] = tail;
+                return true;
+            };
+
             // the branch's amplitude (the AMP ENV page) and its output into the MIX: Para = one shared amp envelope (unless every voice has
             // its own) on the shared signal (mono, or a pair after a stereo effect); otherwise a per-voice amp, the branch's bus in stereo
             BrOut &o = bout[br];
@@ -896,7 +944,7 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
                     NodeDesc *ge = b.add(kParaAmpEnv[br], T_ENV_G), *gv = b.add(kParaAmpVca[br], T_VCA_G);
                     NodeDesc *gr = sh.mono ? gv : b.add(kParaAmpVcaR[br], T_VCA_G);
                     if (!ge || !gv || !gr) continue;
-                    amp_env_params(ge);
+                    row_env_params(ge);
                     gv->param[VCA_LEVEL] = 0; gr->param[VCA_LEVEL] = 0;
                     b.cable(RN_GATE_IN, gate_port, kParaAmpEnv[br], Dst::In, 0);
                     take(sh.L, sh.n, kParaAmpVca[br], 0);
@@ -913,6 +961,10 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
                 NodeDesc *av = b.add(kAmpVca[br], T_VCA_V);
                 if (!av) continue;
                 av->param[VCA_LEVEL] = qd(1.0);
+                if (amp_slot >= 0 && row_voice_env()) {              // (a row ENV: on top of their own)
+                    av->param[VCA_LEVEL] = 0;
+                    b.cable(row_env, 0, kAmpVca[br], Dst::Param, VCA_LEVEL);
+                }
                 feed(kAmpVca[br], 0);
                 to_voice_out(kAmpVca[br]);
                 vo->param[VO_TAIL_MS] = std::max(vo->param[VO_TAIL_MS], static_cast<int32_t>(own_tail));
@@ -920,10 +972,10 @@ bool rack_graph_build(const rack_t &rack, const synth_params_t &params, const Re
                 o = BrOut{true, kBus[br], 0, kBus[br], 1};
             } else {
                 NodeDesc *av = b.add(kAmpVca[br], T_VCA_V);
-                if (!voice_amp_env() || !av) continue;
+                if (!row_voice_env() || !av) continue;
                 av->param[VCA_LEVEL] = 0;
                 feed(kAmpVca[br], 0);
-                b.cable(RN_AMP_ENV, 0, kAmpVca[br], Dst::Param, VCA_LEVEL);
+                b.cable(row_env, 0, kAmpVca[br], Dst::Param, VCA_LEVEL);
                 to_voice_out(kAmpVca[br]);
                 bus_in();
                 o = BrOut{true, kBus[br], 0, kBus[br], 1};

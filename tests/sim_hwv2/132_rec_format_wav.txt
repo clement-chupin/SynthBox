@@ -1,0 +1,83 @@
+# Le format des .wav enregistrés (le propriétaire, 2026-12-25 : « je veux pouvoir régler l'enregistrement des .wav, en mono ou stéréo, et
+# en khz dans le menu param ») : PARAM's REC CANAUX / REC FREQUENCE. Trois prises SAMPL de l'entrée : par défaut (mono 44,1 kHz), en
+# stéréo à 22,05 kHz (440 Hz à gauche, 660 Hz à droite), en mono à 8 kHz ; chacune relue (canaux, fréquence, hauteur de chaque côté)
+# et rejouée à la bonne hauteur.
+realtime on
+mode MICRO
+wait 300
+micnr 0
+expect recch == 1
+expect recrate == 44100
+micin 440 0.2
+micarmtog
+wait 50
+hwpad 3 0 press 60
+wait 1000
+hwpad 3 0 press 60
+wait 300
+wavread /REC/MIC001.wav
+expect wavok == 1
+expect wavch == 1
+expect wavrate == 44100
+expect wavbits == 16
+expect wavhzl > 430
+expect wavhzl < 450
+# stéréo, 22,05 kHz
+recfmt 2 22050
+expect recch == 2
+expect recrate == 22050
+micinr 660 0.2
+hwpad 3 1 press 60
+wait 1000
+hwpad 3 1 press 60
+wait 300
+wavread /REC/MIC002.wav
+expect wavok == 1
+expect wavch == 2
+expect wavrate == 22050
+expect wavhzl > 430
+expect wavhzl < 450
+expect wavhzr > 645
+expect wavhzr < 675
+expect wavrmsl > 3000
+expect wavrmsr > 3000
+# mono, 8 kHz : la droite redevient la gauche
+recfmt 1 8000
+micinr 0 -1
+hwpad 3 2 press 60
+wait 1000
+hwpad 3 2 press 60
+wait 300
+wavread /REC/MIC003.wav
+expect wavok == 1
+expect wavch == 1
+expect wavrate == 8000
+expect wavhzl > 430
+expect wavhzl < 450
+expect wavframes > 7000
+expect wavframes < 9500
+micarmtog
+micin 0 0
+wait 1500
+expect micbad == 0
+expect micfilled == 3
+expect micplayable == 3
+# chaque prise rejouée à sa hauteur (le .smp à la fréquence du WAV)
+hwpad 3 2 down
+wait 200
+measure
+wait 400
+expect hz > 420
+expect hz < 460
+expect clip == 0
+hwpad 3 2 up
+wait 300
+hwpad 3 1 down
+wait 200
+measure
+wait 400
+expect rms > 300
+expect clip == 0
+hwpad 3 1 up
+wait 300
+recfmt 1 44100

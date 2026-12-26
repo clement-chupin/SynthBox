@@ -110,11 +110,6 @@ static void rkLenChange(bool twice) {
     rkCursor = (uint8_t)(rkCursor % rkLen());
     seqLenPopup(RK_NAME, rkLen(), twice, back);
 }
-static int rkFreeSlot(RkStep& st, uint8_t note) {
-    for (int k = 0; k < RK_POLY; k++) if (st.note[k] == note) return k;   // the same note again: replaced
-    for (int k = 0; k < RK_POLY; k++) if (!st.note[k]) return k;
-    return RK_POLY - 1;
-}
 // A key in RACK (note: without the octave). Called from the keys' task: memory only.
 static void rkRecordPress(uint8_t row, uint8_t col, uint8_t note, uint8_t vel) {
     if (!rkRec || !rkSeq || row >= KBD_NOTE_ROWS || col >= KBD_COLS) return;
@@ -132,17 +127,18 @@ static void rkRecordPress(uint8_t row, uint8_t col, uint8_t note, uint8_t vel) {
         rkStepHeld++;
         if (rkStepAt == 255) return;
         RkStep& st = rkSeq->st[rkCur][rkStepAt];
-        const int s = rkFreeSlot(st, note);
-        st.note[s] = note; st.vel[s] = vel; st.len[s] = 1; st.skip &= (uint8_t)~(1 << s);
-        rkStepMask |= (uint8_t)(1 << s);
+        uint8_t perm[RK_POLY];
+        const int s = seqStepPut(st.note, st.len, st.vel, st.skip, note, vel, perm);   // after the notes already there (glides)
+        rkStepMask = (uint8_t)(seqStepRemapMask(rkStepMask, perm) | (1 << s));
         return;
     }
     const unsigned long stepMs = (unsigned long)(60000.0f / bpmF() / 4.0f);
     const bool next = millis() - rkLastMs > stepMs / 2;
     const uint8_t at = (uint8_t)((rkStep + (next ? 1 : 0)) % rkLen());
     RkStep& st = rkSeq->st[rkCur][at];
-    const int s = rkFreeSlot(st, note);
-    st.note[s] = note; st.vel[s] = vel; st.len[s] = 1;
+    uint8_t perm[RK_POLY];
+    const int s = seqStepPut(st.note, st.len, st.vel, st.skip, note, vel, perm);   // the played order kept (glides)
+    seqStepRemapKeys(rkRecKey, at, perm);
     if (next) st.skip |= (uint8_t)(1 << s); else st.skip &= (uint8_t)~(1 << s);
     rkRecKey[row][col] = {at, (uint8_t)s, rkStepCount + (next ? 1u : 0u), true};
 }

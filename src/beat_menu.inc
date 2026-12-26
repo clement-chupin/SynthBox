@@ -17,8 +17,8 @@ static bool s_bmOpen = false;
 static uint8_t s_bmCur = 0;   // 0 PAS, 1 GROOVE, 2 SWING, 3 HUMAIN; in FM1 / DX7 / RACK (noteLedMode()) 4 COULEUR, 5 NOTES JOUEES, 6 A VENIR;
                               // DRUMS 4 POLY; then METRONOME, the last line in every mode (bmLineId())
 #define BM_LINES 4
-#define BM_LINES_MAX 9
-enum { BL_METRO = 7, BL_OCT = 8 };   // (bmLineId(): the metronome's id, after the 7 others; the note modes' OCTAVE before it)
+#define BM_LINES_MAX 10
+enum { BL_METRO = 7, BL_OCT = 8, BL_TAP = 9 };   // (bmLineId(): the metronome's id, after the 7 others; TAP BPM before it, the note modes' OCTAVE before that)
 
 // ==================== THE NOTE KEYS' LIGHTING (2026-12-16) ====================
 // The owner: "supprimer le mode 303S [...] mais garder le mécanisme de touche qui s'illumine, réglable dans le menu double clic de F2 [...]
@@ -82,12 +82,65 @@ static void noteKeyLeds() {
 static bool bmPolyLine() { return currentMode == MODE_DRUMS2 || currentMode == MODE_ACOU; }
 static bool bmPolyOn() { return currentMode == MODE_ACOU ? dx2::dxPolyOn() : dxPolyOn(); }
 static void bmPolyToggle() { if (currentMode == MODE_ACOU) dx2::dxPolyToggle(); else dxPolyToggle(); }
-static int bmN() { return (noteLedMode() ? 8 : bmPolyLine() ? BM_LINES + 1 : BM_LINES) + 1; }   // (+ the METRONOME; the note modes + OCTAVE)
+static int bmN() { return (noteLedMode() ? 8 : bmPolyLine() ? BM_LINES + 1 : BM_LINES) + 2; }   // (+ TAP BPM + the METRONOME; the note modes + OCTAVE)
 // a visible line's id: 0..6 as before (s_bmCur's numbers), the last line the METRONOME (2026-12-19, the owner: "Le réglage du métronome se fera
 // dans le menu du F2 [...] dès qu'on peut rec, avec un réglage de volume, à 0% = désactivé")
 // The note modes' OCTAVE (2026-12-19, the owner: "on intégrera la fonctionnalité d'octave dans F2 > Beat menu"): RACK's F4 opens a mode module's
 // interface now; the keys' octave (noteMap) is set here in FM1 / DX7 / RACK, before the METRONOME
-static int bmLineId(int i) { const int n = bmN(); return i == n - 1 ? BL_METRO : (noteLedMode() && i == n - 2) ? BL_OCT : i; }
+static int bmLineId(int i) { const int n = bmN(); return i == n - 1 ? BL_METRO : i == n - 2 ? BL_TAP : (noteLedMode() && i == n - 3) ? BL_OCT : i; }
+
+// ==================== TAP BPM (2026-12-25) ====================
+// The owner: "via le menu double clic F2, je veux accéder à un menu ''tap bpm'', permettant de détecter et caler l'instrument par rapport à
+// un rythme tappé par l'utilisateur". The panel's line before the METRONOME: on it, encoder B pushed (at its press) or any of the 16 keys
+// (eaten: no note) is a tap; A turned / JX the BPM by 1. The taps' tempo = the mean of the last intervals (8 taps at most; a pause over
+// 2 s, or an interval off the others' mean by more than 40 %, starts a new series), the BPM set from the 3rd tap, folded into 40..300.
+// The clock playing (not under the MIDI clock), each tap from the 3rd also puts the shared clock's nearest beat (a quarter) on the tap:
+// the grid moved by the gap (g_clkHoldMs / drum2LastStepMs), so every sequencer on the shared clock follows the taps (the bar's 1 is not known: the beat only).
+#define BM_TAPS 8
+static uint32_t s_tapT[BM_TAPS];
+static uint8_t s_tapN = 0;
+static volatile uint32_t s_tapReq = 0;     // a tap asked by the keys' task (its time; loop()'s bmTick() does it)
+static uint32_t s_tapLast = 0;             // the last tap (the screen: the series' count shown 2.5 s)
+static uint32_t s_tapCount = 0;            // the taps since boot (the runner's bmtaps)
+static int32_t s_tapShift = 0;             // the last phase correction (ms, the runner's bmtapshift)
+static bool bmTapLine() { return s_bmOpen && bmLineId(s_bmCur) == BL_TAP; }
+static void bmTapIn(uint32_t t) { if (!t) t = 1; s_tapReq = t; }   // (the keys' task: only the time)
+static void bmTapDo(uint32_t t) {
+    s_tapCount++;
+    if (s_tapN && (t - s_tapT[s_tapN - 1] > 2000u || t - s_tapT[s_tapN - 1] < 100u)) {
+        if (t - s_tapT[s_tapN - 1] < 100u) return;      // (a bounce)
+        s_tapN = 0;                                      // (a pause: a new series)
+    }
+    if (s_tapN >= 2) {                                   // an interval far from the series' mean: a new series from the last tap
+        const float mean = (float)(s_tapT[s_tapN - 1] - s_tapT[0]) / (float)(s_tapN - 1);
+        const float iv = (float)(t - s_tapT[s_tapN - 1]);
+        if (iv < mean * 0.6f || iv > mean * 1.4f) { s_tapT[0] = s_tapT[s_tapN - 1]; s_tapN = 1; }
+    }
+    if (s_tapN == BM_TAPS) { memmove(s_tapT, s_tapT + 1, sizeof s_tapT[0] * (BM_TAPS - 1)); s_tapN--; }
+    s_tapT[s_tapN++] = t;
+    s_tapLast = t;
+    if (s_tapN < 3 || extClockActive()) return;
+    float iv = (float)(s_tapT[s_tapN - 1] - s_tapT[0]) / (float)(s_tapN - 1);   // ms a beat
+    float b = 60000.0f / iv;
+    while (b > 300.0f) b *= 0.5f;
+    while (b < 40.0f) b *= 2.0f;
+    bpm = (uint16_t)lroundf(b);
+    pots[2].value = bpmToPot(bpm);   // (as encoder A: loop()'s P3 block maps it back and re-syncs the delays)
+    if (!drum2Playing) return;
+    // the phase: the clock's beat nearest the tap put on it (the steps since the beat's start by their groove's lengths)
+    const float st = 60000.0f / (float)bpm / 4.0f;
+    float since = 0.0f;
+    for (int k = (int)(drum2Step & 3) - 1, s = (int)drum2Step - 1; k >= 0; k--, s--) since += st * bmStepFactor(s & 15, 0.0f);
+    const float beat = st * 4.0f;
+    float err = (float)(int32_t)(t - drum2LastStepMs) + since;   // the tap after the clock's last beat (ms)
+    while (err > beat * 0.5f) err -= beat;
+    while (err <= -beat * 0.5f) err += beat;
+    s_tapShift = (int32_t)lroundf(err);
+    // late (the tap after the clock's beat): the next step waits that much more (g_clkHoldMs: drum2LastStepMs stays in the past, its readers
+    // count from it); early: the grid moved sooner (the next step at once if due)
+    if (s_tapShift > 0) g_clkHoldMs = (uint32_t)s_tapShift;
+    else { g_clkHoldMs = 0; drum2LastStepMs -= (unsigned long)(-s_tapShift); }
+}
 static void bmOctStep(int d) { noteMap.setOctave((int8_t)grvClamp(noteMap.getOctave() + d, -2, 1)); }
 
 // The grooves: each 16th of the bar's offset in 16ths at SWING 100 % (+ = late); a step stays after the one before it.
@@ -163,6 +216,10 @@ static void bmChange(int d) {
     if (!d) return;
     if (bmLineId(s_bmCur) == BL_METRO) { g_set.metro = (uint8_t)grvClamp((int)g_set.metro + 5 * d, 0, 100); grvSettingsChanged(); return; }
     if (bmLineId(s_bmCur) == BL_OCT) { bmOctStep(grvClamp(d, -3, 3)); return; }
+    if (bmLineId(s_bmCur) == BL_TAP) {   // the BPM by 1, as encoder A outside the panel
+        if (extClockActive()) return;
+        bpm = (uint16_t)grvClamp((int)bpm + d, 40, 600); pots[2].value = bpmToPot(bpm); return;
+    }
     if (s_bmCur == 4 && bmPolyLine()) { if ((d > 0) != bmPolyOn()) bmPolyToggle(); return; }
     switch (s_bmCur) {
         case 0: {   // PAS / MESURES: the lengths the mode allows among 8 / 16 / 32 / 64 (bars: 1 / 2 / 4 / 8) (2026-12-12, the owner: "si je
@@ -190,6 +247,7 @@ static void bmEnc(int ea, int eb) {
     bmChange(ea);
 }
 static void bmPushB() {
+    if (bmLineId(s_bmCur) == BL_TAP) return;   // (a tap at the push's press: main.cpp)
     if (s_bmCur == 4 && bmPolyLine()) { bmPolyToggle(); return; }
     if (s_bmCur == 0) {   // PAS: the next length the mode allows, past the last back to the first (DRUMS 8 16 32 64 8)
         const int cur = bmLenGet();
@@ -213,7 +271,8 @@ static void bmTick() {   // loop(): the joystick, Y the line, X the value (repea
     static uint32_t nY = 0, nX = 0;
     // closed by the menu, or as soon as its mode is left (2026-12-12, the owner: "si je sors du mode, sors également des menus F2 ou F3")
     if (s_bmOpen && (menuOpen || !bmMode(currentMode) || currentMode != s_bmMode || (currentMode == MODE_FELUCA && fmEd != s_bmEd))) s_bmOpen = false;
-    if (!s_bmOpen) { nY = nX = 0; return; }
+    if (!s_bmOpen) { nY = nX = 0; s_tapReq = 0; return; }
+    if (const uint32_t t = s_tapReq) { s_tapReq = 0; bmTapDo(t); }
     if (s_bmCur >= bmN()) s_bmCur = (uint8_t)(bmN() - 1);
     if (const int d = joyStepY(nY)) s_bmCur = (uint8_t)grvClamp((int)s_bmCur + d, 0, bmN() - 1);   // (down = the line below; 2026-12-18: it was inverted)
     const float jx = cachedJoyX / 64.0f;
@@ -246,7 +305,7 @@ static float bmStepFactor(int step, float joySwing) {
 static void bmDraw() {   // drawScreen(), over the mode
     if (!s_bmOpen) return;
     const int n = bmN();
-    const bool tight = n > BM_LINES + 1;                   // (the note keys' lines: a taller panel, tighter lines; ends above the strip)
+    const bool tight = n > BM_LINES + 2;                   // (the note keys' lines: a taller panel, tighter lines; ends above the strip)
     const int sp = tight ? 9 : 12;
     const int x = 8, y = tight ? 12 : 26, w = 112;
     const int ly0 = y + (tight ? 21 : 24), gy = ly0 + (n - 1) * sp + (tight ? 8 : 10), hy = gy + (tight ? 15 : 17), h = hy + (tight ? 3 : 5) - y;
@@ -267,9 +326,13 @@ static void bmDraw() {   // drawScreen(), over the mode
     snprintf(v[5], sizeof v[5], "%d%%", g_set.ledAct);
     snprintf(v[6], sizeof v[6], "%d%%", g_set.ledNext);
     if (g_set.metro) snprintf(v[n - 1], sizeof v[0], "%d%%", g_set.metro); else snprintf(v[n - 1], sizeof v[0], "OFF");
-    static const char* kLines[BM_LINES_MAX] = {"PAS", "GROOVE", "SWING", "HUMAIN", "TOUCHES", "NOTES JOUEES", "NOTES A VENIR", "OCTAVE", "METRONOME"};
-    kLines[4] = "TOUCHES"; kLines[5] = "NOTES JOUEES"; kLines[6] = "NOTES A VENIR";
-    if (noteLedMode()) { kLines[n - 2] = "OCTAVE"; snprintf(v[n - 2], sizeof v[0], "%+d", noteMap.getOctave()); }
+    const char* kLines[BM_LINES_MAX] = {"PAS", "GROOVE", "SWING", "HUMAIN", "TOUCHES", "NOTES JOUEES", "NOTES A VENIR", "", "", ""};
+    if (noteLedMode()) { kLines[n - 3] = "OCTAVE"; snprintf(v[n - 3], sizeof v[0], "%+d", noteMap.getOctave()); }
+    kLines[n - 2] = "TAP BPM";
+    const bool tapping = s_tapN && millis() - s_tapLast < 2500u;
+    if (extClockActive()) snprintf(v[n - 2], sizeof v[0], "MIDI");
+    else if (tapping) snprintf(v[n - 2], sizeof v[0], "%s%d %d", (millis() - s_tapLast < 120u) ? "*" : "", (int)s_tapN, (int)bpm);
+    else snprintf(v[n - 2], sizeof v[0], "%d", (int)bpm);
     kLines[n - 1] = "METRONOME";
     kLines[0] = bmLenKind() == 2 ? "MESURES" : "PAS";
     if (bmPolyLine()) kLines[4] = "POLY";
@@ -292,7 +355,7 @@ static void bmDraw() {   // drawScreen(), over the mode
         oled.drawVLine(px, (s & 3) ? gy + 1 : gy - 2, (s & 3) ? 4 : 7);
     }
     oled.setFont(u8g2_font_5x7_tf);
-    oled.drawStr(x + 4, hy, "B:LIGNE A:VAL F2:FIN");
+    oled.drawStr(x + 4, hy, bmLineId(s_bmCur) == BL_TAP ? "B/TOUCHE:TAP F2:FIN" : "B:LIGNE A:VAL F2:FIN");
     colRect(x, y, w, h, GC_WHITE);
     colRect(x, y, w, 12, GC_ORANGE);
     colRect(x + 2, ly0 + s_bmCur * sp - hl, w - 4, sp - 1, GC_YELLOW);
@@ -329,6 +392,9 @@ int simtBeatMenu(int what) {
         case 12: return noteLedMode() ? s_nlNext : -1;
         case 13: return g_set.metro;
         case 14: return (int)s_bmClicks;
+        case 15: return (int)s_tapCount;
+        case 16: return s_tapShift;
+        case 17: return bmTapLine() ? 1 : 0;
         default: return s_bmF2At ? 1 : 0;
     }
 }

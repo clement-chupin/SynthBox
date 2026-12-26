@@ -47,14 +47,16 @@ static const uint16_t kMicToneHz[] = {800, 1200, 1600, 2000, 2500, 3200, 4000, 5
 static constexpr uint8_t kMicToneN = sizeof kMicToneHz / sizeof kMicToneHz[0];
 static uint8_t  s_micTone = 6;                                 // 4 kHz
 static int      s_micTakes = 0, s_micNext = 0;                // takes recorded since boot, the next file's number
-static File     s_micFile;
+PSRAM_TABLE(s_micW, RecWav);   // (PSRAM: ~420 bytes each)
+#define s_micW PSRAM_TAB(s_micW)
+//                                        // the take: its WAV (PARAM's format) and its live .smp
 static uint32_t s_micSamples = 0, s_micRecMs = 0, s_micKeyMs = 0;
 static float    s_micPeak = 0.0f;                              // the meter (with a fall)
 static bool     s_micHeld[MIC_SLOTS];
 // each take plays at -1 dBFS (2026-11-30, the owner: "j'enregistre un micro actif [...] je l'entends très peu"): its peak, known when it
 // stops, gives its boost (x1..x64)
 static int32_t  s_micTakePk = 0;                               // the take's peak while recorded
-static SmpLiveWriter s_micLive;                                // its .smp, written while it records
+static uint32_t s_micBadTakes = 0;                             // the takes thrown away (a write lost, 2026-12-25)
 static uint8_t  s_micDelAsk = 0;                               // B3 pressed once: "SUPPRIMER" asked (1); B3 held: "RETIRER TOUT" (2)
 static char   (*s_micPath)[96] = nullptr;                      // the keys' files (PSRAM, 16 x 96)
 static bool     s_micBrowse = false;                           // the file browser open, for key s_micBrKey
@@ -79,6 +81,7 @@ void codec_es8388_input(int sel, int gainDb);
 #else
 int g_simPgaDb = 24;   // the simulator's input: the PGA's gain, 3 dB steps (its spkloop is scaled by it, 2026-12-15)
 static void codec_es8388_input(int, int gainDb) { g_simPgaDb = (gainDb < 0 ? 0 : gainDb > 24 ? 24 : gainDb) / 3 * 3; }
+extern "C" int simPgaDbGet(void) { return g_simPgaDb; }   // (simulator/audio_out_web.c: the phone's microphone scaled by it)
 #endif
 
 // RACK's IN (2026-12-15, the audio input as a rack source, src/grv_input_in.h): while RACK holds one, the codec's input and PGA from its In /
@@ -144,6 +147,7 @@ static void micMapSave() {
     SD.mkdir("/REC");
     File f = SD.open("/REC/MICKEYS.TXT", FILE_WRITE);
     if (!f) return;
+    f.setBufferSize(512);   // (2026-12-25: the default 4 KB of internal RAM, see micRecStart())
     char l[160];
     for (int k = 0; k < MIC_SLOTS; k++) {
         const MicSlot& m = s_micSlot[k];   // (a file: its path, the 8th field, to the line's end)
@@ -208,12 +212,13 @@ static void micRecStart(int slot) {
     micMapLoad();
     SD.mkdir("/REC");
     char p[24]; micTakePath(s_micNext, p, sizeof p);
-    s_micFile = SD.open(p, FILE_WRITE);
-    if (!s_micFile) { msgShow("MICRO", "ECRITURE IMPOSSIBLE"); return; }
-    micWavHeader(s_micFile, 0);
-    if (!s_micLive.begin(p)) Serial.println("[MICRO] no live .smp: the take will be converted");
+    // RecWav (2026-12-25, the owner: "certains enregistrement / chargement ne marche pas, [...] soit une erreur de chargement, soit le
+    // sample chargé en étant bug (un son strident). Pourtant, par moment, tout fonctionne"): 512-byte stdio buffers (the WAV and its live
+    // .smp each had the default 4 KB of internal RAM, the card's writes were then lost without an error), every write checked, the take
+    // read back once closed; and PARAM's format (mono / stereo, its rate)
+    if (!recWavOpen(s_micW, p, true)) { s_micW.abort(); msgShow("MICRO", "ECRITURE IMPOSSIBLE"); return; }
     audioRecSource(0);
-    if (!audioRecStart()) { s_micFile.close(); msgShow("MICRO", "PLUS DE MEMOIRE"); return; }
+    if (!audioRecStart(s_micW.channels())) { s_micW.abort(); msgShow("MICRO", "PLUS DE MEMOIRE"); return; }
     audioStopKey((uint8_t)slot);
     s_micRec = true; s_micLatch = false; s_micRecSlot = (uint8_t)slot; s_micSel = (uint8_t)slot;   // (REC stays on: F2's, 2026-12-06)
     s_micSamples = 0; s_micRecMs = millis(); s_micTakePk = 0;
@@ -221,15 +226,14 @@ static void micRecStart(int slot) {
 }
 static void micDrain() {   // what the audio task recorded since the last pass, to the card
     if (!s_micRec) return;
-    int16_t* const buf = g_ioScratch;   // (512 used)
+    int16_t* const buf = g_ioScratch;   // (512 frames: 1024 samples in stereo)
     for (int k = 0; k < 16; k++) {
         const int n = audioRecTake(buf, 512);
         if (n <= 0) break;
-        s_micFile.write((const uint8_t*)buf, (size_t)n * 2);
-        if (s_micLive.active()) s_micLive.write(buf, n);
+        s_micW.write(buf, n);
         s_micSamples += (uint32_t)n;
-        for (int i = 0; i < n; i++) { const int32_t a = buf[i] < 0 ? -(int32_t)buf[i] : buf[i]; if (a > s_micTakePk) s_micTakePk = a; }
     }
+    s_micTakePk = s_micW.peak();
 }
 // A key whose load failed is asked again (2026-12-11, the owner: "suite à l'enregistrement successif de plusieurs cases, les premiers
 // samples enregistrés ne se chargent pas"): a take's load runs while the next one records, the card's writes and the internal RAM then
@@ -297,13 +301,21 @@ static void micRecStop() {
     audioRecStop();
     micDrain(); micDrain();
     s_micRec = false; s_micLatch = false;
-    s_micFile.seek(0);
-    micWavHeader(s_micFile, s_micSamples);
-    s_micFile.close();
-    // its .smp: valid for the WAV just closed, so the key loads it at once (no conversion)
-    int32_t pk = s_micTakePk;
-    if (s_micLive.active() && !s_micLive.finish(44 + s_micSamples * 2, &pk)) Serial.println("[MICRO] live .smp failed: converted");
-    Serial.printf("[MICRO] %lu samples recorded (%lu lost), peak %ld\n", (unsigned long)s_micSamples, (unsigned long)audioRecLost(), (long)pk);
+    // closed, read back; its .smp valid for the WAV just closed, so the key loads it at once (no conversion)
+    int32_t pk = 0;
+    const bool wavOk = s_micW.finish(&pk);
+    const char* p = s_micW.path();
+    Serial.printf("[MICRO] %lu samples recorded (%lu lost), peak %ld; %s %u ch %lu Hz\n", (unsigned long)s_micSamples, (unsigned long)audioRecLost(),
+                  (long)pk, p, (unsigned)s_micW.channels(), (unsigned long)s_micW.rate());
+    if (!wavOk) {   // thrown away: the key stays as it was, the number is not taken again
+        Serial.printf("[MICRO] %s: %lu writes failed or wrong when read back, take removed (internal free %u)\n", p,
+                      (unsigned long)s_micW.errors(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+        s_micW.remove();
+        s_micNext++; s_micBadTakes++;
+        msgShow("CARTE", "ECRITURE PERDUE: REESSAYER");
+        s_micRetryAt = 0;
+        return;
+    }
     s_micTakes++;
     const int16_t take = (int16_t)s_micNext++;
     // played as heard (2026-12-07, the owner: "que ce soit le même volume" as the monitor): no boost any more (it raised each take to
@@ -1145,9 +1157,9 @@ static void micDraw(char* buf, size_t bufN) {
         const float sec = (millis() - s_micRecMs) / 1000.0f;
         oled.setDrawColor(0); oled.drawBox(0, 16, 128, 32); oled.setDrawColor(1);
         // the take so far (its .smp's block peaks, 2048 frames each), squeezed into 128 columns as it grows; the input's scope under it
-        const uint32_t nb = s_micLive.count();
+        const uint32_t nb = s_micW.live().count();
         if (nb) {
-            const uint8_t* bp = s_micLive.blockPeaks();
+            const uint8_t* bp = s_micW.live().blockPeaks();
             const uint32_t span = nb < 128 ? 128 : nb;
             for (int x = 0; x < 128; x++) {
                 const uint32_t a = (uint32_t)x * span / 128, e = (uint32_t)(x + 1) * span / 128;
@@ -1292,6 +1304,7 @@ int simtMicro(int k) {
         case 30: return s_micOpt;
         case 31: return s_micOptCur;
         case 33: return s_micNext + 1;                   // the next take's number (MICnnn: after the highest on the card)
+        case 47: return (int)s_micBadTakes;                // takes thrown away (a write failed or read back wrong)
         case 34: return (int)s_micRetries;                 // loads asked again (a key whose load failed)
         case 36: { int m = 0; for (int i = 0; i < MIC_SLOTS; i++) if (micHas(i)) m |= 1 << i; return m; }   // the keys holding a sound (bit k)
         case 38: { uint8_t pc = 0, er = 0; const uint8_t st = audioKeyLoadStage((uint8_t)s_micSel, &pc, &er);   // the selected key's load:

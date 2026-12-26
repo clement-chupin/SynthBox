@@ -1,0 +1,43 @@
+# RACK's OSC (2026-12-25, the owner: "pour les OSC, je veux que le paramètre Q ai un nom plus explicite, et rajouter un paramètre hard sync
+# affin de forcer l'alignement de phase aux autres OSC"): Q is "Alias" (Blep / Mip / Naive); Sync On (MP_OC_SYNC, 11) restarts a classic
+# wave's phase at each period of the row's first OSC (engine Osc's in 1, GrvEP-fusion). The master here at Lvl 0: only the slave is heard,
+# a fifth higher (Crs +7); synced, its period is the master's.
+mode RACK
+wait 300
+rackclear
+wait 100
+rackadd 0 OC
+rackval OC 2 0
+rackadd 0 OC
+rackval OC 10 0
+rackval OC 3 7
+wait 300
+measure
+hwpad 1 0 down
+wait 600
+expect hz > 165
+expect hz < 185
+expect rms > 500
+hwpad 1 0 up
+wait 800
+rackval OC 11 1
+wait 300
+measure
+hwpad 1 0 down
+wait 600
+expect hz > 108
+expect hz < 122
+expect rms > 500
+expect clip == 0
+hwpad 1 0 up
+wait 800
+# Sync Off again: the slave's own pitch back
+rackval OC 11 0
+wait 300
+measure
+hwpad 1 0 down
+wait 600
+expect hz > 165
+expect hz < 185
+hwpad 1 0 up
+wait 800

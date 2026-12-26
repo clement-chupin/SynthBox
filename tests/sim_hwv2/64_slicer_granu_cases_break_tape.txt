@@ -22,10 +22,10 @@ expect slalgo == 2
 expect slgstate == 3
 expect slw0 == 0
 expect slw1 > 39900
-# les coupes égales (F4 > COUPES, la 11e ligne en GRANU depuis DRONE) : 8 cases de 5 s
+# les coupes égales (F4 > COUPES, la 3e ligne en GRANU depuis le 2026-12-26) : 8 cases de 5 s
 hwfn 4 press
 wait 400
-enc B 10
+enc B 2
 wait 100
 encpush B
 wait 400

@@ -18,6 +18,7 @@ enum SynthType : int {
 };
 
 // Osc: in 0 pitch CV (added to `pitch`), out 0.   mod: pitch (+-pitch_mod), pw, level
+// GrvEP-fusion (2026-12-25): in 1 sync, a hard sync: the phase starts again where it goes from negative to >= 0 (another oscillator wired there)
 // quality (saw / pulse / triangle only): 0 = PolyBLEP (dsp/osc.h), 1 = Mip (band-limited tables, dsp/wavetables.h, cheaper), 2 = Naive (cheapest, aliases)
 enum { OSC_WAVE, OSC_PITCH, OSC_PW, OSC_LEVEL, OSC_PITCH_MOD, OSC_QUAL, OSC_N };
 enum { WAVE_SINE_, WAVE_SAW_, WAVE_PULSE_, WAVE_TRI_, WAVE_NOISE_, WAVE_SAW_DOWN_ };

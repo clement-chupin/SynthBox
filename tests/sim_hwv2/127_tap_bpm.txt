@@ -1,0 +1,97 @@
+# TAP BPM (2026-12-25, the owner: "via le menu double clic F2, je veux accéder à un menu ''tap bpm'', permettant de détecter et caler
+# l'instrument par rapport à un rythme tappé par l'utilisateur"): src/beat_menu.inc. The BEAT panel's line before the METRONOME: a key or
+# encoder B pushed = a tap (no note), the BPM from the 3rd tap (the intervals' mean), the clock playing: its nearest beat put on the tap.
+mode DRUMS
+bpm 100
+wait 300
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+expect bmopen == 1
+expect bmtapline == 0
+enc B 20
+wait 50
+expect bmline == 6
+expect bmopen == 1
+enc B -1
+wait 50
+expect bmtapline == 1
+oled check golden/beat_tap.pbm
+# 4 taps on a key, 500 ms apart: 120 BPM, no drum played
+measure
+hwpad 0 0 press 40
+wait 440
+hwpad 0 0 press 40
+wait 440
+hwpad 0 0 press 40
+wait 440
+hwpad 0 0 press 40
+wait 200
+expect bmtaps == 4
+expect bpm >= 119
+expect bpm <= 121
+expect rms < 5
+# a pause, then encoder B's push, 600 ms apart: 100 BPM
+wait 2500
+encpush B
+wait 435
+encpush B
+wait 435
+encpush B
+wait 435
+encpush B
+wait 100
+expect bmtaps == 8
+expect bpm >= 99
+expect bpm <= 101
+# a tap off the series (far too soon) starts a new one: the BPM kept
+encpush B
+wait 100
+expect bpm >= 99
+expect bpm <= 101
+# A turned on the line: the BPM by 1
+wait 2500
+enc A 3
+wait 50
+expect bpm >= 102
+expect bpm <= 104
+enc A -3
+wait 50
+expect bpm >= 99
+expect bpm <= 101
+# the clock playing: three taps put its nearest beat on the 3rd, a 4th on time needs (almost) nothing
+hwfn 1 press 60
+wait 2400
+encpush B
+wait 435
+encpush B
+wait 435
+encpush B
+wait 100
+show bmtapshift
+wait 335
+encpush B
+wait 100
+expect bmtapshift > -25
+expect bmtapshift < 25
+expect bpm >= 99
+expect bpm <= 101
+# a new series 200 ms late (a pause, then 600 ms apart): the clock moved by ~200 ms at its 3rd tap, then on time
+wait 2335
+encpush B
+wait 435
+encpush B
+wait 435
+encpush B
+wait 100
+expect bmtapshift > 170
+expect bmtapshift < 260
+wait 335
+encpush B
+wait 100
+expect bmtapshift > -25
+expect bmtapshift < 25
+expect playing == 1
+hwfn 1 press 60
+wait 100

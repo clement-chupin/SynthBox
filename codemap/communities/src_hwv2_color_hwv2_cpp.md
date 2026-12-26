@@ -6,7 +6,7 @@ src/hwv2/color_hwv2.cpp, lines 50-150, 11 functions.
 
 Calls into: [include/grv_color.h](./include_grv_color_h.md) (12), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (2)
 
-Called from: [src/menu_games.inc](./src_menu_games_inc.md) (108), [src/menu_game.inc](./src_menu_game_inc.md) (49), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (25), [src/skin_indus.inc](./src_skin_indus_inc.md) (22), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (21), [src/project.inc](./src_project_inc.md) (21), [src/modes/slicer.inc](./src_modes_slicer_inc.md) (20), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (18), [src/modes/micro.inc](./src_modes_micro_inc.md) (17), [src/menu_styles.inc](./src_menu_styles_inc.md) (15), [src/modes/grain.inc](./src_modes_grain_inc.md) (14), [src/modes/dj.inc](./src_modes_dj_inc.md) (11)
+Called from: [src/menu_games.inc](./src_menu_games_inc.md) (108), [src/menu_game.inc](./src_menu_game_inc.md) (49), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (25), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (22), [src/skin_indus.inc](./src_skin_indus_inc.md) (22), [src/project.inc](./src_project_inc.md) (21), [src/modes/slicer.inc](./src_modes_slicer_inc.md) (20), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (18), [src/modes/micro.inc](./src_modes_micro_inc.md) (17), [src/menu_styles.inc](./src_menu_styles_inc.md) (15), [src/modes/grain.inc](./src_modes_grain_inc.md) (14), [src/modes/dj.inc](./src_modes_dj_inc.md) (11)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

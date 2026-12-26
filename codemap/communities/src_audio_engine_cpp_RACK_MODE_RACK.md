@@ -1,6 +1,6 @@
 # src/audio_engine.cpp § RACK (MODE_RACK)
 
-src/audio_engine.cpp, lines 3626-4054, 27 functions.
+src/audio_engine.cpp, lines 3626-4060, 27 functions.
 
 > The RitualMachine's module rack (ritual/, proposition 18): rack_t is pure data that main.cpp edits with ritual/core/rack.h; rack_graph_build() compiles it into a GraphDesc for a fifth Engine instance, played from the keyboard. Same rebuild rules as the friend's engine_synth.cpp: a changed structure or voice count reloads the graph (Engine::load swaps it at the next block), otherwise only the moved values are posted (set_param / set_edge_depth / set_blob). Created on the first entry into the mode, never before (its heap and graphs are all PSRAM). No sample bank: the rack's sampler module (SM) is not offered in MODE_RACK.
 

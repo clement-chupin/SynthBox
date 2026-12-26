@@ -1,6 +1,6 @@
 # src/main.cpp § INSTRUMENT BROWSER
 
-src/main.cpp, lines 3938-4135, 13 functions.
+src/main.cpp, lines 4002-4199, 13 functions.
 
 Calls into: [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (2)
 
@@ -8,16 +8,16 @@ Called from: [src/menu_game.inc](./src_menu_game_inc.md) (22), [src/menu_games.i
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 3938 | `menuLayDefault()` |  | menuCols |
-| 3950 | `menuTabCount()` | The grid's columns for the navigation of the theme (g_set.ui): a list 1, a row (carousel, platforms, space, board) every mode on one row, else the theme's CO... |  |
-| 3951 | `menuTabName(int t)` |  |  |
-| 3953 | `menuItemByLabel(const char* lb)` | A mode's label (menuLabels[]) as a theme writes it: the default layout's item first (two items share "303S"), any case | uiRowNav |
-| 3963 | `menuCols()` | A theme.txt line (its key upper-cased, its value as written): ONGLET=NAME:LABEL,LABEL,... | uiRowNav |
-| 3965 | `menuColW()` |  | menuCols |
-| 3967 | `menuColW()` | (the first board's 3 columns: 42) | menuCols |
-| 3969 | `menuLayParse(const char* key, const char* val)` |  | menuItemByLabel |
-| 4001 | `menuCatSize(uint8_t cat)` |  |  |
-| 4004 | `menuCatItem(uint8_t cat, uint8_t idx)` |  |  |
-| 4009 | `menuItemListed(uint8_t item)` | Only items still listed in a fixed tab are valid recents — drops entries saved by an older firmware whose mode has since been merged/unlisted (NOOB2, OMNI2, ... |  |
-| 4015 | `menuRecentLoad()` |  | begin, menuItemListed |
-| 4027 | `menuRecentPush(MenuItem item)` |  | begin, menuItemListed |
+| 4002 | `menuLayDefault()` |  | menuCols |
+| 4014 | `menuTabCount()` | The grid's columns for the navigation of the theme (g_set.ui): a list 1, a row (carousel, platforms, space, board) every mode on one row, else the theme's CO... |  |
+| 4015 | `menuTabName(int t)` |  |  |
+| 4017 | `menuItemByLabel(const char* lb)` | A mode's label (menuLabels[]) as a theme writes it: the default layout's item first (two items share "303S"), any case | uiRowNav |
+| 4027 | `menuCols()` | A theme.txt line (its key upper-cased, its value as written): ONGLET=NAME:LABEL,LABEL,... | uiRowNav |
+| 4029 | `menuColW()` |  | menuCols |
+| 4031 | `menuColW()` | (the first board's 3 columns: 42) | menuCols |
+| 4033 | `menuLayParse(const char* key, const char* val)` |  | menuItemByLabel |
+| 4065 | `menuCatSize(uint8_t cat)` |  |  |
+| 4068 | `menuCatItem(uint8_t cat, uint8_t idx)` |  |  |
+| 4073 | `menuItemListed(uint8_t item)` | Only items still listed in a fixed tab are valid recents — drops entries saved by an older firmware whose mode has since been merged/unlisted (NOOB2, OMNI2, ... |  |
+| 4079 | `menuRecentLoad()` |  | begin, menuItemListed |
+| 4091 | `menuRecentPush(MenuItem item)` |  | begin, menuItemListed |

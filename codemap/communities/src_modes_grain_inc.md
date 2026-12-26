@@ -1,6 +1,6 @@
 # src/modes/grain.inc
 
-src/modes/grain.inc, lines 36-440, 34 functions.
+src/modes/grain.inc, lines 36-441, 34 functions.
 
 > MODE_GRAIN, the menu's GRANU since 2026-12-08 (src/modes/grain.inc): a granular sampler on ONE sample, on one page. The owner: "je veux repenser le mode GRANU : manipulation d'un seul sample, le tout sur une même page, un vrai sampler granulaire, tu peux t'inspirer du EVIL PET". The Evil Pet (Endorphin.es; design only): a buffer filled from a file or the input (once, or LIVE: always recording, an effect on what comes in, overdubbed), grains read from POSITION + a moving scan, their SIZE, the DENSITY, PITCH, SPRAY (the position's randomness), then SPREAD (stereo), DETUNE, SHAPE (the window: smooth to percussive), a share REVERSED; played polyphonically from the keys or as a drone; the screen shows the buffer and the grains moving in it. The old GRANU (4 samples cut in slices, MODE_GRANULAR2) stays in the tree, off the menu (structure/CLEANUP.md); the runner's "mode GRANU" still finds i...
 
@@ -21,26 +21,26 @@ Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (30), [src/ma
 | 79 | `grBrowsePick()` |  | djEntryPath, djOpen, grLoad |
 | 85 | `grRecToggle()` |  | audioGrainRec, audioGrainRecMode, audioGrainState, micApply, msgShow |
 | 95 | `grSaveStart()` |  | audioGrainLen, audioGrainRate, msgShow, write |
-| 113 | `grSaveTick()` |  | audioGrainCopy, msgShow, write |
-| 124 | `grLabels()` | ---- the hooks ---- | fxParamName |
-| 130 | `grEnter(uint8_t prev)` |  | audioGrainLoad, audioGrainNote, audioGrainOpen, grBrowseOpen, grSend |
-| 140 | `grExit(uint8_t next)` |  | audioGrainOpen |
-| 146 | `grPlay()` | F1: the drone (the cloud at the root, no key) | audioGrainNote, msgShow |
-| 153 | `grOptValue(int i, char* o, size_t n)` |  | audioGrainCap, audioGrainIsLong |
-| 165 | `grOptChange(int d)` |  | audioGrainIsLong, audioGrainLoad, audioGrainLong, audioGrainNote, grSaveStart, grSend, grvClamp, msgShow |
-| 178 | `grButton(uint8_t btn, bool pressed)` | the logical buttons: 1 the files (F2), 3 the options (F4) | grBrowseOpen |
-| 183 | `grKey(uint8_t row, uint8_t col, bool pressed)` | (the keys' task: notes only) | grNoteOff, grNoteOn, micSlotOf |
-| 190 | `grFmt(int layer, int k, char* o, size_t n, float* norm)` | the knobs: [layer][k] -> the value, its text, its norm (the catch) |  |
-| 204 | `grPotLive(int i, char* out, size_t n, float* norm)` |  | grFmt |
-| 205 | `grPots()` |  | applyFxPots, grFmt, grSend, grvClamp, potAcc, potPopupShow |
-| 229 | `grEnc(int ea, int eb)` | A the position, B the scan's speed | abs, djBrowseMove, grOptChange, grSend, grvClamp, millis, msgShow |
-| 251 | `grPush()` | encoder B pushed: FREEZE (the scan stopped / back); the files: open / pick | grBrowsePick, grOptChange, grSend, msgShow |
-| 258 | `grModeBtn(int i, char* lbl, size_t n, bool act)` | HWV2's B1..B3 | audioGrainRecMode, grHoldSet, grRecToggle, msgShow |
-| 264 | `grTick()` |  | audioGrainWave, djBrowseMove, grOptChange, grSaveTick, grSend, grvClamp, millis |
-| 283 | `grDrawBrowser(char* buf, size_t bufN)` |  | colRect |
-| 305 | `grDraw(char* buf, size_t bufN)` |  | audioGrainCap, audioGrainLen, audioGrainLoadFrac, audioGrainRate, audioGrainRecMode, audioGrainScan, audioGrainState, audioGrainVis +12 |
-| 395 | `grLeds()` |  | crdToIdx, grKeySemis, grVoiceOf |
-| 409 | `simtGrain(int k)` | The runner's metrics (simtGrain()) | audioGrainCap, audioGrainLen, audioGrainLoadFrac, audioGrainMaxGrains, audioGrainRecMode, audioGrainScan, audioGrainSpawned, audioGrainState |
-| 437 | `simtGrainLoad(const char* path)` |  | grLoad |
-| 438 | `simtGrainPush()` |  | grPush |
-| 439 | `simtGrainOpt(int line, int d)` |  | grOptChange, grvClamp |
+| 114 | `grSaveTick()` |  | audioGrainCopy, msgShow, write |
+| 125 | `grLabels()` | ---- the hooks ---- | fxParamName |
+| 131 | `grEnter(uint8_t prev)` |  | audioGrainLoad, audioGrainNote, audioGrainOpen, grBrowseOpen, grSend |
+| 141 | `grExit(uint8_t next)` |  | audioGrainOpen |
+| 147 | `grPlay()` | F1: the drone (the cloud at the root, no key) | audioGrainNote, msgShow |
+| 154 | `grOptValue(int i, char* o, size_t n)` |  | audioGrainCap, audioGrainIsLong |
+| 166 | `grOptChange(int d)` |  | audioGrainIsLong, audioGrainLoad, audioGrainLong, audioGrainNote, grSaveStart, grSend, grvClamp, msgShow |
+| 179 | `grButton(uint8_t btn, bool pressed)` | the logical buttons: 1 the files (F2), 3 the options (F4) | grBrowseOpen |
+| 184 | `grKey(uint8_t row, uint8_t col, bool pressed)` | (the keys' task: notes only) | grNoteOff, grNoteOn, micSlotOf |
+| 191 | `grFmt(int layer, int k, char* o, size_t n, float* norm)` | the knobs: [layer][k] -> the value, its text, its norm (the catch) |  |
+| 205 | `grPotLive(int i, char* out, size_t n, float* norm)` |  | grFmt |
+| 206 | `grPots()` |  | applyFxPots, grFmt, grSend, grvClamp, potAcc, potPopupShow |
+| 230 | `grEnc(int ea, int eb)` | A the position, B the scan's speed | abs, djBrowseMove, grOptChange, grSend, grvClamp, millis, msgShow |
+| 252 | `grPush()` | encoder B pushed: FREEZE (the scan stopped / back); the files: open / pick | grBrowsePick, grOptChange, grSend, msgShow |
+| 259 | `grModeBtn(int i, char* lbl, size_t n, bool act)` | HWV2's B1..B3 | audioGrainRecMode, grHoldSet, grRecToggle, msgShow |
+| 265 | `grTick()` |  | audioGrainWave, djBrowseMove, grOptChange, grSaveTick, grSend, grvClamp, millis |
+| 284 | `grDrawBrowser(char* buf, size_t bufN)` |  | colRect |
+| 306 | `grDraw(char* buf, size_t bufN)` |  | audioGrainCap, audioGrainLen, audioGrainLoadFrac, audioGrainRate, audioGrainRecMode, audioGrainScan, audioGrainState, audioGrainVis +12 |
+| 396 | `grLeds()` |  | crdToIdx, grKeySemis, grVoiceOf |
+| 410 | `simtGrain(int k)` | The runner's metrics (simtGrain()) | audioGrainCap, audioGrainLen, audioGrainLoadFrac, audioGrainMaxGrains, audioGrainRecMode, audioGrainScan, audioGrainSpawned, audioGrainState |
+| 438 | `simtGrainLoad(const char* path)` |  | grLoad |
+| 439 | `simtGrainPush()` |  | grPush |
+| 440 | `simtGrainOpt(int line, int d)` |  | grOptChange, grvClamp |

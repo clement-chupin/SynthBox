@@ -4,7 +4,7 @@ simulator/hal/U8g2lib.h, lines 13-133, 2 functions (vendored: keep changes minim
 
 > U8g2lib HAL stub for GrvEP simulator Uses the real u8g2 C library for rendering, but with null I2C callbacks. The framebuffer lives in RAM; SDL reads it via getBufferPtr().
 
-Calls into: [src/smp_import.cpp](./src_smp_import_cpp.md) (2), [engine/offline/process.cpp](./engine_offline_process_cpp.md) (1)
+Calls into: [src/smp_import.cpp](./src_smp_import_cpp.md) (3)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

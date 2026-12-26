@@ -166,6 +166,28 @@ retries ("NOUVEL ESSAI n/8", "ABANDON: B3 RETIRER"); the grid's cells "3 42%" / 
 less (a recording never closed: on the board its size stays 0), not asked again. The owner's stuck keys were two REC takes of 0 bytes
 (/PROJETS/P020, P021). Runner `sdjunk NAME [BYTES]`, metrics `micstage` (KLS x 1000 + % / error), `micretry`; test
 `sim_hwv2/125_sampl_chargement_pct`.
+**A take written wrong is thrown away** (2026-12-25, the owner: "certains enregistrement / chargement ne marche pas, ça fait soit une
+erreur de chargement, soit le sample chargé en étant bug (un son strident). Pourtant, par moment, tout fonctionne"; board not
+connected, not reproduced): the take's WAV and its live .smp each had the default 4 KB stdio buffer in internal RAM (REC's lost writes of
+2026-12-24), so every recorder of the input now opens with `setBufferSize(512)` (SAMPL's WAV and MICKEYS.TXT, `SmpLiveWriter`,
+`SmpImporter`'s output, LOOP, SLICER, RECORD INPUT, GRANU's SAUVER, DJ's REC); SAMPL counts its failed writes (`s_micWrErr`) and reads the
+take back once closed (`micTakeCheck()`: the size, RIFF / fmt / data, the rate, 16 bits); a take that fails is removed, its .smp never
+finished, "CARTE / ECRITURE PERDUE: REESSAYER", the key left as it was (`s_micBadTakes`, serial `[MICRO] ...: N writes failed or wrong
+when read back, take removed (internal free N)`). The data blocks are not read back (a write lost in the middle with no error stays
+possible). Runner `writefail N` (the next N writes of a file fail), metric `micbad` (bridge too); test `sim_hwv2/131_sampl_ecriture_perdue`.
+**The recordings' format: PARAM's REC CANAUX / REC FREQUENCE** (2026-12-25, the owner: "régler l'enregistrement des .wav, en mono ou
+stéréo, et en khz dans le menu param"): HWV2's cards 12 / 13 (`g_set.recCh` 0 mono / 1 stereo, `g_set.recRate` an index of `kRecRates[]`
+44.1 / 32 / 22.05 / 16 / 11.025 / 8 kHz; `recFmtCh()`, `recFmtRate()` capped at the engine's rate: ECO records at 16 kHz). Every recorder
+writes through **`RecWav`** (smp_import.h: `begin(path, inCh, inRate, outCh, outRate, live)`, `write()`, `finish()` = the header, the file
+read back and checked, false on any error, `abort()` / `remove()`; 512-byte stdio buffers; an 8th-order Butterworth low-pass at 0.45 x the
+new rate then linear interpolation; 2 -> 1 averaged; the live .smp the mono mix at the WAV's rate, `SmpLiveWriter::begin(src, rate)`);
+`recWavOpen(w, path, live, mono)` in main.cpp; the writers are PSRAM_TABLEs (`s_micW`, `lpW`, `slRecW`, `s_irW`, `s_djRecW`,
+`s_pjRecW`, `s_pjStemW[]`). The record ring holds frames of `g_recCh` channels (`audioRecStart(ch)`, false while a take of the other format
+runs; it grows to 32768 samples at the first stereo take); the input in stereo when its channel is both (each side its gain and 60 Hz
+high-pass, the gate shared; else the mono copied), the output's limiter one envelope for both. REC's tracks stay mono; the modes count
+in engine frames (LOOP's period, REC's loop). Not changed: GRANU's SAUVER, DUO's buffers. Runner `recfmt CH HZ`, `micinr FREQ AMP` (the
+right channel's sine), `wavread PATH` (metrics `wavch`, `wavrate`, `wavframes`, `wavbits`, `wavok`, `wavhzl` / `wavhzr`, `wavrmsl` /
+`wavrmsr`), metrics `recch`, `recrate`; tests `sim_hwv2/132_rec_format_wav`, `133_rec_format_pistes`.
 **RECORD INPUT in every sample browser** (same day, "dans BREAK, STONE, GRANU..."): `src/modes/inrec.inc`. `sdListDir()` puts
 `kSdRecLine` ("* ENREGISTRER L'ENTREE", a "folder": the loops over files skip it) right after ".." in STONE, GRANU, BREAK, SAMPS
 (`irBrowserMode()`, HWV2); DJ's browser has it above its first entry (`djBrMove()`, `s_djRecLine`, into the deck pushed). The click chain
@@ -279,6 +301,13 @@ from boot (FM1's pattern plays on the shared clock); the UI posts through a queu
 mirrored UI-side from the instrument's own values (`fe_inst_knob()`: a first turn never jumps). The owner's rule
 (2026-11-13): a new instrument or feature ports the FM-1 firmwares' own code and presets when their licence allows,
 rather than approximating them. Tests `30_fm1`, `32_fm1_kits`, `34_fm1_bank`.
+**A step's notes keep their played order** (2026-12-25, the owner: "si jamais je joue plusieurs notes sur un même tempo, tu dois
+retenir quel note est joué en premier, pour les instruments glide comme acid 303"): a step's slots are played in slot order, and a
+note written took the first free slot (or kept its old one when replayed), so a gliding sound slid the wrong way. `seqStepPut()`
+(main.cpp, before `FmTrack`) puts the new note after the others (the step compacted, a replayed note moved last, a full step loses
+its last), `seqStepRemapKeys()` / `seqStepRemapMask()` follow the held keys' slots; FM1 / DX7 and rack_seq.inc (RACK, SERUM).
+Runner metric `fm1order` (the first step's notes, n0 x 1e6 + n1 x 1e3 + n2; the runner prints a metric with 9 digits now); test
+`sim_hwv2/130_ordre_notes_pas`.
 **Long patterns (2026-11-25**, the owner: "une drum sur 16 pas et une FM1 sur 64 ou 128", inspired by Ableton's
 duplicate and the Elektron / Electribe pages): FM1's slots hold `FM1_STEPS` 128, each pattern's length is `fm1Len[]`
 (16..128), DRUMS (TRIBE) holds `TR_STEPS` 64 a part (its `last[]`; `TR_BAR` 16 is the bar). In both, B2 held + JY up =
@@ -399,7 +428,23 @@ data), whose P4-P7 pages are `kRackFmPages` / `kRackStrPages`; row M's FX play a
 (2026-11-24, a chord of as many notes, render load, idle ~0.22): FM 4 0.61, 6 0.77, 8 0.94 (late blocks); Strings 8 0.43,
 16 0.54, 24 0.66, 32 0.80. Caps: FM 6 (`kRackFmMaxVoices`), Strings 24 (`kRackStrMaxVoices`, 8 at start; his 8 / 32). **Plaits models do not fit at 4 voices**
 (an OSC on one: 1.06-1.73, dropouts; Braids 0.7): open, proposition 08. Runner: `rackvoices`, `rackwave`. Each type's level make-up: `kRackTypeGain` (+10 dB). **2026-12-11** (the owner: "les preset FM et STR soit considérés comme un osc, qu'on puisse les supprimer comme n'importe quel module"): FM / STRINGS are also the SOURCE family's items after OSC (`rackMenuItems()` +2, `rackInsertPicked()`); their cell is deleted like a module (`rackSynthDelete()`: rows 1-2 emptied, the modules the cell kept go too, MODULAR again, row M kept); a module picked on the cell replaces it the same way. Runner metrics `rackkind` (SYNTH_*), `rackbr`, `rackrowm`; test `sim_hwv2/69_rack_fm_module`. Test `63_rack_fm_strings` (the runner's `racktype`).
-Then (same day, the owner: "que les FM DX7, STR ou FM1 dans RACK se comporte comme un osc, qu'on puisse en mettre 2 sur les lignes 1 et 2"; "B3, un appui simple change de page du module, un appui long propose de supprimer"): **DX (FM DX7) and ST (Strings) are SOURCE modules** (`MOD_DX7` / `MOD_STRSRC` appended in rack.h; `dx_mp`: Ptch 1..128, Algo, Fb, Lvl; `ss_mp`: the STRINGS page's values), the rack stays MODULAR; PRESET's FM / STRINGS = a modular rack with that module alone on row 1 (`rackPresetSource()`). rack_graph.cpp (GrvEP-fusion): a `T_DX7` node per DX (its patch `dx_patch[]` by set_blob at the load, `RackGraph::kMaxDx` 2; **`dx_count` reset at each build**: a rack loaded after a two-DX one kept the second patch and a single DX stayed mute), a `T_STRINGS` node then a `T_GAIN_V` (+10.2 dB) on its aux id; the old types' make-up is in the modules (DX gain x3.4, Strings' gain node: within 4 dB of an OSC); a branch whose sources are all DX / ST has no AMP ENV (`own_env`: their own envelopes, the tail from their release). Voices: `rackCapVoices()` (1 DX: `qRackFmMax()`, 2 DX: half, at least 2). **B3 = the module's next page; deleting = B1 (the menu) then B2 "SUPPR"** on the selected module / the FM / STRINGS cell: "B2: SUPPRIMER X ?" over the menu, B2 again deletes and closes it, B1 / B3 / B or JX turned cancel (`rackDelAsk`; the owner, same day: "B1 ouvre le menu de module, et B2 propose supprimer module actuellement sélectionné"; B3 held asked it for a few hours). Runner `racksrc DX|ST`, metric `racknv` (the rack's voices); test `sim_hwv2/70_rack_dx_st_sources`. **FM1 in RACK** (same day, the owner: "en preset de RACK, je veux FM1 en plus de FM et STR"; picked: a shared source): `MOD_FM1SRC` ("FM", shown FM1; `f1_mp`: Inst 1..128, K1-K4 = the instrument's own four knobs, labelled and valued as in FM1, `rackMpLabel()` / `rackMpFormat()`; Lvl), SOURCE's 4th item and PRESET's 3rd ("FM1 LES SONS DE FM1", the factory racks one further). Shared-only: one instrument for the rack, played by Felucca's part 1 (free since FM2 = DX7; the facade's part id 2, `kFeRackPart`), whose output goes, at `kFeRackLevel` 3.6 (= FM1 mode's level), into GrvEP's `ExtIn` module (`src/grv_ext_in.h`, id 121, registered in RACK's engine: `g_grvExtIn` written by `feFinish()`) where the cell sits in the shared chain (after it: row M's FX; a source before it is summed through a `T_GAIN`). `rackF1Sync()` (audio_engine.cpp, at each `audioRackApply()`) loads the instrument / sends the knobs; RACK's notes also go to that part. Runner `racksrc FM`; test `sim_hwv2/72_rack_fm1_source`. Cost: none while it is not used (the host renders a part only with voices).
+Then (same day, the owner: "que les FM DX7, STR ou FM1 dans RACK se comporte comme un osc, qu'on puisse en mettre 2 sur les lignes 1 et 2"; "B3, un appui simple change de page du module, un appui long propose de supprimer"): **DX (FM DX7) and ST (Strings) are SOURCE modules** (`MOD_DX7` / `MOD_STRSRC` appended in rack.h; `dx_mp`: Ptch 1..128, Algo, Fb, Lvl; `ss_mp`: the STRINGS page's values), the rack stays MODULAR; PRESET's FM / STRINGS = a modular rack with that module alone on row 1 (`rackPresetSource()`). rack_graph.cpp (GrvEP-fusion): a `T_DX7` node per DX (its patch `dx_patch[]` by set_blob at the load, `RackGraph::kMaxDx` 2; **`dx_count` reset at each build**: a rack loaded after a two-DX one kept the second patch and a single DX stayed mute), a `T_STRINGS` node then a `T_GAIN_V` (+10.2 dB) on its aux id; the old types' make-up is in the modules (DX gain x3.4, Strings' gain node: within 4 dB of an OSC); a branch whose sources are all DX / ST has no AMP ENV (`own_env`: their own envelopes, the tail from their release). Voices: `rackCapVoices()` (1 DX: `qRackFmMax()`, 2 DX: half, at least 2). **B3 = the module's next page; deleting = B1 (the menu) then B2 "SUPPR"** on the selected module / the FM / STRINGS cell: "B2: SUPPRIMER X ?" over the menu, B2 again deletes and closes it, B1 / B3 / B or JX turned cancel (`rackDelAsk`; the owner, same day: "B1 ouvre le menu de module, et B2 propose supprimer module actuellement sélectionné"; B3 held asked it for a few hours). Runner `racksrc DX|ST`, metric `racknv` (the rack's voices); test `sim_hwv2/70_rack_dx_st_sources`. **An OSC's Alias and Sync** (2026-12-25, the owner: "le paramètre Q ai un nom plus explicite, et rajouter un paramètre hard sync affin de
+forcer l'alignement de phase aux autres OSC"): Q is shown "Alias" (Blep / Mip / Naive, rack.c); **Sync** (`MP_OC_SYNC`, appended, Off / On,
+shown on a classic wave with an OSC before it in its row): rack_graph.cpp cables the row's first OSC's output into its `In 1`; the engine
+Osc (GrvEP-fusion in synth_modules.cpp) has a 2nd input "sync": its phase starts again each time that signal goes from negative to >= 0
+(`run_sync()`, every wave / quality, the reset not band-limited; unplugged = `ctx.silence`, not looked at: bit for bit as before). A row
+with a synced OSC runs its first OSC at full level and applies its Lvl after (`row_sync`): at Lvl 0 it still leads. Not on the engines /
+models (OSCX, MI). Test `sim_hwv2/128_rack_osc_sync`. **An ENV with no target = the row's ADSR** (2026-12-25, the owner: "je n'arrive pas à faire de système ADSR facilement [...] si on place
+un module enveloppe, avant ou après les modules en Target none, ça module le volume global des modules comme une enveloppe adsr"):
+rack_graph.cpp (GrvEP-fusion): the first MOD_ENV of a row 1 / 2 with no target (`amp_slot`) is that row's amp envelope in place of the
+AMP ENV page (its node on the ENV's own id, gated by the note; Para's shared amp takes its values; DX / ST alone: on top of their own
+envelopes), the voice's tail its release + 400 ms; anywhere in the row. Its DEST shows VOLUME (`rackEnvIsAmp()`), its links "-> VOLUME DE
+LA LIGNE". Its Dpth is not used. Test `sim_hwv2/129_rack_env_volume`.
+**F4 = the octave again in RACK** (same day, the owner: "dans RACK, je ne peut pas régler l'octave via F4"; "dans FM1, via F4, on ne vois
+pas sur quelle octave on est réglé"): RACK's F4 opens a mode module's interface on such a module, else steps the octave (its label OCT /
+MODE); `octStepShow()` (FM1, SERUM, RACK) shows a banner OCTAVE +N, and the sequencer roll's info row (`seqRollDraw()`: FM1, DX7, SERUM)
+shows OCT+N; F4 tapped twice (ARPEGE) gives the first tap's octave back and hides its banner (`hwv2BannerHide()`). Test
+`sim_hwv2/57_rack_sequenceur` (F4's octave in RACK). **FM1 in RACK** (same day, the owner: "en preset de RACK, je veux FM1 en plus de FM et STR"; picked: a shared source): `MOD_FM1SRC` ("FM", shown FM1; `f1_mp`: Inst 1..128, K1-K4 = the instrument's own four knobs, labelled and valued as in FM1, `rackMpLabel()` / `rackMpFormat()`; Lvl), SOURCE's 4th item and PRESET's 3rd ("FM1 LES SONS DE FM1", the factory racks one further). Shared-only: one instrument for the rack, played by Felucca's part 1 (free since FM2 = DX7; the facade's part id 2, `kFeRackPart`), whose output goes, at `kFeRackLevel` 3.6 (= FM1 mode's level), into GrvEP's `ExtIn` module (`src/grv_ext_in.h`, id 121, registered in RACK's engine: `g_grvExtIn` written by `feFinish()`) where the cell sits in the shared chain (after it: row M's FX; a source before it is summed through a `T_GAIN`). `rackF1Sync()` (audio_engine.cpp, at each `audioRackApply()`) loads the instrument / sends the knobs; RACK's notes also go to that part. Runner `racksrc FM`; test `sim_hwv2/72_rack_fm1_source`. Cost: none while it is not used (the host renders a part only with voices).
 A reload that does not fit next to the sounding graph swaps in an empty rack first (`rackLoad()`, test
 `arenahold`).
 **The friend's engine and rack merged up to his `c972b2e` (2026-12-09)**: `engine/` and `ritual/` three-way merged
@@ -836,7 +881,15 @@ catch, `potEnum()` for the lists), F1 PLAY F2 REC F3 FX F4 the octave; **the joy
 noteKeyLeds like RACK. **HWV2's screen** (2026-12-22, the owner: "comme pour FM1 et DX7, supprimer l'affichage de bpm"): the top compacted to y 81, FM1's piano roll under it (`seqRollDraw()` in main.cpp, shared with `fmDrawSeqRoll()`; the strip slim); golden `serum_roll`. **The sequencer is RACK's**: `rack_seq.inc` compiled again in `namespace serseq` (`RK_MODE` / `RK_NOTE_ON` /
 `RK_NOTE_OFF` / `RK_NAME` macros; `sq` is Arduino's `sq()`: not a namespace name), forward declarations in main.cpp's serseq block.
 Projects `kPj[]` "seSeq", "seCur", "sePatch", sePreset. Runner `serumpreset N`, metrics `sepreset`, `sepage`, `sevoices`, `secap`,
-`sepresets`, `separN` (x 1000), `sq*` (as `rk*`); test `sim_hwv2/115_serum`. Static RAM +1.9 KB (the voices, the ring, serseq's state).
+`sepresets`, `separN` (x 1000), `sq*` (as `rk*`); test `sim_hwv2/115_serum`. **The modules** (2026-12-25, the owner: "le mode sérum est complexe à prendre en main, et le système de page n'est pas adapté [...] un
+système plus visuel, comme pour le mode rack [...] naviguer via le joystick"): the 44 values grouped in 12 modules on a 4 x 3 grid in the
+signal's order (`kSeMods[]`: OSC 1, OP 2, OP 3, OP 4 / FM, FILTRE, AMPLI, JEU / ENV 2, LFO 1, LFO 2, PRESET; RACK's family colours), each
+cell drawing its state (`seDrawCell()`: the operator's wave and ratio, the FM amount, the filter's curve, the envelopes, the LFO's shape and
+rate, a modulator with no route dotted); the joystick (no key held) moves the cursor (`seCellMove()`, the grid wraps; REC stopped JX stays
+the step cursor), K1-K4 = the module's values (`seParamAt()`), B3 its 2nd page (FILTRE, ENV 2, LFO 1), encoder B turned the preset,
+turned while pushed the next module; PRESET's K1 the preset, K2 the category. HWV2's screen: the preset line 10..17, the grid 19..66, the
+module and K1-K4 68..108, the roll 110..151. HWV1 steps through every module's pages (`sePage` = the flat index). Metrics `secell`,
+`sepage` (the module's page); goldens `serum_modules`, `serum_roll`. Static RAM +1.9 KB (the voices, the ring, serseq's state).
 
 ## MODE_POLYR ("POLY") — a length and a time base per drum (2026-12-09, `src/modes/polyr.inc`; off the menu since 2026-12-18: DRUMS's POLY)
 
@@ -1123,6 +1176,13 @@ lines), `bmMetroClick()` from the shared step block on each beat: `audioMetroCli
 **OCTAVE** (2026-12-19, the owner: "on intégrera la fonctionnalité d'octave dans F2 > Beat menu"): in the note modes (`noteLedMode()`:
 FM1 / DX7 not a kit, RACK) the line before METRONOME (`BL_OCT`, `bmOctStep()`: `noteMap`'s octave -2..+1, A turned / JX, B pushed the
 next); RACK's F4 is the modules' interface now (below). Test `sim_hwv2/99_beat_octave`.
+**TAP BPM** (2026-12-25, the owner: "un menu ''tap bpm'', permettant de détecter et caler l'instrument par rapport à un rythme tappé"):
+the line before METRONOME in every `bmMode()` (`BL_TAP`; the note modes' OCTAVE before it). On it a key (eaten in `handleNoteKeyAudio()`) or
+encoder B at its PRESS is a tap (`bmTapIn()` -> `bmTapDo()` in `bmTick()`); A / JX the BPM by 1. The tempo from the 3rd tap = the mean of the
+last 8 taps' intervals (a pause over 2 s or an interval off by 40 % starts a series; folded into 40..300); the clock playing (not under MIDI
+clock), each tap from the 3rd puts the shared clock's nearest beat on it: early, `drum2LastStepMs` moved back; late, `g_clkHoldMs` delays
+the next 16th once (`drum2LastStepMs` must never be in the future: `seqStepDue()`'s unsigned math read it as a huge lateness). The beat
+only, not the bar's 1. Metrics `bmtaps`, `bmtapshift`, `bmtapline`; test `sim_hwv2/127_tap_bpm`.
 **ARPEGE — the arpeggiator** (2026-12-21, `src/arp_menu.inc`; the owner: "je veux rajouter une arpègiateur, régler par un menu accèder
 via un double clic de F4, similaire au menu de beat et menu de scale de F2 - F3"): F4 tapped twice in FM1 / DX7 (not a kit) or RACK (not
 on a DRUMS / MPC / SIREN module: `arpModeOk()`) opens GAMME's twin (the 1st tap's octave given back, `s_arF4At` / `s_arF4Oct` in
@@ -1498,7 +1558,15 @@ window is `sim_window_hwv2_plain.cpp.old` (CLEANUP 3a11). The five builds, all f
   (`shell.html`) labels each control with its PC key (`docs/grvmini/layout.txt`, the layout from Chrome's `getLayoutMap()`, AZERTY
   guessed for a French Firefox, corrected by each key pressed), a button hides them. **The mouse / fingers**: SDL's renderer already
   gives them in base.png's pixels (`SDL_RenderSetLogicalSize()`): the window used them as is since 2026-12-08 (they were scaled twice:
-  a click landed elsewhere, on every target). (`web/` + `docs/index.html` stay the first board's web build.)
+  a click landed elsewhere, on every target).  **The microphone and the recordings** (2026-12-25, the owner: "pour le site web accessible via téléphone/tablette, on puisse
+  enregistrer et utiliser le micro"): `web/grvmini/grv_micro.js` (copied to docs/grvmini/ by build.sh, both pages: the phone's ☰ > Micro /
+  Enregistrements, the PC page's bar) asks getUserMedia (no echo cancellation / noise suppression / AGC; needs https or localhost) and
+  connects it to the worklet node's input (`numberOfInputs` 1; `Module.grvAudioNode` / `grvAudioCtx` set by `nodeCreated()`'s EM_ASM);
+  `audio_out_web.c` keeps the input in a ring at the context's rate and hands 64 frames at the engine's rate to `audioInputBlock()` before
+  each render while `grvMicSet(1)`, scaled by the simulated PGA (`simPgaDbGet()`, micro.inc: +12 dB, MICRO's default = unity); so every
+  input mode records the phone's microphone. Enregistrements lists the card's /REC and /PROJETS files (MEMFS: lost at a reload) to
+  download. `Module._grvMicLevel()` = the input's peak since the last call. Checked in headless Chromium (playwright of `~/.venvs/grvsim`,
+  `--use-fake-device-for-media-stream`: its beep is full scale). (`web/` + `docs/index.html` stay the first board's web build.)
 - **Android**: `./build_native_apk.sh` (first time `android-native/setup_android.sh`) -> `android-native/app/build/outputs/apk/debug/
   app-debug.apk`, now HWV2 by default (`GRVEP_HWV2` option in its CMake, portrait, "GRV-mini"). **Its own portrait skin** (2026-12-08, the owner: "utiliser au mieux le format
   téléphone [...] plus gros et lisibles [...] un .svg spécial téléphone"): `tools/anim/habillage_telephone/` (its planche.svg 360 x 832:
@@ -1592,12 +1660,24 @@ background; the shifter set only in SLICER), TENU / BOUCLE stop a slice after it
 DEROULE / BREAK, starts / stops with it in `slTick()`), **F2 = REC** (stopped: step entry at the cursor, the same slice there again taken
 off; playing: the nearest step, `slqRecordPress()` / `Release()`; PORTIONS keys only), F2 held + JY / BEAT's PAS the length (`bmMode()`,
 `seqCurLen()`), F4's last lines MOTIF (queued while playing) and EFFACER MOTIF (pushed twice); **the files = encoder B's push only**; GRANU's
-drone = F4's DRONE (F1 until then); F1's window loop went (PITCH PLAY's keys still loop it). The line under the waveform starts "P1 05/16
+drone = F4's DRONE (F1 until then; since 2026-12-26 F1 plays GRANU's whole window, below); F1's window loop went (PITCH PLAY's keys still loop it). The line under the waveform starts "P1 05/16
 REC". Metrics `slqpat`, `slqn`, `slqlen`, `slqrec`, `slqcur`, `slqhits`, `slqev`, `slqmaxlen`; test `sim_hwv2/108_slicer_sequenceur`.
-**GRANU's MAINTIEN (same day**, the owner: "il additione plutôt que de répartir les portions sélectionné [...] maintien off, je veux que une
-fois relaché, ce soit l'entièreté du sample"): ONE cloud, the drone's voice (6), its grains spread over the slices picked (`slgCloud()`:
-`audioGrainDroneParts()`, a part drawn by its width; MAINTIEN ON: `slgSet` toggled by the keys, OFF: `slgHeld`, the keys held); none: the
-whole window (F4 DRONE) or silence. Metrics `slgset`, `slgheld`, `slgplo`, `slgphi`; test `sim_hwv2/107_slicer_granu_maintien`.
+**GRANU played as BREAK (2026-12-26**, the owner: "le mécanisme de Maintien on / off et freeze on / off via B1 et B2 est archaïque [...]
+comme pour le mode break, la totalité du sample se joue, et que appuyer sur les touches permette de sélectionner momentanément une portion
+[...] un B2 permettant d'avoir plusieurs pages"; MAINTIEN / FREEZE / DRONE went, test 107 too): F1 (the transport) plays the whole window,
+the drone voice (6) from a playhead (POSITION 0 + the engine's scan at VITESSE; set back to the window's start when the transport starts,
+`slgPlayheadToStart()` -> `audioGrainScanTo()`; F4 **SYNC** OFF / 1..16 bars = the window over N bars, `slgSyncSpeed()`, the playhead set
+back at each N bars' start). A key held = the focus on its slice (`slgHeld` -> `slgCloud()`'s parts), **B1 = the focus**
+(`slgFocus`): NUAGE (anywhere in the slices), BOUCLE (a playhead of their own looping them at the speed), FIGE (at their start, SPRAY a
+share of their width), SAUT (no parts: the playhead jumps to the slice, `audioGrainScanTo()`). The engine (`audioGrainFocus(mix, mode)`,
+`g_grnFocusMix` / `g_grnFocusMode` / `g_grnLScan` in audio_engine.cpp's GRANU section; reset to 1 / NUAGE at `audioGrainOpen()`, so
+MODE_GRAIN is unchanged): the share `mix` of the drone's grains goes to the parts, the rest to the playhead: **FONDU** (`slgMorph`, 0..2 s)
+crossfades grain by grain, and morphs the FOCUS page's values (size x, density x, pitch +) in; the last parts kept while it fades out;
+stopped, a key held plays its slice alone (mix 1). **B2 = K1-K4's page** (`slgPage`, `kSlgName[][]`, `slgFmt()` / `slgEdit()`): GRAIN
+(TAILLE DENSITE PITCH SPRAY), LECTURE (VITESSE SPREAD DETUNE ENVERS), FOCUS (F.TAILLE F.DENSITE F.PITCH FONDU), ENVELOPPE (FORME ATTAQUE
+RELACHE NIVEAU); F4's GRANU lines are PITCH PLAY, SYNC, COUPES, BUFFER, MOTIF, EFFACER MOTIF. The playhead drawn white (grey under a
+focus). Projects: `kPj[]` PJVs `slgPage` ... `slgFFade`. Metrics `slgfocus`, `slgpage`, `slgbars`, `slghead`, `slgmorph`, `slgspeed`,
+`slgheld`, `slgplo`, `slgphi`; test `sim_hwv2/134_slicer_granu_focus`.
 **The waveform's body** (same day, "ça l'affiche comme un gros paté"): `smpViewWave(..., avg)` also gives each column's mean level (the block
 path: the column's lowest block peak; the fine view: mean |x| x 2.2, `fineAvgs()`), `wavePaint(..., avg)` draws the peak grey and the body
 by level (SLICER's view).

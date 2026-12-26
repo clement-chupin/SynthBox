@@ -2,7 +2,7 @@
 
 ritual/core/dx7.c, lines 6-221, 22 functions (vendored: keep changes minimal and marked).
 
-Called from: [ritual/core/dx7.h](./ritual_core_dx7_h.md) (17), [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (5), [engine/modules/fx2_modules.cpp](./engine_modules_fx2_modules_cpp.md) (3), [ritual/core/synth_config.c](./ritual_core_synth_config_c.md) (2), [ritual/core/ui_graphs.c](./ritual_core_ui_graphs_c.md) (1), [ritual/platform/engine/dx7_convert.cpp](./ritual_platform_engine_dx7_convert_cpp.md) (1)
+Called from: [ritual/core/dx7.h](./ritual_core_dx7_h.md) (17), [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (5), [engine/modules/fx2_modules.cpp](./engine_modules_fx2_modules_cpp.md) (3), [ritual/core/synth_config.c](./ritual_core_synth_config_c.md) (2), [src/grv_drive.h](./src_grv_drive_h.md) (1), [ritual/core/ui_graphs.c](./ritual_core_ui_graphs_c.md) (1), [ritual/platform/engine/dx7_convert.cpp](./ritual_platform_engine_dx7_convert_cpp.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

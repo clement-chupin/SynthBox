@@ -6,7 +6,7 @@ src/hwv2/wifi_xfer.cpp, lines 18-247, 22 functions.
 
 Calls into: [src/xfer_card.inc](./src_xfer_card_inc.md) (16), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (4), [engine/offline/process.cpp](./engine_offline_process_cpp.md) (3)
 
-Called from: [src/project.inc](./src_project_inc.md) (5), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (4), [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (4), [src/xfer_card.inc](./src_xfer_card_inc.md) (4), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (3), [include/img_fit.h](./include_img_fit_h.md) (3), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (2)
+Called from: [src/project.inc](./src_project_inc.md) (5), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (4), [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (4), [src/xfer_card.inc](./src_xfer_card_inc.md) (4), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (3), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (3), [include/img_fit.h](./include_img_fit_h.md) (3)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
@@ -20,7 +20,7 @@ Called from: [src/project.inc](./src_project_inc.md) (5), [src/main.cpp § RACK 
 | 70 | `rm(p)` |  | fetch, ls, msg |
 | 72 | `mk()` |  | fetch, join, ls, msg |
 | 74 | `put(f,i,n)` |  | join, msg, send, sz |
-| 78 | `send(fs)` |  | ls, msg, put |
+| 78 | `send(fs)` |  | ls, msg, put, remove |
 | 87 | `argPath(httpd_req_t* r, char* out, size_t n)` | ---- the requests ---- | xfPathOk |
 | 101 | `hPage(httpd_req_t* r)` |  |  |
 | 105 | `hList(httpd_req_t* r)` |  | argPath, xfBigAlloc, xfBigFree, xfListJson |

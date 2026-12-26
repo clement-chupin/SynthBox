@@ -46,7 +46,9 @@ static uint32_t s_djCueDownMs[4] = {};
 // recording the mix (as LOOP's capture: the output after the FX and the limiter)
 static bool    s_djHw = false;                  // this frame paints its waveforms on the colour canvas (HWV2)
 static bool    s_djRec = false;
-static File    s_djRecF;
+PSRAM_TABLE(s_djRecW, RecWav);   // (PSRAM: ~420 bytes each)
+#define s_djRecW PSRAM_TAB(s_djRecW)
+//   // the mix's WAV (PARAM's format, 2026-12-25)
 static uint32_t s_djRecN = 0, s_djRecMs = 0;
 static int     s_djRecNext = -1;
 
@@ -107,11 +109,13 @@ static void djCue(int d, int k, bool longPress) {
     s_djLoop[d] = 0; s_djStut[d] = false;
 }
 // ---- the mix to the card ----
+static void djRecDrain();
 static void djRecToggle() {
     if (s_djRec) {
         audioRecStop();
+        djRecDrain();
         s_djRec = false;
-        s_djRecF.seek(0); micWavHeader(s_djRecF, s_djRecN); s_djRecF.close();
+        if (!s_djRecW.finish()) { s_djRecW.remove(); msgShow("CARTE", "ECRITURE PERDUE"); return; }
         char b[24]; snprintf(b, sizeof b, "MIX%03d %lus", s_djRecNext, (unsigned long)(s_djRecN / audioSampleRate()));
         msgShow("ENREGISTRE", b);
         return;
@@ -122,22 +126,20 @@ static void djRecToggle() {
     if (s_djRecNext < 0) s_djRecNext = recHighest("MIX") + 1;
     else s_djRecNext++;
     snprintf(p, sizeof p, "/REC/MIX%03d.wav", s_djRecNext);
-    s_djRecF = SD.open(p, FILE_WRITE);
-    if (!s_djRecF) { msgShow("REC", "ECRITURE IMPOSSIBLE"); return; }
-    micWavHeader(s_djRecF, 0);
+    if (!recWavOpen(s_djRecW, p, false)) { s_djRecW.abort(); msgShow("REC", "ECRITURE IMPOSSIBLE"); return; }
     audioRecSource(1);
-    if (!audioRecStart()) { s_djRecF.close(); msgShow("REC", "PLUS DE MEMOIRE"); return; }
+    if (!audioRecStart(s_djRecW.channels())) { s_djRecW.abort(); msgShow("REC", "PLUS DE MEMOIRE"); return; }
     s_djRec = true; s_djRecN = 0; s_djRecMs = millis();
     msgShow("REC", "LE MIX");
 }
 static bool djRecording() { return s_djRec; }
 static void djRecDrain() {
     if (!s_djRec) return;
-    int16_t* const buf = g_ioScratch;   // (512 used)
+    int16_t* const buf = g_ioScratch;   // (512 frames: 1024 samples in stereo)
     for (int k = 0; k < 16; k++) {
         const int n = audioRecTake(buf, 512);
         if (n <= 0) break;
-        s_djRecF.write((const uint8_t*)buf, (size_t)n * 2);
+        s_djRecW.write(buf, n);
         s_djRecN += (uint32_t)n;
     }
 }

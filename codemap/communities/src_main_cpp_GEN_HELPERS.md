@@ -1,6 +1,6 @@
 # src/main.cpp § GEN HELPERS
 
-src/main.cpp, lines 2020-2098, 5 functions.
+src/main.cpp, lines 2061-2139, 5 functions.
 
 > Semitones from the root per column, by scale (MAJ MIN PNT CHR: EXP2's, kept for GEN when EXP2 went, 2026-12-10)
 
@@ -10,8 +10,8 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (4), [src/main.cpp �
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 2020 | `genComputeNote(uint8_t col, uint8_t octave)` | Semitones from the root per column, by scale (MAJ MIN PNT CHR: EXP2's, kept for GEN when EXP2 went, 2026-12-10) |  |
-| 2025 | `genApplyVoice()` |  | audioSetEnvelope, audioSetFilter, audioSetShape |
-| 2036 | `genRebuildEuclid()` | Bjorklund's algorithm: distributes `pulses` hits as evenly as possible over `steps` slots. |  |
-| 2050 | `genStep()` | One generator tick: advances whichever generator is selected and returns the column to trigger, or -1 if this tick produces no note (EUCL's rests). | genRebuildEuclid, random |
-| 2077 | `gran2KeyInfo(uint8_t row, uint8_t col, uint8_t& sampleIdx, uint8_t& sl...)` | Map (row, col) → (sampleIdx, sliceIdx, isReverse). |  |
+| 2061 | `genComputeNote(uint8_t col, uint8_t octave)` | Semitones from the root per column, by scale (MAJ MIN PNT CHR: EXP2's, kept for GEN when EXP2 went, 2026-12-10) |  |
+| 2066 | `genApplyVoice()` |  | audioSetEnvelope, audioSetFilter, audioSetShape |
+| 2077 | `genRebuildEuclid()` | Bjorklund's algorithm: distributes `pulses` hits as evenly as possible over `steps` slots. |  |
+| 2091 | `genStep()` | One generator tick: advances whichever generator is selected and returns the column to trigger, or -1 if this tick produces no note (EUCL's rests). | genRebuildEuclid, random |
+| 2118 | `gran2KeyInfo(uint8_t row, uint8_t col, uint8_t& sampleIdx, uint8_t& sl...)` | Map (row, col) → (sampleIdx, sliceIdx, isReverse). |  |

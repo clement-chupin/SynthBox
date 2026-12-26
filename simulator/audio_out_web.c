@@ -4,6 +4,10 @@
 // create the AudioContext (always 44.1 kHz) and the worklet; the worklet's process() pulls 64-frame blocks from the app's render
 // function at the engine's rate and resamples them to the context's (linear; ECO's 32 kHz switch is just a new ratio).
 // The browsers start the sound only after a gesture: the page calls grvAudioResume() (Module._grvAudioResume) on a touch / key.
+// The microphone (2026-12-25, the owner: "pour le site web accessible via téléphone/tablette, on puisse enregistrer et utiliser le
+// micro"): the worklet node has one input; the page (web/grvmini/grv_micro.js) connects getUserMedia's stream to it (the node is
+// Module.grvAudioNode) and calls grvMicSet(1). Each block's input, resampled to the engine's rate and scaled by the simulated PGA
+// (+12 dB, MICRO's default = the phone's own level), goes to audioInputBlock() before the render, as the board's audio task does.
 #include <emscripten.h>
 #include <emscripten/webaudio.h>
 #include <emscripten/threading.h>
@@ -30,11 +34,51 @@ static int s_srcN = 0, s_srcPos = 0;
 static float s_aL = 0, s_aR = 0, s_bL = 0, s_bR = 0;
 static double s_phase = 0;
 
+void audioInputBlock(const int16_t *stereo, int frames);
+int simPgaDbGet(void);                    // (src/modes/micro.inc: the codec's PGA as the modes set it)
+static volatile int s_micOn = 0;          // the page connected a microphone
+EMSCRIPTEN_KEEPALIVE void grvMicSet(int on) { s_micOn = on ? 1 : 0; }
+static volatile int s_micPeak = 0;        // the input's peak since the page last asked (Module._grvMicLevel(): the page's meter / diagnostic)
+EMSCRIPTEN_KEEPALIVE int grvMicLevel(void) { const int p = s_micPeak; s_micPeak = 0; return p; }
+// The input's ring at the context's rate (the worklet's thread only): the input of each quantum is pushed before its output is made,
+// a render block takes its 64 frames from it at the engine's rate (linear), so the two stay together.
+#define MIC_RING 4096
+static float s_micL[MIC_RING], s_micR[MIC_RING];
+static uint32_t s_micW = 0;               // frames written
+static double s_micRd = 0;                // the read position (frames, context rate)
+static int16_t s_micBlk[2 * SRC_BLOCK];
+static void micPush(const AudioSampleFrame* in, int n) {
+    const int ch = in->numberOfChannels;
+    const float* L = in->data;
+    const float* R = ch > 1 ? in->data + in->samplesPerChannel : L;
+    for (int i = 0; i < n; i++) { s_micL[s_micW % MIC_RING] = L[i]; s_micR[s_micW % MIC_RING] = R[i]; s_micW++; }
+}
+static void micBlock(void) {
+    const double step = (double)CTX_RATE / s_rate;
+    if (s_micRd > (double)s_micW || (double)s_micW - s_micRd > MIC_RING / 2) s_micRd = (double)s_micW > 256 ? (double)s_micW - 256 : 0;  // (resync)
+    int db = simPgaDbGet() - 12; if (db < -12) db = -12;
+    float g = 32767.0f; for (int k = 0; k < db / 3; k++) g *= 1.41254f; for (int k = 0; k < -db / 3; k++) g /= 1.41254f;
+    for (int i = 0; i < SRC_BLOCK; i++) {
+        uint32_t p = (uint32_t)s_micRd; const float f = (float)(s_micRd - p);
+        if (p + 1 >= s_micW) { p = s_micW > 1 ? s_micW - 2 : 0; }
+        const float l = s_micL[p % MIC_RING] + (s_micL[(p + 1) % MIC_RING] - s_micL[p % MIC_RING]) * f;
+        const float r = s_micR[p % MIC_RING] + (s_micR[(p + 1) % MIC_RING] - s_micR[p % MIC_RING]) * f;
+        float vl = l * g, vr = r * g;
+        vl = vl > 32767.0f ? 32767.0f : vl < -32768.0f ? -32768.0f : vl;
+        vr = vr > 32767.0f ? 32767.0f : vr < -32768.0f ? -32768.0f : vr;
+        s_micBlk[2 * i] = (int16_t)vl; s_micBlk[2 * i + 1] = (int16_t)vr;
+        { const int m = (int)(vl < 0 ? -vl : vl); if (m > s_micPeak) s_micPeak = m; }
+        s_micRd += step;
+    }
+    audioInputBlock(s_micBlk, SRC_BLOCK);
+}
+
 static volatile uint32_t s_blocks = 0;   // blocks rendered (Module._grvAudioBlocks(): the page's diagnostic)
 EMSCRIPTEN_KEEPALIVE uint32_t grvAudioBlocks(void) { return s_blocks; }
 
 static void nextFrame(float* l, float* r) {
     if (s_srcPos >= s_srcN) {
+        if (s_micOn) micBlock();
         s_render(s_src, SRC_BLOCK);
         s_blocks++;
         for (int i = 0; i < 2 * SRC_BLOCK; i++) {
@@ -50,9 +94,10 @@ static void nextFrame(float* l, float* r) {
 
 static bool process(int numInputs, const AudioSampleFrame* in, int numOutputs, AudioSampleFrame* out, int numParams,
                     const AudioParamFrame* params, void* user) {
-    (void)numInputs; (void)in; (void)numParams; (void)params; (void)user;
+    (void)numParams; (void)params; (void)user;
     if (numOutputs < 1 || !s_render) return true;
     const int n = out[0].samplesPerChannel, ch = out[0].numberOfChannels;
+    if (s_micOn && numInputs > 0 && in[0].numberOfChannels > 0) micPush(&in[0], n);
     float* L = out[0].data;
     float* R = ch > 1 ? out[0].data + n : 0;
     const double step = (double)s_rate / CTX_RATE;
@@ -70,9 +115,11 @@ static void nodeCreated(EMSCRIPTEN_WEBAUDIO_T ctx, bool ok, void* user) {
     (void)user;
     if (!ok) { emscripten_err("audio: the worklet processor was refused (silent)"); return; }
     int outCh[1] = {2};
-    EmscriptenAudioWorkletNodeCreateOptions o = {.numberOfInputs = 0, .numberOfOutputs = 1, .outputChannelCounts = outCh};
+    EmscriptenAudioWorkletNodeCreateOptions o = {.numberOfInputs = 1, .numberOfOutputs = 1, .outputChannelCounts = outCh};
     EMSCRIPTEN_WEBAUDIO_T node = emscripten_create_wasm_audio_worklet_node(ctx, "grvmini", &o, process, 0);
     emscripten_audio_node_connect(node, ctx, 0, 0);
+    // the page's microphone connects to this node (web/grvmini/grv_micro.js)
+    EM_ASM({ Module.grvAudioNode = emscriptenGetAudioObject($0); Module.grvAudioCtx = emscriptenGetAudioObject($1); }, node, ctx);
     emscripten_out("audio: web audio worklet running (touch / press a key to hear it)");
 }
 

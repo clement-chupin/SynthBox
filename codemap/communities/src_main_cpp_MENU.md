@@ -1,6 +1,6 @@
 # src/main.cpp § MENU
 
-src/main.cpp, lines 8339-8549, 10 functions.
+src/main.cpp, lines 8416-8626, 10 functions.
 
 > MENU_RESET (2026-12-22, the owner: "un mode RESET, qui, quand clique dessus, redémarre le synthé"): the settings waiting for their debounced save written, a screen, then the restart. The simulator starts itself again (the test runner only counts: g_resetCount).
 
@@ -10,13 +10,13 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (6), [src/main.cpp �
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 8339 | `grvRestart(const char* title = "RESET", const char* text = "REDEMARR...)` |  | delay, drawScreen, grvSettingsSave, msgShow |
-| 8360 | `dispatchMenuItem(MenuItem item)` |  | fmOpen, grvRestart, sdListDir, switchMode |
-| 8426 | `selectMenuItem()` |  | dispatchMenuItem, gmDraw, gmMapMove, gmMenuPoll, indusMenuDraw, indusPlate, menuCatItem, menuCatSize +3 |
-| 8451 | `menuMove(int dx, int dy)` |  | gmMapMove, menuCatSize, menuCols, uiGameAny, uiRowNav |
-| 8485 | `menuTabStep(int d)` | Previous / next tab (P2; B3/B4 on the tab bar), stopping at the first and last tab like the joystick (the owner 2026-11-02). | menuCatSize |
-| 8493 | `menuItemStep(int d)` | Previous / next mode of the tab in reading order, wrapping (P3; | menuCatSize, menuCols |
-| 8501 | `menuBack()` | B1 / the red key: back to the tab bar (never closes the menu: a mode is left by picking one). |  |
-| 8507 | `menuKeyAt(uint8_t row, uint8_t col)` | The lit cross on the note keys while the menu is open (code row 0 = physical bottom, code col 7 = physical left): the cross on the left (its centre = enter /... |  |
-| 8517 | `menuKeyEvent(uint8_t row, uint8_t col, bool down)` |  | drawScreen, menuBack, menuKeyAt, menuMove, selectMenuItem |
-| 8531 | `menuPotTick()` | P2 = tabs, P3 = modes of the tab: one step per ~1/12 turn (they are endless encoders, read as rawDelta). | drawScreen, menuItemStep, menuTabStep |
+| 8416 | `grvRestart(const char* title = "RESET", const char* text = "REDEMARR...)` |  | delay, drawScreen, grvSettingsSave, msgShow |
+| 8437 | `dispatchMenuItem(MenuItem item)` |  | fmOpen, grvRestart, sdListDir, switchMode |
+| 8503 | `selectMenuItem()` |  | dispatchMenuItem, gmDraw, gmMapMove, gmMenuPoll, indusMenuDraw, indusPlate, menuCatItem, menuCatSize +3 |
+| 8528 | `menuMove(int dx, int dy)` |  | gmMapMove, menuCatSize, menuCols, uiGameAny, uiRowNav |
+| 8562 | `menuTabStep(int d)` | Previous / next tab (P2; B3/B4 on the tab bar), stopping at the first and last tab like the joystick (the owner 2026-11-02). | menuCatSize |
+| 8570 | `menuItemStep(int d)` | Previous / next mode of the tab in reading order, wrapping (P3; | menuCatSize, menuCols |
+| 8578 | `menuBack()` | B1 / the red key: back to the tab bar (never closes the menu: a mode is left by picking one). |  |
+| 8584 | `menuKeyAt(uint8_t row, uint8_t col)` | The lit cross on the note keys while the menu is open (code row 0 = physical bottom, code col 7 = physical left): the cross on the left (its centre = enter /... |  |
+| 8594 | `menuKeyEvent(uint8_t row, uint8_t col, bool down)` |  | drawScreen, menuBack, menuKeyAt, menuMove, selectMenuItem |
+| 8608 | `menuPotTick()` | P2 = tabs, P3 = modes of the tab: one step per ~1/12 turn (they are endless encoders, read as rawDelta). | drawScreen, menuItemStep, menuTabStep |

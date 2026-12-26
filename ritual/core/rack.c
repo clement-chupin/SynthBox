@@ -28,6 +28,7 @@ static const char *const trig_names[]   = {"Gate", "Shot"};
 static const char *const smode_names[]  = {"On", "Stop"};
 static const char *const out_names[]    = {"On", "Mute"};
 static const char *const comb_names[]   = {"Add", "Mul"};   // GrvEP-fusion: MP_OC_COMB
+static const char *const offon_names[]  = {"Off", "On"};    // GrvEP-fusion: MP_OC_SYNC
 static const char *const lfo_names[]    = {"Sine", "Tri", "SawDn", "Pulse"};
 static const char *const hml_names[]    = {"Hi", "Mid", "Lo"};
 static const char *const hl_names[]     = {"Hi", "Lo"};
@@ -42,9 +43,10 @@ static const mp_t osc_mp[] = {
     [MP_OC_MUTE]   = {"Out", 0, 1, 0, "", PARAM_ENUM, out_names, 1, 0, PARAM_TEXT_FIXED},       // with a target: Mute silences the chain output, not the modulation
     [MP_OC_DEPTH]  = {"Dpth", 0, 2, 1, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},            // with a target: modulation depth (in the target's unit, see rack_depth_*)
     [MP_OC_MORPH]  = {"Mrph", 0, 1, 0.5f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},         // engines only
-    [MP_OC_QUAL]   = {"Q", 0, 2, 0, "", PARAM_ENUM, qual_names, 1, 0, PARAM_TEXT_FIXED},     // Saw / Pulse / Tri and Strng: PolyBLEP, mipmap table, naive
+    [MP_OC_QUAL]   = {"Alias", 0, 2, 0, "", PARAM_ENUM, qual_names, 1, 0, PARAM_TEXT_FIXED}, // Saw / Pulse / Tri and Strng: PolyBLEP, mipmap table, naive (GrvEP-fusion: "Q" renamed, 2026-12-25)
     [MP_OC_HARM]   = {"Harm", 0, 1, 0.5f, "", PARAM_LIN, NULL, 0.05f, 2, PARAM_TEXT_FIXED},         // MI models: Plaits' harmonics (Braids ignores it)
     [MP_OC_COMB]   = {"Op", 0, 1, 0, "", PARAM_ENUM, comb_names, 1, 0, PARAM_TEXT_FIXED},     // GrvEP-fusion: Add / Mul with the sources before it
+    [MP_OC_SYNC]   = {"Sync", 0, 1, 0, "", PARAM_ENUM, offon_names, 1, 0, PARAM_TEXT_FIXED},  // GrvEP-fusion: a hard sync on the row's first OSC
 };
 _Static_assert(sizeof wave_names / sizeof wave_names[0] == OC_WAVE_COUNT, "wave_names: one name per Wav value (rack.h OC_WAVE_COUNT)");
 _Static_assert(sizeof wave_id / sizeof wave_id[0] == OC_WAVE_COUNT && sizeof wave_class == OC_WAVE_COUNT + 1, "wave_id, wave_class: one each per Wav value");

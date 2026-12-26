@@ -3993,6 +3993,7 @@ static std::atomic<int32_t> g_inGainQ8{256};       // the digital gain after the
 // recording and the scope. The noise measured before / after it: audioInputNoise() (the board bridge's "micnoise" / "micgated").
 static std::atomic<float> g_gateThr{0.0f}, g_gateFloor{1.0f};   // threshold in samples (0: off), the lowest gain
 static float g_hpX = 0.0f, g_hpY = 0.0f, g_gateEnv = 0.0f, g_gateG = 1.0f;
+static float g_hpS[2][2] = {};   // a stereo take's own high-passes (x, y), left / right (2026-12-25)
 static bool g_gateOpen = true; static int32_t g_gateHold = 0;   // the gate's state, its hold left (samples)
 // The threshold follows the noise (2026-12-07, the owner: "les paramètres de filtre du bruit n'affectent pas l'enregistrement [...] le bruit est
 // toujours autant présent"): a fixed one, after the gain, sat under the noise as soon as the gain was raised (a passive mic: the gate stayed
@@ -4010,6 +4011,11 @@ static double g_nzPre = 0.0, g_nzPost = 0.0; static uint32_t g_nzN = 0;   // (su
 static std::atomic<uint32_t> g_nzPreQ{0}, g_nzPostQ{0};                    // the last second's RMS x 100, published
 static int16_t *g_recRing = nullptr;
 static constexpr uint32_t kRecRing = 16384;        // samples (32 KB of PSRAM, 0.37 s: loop() writes it out every pass)
+// a stereo take (2026-12-25, PARAM's REC CANAUX): frames of 2 samples; the ring grown to kRecRingSt at its first one (the same 0.37 s),
+// else it holds half the time. g_recCapF: the frames it holds (a power of 2), g_recCh the take's channels (set while no take runs)
+static constexpr uint32_t kRecRingSt = 32768;
+static uint32_t g_recRingN = kRecRing, g_recCapF = kRecRing;
+static std::atomic<uint8_t> g_recCh{1};
 static std::atomic<uint32_t> g_recHead{0}, g_recTail{0}, g_recLost{0};
 static std::atomic<bool> g_recOn{false};
 // MICRO's oscilloscope (2026-12-01, the owner: "une visualisation de type oscilloscope du son actuellement en entrée"): the last
@@ -4584,6 +4590,7 @@ extern "C" void audioInputBlock(const int16_t *in, int frames) {
     const uint8_t ch = g_inChan.load(std::memory_order_relaxed);
     int32_t pk = g_inPeak.load(std::memory_order_relaxed);
     const bool rec = g_recOn.load(std::memory_order_relaxed) && g_recRing && g_recSrc.load(std::memory_order_relaxed) == 0;
+    const uint8_t recCh = g_recCh.load(std::memory_order_relaxed);
     uint32_t h = g_recHead.load(std::memory_order_relaxed);
     const uint32_t t = g_recTail.load(std::memory_order_acquire);
     const int32_t gq = g_inGainQ8.load(std::memory_order_relaxed);
@@ -4636,7 +4643,22 @@ extern "C" void audioInputBlock(const int16_t *in, int frames) {
         const int32_t a = s < 0 ? -s : s;
         if (a > pk) pk = a;
         if (rec) {
-            if (h - t < kRecRing) { g_recRing[h % kRecRing] = (int16_t)s; h++; }
+            if (h - t < g_recCapF) {
+                if (recCh == 1) g_recRing[h % g_recCapF] = (int16_t)s;
+                else {   // stereo: each ADC channel its own gain and high-pass, the gate's gain shared (both channels picked), else s twice
+                    int16_t* d = g_recRing + (size_t)(h % g_recCapF) * 2;
+                    if (ch == 2) {
+                        for (int c = 0; c < 2; c++) {
+                            const float x = (float)((in[2 * i + c] * gq) >> 8);
+                            g_hpS[c][1] = kInHpPole * (g_hpS[c][1] + x - g_hpS[c][0]); g_hpS[c][0] = x;
+                            const float y = g_hpS[c][1] * g_gateG;
+                            int32_t v = (int32_t)(y < 0.0f ? y - 0.5f : y + 0.5f);
+                            d[c] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+                        }
+                    } else d[0] = d[1] = (int16_t)s;
+                }
+                h++;
+            }
             else g_recLost.fetch_add(1, std::memory_order_relaxed);
         }
     }
@@ -4704,7 +4726,17 @@ void recAlloc() {   // audioInit(), before the arena (HWV2: the device's input)
     Serial.printf("[MICRO] record ring %s\n", g_recRing ? "ready (32 KB)" : "FAILED");
     psramMark("micro rec");
 }
-bool audioRecStart() {
+bool audioRecStart(uint8_t ch) {
+    ch = ch == 2 ? 2 : 1;
+    if (ch == 2 && g_recRing && g_recRingN < kRecRingSt && !g_recOn.load()) {   // the first stereo take: the ring grown (kept; no take runs)
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+        int16_t* r = (int16_t *)heap_caps_malloc(kRecRingSt * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#else
+        int16_t* r = (int16_t *)malloc(kRecRingSt * sizeof(int16_t));
+#endif
+        if (r) { int16_t* old = g_recRing; g_recRing = r; g_recRingN = kRecRingSt; free(old); }
+        else Serial.println("[REC] stereo: no 64 KB of PSRAM, the ring holds 0.18 s");
+    }
     if (!g_recRing) {
 #if defined(ESP_PLATFORM) && !defined(SIMULATOR)
         g_recRing = (int16_t *)heap_caps_malloc(kRecRing * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -4713,11 +4745,16 @@ bool audioRecStart() {
 #endif
         if (!g_recRing) return false;
     }
+    if (g_recOn.load() && ch != g_recCh.load()) return false;   // (another take runs in the other format: one ring)
+    g_recCh.store(ch);
+    g_recCapF = g_recRingN / ch;
+    g_hpS[0][0] = g_hpS[0][1] = g_hpS[1][0] = g_hpS[1][1] = 0.0f;
     g_recTail.store(g_recHead.load()); g_recLost.store(0);
     g_recOn.store(true);
     return true;
 }
 void audioRecStop() { g_recOn.store(false); }
+uint8_t audioRecChannels() { return g_recCh.load(); }
 void audioRecSource(uint8_t src) { g_recSrc.store(src ? 1 : 0); }
 // ---- The tracks of a recorded loop (2026-12-24, the owner: "pour le mode d'enregistrement X2 de B1, si jamais il y a plusieurs pistes, je
 // veux qu'il y ai un .wav master, et un .wav par pistes jouées") ----
@@ -4786,7 +4823,7 @@ int audioRecStemsStart(uint8_t mask) {   // loop(): the tracks of mask written w
     for (int b = 0; b < MIX_COUNT; b++) if (mask & (1u << b)) g_stemBus[n++] = (uint8_t)b;
     if (!n) return 0;
     uint32_t cap = 98304u / (2u * n);                     // 96 KB of PSRAM at most (the board has ~140 KB free in MPC2)
-    if (cap > kRecRing) cap = kRecRing;
+    if (cap > g_recCapF) cap = g_recCapF;
     for (; cap >= 2048 && !g_stemRing; cap /= 2) {
 #if defined(ESP_PLATFORM) && !defined(SIMULATOR)
         g_stemRing = (int16_t*)heap_caps_malloc((size_t)cap * n * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -4817,13 +4854,15 @@ int audioRecStemPeak(int i) { return i >= 0 && i < g_stemN ? (int)g_stemPk[g_ste
 static void recOutput(const int16_t *stereo, int frames, uint32_t h, int fit) {
     if (!g_recOn.load(std::memory_order_relaxed) || !g_recRing || g_recSrc.load(std::memory_order_relaxed) != 1) return;
     const float g = recGain() * 0.5f;   // (g_outBoost holds the 1 / 32768: the limiter's units)
+    const bool st = g_recCh.load(std::memory_order_relaxed) == 2;
     for (int i = 0; i < fit; i++) {
-        const float m = ((float)stereo[2 * i] + (float)stereo[2 * i + 1]) * g;
-        const float a = fabsf(m);
+        const float l = (float)stereo[2 * i] * g, r = (float)stereo[2 * i + 1] * g, m = l + r;
+        const float a = st ? (fabsf(l) > fabsf(r) ? fabsf(l) : fabsf(r)) * 2.0f : fabsf(m);   // (stereo: the louder side, at the mono's scale)
         g_recLimEnv += (a - g_recLimEnv) * (a > g_recLimEnv ? kLimAttack : kLimRelease);
         float lg = g_recLimEnv > kLimThresh ? kLimThresh / g_recLimEnv : 1.0f;
         if (a * lg > 0.98f) lg = 0.98f / a;
-        g_recRing[(h + i) % kRecRing] = svf_out_f(m * lg);
+        if (!st) g_recRing[(h + i) % g_recCapF] = svf_out_f(m * lg);
+        else { int16_t* d = g_recRing + (size_t)((h + i) % g_recCapF) * 2; d[0] = svf_out_f(2.0f * l * lg); d[1] = svf_out_f(2.0f * r * lg); }
     }
     if (fit < frames) g_recLost.fetch_add((uint32_t)(frames - fit), std::memory_order_relaxed);
     g_recHead.store(h + (uint32_t)fit, std::memory_order_release);
@@ -4835,8 +4874,10 @@ int audioRecTakeStems(int16_t *out, int16_t *stems, int max) {   // loop(): as a
     uint32_t t = g_recTail.load(std::memory_order_relaxed);
     const bool st = stems && g_stemRing && g_stemOn.load(std::memory_order_acquire);
     int n = 0;
+    const uint8_t ch = g_recCh.load(std::memory_order_relaxed);
     while (t != h && n < max) {
-        out[n] = g_recRing[t % kRecRing];
+        if (ch == 1) out[n] = g_recRing[t % g_recCapF];
+        else { const int16_t* d = g_recRing + (size_t)(t % g_recCapF) * 2; out[2 * n] = d[0]; out[2 * n + 1] = d[1]; }
         if (st) memcpy(stems + (size_t)n * g_stemN, g_stemRing + (size_t)(t % g_stemCap) * g_stemN, (size_t)g_stemN * 2);
         n++; t++;
     }
@@ -5145,7 +5186,7 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
     const uint32_t recH = g_recHead.load(std::memory_order_relaxed);
     int recFit = 0;
     if (recOut) {
-        const uint32_t used = recH - g_recTail.load(std::memory_order_acquire), cap = stemOn && g_stemCap < kRecRing ? g_stemCap : kRecRing;
+        const uint32_t used = recH - g_recTail.load(std::memory_order_acquire), cap = stemOn && g_stemCap < g_recCapF ? g_stemCap : g_recCapF;
         recFit = used >= cap ? 0 : (int)(cap - used < (uint32_t)frames ? cap - used : (uint32_t)frames);
     }
     if (g_rateHold.load(std::memory_order_acquire)) {
@@ -7267,6 +7308,14 @@ struct GrnVoice { float env = 0.0f, semis = 0.0f, timer = 0.0f; bool gate = fals
 static std::atomic<uint32_t> g_grnRSeq{0};
 static float g_grnRA[16], g_grnRB[16];
 static int   g_grnRN = 0;
+// SLICER's focus (2026-12-26, the owner: "que la totalité du sample se joue, et que appuyer sur les touches permette de sélectionner
+// momentanément une portion sur laquelle se concentrer"): the share of the drone's grains taken in its parts (the rest from the
+// playhead: a crossfade grain by grain, SLICER's FONDU), how they are placed (0 NUAGE anywhere in them, 1 BOUCLE a playhead of their
+// own looping them at SPEED, 2 FIGE at their start; SPRAY around it, a share of the parts), and a jump of the playhead (SAUT, SYNC).
+static std::atomic<float>   g_grnFocusMix{1.0f};
+static std::atomic<uint8_t> g_grnFocusMode{0};
+static std::atomic<float>   g_grnScanReq{-1.0f};
+static float g_grnLScan = 0.0f;                               // BOUCLE's playhead (fractions of the buffer, along the parts)
 static GrnGrain g_grn[kGrnGrains];
 static GrnVoice g_grnVo[kGrnVoices];
 static float    g_grnScan = 0.0f;
@@ -7342,11 +7391,22 @@ bool grnRender(q15* L, q15* R, int n) {
         if (!(q0 & 1u)) {
             float ra[16], rb[16]; const int rn = g_grnRN < 16 ? g_grnRN : 16;
             for (int i = 0; i < rn; i++) { ra[i] = g_grnRA[i]; rb[i] = g_grnRB[i]; }
-            if (g_grnRSeq.load(std::memory_order_acquire) == q0) { memcpy(s_ra, ra, sizeof(float) * rn); memcpy(s_rb, rb, sizeof(float) * rn); s_rn = rn; }
+            if (g_grnRSeq.load(std::memory_order_acquire) == q0) {
+                bool same = rn == s_rn;   // (new parts: BOUCLE's playhead from their start)
+                for (int i = 0; same && i < rn; i++) same = ra[i] == s_ra[i] && rb[i] == s_rb[i];
+                if (!same) g_grnLScan = 0.0f;
+                memcpy(s_ra, ra, sizeof(float) * rn); memcpy(s_rb, rb, sizeof(float) * rn); s_rn = rn;
+            }
         }
     }
     float rTot = 0.0f;
     for (int i = 0; i < s_rn; i++) rTot += fmaxf(0.0f, s_rb[i] - s_ra[i]);
+    const float fMix = g_grnFocusMix.load(std::memory_order_relaxed);
+    const uint8_t fMode = g_grnFocusMode.load(std::memory_order_relaxed);
+    {
+        const float rq = g_grnScanReq.exchange(-1.0f, std::memory_order_relaxed);
+        if (rq >= 0.0f && len >= 256) g_grnScan = fminf(rq, 0.999f) * (float)len;
+    }
     for (int v = 0; v < kGrnVoices; v++) {
         GrnVoice& vo = g_grnVo[v];
         const int8_t nt = g_grnNote[v].load(std::memory_order_relaxed);
@@ -7373,8 +7433,16 @@ bool grnRender(q15* L, q15* R, int n) {
                 const float w = (float)g_grnW.load(std::memory_order_relaxed);
                 st = w - span - fminf(1.0f, p.pos + p.spray * grnRand()) * ((float)len - 3.0f * span);   // (never across the head)
                 if (back) st += span - 4.0f;
-            } else if (v == kGrnVoices - 1 && s_rn > 0 && rTot > 0.0f) {   // the drone over its parts: one at random (by width), a place in it
-                float u = grnRand() * rTot; int r = 0;
+            } else if (v == kGrnVoices - 1 && s_rn > 0 && rTot > 0.0f && (fMix >= 1.0f || grnRand() < fMix)) {   // the drone over its parts
+                float u;                                    // (NUAGE: anywhere, by width; BOUCLE: around its playhead; FIGE: from their start)
+                if (fMode == 0) u = grnRand() * rTot;
+                else {
+                    const float sp = p.spray * (grnRand() * 2.0f - 1.0f) * 0.5f * rTot;
+                    u = fMode == 2 ? fabsf(sp) : g_grnLScan + sp;
+                    while (u < 0.0f) u += rTot;
+                    while (u >= rTot) u -= rTot;
+                }
+                int r = 0;
                 while (r < s_rn - 1 && u > fmaxf(0.0f, s_rb[r] - s_ra[r])) { u -= fmaxf(0.0f, s_rb[r] - s_ra[r]); r++; }
                 st = fminf(fmaxf((s_ra[r] + fminf(u, fmaxf(0.0f, s_rb[r] - s_ra[r]))) * (float)len, 0.0f), (float)len - 1.0f);
             } else {                                        // the place (POSITION / the key's, the scan: looping), then SPRAY around it
@@ -7400,6 +7468,11 @@ bool grnRender(q15* L, q15* R, int n) {
             g.v = (uint8_t)v; g.on = true;
             g_grnSpawned.fetch_add(1, std::memory_order_relaxed);
         }
+    }
+    if (len >= 256 && fMode == 1 && rTot > 0.0f) {         // BOUCLE's playhead (frozen speed: real time)
+        g_grnLScan += (p.speed != 0.0f ? p.speed : 1.0f) * ratio * (float)n / (float)len;
+        while (g_grnLScan >= rTot) g_grnLScan -= rTot;
+        while (g_grnLScan < 0.0f) g_grnLScan += rTot;
     }
     // the scan (SPEED x real time through the buffer; 0 = frozen)
     if (len >= 256 && rec != 2) {
@@ -7563,7 +7636,7 @@ void grnService() {
 }
 // ---- the UI's side ----
 void audioGrainOpen(bool on) {
-    if (on) { grnTables(); for (auto& n : g_grnNote) n.store(-1); for (auto& q : g_grnVPos) q.store(-1.0f); }
+    if (on) { grnTables(); for (auto& n : g_grnNote) n.store(-1); for (auto& q : g_grnVPos) q.store(-1.0f); g_grnFocusMix.store(1.0f); g_grnFocusMode.store(0); }
     else { for (auto& n : g_grnNote) n.store(-1); g_grnRec.store(0); }
     g_grnWant.store(on, std::memory_order_release);
     if (!on) g_grnLoadReq.store(false);
@@ -7587,6 +7660,11 @@ void audioGrainDroneParts(const float* a, const float* b, int n) {
     g_grnRN = n;
     g_grnRSeq.fetch_add(1, std::memory_order_acq_rel);
 }
+void audioGrainFocus(float mix, uint8_t mode) {
+    g_grnFocusMix.store(mix < 0.0f ? 0.0f : mix > 1.0f ? 1.0f : mix, std::memory_order_relaxed);
+    g_grnFocusMode.store(mode, std::memory_order_relaxed);
+}
+void audioGrainScanTo(float frac) { g_grnScanReq.store(frac < 0.0f ? 0.0f : frac, std::memory_order_relaxed); }
 void audioGrainNotePos(int voice, int semis, float pos) {
     if (voice < 0 || voice >= kGrnVoices) return;
     g_grnVPos[voice].store(pos, std::memory_order_relaxed);

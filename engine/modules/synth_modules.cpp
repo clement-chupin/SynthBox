@@ -23,13 +23,15 @@ template <Scope S>
 class Osc : public Module {
 public:
     const ModuleInfo &info() const override {
-        static const ModuleInfo i = {"Osc", S, 1, 1, OSC_N, false, {"pitch"}, {"out"},
+        // GrvEP-fusion (2026-12-25): in 1 "sync", a hard sync: the phase starts again each time that signal goes from negative to >= 0
+        // (once a period of another oscillator); unplugged (it reads ctx.silence), not looked at
+        static const ModuleInfo i = {"Osc", S, 2, 1, OSC_N, false, {"pitch", "sync"}, {"out"},
             {{"wave", WAVE_SAW_, 0, 5}, {"pitch", 60 * kSemi, 0, 127 * kSemi}, {"pw", 16384, 1024, 31744},
              {"level", kUnity, 0, kUnity}, {"pitch_mod", 12 * kSemi, 0, 96 * kSemi}, {"quality", 0, 0, 2}}};
         return i;
     }
     bool init(Memory &) override { a4_ = inc_a4(); return true; }
-    void reset() override { ph_ = 0; }
+    void reset() override { ph_ = 0; sync_neg_ = false; }
     void set_param(int idx, int32_t v) override {
         switch (idx) {
             case OSC_WAVE: wave_ = v; break;
@@ -56,11 +58,47 @@ public:
             pitch_line(at(0), (at(n / 2 - 1) + at(n / 2)) / 2, at(n - 1), n, a4_, &inc, &d);
             dinc = static_cast<uint32_t>(d);
         }
+        // GrvEP-fusion: the hard sync (its own loop: the phase may start again at any sample)
+        if (p.in[1] && p.in[1] != ctx.silence) { run_sync(n, cv, mp, mw, ml, p.in[1], p.out[0], varying, inc, dinc); return; }
         // (two copies of the sample loops: the increment's line costs an add a sample, kept out of a steady pitch's loop)
         if (dinc) run<true>(n, cv, mp, mw, ml, p.out[0], varying, inc, dinc);
         else run<false>(n, cv, mp, mw, ml, p.out[0], varying, inc, 0);
     }
 private:
+    // GrvEP-fusion (2026-12-25): the hard-synced oscillator, every wave and quality; the reset is not band-limited (a hard sync's edge)
+    void run_sync(int n, const q15 *cv, const q15 *mp, const q15 *mw, const q15 *ml, const q15 *sy, q15 *out, bool varying,
+                  uint32_t inc, uint32_t dinc) {
+        uint32_t ph = ph_;
+        bool neg = sync_neg_;
+        const int wave = wave_;
+        const bool tabled = qual_ != 0 && wave != WAVE_SINE_ && wave != WAVE_NOISE_;
+        const int w = wave == WAVE_PULSE_ ? WT_PULSE : (wave == WAVE_TRI_ ? WT_TRI : WT_SAW);
+        const bool mip = qual_ == 1;
+        const int16_t *tab = tabled && mip ? wt_table(w, inc) : nullptr;
+        for (int i = 0; i < n; i++) {
+            const bool nn = sy[i] < 0;
+            if (neg && !nn) ph = 0;
+            neg = nn;
+            if (varying) inc = pitch_to_inc(pitch_ + scaled(cv[i], kPitchCvSpan) + (mp ? scaled(mp[i], pmod_) : 0), a4_);
+            q15 pw = mw ? sat16(pw_ + mw[i]) : pw_;
+            if (pw < 1024) pw = 1024;
+            int32_t s;
+            if (tabled) { s = wt_osc_any(w, mip, ph, static_cast<uint32_t>(pw) << 17, tab); if (wave == WAVE_SAW_DOWN_) s = -s; }
+            else switch (wave) {
+                case WAVE_SINE_: s = sine(ph); break;
+                case WAVE_SAW_: s = osc_saw(ph, inc); break;
+                case WAVE_PULSE_: s = osc_pulse(ph, inc, static_cast<uint32_t>(pw) << 17); break;
+                case WAVE_TRI_: s = osc_tri(ph, inc); break;
+                case WAVE_SAW_DOWN_: s = neg15(osc_saw(ph, inc)); break;
+                default: s = noise_.next(); break;
+            }
+            const q15 lv = ml ? sat16(level_ + ml[i]) : level_;
+            out[i] = mul15(sat16(s), lv);
+            ph += inc;
+            inc += dinc;
+        }
+        ph_ = ph; sync_neg_ = neg;
+    }
     template <bool Ramp>
     __attribute__((always_inline)) inline void run(int n, const q15 *cv, const q15 *mp, const q15 *mw, const q15 *ml, q15 *out, bool varying,
                                                    uint32_t inc, uint32_t dinc) {
@@ -142,6 +180,7 @@ private:
     int32_t wave_ = WAVE_SAW_, pitch_ = 60 * kSemi, pmod_ = 12 * kSemi, qual_ = 0;
     q15 pw_ = 16384, level_ = kUnity;
     uint32_t ph_ = 0, a4_ = 0;
+    bool sync_neg_ = false;   // GrvEP-fusion: the sync input's last sample was negative
     Noise noise_{0xC0FFEEu};
 };
 

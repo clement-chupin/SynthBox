@@ -1,19 +1,19 @@
 # simulator/sim_test.cpp
 
-simulator/sim_test.cpp, lines 23-1688, 7 functions.
+simulator/sim_test.cpp, lines 23-1751, 7 functions.
 
 > Headless test runner: grvep_sim --test script.txt Runs the real firmware code (setup()/loop()) with no window and no sound card, on a virtual clock, and renders the audio itself through audioEngineRenderBlock() — the exact function the audio output (audio_out_miniaudio.c / audio_out_esp32.cpp) calls for every block it plays. Each script line is one command; see tests/sim/README.md. Exit code: 0 = every expect passed, 1 = at least one failed, 2 = script error.
 
-Calls into: [src/modes/slicer.inc](./src_modes_slicer_inc.md) (63), [src/modes/micro.inc](./src_modes_micro_inc.md) (54), [src/modes/drums2.inc](./src_modes_drums2_inc.md) (46), [src/modes/param.inc](./src_modes_param_inc.md) (40), [src/modes/photo.inc](./src_modes_photo_inc.md) (32), [src/modes/grain.inc](./src_modes_grain_inc.md) (30), [src/modes/gene.inc](./src_modes_gene_inc.md) (27), [src/modes/mpc.inc](./src_modes_mpc_inc.md) (25), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (24), [src/project.inc](./src_project_inc.md) (23), [src/modes/transfer.inc](./src_modes_transfer_inc.md) (23), [src/modes/dj.inc](./src_modes_dj_inc.md) (22)
+Calls into: [src/modes/slicer.inc](./src_modes_slicer_inc.md) (68), [src/modes/micro.inc](./src_modes_micro_inc.md) (55), [src/modes/drums2.inc](./src_modes_drums2_inc.md) (46), [src/modes/param.inc](./src_modes_param_inc.md) (44), [src/modes/photo.inc](./src_modes_photo_inc.md) (32), [src/modes/grain.inc](./src_modes_grain_inc.md) (30), [src/modes/gene.inc](./src_modes_gene_inc.md) (27), [src/modes/mpc.inc](./src_modes_mpc_inc.md) (25), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (24), [src/project.inc](./src_project_inc.md) (23), [src/modes/transfer.inc](./src_modes_transfer_inc.md) (23), [src/modes/dj.inc](./src_modes_dj_inc.md) (22)
 
 Called from: [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (2), [simulator/sim_main.cpp](./simulator_sim_main_cpp.md) (2), [felucca/src/eng_phase.c](./felucca_src_eng_phase_c.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
 | 23 | `simMkdir(const char* p, int)` | (Windows: no mode) |  |
-| 25 | `simMkdir(const char* p, int m)` |  | audioAcouCap, audioAcouSounding, audioArenaLargestFree, audioArenaTestHold, audioDualCoreSet, audioDxVoiceCap, audioDxVoicesActive, audioEngineRenderBlock +81 |
-| 257 | `wavHeader(FILE* f, uint32_t frames)` |  |  |
-| 267 | `wavStop()` |  | audioInputBlock, wavHeader |
-| 297 | `filmFrame()` | "film DIR FPS" (2026-12-05, the presentation videos, tools/anim/): every 1/FPS s of virtual time, the screen in its colours (DIR/sNNNNN.ppm) and a line of DI... | colPixelRgb, hwv2ButtonHeld, hwv2EncPushHeld, hwv2EncTotal, hwv2FnHeld, hwv2KnobPos, hwv2PadHeld |
-| 327 | `step()` |  | abs, audioAcouCap, audioAcouSounding, audioArenaLargestFree, audioArenaTestHold, audioDualCoreSet, audioDxVoiceCap, audioDxVoicesActive +101 |
-| 1633 | `simTestMain(const char* path)` |  | audioHeapReport, audioOutEqTestOff, run, setup, wavStop |
+| 25 | `simMkdir(const char* p, int m)` |  | audioAcouCap, audioAcouSounding, audioArenaLargestFree, audioArenaTestHold, audioDualCoreSet, audioDxVoiceCap, audioDxVoicesActive, audioEngineRenderBlock +82 |
+| 261 | `wavHeader(FILE* f, uint32_t frames)` |  |  |
+| 271 | `wavStop()` |  | audioInputBlock, wavHeader |
+| 302 | `filmFrame()` | "film DIR FPS" (2026-12-05, the presentation videos, tools/anim/): every 1/FPS s of virtual time, the screen in its colours (DIR/sNNNNN.ppm) and a line of DI... | colPixelRgb, hwv2ButtonHeld, hwv2EncPushHeld, hwv2EncTotal, hwv2FnHeld, hwv2KnobPos, hwv2PadHeld |
+| 332 | `step()` |  | abs, audioAcouCap, audioAcouSounding, audioArenaLargestFree, audioArenaTestHold, audioDualCoreSet, audioDxVoiceCap, audioDxVoicesActive +102 |
+| 1696 | `simTestMain(const char* path)` |  | audioHeapReport, audioOutEqTestOff, run, setup, wavStop |

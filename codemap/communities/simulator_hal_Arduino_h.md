@@ -4,9 +4,9 @@ simulator/hal/Arduino.h, lines 101-346, 33 functions (vendored: keep changes min
 
 > Arduino HAL stub for the GrvEP simulator (Linux/SDL2)
 
-Calls into: [src/smp_import.cpp](./src_smp_import_cpp.md) (3), [engine/core/sequencer.cpp](./engine_core_sequencer_cpp.md) (2), [engine/offline/process.cpp](./engine_offline_process_cpp.md) (1), [engine/core/heap.cpp](./engine_core_heap_cpp.md) (1)
+Calls into: [src/smp_import.cpp](./src_smp_import_cpp.md) (5), [engine/core/sequencer.cpp](./engine_core_sequencer_cpp.md) (2), [engine/core/heap.cpp](./engine_core_heap_cpp.md) (1)
 
-Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (138), [src/hw_test.cpp](./src_hw_test_cpp.md) (57), [src/modes/drums2.inc](./src_modes_drums2_inc.md) (49), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (48), [src/modes/slicer.inc](./src_modes_slicer_inc.md) (47), [src/hwv2/board_hwv2.cpp](./src_hwv2_board_hwv2_cpp.md) (40), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (36), [src/main.cpp § SEQUENCER TRANSPORT](./src_main_cpp_SEQUENCER_TRANSPORT.md) (33), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (28), [src/project.inc](./src_project_inc.md) (25), [src/modes/micro.inc](./src_modes_micro_inc.md) (23), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (19)
+Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (138), [src/hw_test.cpp](./src_hw_test_cpp.md) (57), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (49), [src/modes/drums2.inc](./src_modes_drums2_inc.md) (49), [src/modes/slicer.inc](./src_modes_slicer_inc.md) (48), [src/hwv2/board_hwv2.cpp](./src_hwv2_board_hwv2_cpp.md) (40), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (36), [src/main.cpp § SEQUENCER TRANSPORT](./src_main_cpp_SEQUENCER_TRANSPORT.md) (33), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (28), [src/project.inc](./src_project_inc.md) (25), [src/modes/micro.inc](./src_modes_micro_inc.md) (24), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (20)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
@@ -28,7 +28,7 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (138), [src/hw_test.
 | 154 | `analogRead(uint8_t pin)` | ---- Analog read ---- Returns 0-4095 (12-bit ADC) |  |
 | 163 | `analogReadResolution(uint8_t)` |  |  |
 | 164 | `analogSetAttenuation(int)` |  |  |
-| 167 | `temperatureRead()` | ESP32 temperature sensor stub | begin, clear, flush |
+| 167 | `temperatureRead()` | ESP32 temperature sensor stub | begin, clear, flush, remove |
 | 321 | `heap_caps_get_free_size(uint32_t)` | ---- heap_caps stub ---- |  |
 | 322 | `heap_caps_get_largest_free_block(uint32_t)` |  |  |
 | 323 | `heap_caps_malloc(size_t sz, uint32_t)` |  |  |

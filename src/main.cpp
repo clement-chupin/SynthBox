@@ -195,6 +195,7 @@ static void midiClockTick() {
 // A 16th-note sequencer's "next step now?": its own timer (as before) or, under the host's clock, one
 // step per host 16th (`seen16`: the count the caller last stepped on). Swing then comes from the host.
 static uint32_t g_nextStepAt = 0;     // the shared clock's next 16th (millis), 0: unknown (loop()'s frames wait for it)
+static uint32_t g_clkHoldMs = 0;      // BEAT's TAP BPM: the shared clock's next 16th that much later (once: the grid moved later)
 volatile uint32_t g_seqLateMs = 0;   // a step's worst lateness (ms) since the bridge read it: loop() runs the shared clock
 static bool seqStepDue(unsigned long &lastMs, unsigned long waitMs, uint32_t &seen16) {
     if (extClockActive()) {
@@ -1069,6 +1070,46 @@ PSRAM_TABLE(fm2Pats, Fm1Step[GEST_PATS][FM1_STEPS]);
 #define fm2Pats PSRAM_TAB(fm2Pats)
 #define FM_TRACKS 2
 struct Fm1Rec { uint8_t step, slot; uint32_t start; bool on; };
+// Several notes on one step keep the order they were played in (2026-12-25, the owner: "si jamais je joue plusieurs notes sur un
+// même tempo, tu dois retenir quel note est joué en premier, pour les instruments glide comme acid 303"): a step's slots are played
+// in their order (fmStepPlay(), rkStepPlay()), and a gliding instrument slides from the first note to the next. A note written goes
+// after the ones already there (the step compacted; the same note again moves last; a full step loses its last note); perm[old
+// slot] = its new slot (0xFF: gone), for the keys still held that point at a slot. Returns the new note's slot.
+template <int N>
+static int seqStepPut(uint8_t (&note)[N], uint8_t (&len)[N], uint8_t (&vel)[N], uint8_t& skip, uint8_t nt, uint8_t v, uint8_t (&perm)[N]) {
+    uint8_t n2[N] = {}, l2[N] = {}, v2[N] = {}, s2 = 0;
+    int others = 0, lastOther = -1;
+    for (int k = 0; k < N; k++) { perm[k] = 0xFF; if (note[k] && note[k] != nt) { others++; lastOther = k; } }
+    const int drop = others >= N ? lastOther : -1;
+    int m = 0, same = -1;
+    for (int k = 0; k < N; k++) {
+        if (!note[k] || k == drop) continue;
+        if (note[k] == nt) { same = k; continue; }
+        n2[m] = note[k]; l2[m] = len[k]; v2[m] = vel[k];
+        if ((skip >> k) & 1) s2 |= (uint8_t)(1 << m);
+        perm[k] = (uint8_t)m++;
+    }
+    if (same >= 0) perm[same] = (uint8_t)m;
+    n2[m] = nt; l2[m] = 1; v2[m] = v;
+    for (int k = 0; k < N; k++) { note[k] = n2[k]; len[k] = l2[k]; vel[k] = v2[k]; }
+    skip = s2;
+    return m;
+}
+// The slot references of the keys held on a step whose slots seqStepPut() moved
+template <int N, typename R, int ROWS, int COLS>
+static void seqStepRemapKeys(R (&keys)[ROWS][COLS], uint8_t step, const uint8_t (&perm)[N]) {
+    for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) {
+        R& k = keys[r][c];
+        if (!k.on || k.step != step || k.slot >= N) continue;
+        if (perm[k.slot] == 0xFF) k.on = false; else k.slot = perm[k.slot];
+    }
+}
+template <int N>
+static uint8_t seqStepRemapMask(uint8_t mask, const uint8_t (&perm)[N]) {
+    uint8_t out = 0;
+    for (int k = 0; k < N; k++) if (((mask >> k) & 1) && perm[k] != 0xFF) out |= (uint8_t)(1 << perm[k]);
+    return out;
+}
 struct FmTrack {
     uint8_t  len[GEST_PATS];                         // each pattern's length (16..128)
     uint32_t org;                                    // where the playing pattern started (in shared steps)
@@ -2640,13 +2681,9 @@ static void fm1StepRecord(uint8_t note, uint8_t vel) {
     if (fm1StepAt == 255) { fm1StepHeld++; return; }
     fm1StepHeld++;
     Fm1Step &st = fm1Pat[fm1StepAt];
-    int slot = -1;
-    for (int k = 0; k < FM1_POLY && slot < 0; k++) if (st.note[k] == note) slot = k;
-    for (int k = 0; k < FM1_POLY && slot < 0; k++) if (!st.note[k]) slot = k;
-    if (slot < 0) slot = FM1_POLY - 1;
-    st.note[slot] = note; st.vel[slot] = vel; st.len[slot] = 1;
-    st.skip &= (uint8_t)~(1 << slot);
-    fm1StepMask |= (uint8_t)(1 << slot);
+    uint8_t perm[FM1_POLY];
+    const int slot = seqStepPut(st.note, st.len, st.vel, st.skip, note, vel, perm);   // after the notes already there
+    fm1StepMask = (uint8_t)(seqStepRemapMask(fm1StepMask, perm) | (1 << slot));
     g_patFilled[fmSi(fmEd)][fm1Cur] = true;
 }
 // Held notes in step entry (2026-12-22, the owner: "si je veux enregistrer des notes maintenues, que je fasse REC on, je maintiens les
@@ -2684,11 +2721,9 @@ static void fm1RecordPress(uint8_t row, uint8_t col, uint8_t note, uint8_t vel) 
     const bool next = millis() - fm1LastMs > stepMs / 2;
     const uint8_t at = (uint8_t)((fm1Step + (next ? 1 : 0)) % fm1CurLen());
     Fm1Step &st = fm1Pat[at];
-    int slot = -1;
-    for (int k = 0; k < FM1_POLY && slot < 0; k++) if (st.note[k] == note) slot = k;   // the same note again: replaced
-    for (int k = 0; k < FM1_POLY && slot < 0; k++) if (!st.note[k]) slot = k;
-    if (slot < 0) slot = FM1_POLY - 1;
-    st.note[slot] = note; st.vel[slot] = vel; st.len[slot] = 1;
+    uint8_t perm[FM1_POLY];
+    const int slot = seqStepPut(st.note, st.len, st.vel, st.skip, note, vel, perm);   // the played order kept (glides)
+    seqStepRemapKeys(fm1RecKey, at, perm);
     g_patFilled[fmSi(fmEd)][fm1Cur] = true;
     if (next) st.skip |= (uint8_t)(1 << slot); else st.skip &= (uint8_t)~(1 << slot);
     fm1RecKey[row][col] = {at, (uint8_t)slot, fm1StepCount + (next ? 1u : 0u), true};
@@ -3091,10 +3126,23 @@ struct GrvSettings { uint8_t ver; uint8_t quality; uint8_t ui; uint8_t volPct; u
                      // F3's 16 cells (2026-12-19, MODE_FXLIB): an FX of the library each (fxList[]'s index)
                      uint8_t fxGrid[16];
                      // the arpeggiator (2026-12-21, F4 double-tapped: src/arp_menu.inc): its mode (0 off), rate, octaves 1..4, gate %, latch
-                     uint8_t arpMode, arpRate, arpOct, arpGate, arpLatch; };   // the speaker's protection (2026-12-15, PARAM): high-pass Hz / 10 (0 off), the 6.4 / 1.6 kHz cuts, dB   // GAMME's chords (src/scale_menu.inc, 2026-12-12): the chord a key plays, its strum -100..100 % of a beat   // BEAT (src/beat_menu.inc, 2026-12-12): the shared clock's groove, its %, the drift
-static GrvSettings g_set = {1, QUAL_NORMAL, UI_CLASSIC, 100, 100, 100, 0, 100, 100, {0, 0}, "", 0, 0, 0, 50, 0, 0, 0, 48, -4, -3, 1, 80, 128, 0, 1, 0, 0, 0, 50, 0, 1, 100, 45, 0, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16}, 0, 3, 1, 50, 0};
+                     uint8_t arpMode, arpRate, arpOct, arpGate, arpLatch;
+                     // the WAVs recorded (2026-12-25, PARAM's REC CANAUX / REC FREQUENCE): 0 mono 1 stereo; kRecRates[]'s index
+                     uint8_t recCh, recRate; };   // the speaker's protection (2026-12-15, PARAM): high-pass Hz / 10 (0 off), the 6.4 / 1.6 kHz cuts, dB   // GAMME's chords (src/scale_menu.inc, 2026-12-12): the chord a key plays, its strum -100..100 % of a beat   // BEAT (src/beat_menu.inc, 2026-12-12): the shared clock's groove, its %, the drift
+static GrvSettings g_set = {1, QUAL_NORMAL, UI_CLASSIC, 100, 100, 100, 0, 100, 100, {0, 0}, "", 0, 0, 0, 50, 0, 0, 0, 48, -4, -3, 1, 80, 128, 0, 1, 0, 0, 0, 50, 0, 1, 100, 45, 0, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16}, 0, 3, 1, 50, 0, 0, 0};
 static const GrvSettings kSetFactory = {1, QUAL_NORMAL, UI_CLASSIC, 100, 100, 100, 0, 100, 100, {0, 0}, "", 0, 0, 0, 50, 0, 0, 0, 48, -4, -3,
-                                        1, 80, 128, 0, 1, 0, 0, 0, 50, 0, 1, 100, 45, 0, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16}, 0, 3, 1, 50, 0};
+                                        1, 80, 128, 0, 1, 0, 0, 0, 50, 0, 1, 100, 45, 0, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16}, 0, 3, 1, 50, 0, 0, 0};
+// The WAVs' format (2026-12-25, the owner: "je veux pouvoir régler l'enregistrement des .wav, en mono ou stéréo, et en khz dans le menu
+// param"): every take of the input or the output (SAMPL, LOOP, SLICER, RECORD INPUT, DJ's REC, REC's audio and its loop: the master; its
+// tracks stay mono, at that rate) goes through RecWav (smp_import.h). Never above the engine's rate (ECO: 16 kHz at most).
+static constexpr int kRecRateN = 6;
+static const uint32_t kRecRates[kRecRateN] = {44100, 32000, 22050, 16000, 11025, 8000};
+static uint8_t  recFmtCh() { return g_set.recCh ? 2 : 1; }
+static uint32_t recFmtRate() { const uint32_t r = kRecRates[g_set.recRate % kRecRateN]; return r < audioSampleRate() ? r : audioSampleRate(); }
+// a take's file at that format; ch: the ring's channels (audioRecStart(ch) with the same), mono: the WAV in mono whatever the setting
+static bool recWavOpen(RecWav& w, const char* p, bool live, bool mono = false) {
+    return w.begin(p, mono ? 1 : recFmtCh(), audioSampleRate(), mono ? 1 : recFmtCh(), recFmtRate(), live);
+}
 // GAMME, the keyboard's scale (src/scale_menu.inc, included at the end)
 static bool scaleNoteMode(AppMode m);
 bool slPitchOn();   // src/modes/slicer.inc: PITCH PLAY (the keys in fourths, the GAMME)
@@ -3128,6 +3176,8 @@ static void bmF2Undo(uint8_t lb);
 static float bmOffset(int s, float joySwing);
 static void bmEnc(int ea, int eb);
 static void bmPushB();
+static bool bmTapLine();
+static void bmTapIn(uint32_t t);
 static void bmTick();
 static void bmF2Tick();
 static void bmDraw();
@@ -3380,6 +3430,8 @@ static void grvSettingsLoad(bool applyBoot) {
         v.metro = (uint8_t)grvClamp((int)v.metro, 0, 100);
         if (n < offsetof(GrvSettings, fxGrid) + sizeof v.fxGrid) memcpy(v.fxGrid, kSetFactory.fxGrid, sizeof v.fxGrid);   // (before the FX library)
         if (n < offsetof(GrvSettings, arpLatch) + 1) { v.arpMode = 0; v.arpRate = kSetFactory.arpRate; v.arpOct = 1; v.arpGate = kSetFactory.arpGate; v.arpLatch = 0; }   // (before the arpeggiator)
+        if (n < offsetof(GrvSettings, recRate) + 1) { v.recCh = 0; v.recRate = 0; }   // (before the WAVs' format, 2026-12-25)
+        v.recCh = v.recCh ? 1 : 0; if (v.recRate >= kRecRateN) v.recRate = 0;
         if (v.arpMode >= 7) v.arpMode = 0;
         if (v.arpRate >= 6) v.arpRate = kSetFactory.arpRate;
         v.arpOct = (uint8_t)grvClamp((int)v.arpOct, 1, 4); v.arpGate = (uint8_t)grvClamp((int)v.arpGate, 10, 100); v.arpLatch = v.arpLatch ? 1 : 0;
@@ -3607,7 +3659,7 @@ static bool rackSourceBefore(const rack_t *r, int sl) {
 }
 // The values a module's pages show (K1-K4, four a page), in order (2026-12-09, the owner: "un système modulaire ergonomique"):
 // an OSC's most used first, and what does nothing with its current setting left out (Morph without an engine, Harm without a
-// model, Q on a model, Depth / Out without a target, Op on the row's first source). Other modules: all of them, in their order.
+// model, Alias (was Q) on a model, Sync without an OSC before it, Depth / Out without a target, Op on the row's first source). Other modules: all of them, in their order.
 // The Delay's Sync (2026-12-23, the owner: "la synchro au BPM au module Delay, mais toujours avec la possibilité de régler manuellement le
 // temps"): while it is on, its Time is kept at the time it plays at the tempo (shown, and where a knob starts from); a Time moved by hand
 // turns the Sync off from there. true: a synced Delay (its Time set).
@@ -3644,12 +3696,16 @@ static int rackParamList(const rack_t *r, int sl, uint8_t *out) {
     if (t == MOD_OSC) {
         const int wid = rack_wave_id((int)s->v[MP_OC_WAVE]);
         const bool mi = wid >= OC_FIRST_MI, eng = !mi && wid >= OC_FIRST_ENGINE, tgt = rack_mod_targets(r, sl) > 0;
-        static const uint8_t kOrd[] = {MP_OC_WAVE, MP_OC_PW, MP_OC_LEVEL, MP_OC_COARSE, MP_OC_COMB, MP_OC_FINE, MP_OC_MORPH, MP_OC_HARM,
-                                       MP_OC_QUAL, MP_OC_DEPTH, MP_OC_MUTE};
+        static const uint8_t kOrd[] = {MP_OC_WAVE, MP_OC_PW, MP_OC_LEVEL, MP_OC_COARSE, MP_OC_COMB, MP_OC_SYNC, MP_OC_FINE, MP_OC_MORPH,
+                                       MP_OC_HARM, MP_OC_QUAL, MP_OC_DEPTH, MP_OC_MUTE};
+        // Sync (2026-12-25): a classic wave with an OSC before it in its row (the one it follows)
+        bool oscBefore = false;
+        for (int j = 0; j < sl; j++) oscBefore |= r->slot[j].row == s->row && r->slot[j].type == MOD_OSC;
         for (uint8_t i : kOrd) {
             if ((i == MP_OC_MORPH && !mi && !eng) || (i == MP_OC_HARM && !mi) || (i == MP_OC_QUAL && (mi || eng))) continue;
             if ((i == MP_OC_DEPTH || i == MP_OC_MUTE) && !tgt) continue;
             if (i == MP_OC_COMB && (tgt || !rackSourceBefore(r, sl))) continue;
+            if (i == MP_OC_SYNC && (mi || eng || !oscBefore)) continue;
             out[n++] = i;
         }
         return n;
@@ -3771,10 +3827,18 @@ static int rackTgtCur(const rack_t *r, int sl, const uint8_t *ids, const uint8_t
     for (int j = 0; j < n; j++) if (ids[j] == s->tgt_id && prm[j] == s->tgt_param) return j + 1;
     return 0;
 }
+// An ENV with no target on row 1 / 2 (the first such one of its row) is that row's amp envelope (rack_graph.cpp, 2026-12-25): its DEST
+// reads VOLUME, not AUCUNE
+static bool rackEnvIsAmp(const rack_t *r, int sl) {
+    const rack_slot_t *s = &r->slot[sl];
+    if (s->type != MOD_ENV || s->row >= RACK_BRANCHES || rack_mod_targets(r, sl) > 0) return false;
+    for (int j = 0; j < sl; j++) if (r->slot[j].row == s->row && r->slot[j].type == MOD_ENV && rack_mod_targets(r, j) == 0) return false;
+    return true;
+}
 static int rackTgtFormat(const rack_t *r, int sl, char *out, size_t no, float *norm) {   // returns the list's size (with none)
     uint8_t ids[64], prm[64];
     const int n = rackTgtList(r, sl, ids, prm, 64), k = rackTgtCur(r, sl, ids, prm, n);
-    if (!k) snprintf(out, no, "AUCUNE");
+    if (!k) snprintf(out, no, "%s", rackEnvIsAmp(r, sl) ? "VOLUME" : "AUCUNE");
     else {
         const int ts = rack_find(r, ids[k - 1]);
         const module_type_t tt = (module_type_t)r->slot[ts].type;
@@ -6432,6 +6496,8 @@ static void rackDrawLinks(const rack_t *r, int sel, int y) {
             rackCellName(r, cs, nm, sizeof nm); rack_cable_format(r, k, v, sizeof v);
             snprintf(t, sizeof t, "-> %s %s  %s", nm, rack_param_long((module_type_t)r->slot[cs].type, c.param), v); put(t);
         }
+    } else if (rackEnvIsAmp(r, sel)) {
+        put("-> VOLUME DE LA LIGNE (ADSR)");
     } else {
         int n = snprintf(line[0], sizeof line[0], "<-");
         auto add = [&](int from, int param) {
@@ -6895,7 +6961,18 @@ static void rackInsertPicked() {
 static void potEnum(int n);
 #ifdef GRVEP_HWV2
 static void hwv2Banner(const char* lab, const char* val, float bar);
+static void hwv2BannerHide();
 #endif
+// F4's octave in the note modes, shown (2026-12-25, the owner: "dans FM1, via F4, on ne vois pas sur quelle octave on est réglé")
+static void octStepShow() {
+    noteMap.nextOctave();
+    char ob[8]; snprintf(ob, sizeof ob, "%+d", noteMap.getOctave());
+#ifdef GRVEP_HWV2
+    hwv2Banner("OCTAVE", ob, -1.0f);
+#else
+    potPopupShow("OCTAVE", ob);
+#endif
+}
 // The cursor on slot sl (its row, its place there).
 static void rackCursorTo(const rack_t *r, int sl) {
     if (sl < 0 || sl >= r->count) return;
@@ -7286,7 +7363,7 @@ static CtrlLabels ctrlLabelsForLogical(AppMode m) {
                 else for (int p = 0; p < 4; p++) { const int i = rackPageParam(r, sl, p); if (i >= 0) pl[p] = i == RACK_P_TGT ? "DEST" : rackMpLabel(&r->slot[sl], i); }
             }
             // F4: a GrvEP mode's interface (2026-12-19; the octave is BEAT's line)
-            return {"PAGE", pl[0], pl[1], pl[2], pl[3], "FX", "PLAY", sl != RACK_NONE && rackModeOf(r->slot[sl].type) != MODE_COUNT ? "MODE" : "-", "REC"};
+            return {"PAGE", pl[0], pl[1], pl[2], pl[3], "FX", "PLAY", sl != RACK_NONE && rackModeOf(r->slot[sl].type) != MODE_COUNT ? "MODE" : "OCT", "REC"};
 #else
             if (sl != RACK_NONE) {
                 module_type_t t = (module_type_t)r->slot[sl].type;
@@ -9378,7 +9455,8 @@ void handleButton(uint8_t rawBtn, bool pressed) {
         const bool tap = armed[phys] && !g_physJoyUsed[phys] && !g_physLong[phys] && pressMode[phys] == currentMode
                          && g_physPressMs[phys] && millis() - g_physPressMs[phys] < 300;
         if (tap) {
-            noteMap.setOctave(s_arF4Oct);   // (the 1st tap's octave undone; RACK's F4 only showed a banner)
+            noteMap.setOctave(s_arF4Oct);   // (the 1st tap's octave undone, its OCTAVE banner too)
+            hwv2BannerHide();
             arOpen();
             g_physPressMs[phys] = 0; armed[phys] = false;
             return;
@@ -9941,7 +10019,7 @@ static void handleButtonLogical(uint8_t btn, bool pressed) {
             if (btn==3) {
                 if (fm1Browsing) fm1BrowsePick();
                 else if (fm1IsKit(fm1Inst)) fm1BrowseOpen();
-                else noteMap.nextOctave();
+                else octStepShow();
             }
             break;
         case MODE_RACK: {
@@ -9952,7 +10030,9 @@ static void handleButtonLogical(uint8_t btn, bool pressed) {
             rackDelAsk = false;
             if (btn==1) seqTransportToggle(true);
             if (btn==3) { const int fk = rackFocusKind(); if (fk >= 0) rfRecToggle(fk); else rkRecToggle(); }   // (on DRUMS / MPC / SIREN: that mode's REC, 2026-12-21)
-            if (btn==2) rackF4();   // (2026-12-19: the selected GrvEP mode's interface; the octave is in BEAT's panel, F2 twice)
+            // F4: on a GrvEP mode module its interface (2026-12-19), elsewhere the octave again (2026-12-25, the owner: "dans RACK, je ne peut
+            // pas régler l'octave via F4"; BEAT's OCTAVE line stays)
+            if (btn==2) { const int sl = rackSelSlot(r); if (sl != RACK_NONE && rackModeOf(r->slot[sl].type) != MODE_COUNT) rackF4(); else octStepShow(); }
             break;
 #endif
             if (btn==1 && !rackPicking) { rackPage = (uint8_t)((rackPage + 1) % rackPageCount(r)); rackPotsPickup(); }
@@ -10181,6 +10261,7 @@ static void hwv2Banner(const char* lab, const char* val, float bar) {
     s_hwBanCol = lab[0] == 'R' && lab[1] >= '1' && lab[1] <= '3' ? kGrvKnobCol[5 + lab[1] - '1'] : GC_WHITE;
     s_volPopupUntilMs = s_hwBanUntil;   // (the screen redraws while the volume banner shows)
 }
+static void hwv2BannerHide() { s_hwBanUntil = 0; s_volPopupUntilMs = 0; }
 static void fxSysToggle(uint8_t opt);
 static void hwv2MacroApply(int m, float pos) {
     if (currentMode == MODE_MIDI && !menuOpen) { midiRKnob(m, pos); return; }
@@ -10692,6 +10773,7 @@ static void hwv2QuickTick() {
     // menu, and the first key only closed it, 2026-12-03, the owner: "les drums ne se jouent pas, et on ne peut plus placer de drums";
     // FM1 moved to its next category)
     if (bp && !bWas) s_hwv2BTurned = menuOpen || s_hwv2BMenuPush;
+    if (bp && !bWas && !s_hwv2BTurned && bmTapLine()) { bmTapIn(millis()); s_hwv2BTurned = true; }   // BEAT's TAP BPM: a tap at the press
     if (!bp) s_hwv2BMenuPush = false;
     if (!bp && bWas && !s_hwv2BTurned) {
         const int si = hwv2PatSi();
@@ -10912,6 +10994,10 @@ static void seqRollDraw(const SeqRollView& v, NoteF nt, LenF ln) {
     int x = oled.getStrWidth(buf) + 4;
     if (v.rec) { oled.drawStr(x, iy, "REC"); colRect(x, iy - 6, 12, 7, GC_RED); x += 16; }
     if (arpOn()) { oled.drawStr(x, iy, "ARP"); colRect(x, iy - 6, 12, 7, GC_ORANGE); x += 16; }
+    if (!kit) {   // the keys' octave (F4), 2026-12-25
+        char ob[8]; snprintf(ob, sizeof ob, "OCT%+d", oct / 12);
+        oled.drawStr(x, iy, ob); colRect(x, iy - 6, oled.getStrWidth(ob), 7, GC_YELLOW); x += oled.getStrWidth(ob) + 4;
+    }
     colRect(0, iy - 6, oled.getStrWidth(buf) + 1, 7, GC_CYAN);
     if (curShown) {   // the cursor step's notes, right-aligned
         const int cs = v.cursor < L ? v.cursor : 0;
@@ -15322,6 +15408,7 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
         if (row < KBD_ROWS && col < 16) {
             if (pressed && pjIsOpen()) { pjClose(); eat[row] |= (uint16_t)(1u << col); return; }   // (the REC panel)
             if (pressed && fm1ClearAsk && fm1ClearByEnc) { fm1ClearAskClose(false); eat[row] |= (uint16_t)(1u << col); return; }
+            if (pressed && bmTapLine()) { bmTapIn(millis()); eat[row] |= (uint16_t)(1u << col); return; }   // BEAT's TAP BPM: a key = a tap
             if (!pressed && (eat[row] >> col & 1)) { eat[row] &= (uint16_t)~(1u << col); return; }
         }
     }
@@ -18102,9 +18189,11 @@ void loop() {
         // this 16th's length: BEAT's groove (src/beat_menu.inc), the joystick's swing on the odd 16ths as before
         float factor  = bmStepFactor(drum2Step, swing);
         unsigned long waitMs = (unsigned long)fmaxf(10.0f, 60000.0f / bpmF() / 4.0f * factor);
+        if (!extClockActive()) waitMs += g_clkHoldMs;   // (TAP BPM's phase: this step later, the grid with it)
         g_nextStepAt = extClockActive() ? 0 : drum2LastStepMs + waitMs;   // (the screen's frame waits for it: below)
         static uint32_t drum2Seen16 = 0;
         if(seqStepDue(drum2LastStepMs, waitMs, drum2Seen16)){
+            g_clkHoldMs = 0;
             drum2Step = (drum2Step + 1) % DR2_STEPS;
             if (drum2Step == 0) { g_seqBars++; bmNewBar(); }   // (long patterns: FM1's position, seqAbsStep(); BEAT's drifts)
             Serial.printf("S:%d\n", drum2Step);
@@ -19946,6 +20035,9 @@ uint32_t simtSeqLong(int k) {
         case 5: return fm1View + 1u;
         case 6: { uint32_t n = 0; for (int st = 0; st < fm1CurLen(); st++) for (int k = 0; k < FM1_POLY; k++) n += fm1Pat[st].note[k] != 0; return n; }   // (every note: a chord counts its notes)
         case 7: { uint32_t m = 0; for (int st = 0; st < fm1CurLen(); st++) for (int k = 0; k < FM1_POLY; k++) if (fm1Pat[st].note[k]) m = std::max(m, (uint32_t)fm1Pat[st].len[k]); return m; }   // (the longest note, in steps)
+        case 8: for (int st = 0; st < fm1CurLen(); st++) if (fm1StepHasNote(fm1Pat[st])) {   // the first step's notes in their order (n0 x 1e6 + n1 x 1e3 + n2)
+                    uint32_t v = 0; for (int k = 0; k < 3; k++) v = v * 1000u + fm1Pat[st].note[k]; return v; }
+                return 0;
         case 10: return fm1Rec ? 1u : 0u;
         case 11: return fm1RecCursor + 1u;
         case 16: return (uint32_t)fm1Inst + 1u;

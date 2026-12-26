@@ -167,6 +167,7 @@ bool SmpImporter::begin(const char* src, const char* cache, bool normalize) {
     SD.remove(tmp_);
     dstFile_ = new (std::nothrow) File(SD.open(tmp_, "w+b"));
     if (!dstFile_ || !asFile(dstFile_)) { Serial.printf("smp: %s: cannot create (card full? FAT?)\n", tmp_); fail(KEY_ERR_IO); return false; }
+    asFile(dstFile_).setBufferSize(512);  // (a 512-byte stdio buffer: the default 4 KB of internal RAM left the card's writes none, 2026-12-25)
     memset(out_, 0, sizeof out_);                                   // header placeholder, rewritten by finish()
     if (asFile(dstFile_).write(reinterpret_cast<const uint8_t*>(out_), kSmpBlockBytes) != kSmpBlockBytes) { Serial.printf("smp: %s: first write failed\n", tmp_); fail(KEY_ERR_IO); return false; }
     phase_ = DECODE;
@@ -531,8 +532,9 @@ void SmpImporter::abort() {
 }
 
 // ==================== SmpLiveWriter ====================
-bool SmpLiveWriter::begin(const char* src) {
+bool SmpLiveWriter::begin(const char* src, uint32_t rate) {
     abort();
+    rate_ = rate;
     char cache[64];
     smpCachePath(src, cache, sizeof cache);
     snprintf(dst_, sizeof dst_, "%s", cache);
@@ -543,6 +545,7 @@ bool SmpLiveWriter::begin(const char* src) {
     File* f = new (std::nothrow) File(SD.open(tmp_, "w+b"));
     if (!f) return false;
     if (!*f) { delete f; return false; }
+    f->setBufferSize(512);  // (a 512-byte stdio buffer: the default 4 KB of internal RAM left the card's writes none, 2026-12-25)
     f_ = f;
     cap_ = 256;
     pk_ = static_cast<uint8_t*>(smpBigAlloc(cap_));
@@ -584,7 +587,7 @@ bool SmpLiveWriter::finish(uint32_t srcSize, int32_t* peak) {
     if (outN_ && !flush()) { abort(); return false; }
     if (peak) *peak = peak_;
     SmpHeader h;
-    h.sample_rate = audioSampleRate();   // (the input, at the image's rate)
+    h.sample_rate = rate_ ? rate_ : audioSampleRate();   // (the input, at the image's rate; RecWav: the WAV's)
     h.frames = frames_;
     h.root_note = 60;
     reducePeaks(pk_, blocks_, h.peaks, kSmpPeaks);
@@ -614,3 +617,134 @@ void SmpLiveWriter::abort() {
     if (pk_) { free(pk_); pk_ = nullptr; }
     outN_ = frames_ = blocks_ = 0;
 }
+
+// ==================== RecWav ====================
+static void recWavHeader(uint8_t* h, uint8_t ch, uint32_t rate, uint32_t frames) {
+    const uint32_t bytes = frames * ch * 2, riff = 36 + bytes, br = rate * ch * 2;
+    memcpy(h, "RIFF", 4); put32(h + 4, riff); memcpy(h + 8, "WAVEfmt ", 8); put32(h + 16, 16);
+    h[20] = 1; h[21] = 0; h[22] = ch; h[23] = 0; put32(h + 24, rate); put32(h + 28, br);
+    h[32] = (uint8_t)(ch * 2); h[33] = 0; h[34] = 16; h[35] = 0; memcpy(h + 36, "data", 4); put32(h + 40, bytes);
+}
+bool RecWav::begin(const char* path, uint8_t inCh, uint32_t inRate, uint8_t outCh, uint32_t outRate, bool live) {
+    abort();
+    SdWriteGuard g_;
+    snprintf(path_, sizeof path_, "%s", path);
+    ich_ = inCh == 2 ? 2 : 1; och_ = outCh == 2 ? 2 : 1;
+    irate_ = inRate; orate_ = outRate && outRate < inRate ? outRate : inRate;   // (never above the engine's: nothing there to keep)
+    out_ = in_ = err_ = 0; peak_ = 0; bufN_ = 0; t_ = 0.0f; prev_[0] = prev_[1] = 0.0f;
+    memset(z_, 0, sizeof z_);
+    rs_ = orate_ != irate_;
+    step_ = (float)irate_ / (float)orate_;
+    if (rs_) {   // the low-pass: an 8th-order Butterworth at 0.45 of the new rate (4 biquads, their Qs)
+        static const float kQ[4] = {0.50980f, 0.60134f, 0.89998f, 2.56292f};
+        const float w = 6.2831853f * 0.45f * (float)orate_ / (float)irate_, cw = cosf(w), sw = sinf(w);
+        for (int k = 0; k < 4; k++) {
+            const float al = sw / (2.0f * kQ[k]), a0 = 1.0f + al;
+            bqc_[k][0] = (1.0f - cw) * 0.5f / a0; bqc_[k][1] = (1.0f - cw) / a0; bqc_[k][2] = bqc_[k][0];
+            bqc_[k][3] = -2.0f * cw / a0; bqc_[k][4] = (1.0f - al) / a0;
+        }
+    }
+    if (!buf_) buf_ = static_cast<int16_t*>(smpBigAlloc(512 * 2 * sizeof(int16_t)));
+    if (!mono_) mono_ = static_cast<int16_t*>(smpBigAlloc(512 * sizeof(int16_t)));
+    if (!buf_ || !mono_) return false;
+    File* f = new (std::nothrow) File(SD.open(path_, FILE_WRITE));
+    if (!f) return false;
+    if (!*f) { delete f; return false; }
+    f->setBufferSize(512);   // (the default 4 KB of internal RAM left the card's writes none: they were lost, 2026-12-24 / 25)
+    f_ = f;
+    uint8_t h[44]; recWavHeader(h, och_, orate_, 0);
+    if (f->write(h, sizeof h) != sizeof h) err_++;
+    liveOn_ = live && live_.begin(path_, orate_);
+    if (live && !liveOn_) Serial.printf("[REC] %s: no live .smp, it will be converted\n", path_);
+    return true;
+}
+bool RecWav::flushBuf() {
+    if (!bufN_) return true;
+    File& f = asFile(f_);
+    const size_t n = (size_t)bufN_ * och_ * 2;
+    const bool ok = f.write(reinterpret_cast<const uint8_t*>(buf_), n) == n;
+    if (!ok) err_++;
+    if (liveOn_) {
+        if (och_ == 1) live_.write(buf_, bufN_);
+        else { for (int i = 0; i < bufN_; i++) mono_[i] = (int16_t)(((int32_t)buf_[2 * i] + buf_[2 * i + 1]) >> 1); live_.write(mono_, bufN_); }
+        if (!live_.active()) liveOn_ = false;   // (its write failed: the WAV will be converted)
+    }
+    bufN_ = 0;
+    return ok;
+}
+void RecWav::emit(const float* v) {
+    for (int c = 0; c < och_; c++) {
+        const float x = v[c];
+        int32_t s = (int32_t)(x < 0.0f ? x - 0.5f : x + 0.5f);
+        s = s > 32767 ? 32767 : s < -32768 ? -32768 : s;
+        const int32_t a = s < 0 ? -s : s;
+        if (a > peak_) peak_ = a;
+        buf_[bufN_ * och_ + c] = (int16_t)s;
+    }
+    out_++;
+    if (++bufN_ == 512) flushBuf();
+}
+bool RecWav::write(const int16_t* in, int frames) {
+    if (!f_) return false;
+    SdWriteGuard g_;
+    const uint32_t e0 = err_;
+    for (int i = 0; i < frames; i++) {
+        float x[2];
+        const int16_t* fr = in + (size_t)i * ich_;
+        if (och_ == ich_) { x[0] = fr[0]; x[1] = ich_ == 2 ? fr[1] : 0.0f; }
+        else if (och_ == 2) x[0] = x[1] = fr[0];
+        else x[0] = ((float)fr[0] + (float)fr[1]) * 0.5f;
+        in_++;
+        if (!rs_) { emit(x); continue; }
+        for (int c = 0; c < och_; c++) {   // the low-pass (transposed direct form II)
+            float y = x[c];
+            for (int k = 0; k < 4; k++) {
+                const float* q = bqc_[k]; float* z = z_[c][k];
+                const float o = q[0] * y + z[0];
+                z[0] = q[1] * y - q[3] * o + z[1];
+                z[1] = q[2] * y - q[4] * o;
+                y = o;
+            }
+            x[c] = y;
+        }
+        while (t_ < 1.0f) {
+            float v[2];
+            for (int c = 0; c < och_; c++) v[c] = prev_[c] + (x[c] - prev_[c]) * t_;
+            emit(v);
+            t_ += step_;
+        }
+        t_ -= 1.0f;
+        prev_[0] = x[0]; prev_[1] = x[1];
+    }
+    return err_ == e0;
+}
+bool RecWav::finish(int32_t* peak) {
+    if (!f_) return false;
+    SdWriteGuard g_;
+    flushBuf();
+    File& f = asFile(f_);
+    uint8_t h[44]; recWavHeader(h, och_, orate_, out_);
+    if (!f.seek(0) || f.write(h, sizeof h) != sizeof h) err_++;
+    f.close();
+    delete static_cast<File*>(f_);
+    f_ = nullptr;
+    if (peak) *peak = peak_;
+    // read back: the size and the header (a header write lost left "data" at 0 or zeros: an error, or noise played)
+    bool ok = err_ == 0;
+    if (ok) {
+        File r = SD.open(path_, FILE_READ);
+        uint8_t b[44];
+        ok = r && (uint32_t)r.size() == 44 + out_ * och_ * 2u && r.read(b, sizeof b) == (int)sizeof b && !memcmp(b, h, sizeof h);
+        if (r) r.close();
+        if (!ok) err_++;
+    }
+    if (!ok) { live_.abort(); liveOn_ = false; return false; }
+    if (liveOn_ && !live_.finish(44 + out_ * och_ * 2u)) Serial.printf("[REC] %s: live .smp failed, it will be converted\n", path_);
+    liveOn_ = false;
+    return true;
+}
+void RecWav::abort() {
+    if (f_) { asFile(f_).close(); delete static_cast<File*>(f_); f_ = nullptr; SD.remove(path_); }
+    live_.abort(); liveOn_ = false;
+}
+void RecWav::remove() { live_.abort(); liveOn_ = false; if (path_[0]) SD.remove(path_); }

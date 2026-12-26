@@ -1,0 +1,52 @@
+# Plusieurs notes sur un même pas gardent l'ordre dans lequel elles ont été jouées (le propriétaire, 2026-12-25 : « si jamais je
+# joue plusieurs notes sur un même tempo, tu dois retenir quel note est joué en premier, pour les instruments glide comme acid
+# 303 ») : à la lecture, ACID 303 glisse de la première vers la suivante, comme au jeu.
+bpm 120
+mode FM1
+wait 300
+fm1inst 6
+expect fm1allnotes == 0
+# REC à l'arrêt (pas à pas) : la touche haute d'abord, la basse ensuite, tenues ensemble = un pas [haute, basse]
+hwfn 2 press
+wait 100
+hwfn 2 release
+wait 500
+expect fm1rec == 1
+hwpad 3 3 down
+wait 60
+hwpad 0 0 down
+wait 60
+hwpad 0 0 up
+hwpad 3 3 up
+wait 200
+expect fm1order == 51063000
+# Le curseur revient au pas 1 : une 3e note, puis la haute à nouveau = elle passe en dernier
+joy -1 0
+wait 100
+joy 0 0
+wait 100
+expect fm1cursor == 1
+hwpad 1 1 down
+wait 60
+hwpad 3 3 down
+wait 60
+hwpad 3 3 up
+hwpad 1 1 up
+wait 200
+expect fm1order == 63059051
+# Lecture : le dernier joué (51, ré#) est celui qui reste
+hwfn 2 press
+wait 100
+hwfn 2 release
+wait 300
+expect fm1rec == 0
+hwfn 1 press
+wait 100
+hwfn 1 release
+wait 1950
+measure
+wait 100
+expect rms > 200
+expect hz > 120
+expect hz < 180
+expect clip == 0

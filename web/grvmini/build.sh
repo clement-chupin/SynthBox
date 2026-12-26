@@ -20,6 +20,7 @@ cd $BUILD
 emcmake cmake ../../../simulator -DGRVEP_HWV2=ON -DGRV_WEB_TEL=$TEL -DCMAKE_BUILD_TYPE=Release "$@"
 [ -d ../sd/SAMPLES ] || python3 ../make_sd.py      # the card's samples (made by the desktop simulator: cd simulator && ./build.sh hwv2)
 emmake make -j"$(nproc)" grvep_sim
+cp ../grv_micro.js ../../../docs/grvmini/grv_micro.js   # the microphone and the recordings (both pages)
 if [ $TEL = ON ]; then
     # the card: the PC page's index.data (shell_tel.html reads ../index.data); the same files -> the same bytes, checked
     if [ -f ../../../docs/grvmini/index.data ] && ! cmp -s ../../../docs/grvmini/tel/index.data ../../../docs/grvmini/index.data; then

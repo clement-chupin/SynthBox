@@ -1,6 +1,6 @@
 # src/main.cpp § NOOB2 STATE (MODE_NOOB2)
 
-src/main.cpp, lines 1825-1929, 6 functions.
+src/main.cpp, lines 1866-1970, 6 functions.
 
 > NOOB's exact generative engine (event stream, scale picker, rhythm/density/shape/ variation), sounding through MODE_AMBIENT's dual-wavetable engine (audioModularNoteOn/NoteOff on MOD3_OSCA_CH/MOD3_OSCB_CH) instead of SYNTH_CH — P2 selects an AmbientPresetDef (config.h's kAmbientPresets[]) instead of a SynthShape, since NOOB2's own pots are all busy with density/rhythm/shape/variation. Reuses NOOB's own NOO_*/kNoo* constants and scale tables (pure tuning constants/lookup tables, not per-mode state) — only the event/voice/scale STATE and the sound-output calls differ.
 
@@ -10,9 +10,9 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (7), [src/main.cpp �
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 1825 | `noo2ApplyPreset()` |  | ambApplyPreset |
-| 1829 | `noo2MidiNoteForDegree(int idx)` |  |  |
-| 1837 | `noo2AllNotesOff()` |  | audioModularNoteOff |
-| 1844 | `noo2TriggerVoice(uint8_t note, uint32_t offAtMs, uint8_t chordSize = 1)` |  | audioModularNoteOff, audioModularNoteOn |
-| 1870 | `noo2GenerateEvent(NooEvent& e)` |  | random |
-| 1887 | `noo2Reseed()` |  | millis, noo2GenerateEvent |
+| 1866 | `noo2ApplyPreset()` |  | ambApplyPreset |
+| 1870 | `noo2MidiNoteForDegree(int idx)` |  |  |
+| 1878 | `noo2AllNotesOff()` |  | audioModularNoteOff |
+| 1885 | `noo2TriggerVoice(uint8_t note, uint32_t offAtMs, uint8_t chordSize = 1)` |  | audioModularNoteOff, audioModularNoteOn |
+| 1911 | `noo2GenerateEvent(NooEvent& e)` |  | random |
+| 1928 | `noo2Reseed()` |  | millis, noo2GenerateEvent |

@@ -4,7 +4,7 @@ engine/sampler/smp_format.h, lines 55-120, 8 functions (vendored: keep changes m
 
 > ".smp" cooked sample container (ADR-021). Block 0 is a 4 KB header, the audio follows in 4 KB blocks of mono 16-bit little-endian PCM, so every read the player issues is aligned to the card's sector size and the player never parses chunks at run time. Created by tools/wav2smp.py (or smp_build() for tests). offset  size  field 0       4     magic "SMP1" 4       4     version (1) 8       4     sample rate (Hz)
 
-Called from: [src/smp_import.cpp](./src_smp_import_cpp.md) (23), [engine/sampler/sample_bank.cpp](./engine_sampler_sample_bank_cpp.md) (2), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (1)
+Called from: [src/smp_import.cpp](./src_smp_import_cpp.md) (28), [engine/sampler/sample_bank.cpp](./engine_sampler_sample_bank_cpp.md) (2), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

@@ -10,6 +10,7 @@
 <!-- The phone's page (web/grvmini/build.sh tel): the APK's portrait skin (simulator/skin_tel/, 1080 x 2496), the whole screen, no PC keys.
      SharedArrayBuffer needs a cross-origin isolated page: docs/coi-serviceworker.js (its scope docs/ covers this folder). -->
 <script src="../../coi-serviceworker.js"></script>
+<script src="../grv_micro.js"></script>
 <style>
   html, body { margin: 0; height: 100%; background: #0e0f14; overflow: hidden; touch-action: none; overscroll-behavior: none;
                font-family: sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -37,6 +38,8 @@
 <div id="menu">
   <button id="mbtn">&#9776;</button>
   <div id="items">
+    <button id="mic">Micro : activer</button>
+    <button id="recs">Enregistrements</button>
     <label for="file">Ajouter des sons</label>
     <button id="fs">Plein écran</button>
     <a href="../?pc">Version PC</a>
@@ -65,7 +68,8 @@
       // the sound starts at a gesture: the first touch starts it (and asks for the whole screen)
       msg.innerHTML = 'GRV-mini<br><span style="font-size:15px">Touches, boutons : toucher. Potards : glisser haut / bas.<br>' +
                       'Encodeurs : glisser ; toucher = poussoir. Joystick : glisser.<br>Plusieurs doigts à la fois.<br>' +
-                      'Carte SD : /SAMPLES, et vos sons avec &#9776; &gt; Ajouter des sons (dans /IMPORT).</span>' +
+                      'Carte SD : /SAMPLES, et vos sons avec &#9776; &gt; Ajouter des sons (dans /IMPORT).<br>' +
+                      'Micro : &#9776; &gt; Micro ; vos prises : &#9776; &gt; Enregistrements.</span>' +
                       '<br><br>Toucher pour démarrer (son)';
       msg.addEventListener('pointerdown', function () { msg.style.display = 'none'; fullscreen(); Module.canvas.focus(); }, { once: true });
       ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
@@ -77,6 +81,13 @@
 
   var items = document.getElementById('items');
   document.getElementById('mbtn').onclick = function () { items.classList.toggle('open'); };
+  // the microphone on the synth's input, the recordings to download (../grv_micro.js)
+  var micBtn = document.getElementById('mic');
+  micBtn.onclick = function () {
+    items.classList.remove('open');
+    GrvMicro.toggle(say).then(function () { micBtn.textContent = GrvMicro.on() ? 'Micro : couper' : 'Micro : activer'; });
+  };
+  document.getElementById('recs').onclick = function () { items.classList.remove('open'); GrvMicro.panel(); };
   document.getElementById('fs').onclick = function () { fullscreen(); items.classList.remove('open'); };
   // the phone's own sounds -> the card's /IMPORT (the browsers then convert them as the board does)
   document.getElementById('file').addEventListener('change', function (e) {

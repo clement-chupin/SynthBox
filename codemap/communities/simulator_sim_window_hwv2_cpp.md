@@ -6,7 +6,7 @@ simulator/sim_window_hwv2.cpp, lines 65-419, 30 functions.
 
 Calls into: [src/hwv2/hwv2_map.cpp](./src_hwv2_hwv2_map_cpp.md) (21), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (2), [include/grv_color.h](./include_grv_color_h.md) (1)
 
-Called from: [simulator/sim_main.cpp](./simulator_sim_main_cpp.md) (7), [src/project.inc](./src_project_inc.md) (5), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (4), [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (4), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (3), [include/img_fit.h](./include_img_fit_h.md) (3), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (2)
+Called from: [simulator/sim_main.cpp](./simulator_sim_main_cpp.md) (7), [src/project.inc](./src_project_inc.md) (5), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (4), [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (4), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (3), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (3), [include/img_fit.h](./include_img_fit_h.md) (3)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

@@ -7,8 +7,9 @@
 // browser then shows /REC on the new file and picks it as a click would (s_irPulse: the click chain's own code loads it into the mode).
 static bool          s_irOn = false, s_irPulse = false;
 static volatile bool s_irStopReq = false;
-static File          s_irF;
-static SmpLiveWriter s_irLive;
+PSRAM_TABLE(s_irW, RecWav);   // (PSRAM: ~420 bytes each)
+#define s_irW PSRAM_TAB(s_irW)
+//   // the take's WAV (PARAM's format) and its live .smp (2026-12-25)
 static uint32_t      s_irN = 0, s_irMs = 0;
 static int32_t       s_irPk = 0;
 static int           s_irNext = -1;
@@ -29,16 +30,14 @@ bool irBrowserLineSel() {   // the shared browser's cursor on the line (its mode
 #endif
 }
 static void irDrain() {
-    if (!s_irF) return;
+    if (!s_irW.active()) return;
     int16_t* const buf = g_ioScratch;   // (512 used)
     for (int k = 0; k < 16 && s_irN < kIrMax; k++) {
         int n = audioRecTake(buf, 512);
         if (n <= 0) break;
         if (s_irN + (uint32_t)n > kIrMax) n = (int)(kIrMax - s_irN);
-        s_irF.write((const uint8_t*)buf, (size_t)n * 2);
-        if (s_irLive.active()) s_irLive.write(buf, n);
+        s_irW.write(buf, n);
         s_irN += (uint32_t)n;
-        for (int j = 0; j < n; j++) { const int32_t a = buf[j] < 0 ? -(int32_t)buf[j] : buf[j]; if (a > s_irPk) s_irPk = a; }
     }
 }
 bool irStart(uint8_t deck) {
@@ -48,13 +47,10 @@ bool irStart(uint8_t deck) {
     char p[28];
     if (s_irNext < 0) s_irNext = recHighest("IN");
     irPath(s_irNext, p, sizeof p);
-    s_irF = SD.open(p, FILE_WRITE);
-    if (!s_irF) { msgShow("ENTREE", "ECRITURE IMPOSSIBLE"); return false; }
-    micWavHeader(s_irF, 0);
-    if (!s_irLive.begin(p)) Serial.println("[INREC] no live .smp: the take will be converted");
+    if (!recWavOpen(s_irW, p, true)) { s_irW.abort(); msgShow("ENTREE", "ECRITURE IMPOSSIBLE"); return false; }
     micApply();                                   // MICRO's input settings (its monitor is off outside MICRO)
     audioRecSource(0);
-    if (!audioRecStart()) { s_irF.close(); s_irLive.abort(); SD.remove(p); msgShow("ENTREE", "PLUS DE MEMOIRE"); return false; }
+    if (!audioRecStart(s_irW.channels())) { s_irW.abort(); msgShow("ENTREE", "PLUS DE MEMOIRE"); return false; }
     s_irOn = true; s_irStopReq = false; s_irN = 0; s_irPk = 0; s_irMs = millis(); s_irLvl = 0.0f;
     s_irMode = currentMode; s_irDeck = deck;
     audioInputPeak();
@@ -83,10 +79,14 @@ static void irStop() {
     s_irOn = false; s_irStopReq = false;
     audioInputSetGate(0.0f, 1.0f);
     char p[28]; irPath(s_irNext, p, sizeof p);
-    s_irF.seek(0); micWavHeader(s_irF, s_irN); s_irF.close();
-    if (s_irN < (audioSampleRate() / 10)) { s_irLive.abort(); SD.remove(p); msgShow("ENTREE", "TROP COURT"); return; }   // (under 0.1 s)
-    int32_t pk = s_irPk;
-    if (s_irLive.active() && !s_irLive.finish(44 + s_irN * 2, &pk)) Serial.println("[INREC] live .smp failed: converted");
+    if (s_irN < (audioSampleRate() / 10)) { s_irW.abort(); msgShow("ENTREE", "TROP COURT"); return; }   // (under 0.1 s)
+    int32_t pk = 0;
+    if (!s_irW.finish(&pk)) {   // a write lost: thrown away, not loaded broken
+        Serial.printf("[INREC] %s: %lu writes failed or wrong when read back, take removed\n", p, (unsigned long)s_irW.errors());
+        s_irW.remove(); s_irNext++;
+        msgShow("CARTE", "ECRITURE PERDUE: REESSAYER");
+        return;
+    }
     Serial.printf("[INREC] %lu samples recorded, peak %ld\n", (unsigned long)s_irN, (long)pk);
     s_irNext++;
     irDeliver(p);

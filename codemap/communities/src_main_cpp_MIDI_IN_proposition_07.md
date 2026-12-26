@@ -1,6 +1,6 @@
 # src/main.cpp § MIDI IN (proposition 07)
 
-src/main.cpp, lines 16170-16317, 9 functions.
+src/main.cpp, lines 16257-16404, 9 functions.
 
 > Notes from the computer (FL Studio...) over USB MIDI, on any channel, play the current mode's sound directly with their own pitch and velocity (not through the 4x8 grid's scale): each mode's engine, as its keys reach it in handleNoteKeyAudio(). MODE_MIDI keeps its LaunchPad-style LED protocol instead. The test runner feeds the same parser ("midi" command, simtMidi()).
 
@@ -10,12 +10,12 @@ Called from: [src/main.cpp § MODE_MASTER: the mixer](./src_main_cpp_MODE_MASTER
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 16170 | `midiInRouteFor(AppMode m)` |  |  |
-| 16185 | `midiInPlay(MidiInRoute rt, uint8_t note, float vel, bool on)` | Sound only: never playNoteOn()/playI303On(), which also send the note back out over MIDI. | audioFeNoteOff, audioFeNoteOn, audioModularNoteOff, audioModularNoteOn, audioNoteOff, audioNoteOn, audioStoneNoteOff, audioStoneNoteOn +6 |
-| 16203 | `midiInReleaseAll()` |  | midiInPlay |
-| 16210 | `midiInMessage(uint8_t status, uint8_t d1, uint8_t d2)` | One USB MIDI message (status, data 1, data 2). | audioSetPitchBend, midiClockTick, midiInPlay, midiInReleaseAll, midiInRouteFor, seqIsPlaying, seqSetPlaying, xSemaphoreGive |
-| 16250 | `midiClockOutRestart()` | GrvEP's own clock out (24 per quarter at bpmF()), only while one of its sequencers plays (B1, between the Start and Stop it sends) and no computer clock runs... |  |
-| 16251 | `midiClockOutService()` |  | bpmF, extClockActive, micros, midiRealtime, seqIsPlaying |
-| 16264 | `midiService()` | Every loop() pass: the computer's MIDI (notes and its clock, whose ticks are timed here) and our clock out. | midiClockOutService, midiDinRead, midiInMessage, midiReadPacket |
-| 16285 | `midiClockTask(void *)` | The board's clock out: loop() passes can take 60-70 ms (measured 2026-11-01: ticks went out in bursts, gaps up to 76 ms), far too uneven for a computer follo... | midiClockOutService, vTaskDelay |
-| 16290 | `audioHandlerTask(void*)` |  | audioNoteOff, audioNoteOn, handleNoteKeyAudio, ulTaskNotifyTake, xQueueReceive |
+| 16257 | `midiInRouteFor(AppMode m)` |  |  |
+| 16272 | `midiInPlay(MidiInRoute rt, uint8_t note, float vel, bool on)` | Sound only: never playNoteOn()/playI303On(), which also send the note back out over MIDI. | audioFeNoteOff, audioFeNoteOn, audioModularNoteOff, audioModularNoteOn, audioNoteOff, audioNoteOn, audioStoneNoteOff, audioStoneNoteOn +6 |
+| 16290 | `midiInReleaseAll()` |  | midiInPlay |
+| 16297 | `midiInMessage(uint8_t status, uint8_t d1, uint8_t d2)` | One USB MIDI message (status, data 1, data 2). | audioSetPitchBend, midiClockTick, midiInPlay, midiInReleaseAll, midiInRouteFor, seqIsPlaying, seqSetPlaying, xSemaphoreGive |
+| 16337 | `midiClockOutRestart()` | GrvEP's own clock out (24 per quarter at bpmF()), only while one of its sequencers plays (B1, between the Start and Stop it sends) and no computer clock runs... |  |
+| 16338 | `midiClockOutService()` |  | bpmF, extClockActive, micros, midiRealtime, seqIsPlaying |
+| 16351 | `midiService()` | Every loop() pass: the computer's MIDI (notes and its clock, whose ticks are timed here) and our clock out. | midiClockOutService, midiDinRead, midiInMessage, midiReadPacket |
+| 16372 | `midiClockTask(void *)` | The board's clock out: loop() passes can take 60-70 ms (measured 2026-11-01: ticks went out in bursts, gaps up to 76 ms), far too uneven for a computer follo... | midiClockOutService, vTaskDelay |
+| 16377 | `audioHandlerTask(void*)` |  | audioNoteOff, audioNoteOn, handleNoteKeyAudio, ulTaskNotifyTake, xQueueReceive |

@@ -4,7 +4,7 @@ include/img_fit.h, lines 13-266, 6 functions.
 
 > A picture fit into a box (2026-12-17, MEDIA's photos on HWV2's colour screen): the decoders hand their pixels over in raster order (PNG a row at a time, JPEG an MCU row at a time, rows never going back), each source pixel is added to the box pixel it falls in (a box filter: every source pixel counts), and a box row is written out once no later source row can reach it. Only a few box rows are held at once (kRows), so the memory does not grow with the picture (a 4000 x 3000 photo needs nothing more than a 64 x 48 one). A source smaller than the box is enlarged by the caller instead (ImgFit needs at least one source pixel a box pixel). Portable: the board (include/jpegdec.h) and the simulator (simulator/hal/jpegdec.h) share it.
 
-Calls into: [src/smp_import.cpp](./src_smp_import_cpp.md) (7), [engine/core/heap.cpp](./engine_core_heap_cpp.md) (5), [src/hw_test.cpp](./src_hw_test_cpp.md) (3), [src/hwv2/codec_es8388.cpp](./src_hwv2_codec_es8388_cpp.md) (3), [src/hwv2/wifi_xfer.cpp](./src_hwv2_wifi_xfer_cpp.md) (3), [simulator/sim_window_hwv2.cpp](./simulator_sim_window_hwv2_cpp.md) (3), [engine/offline/process.cpp](./engine_offline_process_cpp.md) (2)
+Calls into: [src/smp_import.cpp](./src_smp_import_cpp.md) (10), [engine/core/heap.cpp](./engine_core_heap_cpp.md) (5), [src/hw_test.cpp](./src_hw_test_cpp.md) (3), [src/hwv2/codec_es8388.cpp](./src_hwv2_codec_es8388_cpp.md) (3), [src/hwv2/wifi_xfer.cpp](./src_hwv2_wifi_xfer_cpp.md) (3), [simulator/sim_window_hwv2.cpp](./simulator_sim_window_hwv2_cpp.md) (3)
 
 Called from: [src/modes/photo.inc](./src_modes_photo_inc.md) (5)
 

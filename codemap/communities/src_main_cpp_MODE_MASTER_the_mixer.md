@@ -1,6 +1,6 @@
 # src/main.cpp § MODE_MASTER: the mixer
 
-src/main.cpp, lines 7629-8290, 22 functions.
+src/main.cpp, lines 7706-8367, 22 functions.
 
 > Each sound source's own gain (audioSetBusGain(), audio_engine.h's MixBus: SYNTH, DRUMS, SAMPL, 303, FM1, RACK) from -36 dB (off) to +12 dB, to even out the sources playing together (the owner, 2026-11-16: "régler l'amplification de chacun des nodes activés qui jouent actuellement du son"), and each sequencer's pattern (the owner, 2026-11-18: "le but du mode est à la fois de gérer les volumes et les patterns"). A track is selected (mixSel) with the joystick up / down or P2; the joystick left / right picks its pattern (DRUMS, SAMPL = SAMPS, 303, FM1: GEST's 8); P1 is its gain; P3 the BPM as everywhere; P4-P7 shortcuts to the gains of the first 4 tracks playing (mixPotTrack(), in track order, then the silent ones; the mapping holds while they are turned). A turn = 24 dB; a key column mutes one (the first 6 columns, in the same order); B4 puts the selected one back to 0 dB; B1 plays / sto...
 
@@ -10,25 +10,25 @@ Called from: [src/main.cpp § MENU](./src_main_cpp_MENU.md) (51), [src/main.cpp 
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 7629 | `mixIsOff(int b)` |  |  |
-| 7630 | `mixGain(int b)` |  | mixIsOff |
-| 7631 | `mixActive(int b)` |  | millis |
-| 7632 | `mixTouch(int b)` |  | millis |
-| 7634 | `mixLoad()` |  | begin |
-| 7660 | `mixSave()` |  | begin |
-| 7673 | `mixerTick()` | From loop(), every pass: the saved gains once the engine is up, a change posted at most every 40 ms (a DRUMS one re-sends the 16 drum blobs: no bursts), the ... | audioBusPeak, audioSetBusGain, millis, mixGain, mixLoad, mixSave |
-| 7704 | `mixPatStep(int b, int d)` | A track's pattern (its sequencer's, GEST's 8 slots): d = -1 / +1. | dxPatStep, fmQueueAny, msgShow, rkPatStep, seqPatSelect, srMixStep |
-| 7722 | `mixSelect(int b)` |  |  |
-| 7727 | `mixPotTrack()` | P4-P7: the first 4 tracks playing (sounded in the last 1.5 s, or a sequencer with its pattern filled while the clock runs), in track order, then the others; | dxCurPat, dxPatFilled, millis, mixActive, srMixPat, srPatFilled |
-| 7740 | `mixPotName(int k)` |  |  |
-| 7741 | `mixGainApply(int b, float d)` | (no popup: P1 in a mode shows it in the volume banner, drawVolPopup()) | mixTouch |
-| 7745 | `mixBusBanner(int b, char* lab, size_t labSz, char* val, size_t valSz)` |  |  |
-| 7752 | `mixGainStep(int b, float d)` |  | mixGainApply, potPopupShow |
-| 7761 | `mixerPots()` | MODE_MASTER's pots (relative: endless encoders): P1 the selected track's gain, P2 the track (one a 1/12 turn), P4-P7 the first 4 tracks playing. | millis, mixGainStep, mixPatStep, mixPotTrack, mixSelect |
-| 7783 | `mixerKey(uint8_t row, uint8_t col, bool pressed)` | audioHandlerTask: the column's source muted / back | mixTouch |
-| 7791 | `mixerResetSel()` | B4 | mixTouch |
-| 7799 | `drawSs2Slots(int y)` | SAMPS: the 8 pads as the keys that pick them (a column each, the left one = pad 1), each with the start of its file's name; |  |
-| 7819 | `sdBrowserDraw(int y0, int rows, const char* hint, const char* upLabel =...)` | The shared SD list (sdFiles[]: SAMPS, MEDIA, FM1's bank) drawn as SAMPL's browser (2026-12-22, the owner: "je veux que le navigateur de fichiers dans SAMPL s... | colRect |
-| 7847 | `drawMixer(char *buf, size_t bufSz)` | The screen: per source its pot, name (inverted while it sounds), gain and a level meter (the 0 dBFS end on the right; | drawBtnRow, dxShownPat, hwv2LayoutFor, midiInReleaseAll, mixActive, mixIsOff, rkCurPat, srMixPat +1 |
-| 7894 | `fmOpen(uint8_t t)` | FM1 / FM2 (2026-11-27): the same mode on one of the two tracks; | switchMode |
-| 7899 | `switchMode(AppMode newMode)` |  | ambApplyPreset, applyAllFx, applyFxSys, audioAllNotesOff, audioDJIsStuttering, audioDJScratchEnd, audioDJSetGrainAmount, audioDJStutterEnd +65 |
+| 7706 | `mixIsOff(int b)` |  |  |
+| 7707 | `mixGain(int b)` |  | mixIsOff |
+| 7708 | `mixActive(int b)` |  | millis |
+| 7709 | `mixTouch(int b)` |  | millis |
+| 7711 | `mixLoad()` |  | begin |
+| 7737 | `mixSave()` |  | begin |
+| 7750 | `mixerTick()` | From loop(), every pass: the saved gains once the engine is up, a change posted at most every 40 ms (a DRUMS one re-sends the 16 drum blobs: no bursts), the ... | audioBusPeak, audioSetBusGain, millis, mixGain, mixLoad, mixSave |
+| 7781 | `mixPatStep(int b, int d)` | A track's pattern (its sequencer's, GEST's 8 slots): d = -1 / +1. | dxPatStep, fmQueueAny, msgShow, rkPatStep, seqPatSelect, srMixStep |
+| 7799 | `mixSelect(int b)` |  |  |
+| 7804 | `mixPotTrack()` | P4-P7: the first 4 tracks playing (sounded in the last 1.5 s, or a sequencer with its pattern filled while the clock runs), in track order, then the others; | dxCurPat, dxPatFilled, millis, mixActive, srMixPat, srPatFilled |
+| 7817 | `mixPotName(int k)` |  |  |
+| 7818 | `mixGainApply(int b, float d)` | (no popup: P1 in a mode shows it in the volume banner, drawVolPopup()) | mixTouch |
+| 7822 | `mixBusBanner(int b, char* lab, size_t labSz, char* val, size_t valSz)` |  |  |
+| 7829 | `mixGainStep(int b, float d)` |  | mixGainApply, potPopupShow |
+| 7838 | `mixerPots()` | MODE_MASTER's pots (relative: endless encoders): P1 the selected track's gain, P2 the track (one a 1/12 turn), P4-P7 the first 4 tracks playing. | millis, mixGainStep, mixPatStep, mixPotTrack, mixSelect |
+| 7860 | `mixerKey(uint8_t row, uint8_t col, bool pressed)` | audioHandlerTask: the column's source muted / back | mixTouch |
+| 7868 | `mixerResetSel()` | B4 | mixTouch |
+| 7876 | `drawSs2Slots(int y)` | SAMPS: the 8 pads as the keys that pick them (a column each, the left one = pad 1), each with the start of its file's name; |  |
+| 7896 | `sdBrowserDraw(int y0, int rows, const char* hint, const char* upLabel =...)` | The shared SD list (sdFiles[]: SAMPS, MEDIA, FM1's bank) drawn as SAMPL's browser (2026-12-22, the owner: "je veux que le navigateur de fichiers dans SAMPL s... | colRect |
+| 7924 | `drawMixer(char *buf, size_t bufSz)` | The screen: per source its pot, name (inverted while it sounds), gain and a level meter (the 0 dBFS end on the right; | drawBtnRow, dxShownPat, hwv2LayoutFor, midiInReleaseAll, mixActive, mixIsOff, rkCurPat, srMixPat +1 |
+| 7971 | `fmOpen(uint8_t t)` | FM1 / FM2 (2026-11-27): the same mode on one of the two tracks; | switchMode |
+| 7976 | `switchMode(AppMode newMode)` |  | ambApplyPreset, applyAllFx, applyFxSys, audioAllNotesOff, audioDJIsStuttering, audioDJScratchEnd, audioDJSetGrainAmount, audioDJStutterEnd +65 |

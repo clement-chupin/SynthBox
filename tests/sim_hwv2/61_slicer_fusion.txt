@@ -120,31 +120,14 @@ expect rms > 100
 expect clip == 0
 hwpad 0 0 up
 wait 1000
-# F4 > DRONE (F1 jusqu'au 2026-12-22)
-hwfn 4 press
-wait 400
-enc B -20
-wait 100
-enc B 1
-wait 100
-encpush B
-wait 300
-hwfn 4 press
+# F1 : toute la fenêtre (depuis le 2026-12-26 ; F4 > DRONE avant)
+hwfn 1 press
 wait 400
 measure
 wait 600
 expect rms > 100
-hwfn 4 press
-wait 400
-enc B -20
-wait 100
-enc B 1
-wait 100
-encpush B
-wait 300
-hwfn 4 press
-wait 400
-wait 1200
+hwfn 1 press
+wait 1600
 hwbtn B3 press
 wait 700
 expect slalgo == 0

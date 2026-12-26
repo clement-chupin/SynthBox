@@ -1,0 +1,58 @@
+# Le format des .wav de REC (B1 + B3, 2026-12-25) : en stéréo à 32 kHz, une boucle de FM1 + DRUMS : le master.wav en stéréo à 32 kHz, ses
+# pistes en mono à 32 kHz, toutes de la même longueur (alignées sur le master) ; la boucle (1 s, 44100 trames à 44,1 kHz) = 32000 trames à 32 kHz (une de plus : l'arrondi du rééchantillonnage).
+bpm 120
+recfmt 2 32000
+mode DRUMS
+wait 300
+enc B 1
+wait 200
+expect dxpat == 2
+mode FM1
+wait 300
+hwbtn B2 press
+wait 200
+hwfn 1 press
+wait 2500
+expect playing == 1
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+expect pjopen == 1
+hwbtn B1 press
+wait 100
+hwbtn B1 press
+wait 100
+expect pjloop >= 1
+wait 2300
+expect pjrec == 0
+expect pjrecn == 44100
+expect pjstemskept == 2
+wavread /PROJETS/P001/master.wav
+expect wavok == 1
+expect wavch == 2
+expect wavrate == 32000
+expect wavframes >= 31990
+expect wavframes <= 32010
+expect wavrmsl > 300
+expect wavrmsr > 300
+wavread /PROJETS/P001/piste_FM1.wav
+expect wavok == 1
+expect wavch == 1
+expect wavrate == 32000
+expect wavframes >= 31990
+expect wavframes <= 32010
+expect wavrmsl > 100
+wavread /PROJETS/P001/piste_DRUMS.wav
+expect wavok == 1
+expect wavch == 1
+expect wavrate == 32000
+expect wavframes >= 31990
+expect wavframes <= 32010
+hwfn 1 press
+wait 100
+hwfn 1 press
+wait 200
+recfmt 1 44100

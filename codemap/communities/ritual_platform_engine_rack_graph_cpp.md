@@ -1,8 +1,8 @@
 # ritual/platform/engine/rack_graph.cpp
 
-ritual/platform/engine/rack_graph.cpp, lines 308-1298, 3 functions (vendored: keep changes minimal and marked).
+ritual/platform/engine/rack_graph.cpp, lines 308-1350, 3 functions (vendored: keep changes minimal and marked).
 
-Calls into: [engine/core/sequencer.cpp](./engine_core_sequencer_cpp.md) (36), [engine/sampler/capture.cpp](./engine_sampler_capture_cpp.md) (25), [ritual/core/rack.c](./ritual_core_rack_c.md) (25), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (9), [ritual/core/synth_config.h](./ritual_core_synth_config_h.md) (7), [ritual/core/rack.h](./ritual_core_rack_h.md) (4), [ritual/platform/engine/dx7_convert.cpp](./ritual_platform_engine_dx7_convert_cpp.md) (2), [src/hw_test.cpp](./src_hw_test_cpp.md) (2)
+Calls into: [engine/core/sequencer.cpp](./engine_core_sequencer_cpp.md) (36), [ritual/core/rack.c](./ritual_core_rack_c.md) (27), [engine/sampler/capture.cpp](./engine_sampler_capture_cpp.md) (25), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (9), [ritual/core/synth_config.h](./ritual_core_synth_config_h.md) (7), [ritual/core/rack.h](./ritual_core_rack_h.md) (4), [ritual/platform/engine/dx7_convert.cpp](./ritual_platform_engine_dx7_convert_cpp.md) (2), [src/hw_test.cpp](./src_hw_test_cpp.md) (2)
 
 Called from: [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (2)
 

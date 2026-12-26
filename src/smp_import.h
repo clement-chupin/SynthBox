@@ -104,10 +104,10 @@ private:
 // doit se faire en temps réel affin qu'a la fin de l'enregistrement, l'audio soit directement disponible, comme n'importe quel sampler"):
 // next to its WAV, the WAV's cache file (smpCachePath()) fills block by block; finish() writes its header with the WAV's final size, so
 // smpCacheValid() takes it at once: the key loads it without a conversion. Not normalised (the key's PadBlob::boost raises it).
-// 44.1 kHz mono. From one task (loop()).
+// Mono, at the rate given to begin() (0: the engine's; RecWav: the WAV's, 2026-12-25). From one task (loop()).
 class SmpLiveWriter {
 public:
-    bool begin(const char* src);                 // src: the WAV being recorded
+    bool begin(const char* src, uint32_t rate = 0);   // src: the WAV being recorded
     bool write(const int16_t* s, int n);
     bool finish(uint32_t srcSize, int32_t* peak = nullptr);   // srcSize: the WAV's size once closed; peak: the take's
     void abort();
@@ -124,4 +124,47 @@ private:
     uint32_t outN_ = 0, frames_ = 0, blocks_ = 0, cap_ = 0;
     int32_t peak_ = 0;
     uint8_t* pk_ = nullptr;
+    uint32_t rate_ = 0;
+};
+
+// A recording to a WAV (2026-12-25, the owner: "je veux pouvoir régler l'enregistrement des .wav, en mono ou stéréo, et en khz dans le
+// menu param"): the frames of the record ring (inCh channels at the engine's rate) written at outCh channels and outRate. Down to a lower
+// rate through an 8th-order Butterworth low-pass at 0.45 of the new rate, then a linear interpolation (the same in every file of a take:
+// REC's tracks stay aligned with their master). 1 -> 2 channels copies; 2 -> 1 averages. Its live .smp (optional) is the mono mix at outRate,
+// valid for the WAV's final size. Every write is checked and the file read back at finish() (its size, header, format): a take written wrong
+// (the card's writes lost without an error when the internal RAM runs short) is reported, never kept as if it were whole. From one task.
+class RecWav {
+public:
+    bool begin(const char* path, uint8_t inCh, uint32_t inRate, uint8_t outCh, uint32_t outRate, bool live);
+    bool write(const int16_t* in, int frames);      // frames of inCh interleaved samples
+    bool finish(int32_t* peak = nullptr);           // false: an error, or the file read back is not what was recorded (it is left: remove())
+    void abort();                                   // closed and removed, its .smp too
+    void remove();                                  // (after a finish() that failed)
+    bool active() const { return f_ != nullptr; }
+    uint32_t frames() const { return out_; }        // written, at rate()
+    uint32_t inFrames() const { return in_; }       // given, at the engine's rate
+    uint8_t channels() const { return och_; }
+    uint32_t rate() const { return orate_; }
+    uint32_t errors() const { return err_; }
+    int32_t peak() const { return peak_; }
+    const char* path() const { return path_; }
+    const SmpLiveWriter& live() const { return live_; }
+private:
+    void emit(const float* v);
+    bool flushBuf();
+    void* f_ = nullptr;
+    char path_[64] = {};
+    uint8_t ich_ = 1, och_ = 1;
+    uint32_t irate_ = 0, orate_ = 0, out_ = 0, in_ = 0, err_ = 0;
+    int32_t peak_ = 0;
+    bool rs_ = false;                               // resampling
+    float step_ = 1.0f, t_ = 0.0f;
+    float bqc_[4][5] = {};                          // the low-pass's 4 biquads: b0 b1 b2 a1 a2 (shared by the channels)
+    float z_[2][4][2] = {};                         // their state, per channel
+    float prev_[2] = {};
+    int16_t* buf_ = nullptr;                        // 512 frames x outCh (PSRAM)
+    int16_t* mono_ = nullptr;                       // 512 frames (the live .smp)
+    int bufN_ = 0;
+    SmpLiveWriter live_;
+    bool liveOn_ = false;
 };

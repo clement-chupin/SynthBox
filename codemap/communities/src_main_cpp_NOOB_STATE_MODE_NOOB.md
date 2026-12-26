@@ -1,6 +1,6 @@
 # src/main.cpp § NOOB STATE (MODE_NOOB)
 
-src/main.cpp, lines 1703-1824, 6 functions.
+src/main.cpp, lines 1744-1865, 6 functions.
 
 > Generative melody: a free-running event stream (NOT a fixed step grid — see nooHistory[]'s own comment) whose events are re-rolled one at a time, AND immediately in full whenever any of the 4 pots or the scale mask is touched (nooReseed(), called from the pot handler and the key-grid handler below) — four pots shape the roll: density (how many events get a note), rhythm (note DURATION via gate length AND PLACEMENT via how irregular the gap until the next event is — see the 10ms tick block), shape (how far the melodic random walk can jump per re-rolled event, and how likely an event thickens into a stacked chord), variation (probability any given event re-rolls vs. repeats whatever was
 
@@ -10,9 +10,9 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (7), [src/main.cpp �
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 1703 | `nooApplyVoice()` | P2 now sweeps the FULL SYNTH instrument list (all SHAPE_COUNT shapes, same shapeNames[] used by MODE_SYNTH's own OVERLAY_INSTR browser) instead of a small cu... | audioSetEnvelope, audioSetFilter, audioSetShape |
-| 1714 | `nooMidiNoteForDegree(int idx)` | Degree -> MIDI note through the NOOB-local scale picker (nooScaleRootSemi/ nooScaleVariation), NOT the shared noteMap's own scale (only its octave is reused,... |  |
-| 1725 | `nooAllNotesOff()` | Note-offs every currently-sounding NOOB voice and frees the pool — used whenever something needs to fully silence NOOB (pause, mode exit), not just let gates... | audioNoteOff |
-| 1735 | `nooTriggerVoice(uint8_t note, uint32_t offAtMs, uint8_t chordSize = 1)` | Assigns `note` to a free voice slot, or steals whichever is closest to expiring if the pool is full (NOO_POLY_MAX is a deliberately small slice of SYNTH_CH's... | audioNoteOff, audioNoteOn |
-| 1772 | `nooGenerateEvent(NooEvent& e)` | Re-rolls one event in place: with probability nooDensity it becomes active. | random |
-| 1793 | `nooReseed()` | Regenerates the whole rolling history fresh — used at mode-entry and whenever any pot or the scale mask is touched, so the effect is heard right away (nooNex... | ambApplyPreset, millis, nooGenerateEvent |
+| 1744 | `nooApplyVoice()` | P2 now sweeps the FULL SYNTH instrument list (all SHAPE_COUNT shapes, same shapeNames[] used by MODE_SYNTH's own OVERLAY_INSTR browser) instead of a small cu... | audioSetEnvelope, audioSetFilter, audioSetShape |
+| 1755 | `nooMidiNoteForDegree(int idx)` | Degree -> MIDI note through the NOOB-local scale picker (nooScaleRootSemi/ nooScaleVariation), NOT the shared noteMap's own scale (only its octave is reused,... |  |
+| 1766 | `nooAllNotesOff()` | Note-offs every currently-sounding NOOB voice and frees the pool — used whenever something needs to fully silence NOOB (pause, mode exit), not just let gates... | audioNoteOff |
+| 1776 | `nooTriggerVoice(uint8_t note, uint32_t offAtMs, uint8_t chordSize = 1)` | Assigns `note` to a free voice slot, or steals whichever is closest to expiring if the pool is full (NOO_POLY_MAX is a deliberately small slice of SYNTH_CH's... | audioNoteOff, audioNoteOn |
+| 1813 | `nooGenerateEvent(NooEvent& e)` | Re-rolls one event in place: with probability nooDensity it becomes active. | random |
+| 1834 | `nooReseed()` | Regenerates the whole rolling history fresh — used at mode-entry and whenever any pot or the scale mask is touched, so the effect is heard right away (nooNex... | ambApplyPreset, millis, nooGenerateEvent |

@@ -383,10 +383,11 @@ void  audioCalMeasureStart(float hz, int settleMs);      // the input correlated
 bool  audioCalMeasureGet(float* toneDb, float* rmsDb);   // false: not done yet; else the tone's level and the whole RMS, dBFS
 float audioCalMeasurePeakDb();                           // the last measure's input peak, dBFS (0: clipped)
 void  audioCalMeasureHarm(float* h2Db, float* h3Db, float* restDb);   // the last measure's 2nd / 3rd harmonics and the rest (all but the tone), dBFS
-bool     audioRecStart();                     // the input into the ring (false: no memory)
+bool     audioRecStart(uint8_t ch = 1);       // the input into the ring, 1 or 2 channels (false: no memory)
+uint8_t  audioRecChannels();                  // the ring's channels (the take's, set by audioRecStart())
 void     audioRecStop();
 void     audioRecSource(uint8_t src);         // 0 the input (MICRO), 1 the output after the FX and the limiter (LOOP)
-int      audioRecTake(int16_t *out, int max); // loop(): what was recorded since the last call, mono
+int      audioRecTake(int16_t *out, int max); // loop(): the frames recorded since the last call (max at most), audioRecChannels() interleaved
 // A loop's tracks (2026-12-24, REC's one loop): MASTER's buses written with the output's recording, at the same indexes
 uint8_t  audioRecStemActive(uint32_t withinMs);      // the buses heard in the last withinMs (bit = MixBus)
 int      audioRecStemsStart(uint8_t mask);           // the tracks of mask from now (0: none / no memory); their count
@@ -620,6 +621,8 @@ uint32_t audioGrainDiv();   // the file's frames a buffer frame (1, 2 LONG, more
 float audioGrainFrom();                           // the buffer's start, fraction of the file (the part's start, rounded down to a block)
 void audioGrainDroneParts(const float* a, const float* b, int n);   // the drone (voice 6) spread over n parts [a, b) of the buffer (0: POSITION)
 void audioGrainNotePos(int voice, int semis, float pos);   // a voice at its own place (0..1 of the buffer; < 0: POSITION's) (SLICER's keys)
+void audioGrainFocus(float mix, uint8_t mode);     // the drone's grains in its parts: their share (0..1), 0 NUAGE 1 BOUCLE 2 FIGE (SLICER)
+void audioGrainScanTo(float frac);                 // the playhead to that place (0..1 of the buffer) (SLICER: SAUT, SYNC)
 void audioGrainLong(bool on);                     // LONG: the buffer at half the rate (twice the time), for the next load / REC
 bool audioGrainIsLong();
 void audioGrainParams(float pos, float sizeMs, float dens, float pitch, float spray, float spread, float detune, float shape, float rev,

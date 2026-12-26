@@ -34,10 +34,11 @@ static uint8_t  lpHold = 0;                       // row 4 held: 1 the loop cut,
 enum { LPR_IDLE, LPR_TAKE, LPR_ARMED, LPR_DUB };
 static uint8_t  lpRecState = LPR_IDLE;
 static int      lpRecLayer = 0, lpNext = -1;
-static File     lpFile;
+PSRAM_TABLE(lpW, RecWav);   // (PSRAM: ~420 bytes each)
+#define lpW PSRAM_TAB(lpW)
+//                       // the take's WAV (PARAM's format) and its live .smp (2026-12-25)
 static uint32_t lpSamples = 0, lpTarget = 0;
 static int32_t  lpTakePk = 0;
-static SmpLiveWriter lpLive;
 static float    lpPos = -1.0f;                    // where the turn is (0..1), -1: not playing
 static float    lpPeak = 0.0f;                    // the input's meter
 static uint32_t lpRecMs = 0;
@@ -96,12 +97,9 @@ static void lpRecBegin(uint8_t state, uint32_t target) {
     char p[24];
     if (lpNext < 0) lpNext = recHighest("LOOP");
     lpPath(lpNext, p, sizeof p);
-    lpFile = SD.open(p, FILE_WRITE);
-    if (!lpFile) { msgShow("LOOP", "ECRITURE IMPOSSIBLE"); lpRecState = LPR_IDLE; return; }
-    micWavHeader(lpFile, 0);
-    if (!lpLive.begin(p)) Serial.println("[LOOP] no live .smp: the take will be converted");
+    if (!recWavOpen(lpW, p, true)) { lpW.abort(); msgShow("LOOP", "ECRITURE IMPOSSIBLE"); lpRecState = LPR_IDLE; return; }
     audioRecSource(lpSrc == 2 ? 1 : 0);
-    if (!audioRecStart()) { lpFile.close(); lpLive.abort(); msgShow("LOOP", "PLUS DE MEMOIRE"); lpRecState = LPR_IDLE; return; }
+    if (!audioRecStart(lpW.channels())) { lpW.abort(); msgShow("LOOP", "PLUS DE MEMOIRE"); lpRecState = LPR_IDLE; return; }
     lpRecState = state; lpTarget = target; lpSamples = 0; lpTakePk = 0; lpRecMs = millis();
     lpRecLayer = state == LPR_TAKE ? 0 : lpN;
     Serial.printf("[LOOP] recording %s (layer %d, %lu samples at most)\n", p, lpRecLayer + 1, (unsigned long)target);
@@ -111,10 +109,14 @@ static void lpRecEnd(bool keep) {
     audioRecStop();
     const uint8_t was = lpRecState;
     lpRecState = LPR_IDLE;
-    lpFile.seek(0); micWavHeader(lpFile, lpSamples); lpFile.close();
-    if (!keep || lpSamples < 2205) { lpLive.abort(); msgShow("LOOP", "ANNULE"); return; }
-    int32_t pk = lpTakePk;
-    if (lpLive.active()) lpLive.finish(44 + lpSamples * 2, &pk);
+    if (!keep || lpSamples < 2205) { lpW.abort(); msgShow("LOOP", "ANNULE"); return; }
+    int32_t pk = 0;
+    if (!lpW.finish(&pk)) {   // a write lost (the card, the internal RAM): the take thrown away, not played broken
+        Serial.printf("[LOOP] %s: %lu writes failed or wrong when read back, take removed\n", lpW.path(), (unsigned long)lpW.errors());
+        lpW.remove(); lpNext++;
+        msgShow("CARTE", "ECRITURE PERDUE: REESSAYER");
+        return;
+    }
     const int take = lpNext++, i = lpRecLayer;
     LpLayer& L = lpL[i];
     L = LpLayer{};
@@ -130,15 +132,13 @@ static void lpRecEnd(bool keep) {
 }
 static void lpDrain() {
     if (lpRecState != LPR_TAKE && lpRecState != LPR_DUB) return;
-    int16_t* const buf = g_ioScratch;   // (512 used)
+    int16_t* const buf = g_ioScratch;   // (512 frames: 1024 samples in stereo)
     for (int k = 0; k < 16 && lpSamples < lpTarget; k++) {
         int n = audioRecTake(buf, 512);
         if (n <= 0) break;
         if (lpSamples + (uint32_t)n > lpTarget) n = (int)(lpTarget - lpSamples);
-        lpFile.write((const uint8_t*)buf, (size_t)n * 2);
-        if (lpLive.active()) lpLive.write(buf, n);
+        lpW.write(buf, n);
         lpSamples += (uint32_t)n;
-        for (int j = 0; j < n; j++) { const int32_t a = buf[j] < 0 ? -(int32_t)buf[j] : buf[j]; if (a > lpTakePk) lpTakePk = a; }
     }
     if (lpSamples >= lpTarget) lpRecEnd(true);
 }
@@ -330,8 +330,8 @@ static void lpDraw(char* buf, size_t bufN) {
     const int wy = 8, wh = 40;
     uint8_t wv[128];
     if (lpRecState == LPR_TAKE) {
-        const uint32_t n = lpLive.count();
-        const uint8_t* pk = lpLive.blockPeaks();
+        const uint32_t n = lpW.live().count();
+        const uint8_t* pk = lpW.live().blockPeaks();
         if (pk && n) { for (int x = 0; x < 128; x++) { const int v = pk[(uint32_t)x * n / 128u] * 2; wv[x] = (uint8_t)(v > 255 ? 255 : v); } wavePaint(hw, 0, wy, 128, wh, wv, -1, GC_RED, false); }
         oled.setFont(u8g2_font_6x10_tf);
         snprintf(buf, bufN, "REC %.1f s", lpSamples / (float)audioSampleRate());

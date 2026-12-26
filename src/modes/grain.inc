@@ -100,6 +100,7 @@ static void grSaveStart() {
     snprintf(p, sizeof p, "/REC/GRAIN%03d.wav", n + 1);
     grSaveF = SD.open(p, FILE_WRITE);
     if (!grSaveF) { msgShow("SAUVER", "ECRITURE IMPOSSIBLE"); return; }
+    grSaveF.setBufferSize(512);  // (a 512-byte stdio buffer: the default 4 KB of internal RAM left the card's writes none, 2026-12-25)
     grSaveN = audioGrainLen(); grSaveAt = 0; grSaving = true;
     {   // the header at the buffer's rate (micWavHeader() writes the audio's)
         const uint32_t rate = audioGrainRate(), bytes = grSaveN * 2;

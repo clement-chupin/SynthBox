@@ -1,0 +1,48 @@
+# SAMPL : une prise dont une écriture sur la carte échoue est jetée, pas chargée cassée (le propriétaire, 2026-12-25 : « certains
+# enregistrement / chargement ne marche pas, ça fait soit une erreur de chargement, soit le sample chargé en étant bug (un son
+# strident). Pourtant, par moment, tout fonctionne nickel »). Sur la carte, les écritures se perdaient sans erreur quand la RAM interne
+# manquait (le WAV et son .smp avaient chacun 4 Ko de tampon stdio). Ici une écriture échoue en pleine prise : la prise est retirée, la
+# touche reste vide, la prise suivante sur la même touche joue juste.
+realtime on
+mode MICRO
+wait 300
+micnr 0
+micin 440 0.2
+micarmtog
+wait 50
+# une prise saine sur la touche 1
+hwpad 3 0 press 60
+wait 600
+hwpad 3 0 press 60
+wait 300
+expect micbad == 0
+expect micfilled == 1
+# la touche 2 : une écriture perdue pendant la prise
+hwpad 3 1 press 60
+wait 250
+writefail 1
+wait 350
+hwpad 3 1 press 60
+wait 300
+expect micbad == 1
+expect micfilled == 1
+# la même touche, enregistrée à nouveau : elle joue
+hwpad 3 1 press 60
+wait 600
+hwpad 3 1 press 60
+wait 300
+micarmtog
+micin 0 0
+wait 1500
+expect micbad == 1
+expect micfilled == 2
+expect micplayable == 2
+hwpad 3 1 down
+wait 200
+measure
+wait 400
+expect hz > 420
+expect hz < 460
+expect clip == 0
+hwpad 3 1 up
+wait 300

@@ -1,6 +1,6 @@
 # src/main.cpp § FX STATE
 
-src/main.cpp, lines 4595-4819, 22 functions.
+src/main.cpp, lines 4659-4883, 22 functions.
 
 Calls into: [ritual/core/rack.c](./ritual_core_rack_c.md) (10), [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (5), [src/audio_engine.cpp § DX7 (FM2's sound since 2026-12-11)](./src_audio_engine_cpp_DX7_FM2_s_sound_since_2026_12_11.md) (4), [src/felucca_host.c](./src_felucca_host_c.md) (2), [src/audio_engine.cpp § RACK (MODE_RACK)](./src_audio_engine_cpp_RACK_MODE_RACK.md) (1), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (1), [src/main.cpp](./src_main_cpp.md) (1)
 
@@ -8,25 +8,25 @@ Called from: [src/main.cpp § MODULATION-SLOT ENGINE](./src_main_cpp_MODULATION_
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 4595 | `fxLibOf(int c)` | F3's 16 cells: a library index each (column-major as the keys: cell = (3 - row) + (7 - col) * 4), kept in the settings (g_set.fxGrid). |  |
-| 4596 | `fxIsRand(int c)` |  | fxLibOf |
-| 4598 | `fxCellParams(int c, uint8_t* out)` | The values a cell's pages show: the module's, in rack.c's order (a filter's envelope left out: no note on the master). | fxLibOf, rackMpOrder |
-| 4610 | `fxCellPages(int c)` |  | fxCellParams |
-| 4611 | `fxCellMp(int c, int k)` | the value at K1+k of the page shown: its index in s.v[], -1 none | fxCellParams |
-| 4616 | `fxCellEnumN(int c, int k)` | an enum's count (0: continuous) | fxCellMp, rackEnumCount, rack_mparam_is_continuous |
-| 4621 | `fxCellLoadPage(int c)` | fxList[c] <- the page's names and values | fxCellMp, rackParamNorm, rack_mparam_label |
-| 4630 | `fxCellStore(int c)` | the page's values (fxList[c].params, 0..1) -> the module's | dlSyncEdited, fxCellEnumN, fxCellLoadPage, fxCellMp, rack_mparam_set_norm |
-| 4648 | `fxCellSetLib(int c, int lib)` | a module of the library in cell c, at its factory values, page 1 (off: the caller) | fxCellLoadPage, rack_mparam_count, rack_mparam_reset |
-| 4658 | `fxCellReset(int c)` | B3: the module's factory values, the page kept | fxCellLoadPage, rack_mparam_count, rack_mparam_reset |
-| 4663 | `fxCellsInit()` | setup(), after the settings: each cell its module | fxCellSetLib |
-| 4666 | `fxLibFormat(int c, int k, char* out, size_t n)` | the page's value K1+k as the rack writes it ("2.0kHz", "Stut") | fxCellEnumN, fxCellMp, rack_mparam_format, rack_mparam_set_norm |
-| 4677 | `fxCellName(uint8_t c)` | The cell's label on the grid: its module's name (FILT shows its type: LP, HP...; | rack_mparam_format |
-| 4688 | `fxCellOnOf(int lib)` | The first cell on holding that module of the library (-1: none) | fxLibOf |
-| 4695 | `fxRandU()` | ---- RAND (the library's 16th, 2026-12-19, the owner: "un FX Rand, qui vient avec un paramètre de probabilité, et un paramêtre d'amplitude, modifier aléatoir... |  |
-| 4698 | `fxRandSource(float& prob, float& ampl)` | RAND's values (2026-12-23: a cell of the grid or a RACK module, "aussi dans RACK"): the punch's RAND held, else the first RAND cell on, else the current rack... | audioRack, fxCellOnOf |
-| 4708 | `fxRandRoll()` |  | fxRandSource, fxRandU |
-| 4713 | `fxRandOff()` | -Ampl..+Ampl | fxRandU |
-| 4714 | `fxRandHit(float& vel, float& semi, float& decMul)` |  | fxRandOff, fxRandRoll |
-| 4723 | `fxRandFm(uint8_t t)` |  | audioDxKnobRange, audioFeKnobValue, audioFeKnobsPlay, fe_inst_engine, fe_knob_range, fxRandOff, fxRandRoll, fxRandSource +2 |
-| 4745 | `fxMenuHasOctave()` | The RACK's octave (it has no button for it: B4 deletes a module) — JY while its FX menu is open (it used to be the grid's two spare cells, OCT- / OCT+, gone ... |  |
-| 4776 | `fxIdx(const FxEffect &e, int p, int n)` |  |  |
+| 4659 | `fxLibOf(int c)` | F3's 16 cells: a library index each (column-major as the keys: cell = (3 - row) + (7 - col) * 4), kept in the settings (g_set.fxGrid). |  |
+| 4660 | `fxIsRand(int c)` |  | fxLibOf |
+| 4662 | `fxCellParams(int c, uint8_t* out)` | The values a cell's pages show: the module's, in rack.c's order (a filter's envelope left out: no note on the master). | fxLibOf, rackMpOrder |
+| 4674 | `fxCellPages(int c)` |  | fxCellParams |
+| 4675 | `fxCellMp(int c, int k)` | the value at K1+k of the page shown: its index in s.v[], -1 none | fxCellParams |
+| 4680 | `fxCellEnumN(int c, int k)` | an enum's count (0: continuous) | fxCellMp, rackEnumCount, rack_mparam_is_continuous |
+| 4685 | `fxCellLoadPage(int c)` | fxList[c] <- the page's names and values | fxCellMp, rackParamNorm, rack_mparam_label |
+| 4694 | `fxCellStore(int c)` | the page's values (fxList[c].params, 0..1) -> the module's | dlSyncEdited, fxCellEnumN, fxCellLoadPage, fxCellMp, rack_mparam_set_norm |
+| 4712 | `fxCellSetLib(int c, int lib)` | a module of the library in cell c, at its factory values, page 1 (off: the caller) | fxCellLoadPage, rack_mparam_count, rack_mparam_reset |
+| 4722 | `fxCellReset(int c)` | B3: the module's factory values, the page kept | fxCellLoadPage, rack_mparam_count, rack_mparam_reset |
+| 4727 | `fxCellsInit()` | setup(), after the settings: each cell its module | fxCellSetLib |
+| 4730 | `fxLibFormat(int c, int k, char* out, size_t n)` | the page's value K1+k as the rack writes it ("2.0kHz", "Stut") | fxCellEnumN, fxCellMp, rack_mparam_format, rack_mparam_set_norm |
+| 4741 | `fxCellName(uint8_t c)` | The cell's label on the grid: its module's name (FILT shows its type: LP, HP...; | rack_mparam_format |
+| 4752 | `fxCellOnOf(int lib)` | The first cell on holding that module of the library (-1: none) | fxLibOf |
+| 4759 | `fxRandU()` | ---- RAND (the library's 16th, 2026-12-19, the owner: "un FX Rand, qui vient avec un paramètre de probabilité, et un paramêtre d'amplitude, modifier aléatoir... |  |
+| 4762 | `fxRandSource(float& prob, float& ampl)` | RAND's values (2026-12-23: a cell of the grid or a RACK module, "aussi dans RACK"): the punch's RAND held, else the first RAND cell on, else the current rack... | audioRack, fxCellOnOf |
+| 4772 | `fxRandRoll()` |  | fxRandSource, fxRandU |
+| 4777 | `fxRandOff()` | -Ampl..+Ampl | fxRandU |
+| 4778 | `fxRandHit(float& vel, float& semi, float& decMul)` |  | fxRandOff, fxRandRoll |
+| 4787 | `fxRandFm(uint8_t t)` |  | audioDxKnobRange, audioFeKnobValue, audioFeKnobsPlay, fe_inst_engine, fe_knob_range, fxRandOff, fxRandRoll, fxRandSource +2 |
+| 4809 | `fxMenuHasOctave()` | The RACK's octave (it has no button for it: B4 deletes a module) — JY while its FX menu is open (it used to be the grid's two spare cells, OCT- / OCT+, gone ... |  |
+| 4840 | `fxIdx(const FxEffect &e, int p, int n)` |  |  |

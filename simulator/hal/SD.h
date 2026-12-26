@@ -106,6 +106,8 @@ static inline std::string sdAbsPath(const char* sdPath) {
 // The test runner's "sdlatency US": a 4 KB read waits US + a quarter of it (a call's own cost), others in proportion,
 // as the board's SPI card does (0: no wait).
 inline uint32_t g_simSdReadUs = 0;
+// the runner's "writefail N": the next N writes of a file fail (nothing written: the board's lost writes, 2026-12-25)
+inline int g_simSdWriteFail = 0;
 
 class File {
 public:
@@ -181,6 +183,7 @@ public:
     }
     size_t write(const uint8_t* buf, size_t len) {
         if (!_fp) return 0;
+        if (g_simSdWriteFail > 0 && len > 0) { g_simSdWriteFail--; return 0; }
         return fwrite(buf, 1, len, _fp);
     }
 

@@ -50,12 +50,20 @@ expect rknotes == 0
 enc B -1
 wait 100
 expect rkpat == 0
-# F4 : l'interface d'un module MODES (2026-12-19) ; sur un autre module, RACK reste et l'octave aussi (elle est dans le double clic de F2)
+# F4 : l'interface d'un module MODES (2026-12-19) ; sur un autre module, RACK reste et F4 = l'octave suivante (2026-12-25)
 expect octave == -1
 hwfn 4 press
-wait 100
-expect octave == -1
+wait 500
+expect octave == 0
 expect mode == RACK
+# (de retour à -1 : 0 -> +1 -> -2 -> -1)
+hwfn 4 press
+wait 500
+hwfn 4 press
+wait 500
+hwfn 4 press
+wait 500
+expect octave == -1
 # l'encodeur B tourné en restant poussé : la page suivante du module (OC1) (2026-12-11 ; poussé seul : il efface le motif)
 expect rackpage == 0
 encpushturn B 1
