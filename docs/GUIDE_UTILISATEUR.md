@@ -65,6 +65,7 @@ conservée à part (SynthBox_32). Ce qui change :
 | **Encodeurs A / B** | A : le tempo et le menu ; B : le pattern (ou la page) et sa suppression. |
 | **VU-mètre** | Le niveau de sortie. |
 | **DUO** (onglet SAMPL) | Une table de mixage pour deux appareils branchés : voir « DUO » plus bas. |
+| **LIGNES** (onglet SAMPL) | Les deux entrées audio en même temps, chacune son gain et sa propre chaîne d'effets : voir « LIGNES » plus bas. |
 | **LOOP** (onglet SAMPL) | Un looper : on branche une guitare, on joue, on boucle ce qu'on vient de jouer et on ajoute des couches : voir « LOOP » plus bas. |
 | **GENE** (onglet GENER) | Un générateur de musique génétique : voir « GENE » plus bas. |
 | **MICRO** (onglet SAMPL) | L'entrée audio du synthé (micro / entrée ligne) et **16 samples, un par touche**. **F1** : PLAY du motif, **F2** : son REC (depuis le 22/12/2026, voir « SAMPL — jouer et enregistrer un motif » ; l'écoute de l'entrée est F4 > ECOUTE) ; **F3** : les effets (menu FX, punch), sur l'écoute comme sur les samples ; **F4** : l'entrée 1 ou 2. **Enregistrer** : F4 > **REC ENTREE** arme REC, puis la touche choisie enregistre tant qu'elle est tenue (tapée brièvement : l'enregistrement continue jusqu'à F2 ou cette touche). Chaque prise est un fichier REC/MICnnn.wav de la carte SD ; les touches et leurs réglages sont retrouvés au retour dans le mode. **Jouer** : une touche tenue joue son sample. Une prise est **jouable dès la fin de l'enregistrement**, comme sur un sampler. **Manipuler** (page SAMPLE, la touche touchée en dernier) : **l'encodeur A** règle le début, **l'encodeur B** la fin, finement (tourné vite : 8 fois plus) ; l'écran **zoome** sur la portion jouée (plus elle est courte, plus le zoom est fort ; « x4 » = le zoom, la ligne du haut = où l'on est dans le sample). **B1** : le mode de lecture (normal, reverse, loop, loop reverse) ; **B2** : REC ; **B3** : supprimer le sample (une 2e fois B3 pour confirmer, n'importe quelle autre touche pour annuler ; le fichier est effacé de la carte). Les potentiomètres : **K1** le début, **K2** la longueur, **K3** la hauteur (±12 demi-tons), **K4** le mode. **Le poussoir de l'encodeur B** passe à la page ENTRÉE : **K1** le gain du micro, **K2** le volume d'écoute, **K3** le canal (gauche, droite, les deux), **K4** l'**anti-larsen** : un filtre qui coupe les aigus de l'écoute seulement (4 kHz au départ, de 800 Hz à OFF ; l'enregistrement n'est pas filtré). Une prise faible sonne aussi fort qu'une forte (remontée à -1 dB à la lecture). La barre en haut de l'écran montre le niveau d'entrée ; sur la page ENTRÉE et pendant un enregistrement, un **oscilloscope** montre le son qui arrive à l'entrée (la forme d'onde, calée pour rester immobile sur un son tenu). Le volume master règle aussi l'écoute. **Zoom défilant** : le joystick en haut / en bas zoome plus près (x2 à x16) ; la vue suit alors la tête de lecture pendant que la touche joue, sinon elle reste sur le bord (début ou fin) réglé en dernier, où les encodeurs règlent plus finement. |
@@ -823,7 +824,7 @@ Les 8 pads d'usine : **WHOOP** (la montée classique), **WAIL** (la plainte), **
 |---|---|
 | **P2** | La page de réglages : **SON**, **LFO**, **ENV**, **DUB** |
 | **P4-P7, page SON** | NOTE (la hauteur de base), ONDE (sinus, triangle, scie, carré), LONG (la durée d'un pas : 1 à 16), NIVEAU |
-| **P4-P7, page LFO** | VITESSE, PROF (combien de demi-tons il monte), FORME (sinus, triangle, carré = deux tons, monte, descend, hasard), MONTEE (la hauteur monte ou descend tant qu'on tient) |
+| **P4-P7, page LFO** | VITESSE, PROF (combien de demi-tons il monte, par demi-ton entier ou demi : 0,5, 1, 1,5...), FORME (sinus, triangle, carré = deux tons, monte, descend, hasard), MONTEE (la hauteur monte ou descend tant qu'on tient) |
 | **P4-P7, page ENV** | ATTAQUE, RELACHE, CHUTE (de combien de demi-tons elle tombe au relâchement), ENVOI (vers le delay) |
 | **P4-P7, page DUB** | Le delay et la réverbe, pour tous les pads : TEMPS (20 ms à 1 s ; tourné pendant que ça résonne, les échos glissent comme sur une bande), FEEDBACK (au-delà de 100 % : l'auto-oscillation, sans saturer), TON (les échos plus sombres ou plus clairs), REVERB |
 | **Joystick seul** | Gauche / droite : la hauteur de toutes les sirènes (±12 demi-tons) ; haut / bas : le LFO plus vite / plus lent (x4) |
@@ -1064,6 +1065,46 @@ relâchés, la lecture reprend là où on en était (en différé de la durée d
 | **F2** | Les effets ; **tenu + une touche : le punch FX** |
 | **F3** | Inverser les entrées (A = entrée 2 ; d'abord les deux voies en DIRECT) |
 | **F4** | Enregistrer le mix sur la carte (REC/MIXnnn.wav, comme DJ) |
+
+## LIGNES — les deux entrées, chacune ses effets (depuis le 27/12/2026)
+
+Deux appareils (ou un micro et un instrument) branchés sur les **entrées 1 et 2** jouent **en même temps** : l'entrée 1 est la ligne
+**A**, l'entrée 2 la ligne **B**. Chaque ligne a son **gain**, son **niveau**, sa **balance** et **sa propre chaîne de 8 effets**,
+indépendante de l'autre. Le tout passe ensuite par les effets généraux (F3, R1-R3) et le volume.
+
+**Les 16 touches sont les 16 cases d'effets** : la moitié gauche (2 colonnes) est la ligne A, la moitié droite la ligne B ; dans chaque
+moitié, l'ordre de lecture (de gauche à droite, de haut en bas) est l'ordre de la chaîne. Au départ : COMPRESS, DRIVE, FILT, EQ, CHORUS,
+PHASER, DELAY, REVERB, tous éteints. **Une touche allume / éteint sa case et la choisit** (allumée, la touche prend la couleur de sa ligne :
+orange pour A, cyan pour B ; la case choisie est blanche). Comme dans F3, un effet refusé (« FX REFUSE ») dépasserait la charge du
+processeur.
+
+**Régler la case choisie** : K1-K4 sont ses valeurs (une page de 4 ; **B1** passe à la page suivante quand il y en a plusieurs). **B2**
+change son module : la liste de tous les effets (ceux de F3 et du RACK : filtre, drive, saturation, delay, réverbes, chorus, glitch,
+érosion...), l'encodeur B ou le joystick pour choisir, B2 (ou le poussoir B) pour valider, B3 (ou le poussoir A) pour annuler. **B3**
+remet ses réglages d'usine. Le même effet peut être sur les deux lignes avec des réglages différents. Le joystick choisit une case sans
+l'allumer.
+
+| Contrôle | Rôle |
+|---|---|
+| **Encodeur A / B** | Le gain de A / de B : 1 dB par cran (3 dB en tournant vite), de 0 à +36 dB (jusqu'à +24 dB dans le préampli de l'entrée, au-delà en numérique) |
+| **Poussoir A / B** | Couper (MUTE) / rétablir A / B |
+| **16 touches** | Les cases d'effets : à gauche A, à droite B |
+| **K1-K4** | Les valeurs de la case choisie (page MIX : les niveaux et les balances) |
+| **B1** | La page suivante de la case (page MIX : mute A) |
+| **B2** | Changer le module de la case (page MIX : mute B) |
+| **B3** | Les réglages d'usine de la case (page MIX : niveaux et balances remis) |
+| **Joystick** | Choisir une case, sans l'allumer ; dans la liste : monter / descendre |
+| **F1 / PLAY** | L'écoute coupée / rétablie |
+| **F2** | Enregistrer le mix sur la carte (REC/MIXnnn.wav, comme DJ et DUO) |
+| **F3** | Les effets généraux, sur le mix des deux lignes ; tenu + une touche : le punch |
+| **F4** | La page **MIX** : K1 / K2 le niveau de A / de B (0 à 200 %), K3 / K4 leur balance (gauche - droite). **Tenu 1 s** : LIGNES remis à l'usine (F4 encore pour confirmer) |
+
+L'écran : en haut les deux lignes, avec leur gain et deux barres de niveau : **E** l'entrée après son gain, **S** la sortie de la ligne
+après ses effets ; « CLIP » en rouge si l'entrée sature (baisser le gain). Puis les 16 cases, puis les valeurs de la case choisie.
+
+Bon à savoir : le haut-parleur du synthé ne joue que le canal gauche ; une ligne balancée tout à droite ne s'entend donc qu'au casque (ou
+en MONO, PARAM > CANAUX AUDIO). Les réglages sont gardés d'une fois sur l'autre, et dans les projets (REC > CONFIG). Les lignes ne sont pas
+des pistes de MASTER : dans l'enregistrement d'une boucle (B1 deux fois), elles sont dans le master, pas dans une piste à part.
 
 ## GENE — la musique qui évolue toute seule (depuis le 18/12/2026)
 

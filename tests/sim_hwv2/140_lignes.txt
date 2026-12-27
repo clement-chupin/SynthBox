@@ -1,0 +1,266 @@
+# LIGNES (le propriétaire, 2026-12-27 : « un mode comme sample permettant de lire les entrées audio, mais cette fois-ci les 2 entrées
+# audio en même temps, régler le gain de chacune des entrées audio, et ainsi que mettre des FX, mais de manière indépendante sur les 2
+# lignes ») : la ligne A = l'entrée 1 (micin : la gauche du simulateur), B = l'entrée 2 (micinr : sa droite). 8 cases d'FX par ligne
+# (les touches : la moitié gauche = A, la droite = B, dans l'ordre de lecture = l'ordre de la chaîne ; une touche allume / éteint sa case
+# et la choisit), le gain (encodeurs A / B), la page MIX (F4 : niveaux, balances), mute (poussoirs), ECOUTE (F1), F4 tenu = l'usine.
+# Le simulateur ne modélise pas le PGA du codec : seul un gain au-delà de +24 dB (la part numérique) y change le niveau.
+expect arenafree > 370
+mode LIGNES
+wait 300
+expect mode == LIGNES
+expect lnon == 1
+expect lngaina == 12
+expect lngainb == 12
+expect lnpgaa == 12
+expect lnfx == 0
+expect lnsel == 0
+# la chaîne d'usine : A1 COMPRESS ... A3 FILT ... B7 DELAY
+expect lncell1 == 12
+expect lncell3 == 0
+expect lncell15 == 5
+micin 1000 0.2
+micinr 300 0.2
+wait 200
+measure
+wait 300
+show centre
+# au centre, chaque ligne des deux côtés
+expect rms > 6000
+expect rmsr > 6000
+expect side < 1
+expect clip == 0
+# la page MIX : A tout à gauche, B tout à droite (K3 / K4, attrapés au centre)
+hwfn 4 press
+wait 100
+expect lnmix == 1
+knob K3 0.5
+wait 50
+knob K3 0.0
+wait 100
+knob K4 0.5
+wait 50
+knob K4 1.0
+wait 100
+expect lnpana == -100
+expect lnpanb == 100
+measure
+wait 300
+show separees
+expect rms > 4300
+expect rms < 4900
+expect hz > 990
+expect hz < 1010
+expect rmsr > 4300
+expect rmsr < 4900
+hwfn 4 press
+wait 100
+expect lnmix == 0
+# A3 (FILT) : la touche l'allume et la choisit ; sa coupure baissée (K2) étouffe A, B ne bouge pas
+hwpad 1 0 press
+wait 100
+expect lnsel == 2
+expect lnfx == 4
+expect lnlib == 0
+expect lnpages == 1
+knob K2 0.78
+wait 50
+knob K2 0.40
+wait 100
+expect lnv1 > 200000
+expect lnv1 < 450000
+measure
+wait 300
+show filt
+expect rms < 700
+expect rmsr > 4300
+screen check golden/lignes.pbm
+# B sans FX : son entrée coupée, plus rien
+micinr 300 0
+wait 300
+measure
+wait 300
+expect rmsr < 5
+# B7 (DELAY) : ses échos continuent après l'entrée coupée
+micinr 300 0.2
+hwpad 3 2 press
+wait 1000
+expect lnsel == 14
+expect lnlib == 5
+expect lnpages == 2
+expect lnfx == 16388
+micinr 300 0
+wait 200
+measure
+wait 600
+show echos
+expect rmsr > 500
+# B5 (CHORUS) : la ligne B devient stéréo (ses deux côtés diffèrent), A reste mono
+micinr 300 0.2
+hwpad 2 2 press
+wait 400
+expect lnsel == 12
+expect lnlib == 3
+expect lnstereo == 2
+# MONO (PARAM) : un seul canal
+monoout 1
+wait 300
+measure
+wait 300
+expect side < 1
+monoout 0
+wait 100
+# A : FILT éteint ; le gain, 1 dB le cran (le PGA par pas de 3 dB jusqu'à +24, le reste numérique), 3 dB le cran tourné vite
+hwpad 1 0 press
+wait 100
+expect lnfx == 20480
+measure
+wait 300
+expect rms > 4300
+expect rms < 4900
+enc A 1
+wait 100
+expect lngaina == 13
+expect lnpgaa == 12
+enc A 6
+wait 100
+expect lngaina == 31
+expect lnpgaa == 24
+measure
+wait 300
+show gain31
+expect rms > 9600
+expect rms < 11000
+expect clip == 0
+# le poussoir de A : A muet, B continue
+encpush A
+wait 100
+expect lnmutea == 1
+measure
+wait 300
+expect rms < 5
+expect rmsr > 2000
+encpush A
+wait 100
+expect lnmutea == 0
+# le joystick choisit sans allumer : X une colonne, Y une rangée (haut = la rangée du dessus)
+joy 1 0
+wait 150
+joy 0 0
+wait 100
+expect lnsel == 3
+joy 0 1
+wait 150
+joy 0 0
+wait 100
+expect lnsel == 1
+joy 0 -1
+wait 150
+joy 0 0
+wait 100
+expect lnsel == 3
+expect lnfx == 20480
+# B2 : la liste des modules (B / JY), B2 choisit, B3 annule
+hwbtn B2 press
+wait 100
+expect lnlist == 1
+expect lnlistat == 6
+enc B 1
+wait 100
+expect lnlistat == 7
+hwbtn B2 press
+wait 100
+expect lnlist == 0
+expect lnlib == 7
+expect lncell4 == 7
+hwbtn B2 press
+wait 100
+enc B -1
+wait 100
+hwbtn B3 press
+wait 100
+expect lnlist == 0
+expect lncell4 == 7
+# B3 hors de la liste : la case à ses réglages d'usine (A3 : sa coupure à 4 kHz)
+joy -1 0
+wait 150
+joy 0 0
+wait 100
+expect lnsel == 2
+expect lnv1 < 450000
+hwbtn B3 press
+wait 100
+expect lnv1 == 4000000
+# F3 : la grille des FX par-dessus ; ses touches sont les siennes, pas les cases de LIGNES
+hwfn 3 press
+wait 100
+expect overlay == 1
+hwpad 0 0 press
+wait 100
+expect lnfx == 20480
+hwpad 0 0 press
+wait 100
+hwfn 3 press
+wait 100
+expect overlay == 0
+# F2 : le mix enregistré (le REC de DJ)
+hwfn 2 press
+wait 100
+expect djrec == 1
+wait 500
+hwfn 2 press
+wait 300
+expect djrec == 0
+# F1 : ECOUTE coupée, plus rien
+hwfn 1 press
+wait 100
+expect lnon == 0
+measure
+wait 300
+expect rms < 5
+expect rmsr < 5
+hwfn 1 press
+wait 100
+expect lnon == 1
+# F4 tenu : « LIGNES D'USINE ? », F4 encore : tout à l'usine
+hwfn 4 down
+wait 1200
+hwfn 4 up
+wait 50
+expect rsask == 1
+hwfn 4 press
+wait 100
+expect rsask == 0
+expect lngaina == 12
+expect lnfx == 0
+expect lnpana == 0
+expect lnpanb == 0
+expect lncell4 == 6
+# la sortie : les modules rendus à l'arène
+mode MASTER
+wait 300
+expect arenafree > 370
+# ECO (16 kHz), de retour dans LIGNES avec B5 (CHORUS) et B7 (DELAY) : les cases allumées refaites à la nouvelle fréquence, le son
+# continue (l'aller-retour de fréquence fragmente l'arène de lui-même, MASTER compris : vérifié avant, à la sortie)
+mode LIGNES
+wait 300
+hwpad 2 2 press
+wait 100
+hwpad 3 2 press
+wait 300
+expect lnfx == 20480
+rate 16000
+wait 1500
+expect rate == 16000
+expect lnfx == 20480
+measure
+wait 300
+show eco
+expect rms > 2000
+expect rmsr > 2000
+expect clip == 0
+rate 44100
+wait 1500
+measure
+wait 300
+expect rmsr > 2000
+expect clip == 0

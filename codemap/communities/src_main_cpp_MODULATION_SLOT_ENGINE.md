@@ -1,6 +1,6 @@
 # src/main.cpp § MODULATION-SLOT ENGINE
 
-src/main.cpp, lines 5030-5690, 29 functions.
+src/main.cpp, lines 5030-5691, 29 functions.
 
 > Generic LFO-style modulation, separate from and additive to the existing fxList[10] (TREMOLO) slot — that stays exactly as it is (simple, single-toggle, fixed-destination FX everyone already relies on). This engine exists for what that can't do: automate an ARBITRARY fxList[] param via the FX-overlay double-click UI, and drive the modular synth's small mod matrix. Modeled directly on TREMOLO's own tick shape (phase accumulator + depth gate + restore-on-deactivate) — see the loop() 10ms block below for that precedent. (The old dedicated "LFO" FX slot that used to sit at fxList[6] and modulate filter cutoff the same way was removed once this generic
 
@@ -30,12 +30,12 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (28), [src/main.cpp 
 | 5439 | `fxPunchRevert(uint8_t opt)` | Restores whatever fxSys[punchFxSlot(...)] was before fxPunchApply() — exactly, whether that was off or already independently on (e.g. | applyFxSys, fxOrderRemove, fxPunchCrushUpdate, fxPunchLooperUpdate, fxPunchNewestOnSlot, fxPunchSetKind, millis, punchFxSlot +1 |
 | 5483 | `fxPunchExit()` | Called when the FX-trigger button itself is released after having held long enough to enter punch mode — reverts whatever's still held (releasing the grid ke... | fxPunchRevert |
 | 5494 | `fxTriggerBtn(AppMode m)` | Which physical button opens OVERLAY_FX in this mode, if any (-1 = this mode has no FX overlay at all) — FX's own trigger button varies per mode (whatever slo... |  |
-| 5534 | `modExcursion(float sample, float base, float mn, float mx)` | Returns the (unscaled-by-depth) excursion from `base` for a modulation sample in [-1,+1], sized so that sample=+1 reaches exactly `mx` and sample=-1 reaches ... |  |
-| 5548 | `modUsesAmbientBase()` | MODDEST_MOD_WTPOS_B: the modular synth's one LFO destination for this MVP — wobbles osc B's wavetable morph position around its pot-set base (modOscBPos), gi... |  |
-| 5551 | `modSlotApplyDirect(ModSlot &s, float sample)` |  | audioModularSetWtPos, modExcursion, modUsesAmbientBase |
-| 5559 | `modSlotRestore(ModSlot &s)` |  | audioModularSetWtPos, fxCellPost, modUsesAmbientBase |
-| 5568 | `modSlotsTick10ms()` |  | fxCellPost, modDjvuNext, modExcursion, modSlotApplyDirect, modSlotRestore, modWaveformSample, rack_mparam_is_continuous, rack_mparam_norm +2 |
-| 5610 | `applyAllFx()` |  | applyFxEffect, applyFxSys |
-| 5620 | `fmtFloat(char* dst, size_t sz, float v)` |  |  |
-| 5634 | `fxPotDeltaApply(uint8_t fx, uint8_t p)` | Relative FX parameter editing from P4-P7 (pots[3+p]). | fmtFloat, fxCellEnumN, fxLibFormat, grvClamp, potPopupShow |
-| 5663 | `applyFxPots(uint8_t fx)` | Applies all 4 P4-P7 pots against the given effect's own params (same loop duplicated at every "FX active" call site across the per-mode pot-dispatch switch —... | applyFxEffect, fxPotDeltaApply, potPopupShow |
+| 5535 | `modExcursion(float sample, float base, float mn, float mx)` | Returns the (unscaled-by-depth) excursion from `base` for a modulation sample in [-1,+1], sized so that sample=+1 reaches exactly `mx` and sample=-1 reaches ... |  |
+| 5549 | `modUsesAmbientBase()` | MODDEST_MOD_WTPOS_B: the modular synth's one LFO destination for this MVP — wobbles osc B's wavetable morph position around its pot-set base (modOscBPos), gi... |  |
+| 5552 | `modSlotApplyDirect(ModSlot &s, float sample)` |  | audioModularSetWtPos, modExcursion, modUsesAmbientBase |
+| 5560 | `modSlotRestore(ModSlot &s)` |  | audioModularSetWtPos, fxCellPost, modUsesAmbientBase |
+| 5569 | `modSlotsTick10ms()` |  | fxCellPost, modDjvuNext, modExcursion, modSlotApplyDirect, modSlotRestore, modWaveformSample, rack_mparam_is_continuous, rack_mparam_norm +2 |
+| 5611 | `applyAllFx()` |  | applyFxEffect, applyFxSys |
+| 5621 | `fmtFloat(char* dst, size_t sz, float v)` |  |  |
+| 5635 | `fxPotDeltaApply(uint8_t fx, uint8_t p)` | Relative FX parameter editing from P4-P7 (pots[3+p]). | fmtFloat, fxCellEnumN, fxLibFormat, grvClamp, potPopupShow |
+| 5664 | `applyFxPots(uint8_t fx)` | Applies all 4 P4-P7 pots against the given effect's own params (same loop duplicated at every "FX active" call site across the per-mode pot-dispatch switch —... | applyFxEffect, fxPotDeltaApply, potPopupShow |

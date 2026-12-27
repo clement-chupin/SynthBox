@@ -97,6 +97,7 @@ static const PjVar kPj[] = {
     // SIREN, DRUMS (DRUMS2's code), POLY: their memory (made at the load if the mode was never entered); a project saved before the
     // drum modes merged (2026-12-09) keeps TRIBE / TRIG / ALEA / METAL / MACHINE's entries, skipped (unknown names)
     PJM("srMem", if (ld) srEnsure(); return srMem;, sizeof(SrMem)),
+    PJM("lignes", if (ld) { lnEnsure(); s_lnPjLoaded = true; } return (void*)&s_ln;, sizeof(LnSaved)),   // LIGNES (2026-12-27): its two lines' gains, levels, 16 cells
     PJV(srCur), PJV(srDlyMs), PJV(srFb), PJV(srTone), PJV(srRvb),
     PJM("dxMem", if (ld) dxEnsure(); return dxMem;, sizeof(DxMem)),
     PJV(dxCur),

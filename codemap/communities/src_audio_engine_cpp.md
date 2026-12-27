@@ -1,6 +1,6 @@
 # src/audio_engine.cpp
 
-src/audio_engine.cpp, lines 175-3135, 95 functions.
+src/audio_engine.cpp, lines 175-3139, 95 functions.
 
 > audio_engine.cpp — GrvEP-fusion facade over SevenistSynth_RitualMachine's graph-based engine (engine/core/engine.h), replacing the old AMY-backed implementation. Engine roles today: the main graph (SYNTH and friends), T303, "mod" (wavetable modes), one shared Pads instance (drums + SD sample streaming). Functions still empty are listed by tools/amy_report.py and scheduled in structure/MIGRATION_PLAN.md (goal: remove AMY). Do not add new engine slots/instances ad hoc outside that plan — each one has a real RAM/CPU cost.
 
@@ -57,51 +57,51 @@ Called from: [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inp
 | 1871 | `drvClamp(float x, float m)` |  |  |
 | 1873 | `driveShape(uint8_t type, int ch, float x, float pre, float invPk)` | One sample of channel ch through the type's voicing; | drvClamp, fxFloor, fxTanhT |
 | 1963 | `fxOrderStage(uint8_t fx)` | An order entry: 0..16 the built-in FX above (the punch, R1-R3's macros, EXP), 32 + c F3's cell c (2026-12-23). |  |
-| 1986 | `libFxOn(int k)` |  | load |
-| 1987 | `fxStageOn(uint8_t st)` |  | libFxOn |
-| 2013 | `fxOrderPublish(const uint8_t *fxIdx, uint8_t count)` |  | load |
-| 2038 | `filtChunk(q15 *l, q15 *r, int n)` |  | svf_out_f, svf_tick_f |
-| 2071 | `applyMasterFx(int16_t *stereo, int frames)` |  | abs, driveShape, filtChunk, fxFloor, fxOrderStage, fxSin01, fxSinApprox, fxStageOn +5 |
-| 2393 | `applyOutputGate(int16_t *stereo, int frames)` | The master volume at OFF silences the output itself (2026-11-30, the owner: "si je règle le volume du master sur off, le synthé continue à faire du son"): th... | load |
-| 2405 | `applyMasterLimiter(int16_t *stereo, int frames)` |  | svf_out_f |
-| 2461 | `punchReadInterp(float pos, int ch)` |  |  |
-| 2470 | `punchApplyReq(const PunchReq& q)` | The audio task's side of a request (applyPunch(), at a block's start). |  |
-| 2500 | `applyPunchCrush(int16_t *stereo, int frames)` |  |  |
-| 2522 | `applyPunchLoop(int16_t *stereo, int frames)` |  | load, punchApplyReq, punchReadInterp |
-| 2578 | `applyPunch(int16_t *stereo, int frames)` | The crusher after the looper (2026-11-26, the owner: "je n'arrive pas à activer Loop 1/8 en même temps que bitcrush"): before it, a held loop replaced the cr... | applyPunchCrush, applyPunchLoop, filtChunk |
-| 2592 | `setSvfCutoffRes(SvfCoefF *coef, float cutoffHz, float resonance)` |  |  |
-| 2606 | `audioSetFxOrder(const uint8_t *fxIdx, uint8_t count)` |  | fxOrderPublish, usbAudioCardTick |
-| 2626 | `audioTestMute(bool on)` |  |  |
-| 2627 | `audioTestMuted()` |  | load |
-| 2628 | `audioTestMeasure()` |  |  |
-| 2629 | `audioTestStatsGet(AudioTestStats* out)` |  | taskENTER_CRITICAL, taskEXIT_CRITICAL |
-| 2634 | `audioTestTap(int16_t *stereo, int frames)` |  | load, taskENTER_CRITICAL, taskEXIT_CRITICAL |
-| 2673 | `prNow()` |  |  |
-| 2679 | `prNow()` | (the simulators, 2026-12-27: nanoseconds x 0.24, as the board's 240 MHz cycles; |  |
-| 2683 | `prNow()` |  |  |
-| 2688 | `audioProfTake(char *o, int n)` | "in 12 main 80 ..." in us per call of 64 frames (the budget 1451) |  |
-| 2694 | `audioOutRender(int16_t *stereo, int frames)` |  | audioEngineRenderBlock, audioTestTap, load, prNow, usbAudioCardTick |
-| 2713 | `audioLoad()` | The output's once-a-second statistics (the ESP32 one measures; | load |
-| 2719 | `reportPost(int i, const char *fmt, ...)` | The report's lines are written here, on the audio task, and printed by loop() (audioReportFlush()): a Serial.printf on the audio task blocked it ~15 ms at 11... | load |
-| 2724 | `audioReportFlush()` |  | load |
-| 2729 | `audioSideLoad()` |  | load, sideStart |
-| 2731 | `audioOutReport(const audio_out_stats_t *s)` |  | audioFeVoiceCap, audioSideLoadTake, load, reportPost |
-| 2760 | `audioOutStart()` |  | audio_out_set_report, audio_out_start, sideStart |
-| 2773 | `audioFxBenchRun(int blocks, uint32_t *avgUs, uint32_t *worstUs)` | The FX benchmark (build flag GRVEP_FX_BENCH, main.cpp's fxBenchRun()): applyMasterFx() timed alone on a synthetic signal (a three-saw chord at about -12 dBFS... | applyMasterFx, micros, vTaskDelay |
-| 2793 | `audioFxBenchStartOutput()` |  | audioOutStart |
-| 2798 | `psramMark(const char *stage)` | The PSRAM left after a stage of the start (and the largest block, what a big heap can still get): the memory map the engine-management work starts from (the ... | feHostInit, heap_caps_get_free_size, heap_caps_get_largest_free_block, rackInit |
-| 2811 | `audioBootError()` |  | audioMetalSounding, audioRateCoeffs, dxEngineInit, metalAlloc, metalCap, metalMaxVoices, metalSetCap, metalSetHalfRate +4 |
-| 2823 | `audioInit()` |  | arenaEngine, arenaInit, audioOutStart, audioRateCoeffs, bootErr, buildMainGraph, cookAndLoadDrumSamples, dxEngineInit +17 |
-| 2909 | `oscxShapeVoiceCap(SynthShape s)` |  |  |
-| 2915 | `audioAllNotesOff()` |  | all_notes_off |
-| 2920 | `audioNoteOn(uint8_t note, float velocity)` |  | note_off, note_on, oscxShapeVoiceCap |
-| 2940 | `audioNoteOff(uint8_t note)` |  | note_off |
-| 2951 | `audioSetEnvelope(const EnvParams &env)` |  | set_param |
-| 2960 | `audioSetT303Volume(float vol)` |  | set_param, t303Volume |
-| 2965 | `audioSetMonoOut(bool on)` | (PARAM's CANAUX AUDIO: MONO, above applyMasterFx()) |  |
-| 2966 | `audioMonoOut()` |  | load |
-| 2967 | `audioSetVolume(float vol)` |  | set_param, t303Volume |
-| 3017 | `audioSetShape(SynthShape shape)` |  | set_param |
-| 3048 | `audioGetShapeDefaults(SynthShape shape, float *cutoffHz, float *resonance, floa...)` | Inverse of this file's own hzToPitchUnits()/resoQ conventions, and the two hardcoded OSCX_TIMBRE literals audioSetShape() uses for SAW_FM/SUPERSAW above (200... |  |
-| 3067 | `audioSetPitchBend(float ratio)` |  | set_param |
-| 3087 | `polyBlep(float t, float dt)` |  |  |
+| 1990 | `libFxOn(int k)` |  | load |
+| 1991 | `fxStageOn(uint8_t st)` |  | libFxOn |
+| 2017 | `fxOrderPublish(const uint8_t *fxIdx, uint8_t count)` |  | load |
+| 2042 | `filtChunk(q15 *l, q15 *r, int n)` |  | svf_out_f, svf_tick_f |
+| 2075 | `applyMasterFx(int16_t *stereo, int frames)` |  | abs, driveShape, filtChunk, fxFloor, fxOrderStage, fxSin01, fxSinApprox, fxStageOn +5 |
+| 2397 | `applyOutputGate(int16_t *stereo, int frames)` | The master volume at OFF silences the output itself (2026-11-30, the owner: "si je règle le volume du master sur off, le synthé continue à faire du son"): th... | load |
+| 2409 | `applyMasterLimiter(int16_t *stereo, int frames)` |  | svf_out_f |
+| 2465 | `punchReadInterp(float pos, int ch)` |  |  |
+| 2474 | `punchApplyReq(const PunchReq& q)` | The audio task's side of a request (applyPunch(), at a block's start). |  |
+| 2504 | `applyPunchCrush(int16_t *stereo, int frames)` |  |  |
+| 2526 | `applyPunchLoop(int16_t *stereo, int frames)` |  | load, punchApplyReq, punchReadInterp |
+| 2582 | `applyPunch(int16_t *stereo, int frames)` | The crusher after the looper (2026-11-26, the owner: "je n'arrive pas à activer Loop 1/8 en même temps que bitcrush"): before it, a held loop replaced the cr... | applyPunchCrush, applyPunchLoop, filtChunk |
+| 2596 | `setSvfCutoffRes(SvfCoefF *coef, float cutoffHz, float resonance)` |  |  |
+| 2610 | `audioSetFxOrder(const uint8_t *fxIdx, uint8_t count)` |  | fxOrderPublish, usbAudioCardTick |
+| 2630 | `audioTestMute(bool on)` |  |  |
+| 2631 | `audioTestMuted()` |  | load |
+| 2632 | `audioTestMeasure()` |  |  |
+| 2633 | `audioTestStatsGet(AudioTestStats* out)` |  | taskENTER_CRITICAL, taskEXIT_CRITICAL |
+| 2638 | `audioTestTap(int16_t *stereo, int frames)` |  | load, taskENTER_CRITICAL, taskEXIT_CRITICAL |
+| 2677 | `prNow()` |  |  |
+| 2683 | `prNow()` | (the simulators, 2026-12-27: nanoseconds x 0.24, as the board's 240 MHz cycles; |  |
+| 2687 | `prNow()` |  |  |
+| 2692 | `audioProfTake(char *o, int n)` | "in 12 main 80 ..." in us per call of 64 frames (the budget 1451) |  |
+| 2698 | `audioOutRender(int16_t *stereo, int frames)` |  | audioEngineRenderBlock, audioTestTap, load, prNow, usbAudioCardTick |
+| 2717 | `audioLoad()` | The output's once-a-second statistics (the ESP32 one measures; | load |
+| 2723 | `reportPost(int i, const char *fmt, ...)` | The report's lines are written here, on the audio task, and printed by loop() (audioReportFlush()): a Serial.printf on the audio task blocked it ~15 ms at 11... | load |
+| 2728 | `audioReportFlush()` |  | load |
+| 2733 | `audioSideLoad()` |  | load, sideStart |
+| 2735 | `audioOutReport(const audio_out_stats_t *s)` |  | audioFeVoiceCap, audioSideLoadTake, load, reportPost |
+| 2764 | `audioOutStart()` |  | audio_out_set_report, audio_out_start, sideStart |
+| 2777 | `audioFxBenchRun(int blocks, uint32_t *avgUs, uint32_t *worstUs)` | The FX benchmark (build flag GRVEP_FX_BENCH, main.cpp's fxBenchRun()): applyMasterFx() timed alone on a synthetic signal (a three-saw chord at about -12 dBFS... | applyMasterFx, micros, vTaskDelay |
+| 2797 | `audioFxBenchStartOutput()` |  | audioOutStart |
+| 2802 | `psramMark(const char *stage)` | The PSRAM left after a stage of the start (and the largest block, what a big heap can still get): the memory map the engine-management work starts from (the ... | feHostInit, heap_caps_get_free_size, heap_caps_get_largest_free_block, rackInit |
+| 2815 | `audioBootError()` |  | audioMetalSounding, audioRateCoeffs, dxEngineInit, metalAlloc, metalCap, metalMaxVoices, metalSetCap, metalSetHalfRate +4 |
+| 2827 | `audioInit()` |  | arenaEngine, arenaInit, audioOutStart, audioRateCoeffs, bootErr, buildMainGraph, cookAndLoadDrumSamples, dxEngineInit +17 |
+| 2913 | `oscxShapeVoiceCap(SynthShape s)` |  |  |
+| 2919 | `audioAllNotesOff()` |  | all_notes_off |
+| 2924 | `audioNoteOn(uint8_t note, float velocity)` |  | note_off, note_on, oscxShapeVoiceCap |
+| 2944 | `audioNoteOff(uint8_t note)` |  | note_off |
+| 2955 | `audioSetEnvelope(const EnvParams &env)` |  | set_param |
+| 2964 | `audioSetT303Volume(float vol)` |  | set_param, t303Volume |
+| 2969 | `audioSetMonoOut(bool on)` | (PARAM's CANAUX AUDIO: MONO, above applyMasterFx()) |  |
+| 2970 | `audioMonoOut()` |  | load |
+| 2971 | `audioSetVolume(float vol)` |  | set_param, t303Volume |
+| 3021 | `audioSetShape(SynthShape shape)` |  | set_param |
+| 3052 | `audioGetShapeDefaults(SynthShape shape, float *cutoffHz, float *resonance, floa...)` | Inverse of this file's own hzToPitchUnits()/resoQ conventions, and the two hardcoded OSCX_TIMBRE literals audioSetShape() uses for SAW_FM/SUPERSAW above (200... |  |
+| 3071 | `audioSetPitchBend(float ratio)` |  | set_param |
+| 3091 | `polyBlep(float t, float dt)` |  |  |

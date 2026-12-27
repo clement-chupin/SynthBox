@@ -48,7 +48,7 @@ friend's graph-based DSP engine (`engine/`, vendored) behind one facade (`src/au
  audioEngineRenderBlock()  (the audio task, core 1, every 64 frames)
    every engine + the voices → the mixer buses (MASTER's gains) → applyMasterFx (the 16 FX) → applyPunch (FX punch, looper)
    → applyMasterLimiter → recOutput (LOOP's capture) → applyOutputGate
-   │  the device's input arrives before it: audioInputBlock() (MICRO's monitor / record ring / scope, DUO's mixer)
+   │  the device's input arrives before it: audioInputBlock() (MICRO's monitor / record ring / scope, DUO's mixer, LIGNES's two lines and their FX)
    ▼
  the audio output HAL: src/audio_out_esp32.cpp (I2S, the board) / simulator/audio_out_miniaudio.c (desktop, Android, Web)
 ```
@@ -57,9 +57,9 @@ friend's graph-based DSP engine (`engine/`, vendored) behind one facade (`src/au
 
 | To change... | Look at | Notes |
 |---|---|---|
-| A mode's keys, knobs, screen, LEDs | `src/modes/NAME.inc` (BATT DIAG LANIM LIFE SIREN PARAM INPUT MICRO LOOP DUO DRUMS2 (= DRUMS) POLYR), else its `case MODE_X:` in main.cpp's switches (`handleNoteKeyAudio`, the pots block of `loop()`, `drawScreen`, `ledUpdateTask`) | `kModes[]` in `src/modes/mode_table.inc` gives each mode its hooks; `structure/TEMPLATES.md`, `structure/NEW_MODE_CHECKLIST.md` |
+| A mode's keys, knobs, screen, LEDs | `src/modes/NAME.inc` (BATT DIAG LANIM LIFE SIREN PARAM INPUT MICRO LOOP DUO LIGNES DRUMS2 (= DRUMS) POLYR, and most modes since), else its `case MODE_X:` in main.cpp's switches (`handleNoteKeyAudio`, the pots block of `loop()`, `drawScreen`, `ledUpdateTask`) | `kModes[]` in `src/modes/mode_table.inc` gives each mode its hooks; `structure/TEMPLATES.md`, `structure/NEW_MODE_CHECKLIST.md` |
 | Add a mode | `src/config.h` (`AppMode`, `MenuItem`, `menuLabels[]`), `mode_table.inc`, a menu tab list in main.cpp (`kMenuCat*`), `dispatchMenuItem()`, `modeAccent()`, `hwv2LayoutFor()`, the transport lists (`seqIsPlaying`...) | grep a recent one (`MODE_DUO`, `MODE_POLYR`) for every place |
-| A sound engine / the mix | `src/audio_engine.cpp` (its sections: SIREN, METAL, DUO, MICRO, RACK, FELUCCA / BAUD, SD streaming...) | the engine (`engine/`) is vendored: changes minimal and marked "GrvEP-fusion" |
+| A sound engine / the mix | `src/audio_engine.cpp` (its sections: SIREN, METAL, DUO, LIGNES, MICRO, RACK, FELUCCA / BAUD, SD streaming...) | the engine (`engine/`) is vendored: changes minimal and marked "GrvEP-fusion" |
 | The master FX, the punch, the limiter | `applyMasterFx`, `applyPunch`, `applyMasterLimiter` (audio_engine.cpp); `fxList[]` and the FX overlay in main.cpp | `kFxIdxToStage[]` follows `fxList[]`'s order |
 | The SD sampler, sample keys | audio_engine.cpp "SD streaming" (`smpAcquire`, `scanSources`, `smpLoaderTask`, `audioLoadKey`, `audioPlayKeyWin`), `src/smp_import.*` (`SmpImporter`, `SmpLiveWriter`) | the loader's own task, the card's reads on theirs |
 | HWV2's controls (encoders, B1-B3, knobs' catch, macros) | main.cpp: `hwv2PotsToAccum`, `hwv2QuickTick`, `hwv2ModeBtn`, `hwv2PatSi` / `hwv2PatStep`; `src/hwv2/` (board, keys map, LEDs, display, codec) | |

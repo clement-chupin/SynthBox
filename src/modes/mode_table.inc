@@ -218,6 +218,16 @@ static void duoPots();
 static void duoTick();
 static void duoDraw(char* buf, size_t bufN);
 static void duoLeds();
+static CtrlLabels lnLabels();                                                      // lignes.inc
+static void lnEnter(uint8_t prev);
+static void lnExit(uint8_t next);
+static void lnPlay();
+static void lnButton(uint8_t btn, bool pressed);
+static void lnKey(uint8_t row, uint8_t col, bool pressed);
+static void lnPots();
+static void lnTick();
+static void lnDraw(char* buf, size_t bufN);
+static void lnLeds();
 static CtrlLabels djLabels();                                                      // dj.inc
 static void djEnter(uint8_t prev);
 static void djExit(uint8_t next);
@@ -290,6 +300,7 @@ static constexpr ModeDesc kModes[] = {
     {MODE_SERUM, "SERUM", MF_SEQ, seEnter, seExit, sePlay, seButton, seKey, sePots, seTick, seDraw, nullptr, seLabels},   // (2026-12-22; its key LEDs: noteKeyLeds())
     {MODE_MPC2, "MPC2", MF_SEQ, dx2::mpEnter, dx2::mpExit, nullptr, dx2::mpButton, dx2::mpKey, dx2::mpPots, dx2::mpTick, dx2::mpDraw, dx2::mpLeds, dx2::mpLabels},   // (2026-12-23)
     {MODE_XFER, "WIFI", 0, xfEnter, xfExit, nullptr, xfButton, xfKey, xfPots, xfTick, xfDraw, xfLeds, xfLabels},   // (2026-12-23)
+    {MODE_LIGNES, "LIGNES", 0, lnEnter, lnExit, lnPlay, lnButton, lnKey, lnPots, lnTick, lnDraw, lnLeds, lnLabels},   // (2026-12-27)
 };
 #undef MODE_ONLY
 static constexpr bool kModesInOrder() {

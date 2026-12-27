@@ -1,6 +1,6 @@
 # src/project.inc
 
-src/project.inc, lines 142-1237, 70 functions.
+src/project.inc, lines 143-1238, 70 functions.
 
 > REC and LOAD (2026-12-04, the owner: "une fonctionnalité REC dans tous les modes, qui permet de choisir d'enregistrer sur la carte sd : l'audio, la config actuelle (l'instrument choisi, le pattern édité, les paramètres, les automations de paramètres...), un screenshot de l'écran actuel" + "un mode LOAD qui vient charger une config, et qui nous place dans le dernier mode sélectionné"; picked: B1 + B3 together open REC, a config is the whole project). REC (HWV2: B1 + B3 pressed together, hwv2QuickTick()): a panel over the mode, B1 the AUDIO (the output, mono 16-bit 44.1 kHz, as DJ's "mix to the card": started, stopped by B1 again from the panel), B2 the CONFIG, B3 the SCREEN (the next frame without the panel, a 24-bit BMP). A key, an F key or encoder A's push closes it. Everything a panel saves goes in one folder, /PROJETS/Pnnn/ (projet.grv,
 
@@ -10,73 +10,73 @@ Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (23), [src/ma
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 142 | `pjGather()` | the values kept elsewhere into the table's variables | audioFeKnobValue, fxCellStore, seqPatStore, slPjGather |
-| 156 | `psRandomName(char* out, size_t n)` |  | random |
-| 157 | `psWriteName(int num, const char* name)` |  | write |
-| 167 | `psReadName(int num, char* out, size_t n)` |  |  |
-| 177 | `psWordIdx(const char* const* list, int n, const char* w, size_t l)` | a word's place in its list (-1: not there) |  |
-| 184 | `pjNextNum()` | The next folder's number: past the highest one there (a preset deleted leaves its number unused, so the newest stays the highest) | max |
-| 197 | `pjFolder(char* out, size_t n)` | the panel's folder, made at its first save | pjNextNum |
-| 213 | `pjWriteConfig(const char* p, uint32_t& sum, uint32_t& size)` | One write of projet.grv; its bytes' checksum (FNV-1a) and size, to compare with a read back | put, write |
-| 234 | `pjCheckConfig(const char* p, uint32_t sum, uint32_t size)` | The file read back whole: the same size and checksum |  |
-| 249 | `pjSaveConfig()` |  | delay, pjCheckConfig, pjFolder, pjGather, pjWriteConfig, psRandomName, psReadName, psWriteName +1 |
-| 274 | `pjApply()` | The engines told what the variables now say, then the saved mode entered. | applyAllFx, audioClearAllKeys, audioFeKnob, audioFeLoad, audioLoadKey, audioRack, audioRackApply, audioRackExit +24 |
-| 383 | `pjLoadFile(const char* path)` | A project file read: the known entries of the right size written in place (0: read; |  |
-| 422 | `pjCaptureFrame()` | ---- the screen ---- | colPixel |
-| 437 | `pjWriteShot()` |  | pjFolder, write, xSemaphoreGive, xSemaphoreTake |
-| 484 | `pjStemPath(int bus, char* p, size_t n)` |  |  |
-| 488 | `pjStemsPrepare()` | the task: a file per bus (those left out at the loop's start are removed at its end) | abort, audioRecStemActive, bpmF, pjStemPath, recWavOpen, smpBigAlloc |
-| 507 | `pjStemsClose(bool keep)` | loop(), locked: the heard tracks' headers, every other file removed | abort, audioRecStemBus, audioRecStemPeak, audioRecStemsStop, finish, free, remove |
-| 524 | `pjStemsStart()` | loop(), the loop's start: the buses heard while it waited (see s_pjStemW) | audioRecStemActive, audioRecStemsStart, audioRecStemsStop, bpmF |
-| 537 | `pjFade(int16_t x, uint32_t pos)` | the sample at pos of the take, faded in (and out at a loop's end) |  |
-| 542 | `pjWriterStep()` | the task's pass (locked): the ring's frames to the card | audioRecChannels, audioRecStemBus, audioRecTake, audioRecTakeStems, pjFade, pjStemsPrepare, write |
-| 574 | `pjRecTask(void*)` |  | pjWriterStep, vTaskDelay |
-| 581 | `pjWriterStart()` | the task and its buffer, at the first take | smpBigAlloc, vSemaphoreDelete, xSemaphoreCreateMutex |
-| 596 | `pjLoopLen()` | the loop's length: the shown mode's pattern (FM1 / DX7, MPC's bars, BEAT's PAS elsewhere), 16 steps where there is none | fmLen, seqCurLen, simtMpc |
-| 604 | `pjLoopPos()` | where the pattern is, 0..L-1 | fmPos |
-| 608 | `pjLoopBegin()` | loop() (the step block), no card: 0/L, what the ring holds is from before it, dropped; the loop from now | audioRecStemPeakReset, audioRecTake, audioSampleRate, bpmF, millis, pjStemsStart |
-| 622 | `pjLoopStep()` |  | pjLoopBegin, pjLoopPos |
-| 633 | `pjMasterPath(char* o, size_t n)` | The take for SLICER / SAMPL at once (2026-12-27, the owner: "ça bug un peu quand je fais FM1 et/ou DRUMS > record via B1 > utiliser de ce record dans le SLICER. |  |
-| 637 | `pjLoopInfoWrite(uint32_t frames, uint32_t rate)` | loop(), the card's write reserve held: boucle.txt beside the loop | bpmF, write |
-| 649 | `pjRecFinish()` | loop(), locked: the take closed (its length in the WAV's header) | audioRecLost, audioRecStop, audioSampleRate, finish, msgShow, pjLoopInfoWrite, pjMasterPath, pjStemsClose +3 |
-| 686 | `pjRecToggle()` |  | abort, audioRecSource, audioRecStart, djRecording, ldLoad, ldMove, ldScan, millis +6 |
-| 719 | `pjListOpen()` | ---- the panel ---- The panel's 4th choice (2026-12-05, the owner: "une 4ème option de load config, ce serait un accès beaucoup plus simple que le mode dédié... | ldScan |
-| 720 | `pjEnc(int d)` |  | ldMove, pjListOpen |
-| 721 | `pjPushB()` |  | ldLoad, pjListOpen |
-| 727 | `pjFnKey(uint8_t f)` | F1..F4 (0..3) while the panel is open: F4 the list (again: back), the others close it | pjListOpen |
-| 731 | `pjBtnLabel(int i, char* lbl, size_t n)` |  |  |
-| 735 | `pjOpen()` |  |  |
-| 742 | `pjClose()` |  |  |
-| 743 | `pjIsOpen()` |  |  |
-| 744 | `pjButton(int i)` | B1..B3 while the panel is open | abort, audioRecStop, millis, pjLoopLen, pjMasterPath, pjPushB, pjRecToggle, pjSaveConfig +3 |
-| 771 | `pjTick()` | loop() | audioRecTake, drawScreen, free, joyStepY, millis, msgShow, pjEnc, pjRecFinish +2 |
-| 793 | `pjDraw()` | drawScreen(), over the mode | colRect, millis |
-| 863 | `ldScan()` | The projects of /PROJETS (the folders holding a projet.grv, newest first), each its name (2026-12-08, the owner: "un mode de gestion des preset enregistrés, ... | ldReadPreview, psReadName |
-| 909 | `ldLoad()` |  | msgShow, pjApply, pjLoadFile |
-| 920 | `ldRescanAt(int num)` | the list read again, the cursor on that folder (or where it was) | ldScan, min |
-| 927 | `ldDeleteNow()` | the picked folder: its files, then itself (never anything outside it) | ldRescanAt, remove |
-| 947 | `ldNameOpen()` |  | psWordIdx, random |
-| 958 | `ldNameStep(int col, int d)` | a wheel turned (stops at its list's ends) | grvClamp |
-| 963 | `ldNameRandom()` |  | random |
-| 964 | `ldNameSaveNow()` |  | msgShow, psWriteName |
-| 973 | `ldAskLoad()` | The three actions, from any hook (done by ldTick()) |  |
-| 974 | `ldB1()` |  | ldAskLoad |
-| 979 | `ldB2()` |  | ldNameOpen, ldNameRandom |
-| 984 | `ldB3()` |  |  |
-| 989 | `ldPushB()` |  | ldAskLoad |
-| 990 | `ldMove(int d)` |  |  |
-| 992 | `ldEnc(int ea, int eb)` | Encoders (HWV2, main.cpp): naming, A the noun and B the adjective (a fast turn x4); | abs, ldMove, ldNameStep, millis |
-| 1003 | `ldEnter(uint8_t prev)` |  | ldScan |
-| 1005 | `ldButton(uint8_t btn, bool pressed)` | The old buttons (HWV1's B1 / B2 / B4; | ldB1, ldB2, ldB3 |
-| 1009 | `ldModeBtn(int i, char* lbl, size_t n, bool act)` | HWV2's B1..B3 | ldB1, ldB2, ldB3 |
-| 1015 | `ldKey(uint8_t row, uint8_t col, bool pressed)` | the 16 keys: the list's first 16 (the picked key again: loaded) | ldAskLoad |
-| 1023 | `ldPots()` |  |  |
-| 1024 | `ldTick()` |  | joyStepY, ldDeleteNow, ldLoad, ldMove, ldNameSaveNow, ldNameStep, ldReadPreview, msgShow +1 |
-| 1043 | `ldLabels()` |  |  |
-| 1047 | `ldReadPreview()` | the picked project's screen, if any | smpBigAlloc |
-| 1066 | `ldLeds()` |  | crdToIdx |
-| 1076 | `ldDrawNaming()` | two wheels: the noun, the adjective; the picked words in the middle, boxed | colRect |
-| 1120 | `ldDraw(char* buf, size_t bufN)` |  | colBgBegin, colBgRect, colRect, ldDrawNaming |
-| 1184 | `simtProj(int what)` | The test runner's metrics (pjopen, pjcount, pjnum, pjcfg, pjshot, pjrec, pjaudios, pjknob1) | audioFeKnobValue, ldScan, psWordIdx |
-| 1220 | `sdCardLost()` | ---- the card pulled out / put back while running (2026-12-05, the owner: "je veux pouvoir retirer et remettre la carte sd en cours d'utilisation"): loop()'s... | audioDJCloseFiles, audioDJPlayPause, audioRecStop, audioSSCloseFiles, audioStopAllSamples, duoTsLive, finish, lpRecEnd +4 |
-| 1234 | `sdCardBack()` |  | msgShow |
+| 143 | `pjGather()` | the values kept elsewhere into the table's variables | audioFeKnobValue, fxCellStore, seqPatStore, slPjGather |
+| 157 | `psRandomName(char* out, size_t n)` |  | random |
+| 158 | `psWriteName(int num, const char* name)` |  | write |
+| 168 | `psReadName(int num, char* out, size_t n)` |  |  |
+| 178 | `psWordIdx(const char* const* list, int n, const char* w, size_t l)` | a word's place in its list (-1: not there) |  |
+| 185 | `pjNextNum()` | The next folder's number: past the highest one there (a preset deleted leaves its number unused, so the newest stays the highest) | max |
+| 198 | `pjFolder(char* out, size_t n)` | the panel's folder, made at its first save | pjNextNum |
+| 214 | `pjWriteConfig(const char* p, uint32_t& sum, uint32_t& size)` | One write of projet.grv; its bytes' checksum (FNV-1a) and size, to compare with a read back | put, write |
+| 235 | `pjCheckConfig(const char* p, uint32_t sum, uint32_t size)` | The file read back whole: the same size and checksum |  |
+| 250 | `pjSaveConfig()` |  | delay, pjCheckConfig, pjFolder, pjGather, pjWriteConfig, psRandomName, psReadName, psWriteName +1 |
+| 275 | `pjApply()` | The engines told what the variables now say, then the saved mode entered. | applyAllFx, audioClearAllKeys, audioFeKnob, audioFeLoad, audioLoadKey, audioRack, audioRackApply, audioRackExit +24 |
+| 384 | `pjLoadFile(const char* path)` | A project file read: the known entries of the right size written in place (0: read; |  |
+| 423 | `pjCaptureFrame()` | ---- the screen ---- | colPixel |
+| 438 | `pjWriteShot()` |  | pjFolder, write, xSemaphoreGive, xSemaphoreTake |
+| 485 | `pjStemPath(int bus, char* p, size_t n)` |  |  |
+| 489 | `pjStemsPrepare()` | the task: a file per bus (those left out at the loop's start are removed at its end) | abort, audioRecStemActive, bpmF, pjStemPath, recWavOpen, smpBigAlloc |
+| 508 | `pjStemsClose(bool keep)` | loop(), locked: the heard tracks' headers, every other file removed | abort, audioRecStemBus, audioRecStemPeak, audioRecStemsStop, finish, free, remove |
+| 525 | `pjStemsStart()` | loop(), the loop's start: the buses heard while it waited (see s_pjStemW) | audioRecStemActive, audioRecStemsStart, audioRecStemsStop, bpmF |
+| 538 | `pjFade(int16_t x, uint32_t pos)` | the sample at pos of the take, faded in (and out at a loop's end) |  |
+| 543 | `pjWriterStep()` | the task's pass (locked): the ring's frames to the card | audioRecChannels, audioRecStemBus, audioRecTake, audioRecTakeStems, pjFade, pjStemsPrepare, write |
+| 575 | `pjRecTask(void*)` |  | pjWriterStep, vTaskDelay |
+| 582 | `pjWriterStart()` | the task and its buffer, at the first take | smpBigAlloc, vSemaphoreDelete, xSemaphoreCreateMutex |
+| 597 | `pjLoopLen()` | the loop's length: the shown mode's pattern (FM1 / DX7, MPC's bars, BEAT's PAS elsewhere), 16 steps where there is none | fmLen, seqCurLen, simtMpc |
+| 605 | `pjLoopPos()` | where the pattern is, 0..L-1 | fmPos |
+| 609 | `pjLoopBegin()` | loop() (the step block), no card: 0/L, what the ring holds is from before it, dropped; the loop from now | audioRecStemPeakReset, audioRecTake, audioSampleRate, bpmF, millis, pjStemsStart |
+| 623 | `pjLoopStep()` |  | pjLoopBegin, pjLoopPos |
+| 634 | `pjMasterPath(char* o, size_t n)` | The take for SLICER / SAMPL at once (2026-12-27, the owner: "ça bug un peu quand je fais FM1 et/ou DRUMS > record via B1 > utiliser de ce record dans le SLICER. |  |
+| 638 | `pjLoopInfoWrite(uint32_t frames, uint32_t rate)` | loop(), the card's write reserve held: boucle.txt beside the loop | bpmF, write |
+| 650 | `pjRecFinish()` | loop(), locked: the take closed (its length in the WAV's header) | audioRecLost, audioRecStop, audioSampleRate, finish, msgShow, pjLoopInfoWrite, pjMasterPath, pjStemsClose +3 |
+| 687 | `pjRecToggle()` |  | abort, audioRecSource, audioRecStart, djRecording, ldLoad, ldMove, ldScan, millis +6 |
+| 720 | `pjListOpen()` | ---- the panel ---- The panel's 4th choice (2026-12-05, the owner: "une 4ème option de load config, ce serait un accès beaucoup plus simple que le mode dédié... | ldScan |
+| 721 | `pjEnc(int d)` |  | ldMove, pjListOpen |
+| 722 | `pjPushB()` |  | ldLoad, pjListOpen |
+| 728 | `pjFnKey(uint8_t f)` | F1..F4 (0..3) while the panel is open: F4 the list (again: back), the others close it | pjListOpen |
+| 732 | `pjBtnLabel(int i, char* lbl, size_t n)` |  |  |
+| 736 | `pjOpen()` |  |  |
+| 743 | `pjClose()` |  |  |
+| 744 | `pjIsOpen()` |  |  |
+| 745 | `pjButton(int i)` | B1..B3 while the panel is open | abort, audioRecStop, millis, pjLoopLen, pjMasterPath, pjPushB, pjRecToggle, pjSaveConfig +3 |
+| 772 | `pjTick()` | loop() | audioRecTake, drawScreen, free, joyStepY, millis, msgShow, pjEnc, pjRecFinish +2 |
+| 794 | `pjDraw()` | drawScreen(), over the mode | colRect, millis |
+| 864 | `ldScan()` | The projects of /PROJETS (the folders holding a projet.grv, newest first), each its name (2026-12-08, the owner: "un mode de gestion des preset enregistrés, ... | ldReadPreview, psReadName |
+| 910 | `ldLoad()` |  | msgShow, pjApply, pjLoadFile |
+| 921 | `ldRescanAt(int num)` | the list read again, the cursor on that folder (or where it was) | ldScan, min |
+| 928 | `ldDeleteNow()` | the picked folder: its files, then itself (never anything outside it) | ldRescanAt, remove |
+| 948 | `ldNameOpen()` |  | psWordIdx, random |
+| 959 | `ldNameStep(int col, int d)` | a wheel turned (stops at its list's ends) | grvClamp |
+| 964 | `ldNameRandom()` |  | random |
+| 965 | `ldNameSaveNow()` |  | msgShow, psWriteName |
+| 974 | `ldAskLoad()` | The three actions, from any hook (done by ldTick()) |  |
+| 975 | `ldB1()` |  | ldAskLoad |
+| 980 | `ldB2()` |  | ldNameOpen, ldNameRandom |
+| 985 | `ldB3()` |  |  |
+| 990 | `ldPushB()` |  | ldAskLoad |
+| 991 | `ldMove(int d)` |  |  |
+| 993 | `ldEnc(int ea, int eb)` | Encoders (HWV2, main.cpp): naming, A the noun and B the adjective (a fast turn x4); | abs, ldMove, ldNameStep, millis |
+| 1004 | `ldEnter(uint8_t prev)` |  | ldScan |
+| 1006 | `ldButton(uint8_t btn, bool pressed)` | The old buttons (HWV1's B1 / B2 / B4; | ldB1, ldB2, ldB3 |
+| 1010 | `ldModeBtn(int i, char* lbl, size_t n, bool act)` | HWV2's B1..B3 | ldB1, ldB2, ldB3 |
+| 1016 | `ldKey(uint8_t row, uint8_t col, bool pressed)` | the 16 keys: the list's first 16 (the picked key again: loaded) | ldAskLoad |
+| 1024 | `ldPots()` |  |  |
+| 1025 | `ldTick()` |  | joyStepY, ldDeleteNow, ldLoad, ldMove, ldNameSaveNow, ldNameStep, ldReadPreview, msgShow +1 |
+| 1044 | `ldLabels()` |  |  |
+| 1048 | `ldReadPreview()` | the picked project's screen, if any | smpBigAlloc |
+| 1067 | `ldLeds()` |  | crdToIdx |
+| 1077 | `ldDrawNaming()` | two wheels: the noun, the adjective; the picked words in the middle, boxed | colRect |
+| 1121 | `ldDraw(char* buf, size_t bufN)` |  | colBgBegin, colBgRect, colRect, ldDrawNaming |
+| 1185 | `simtProj(int what)` | The test runner's metrics (pjopen, pjcount, pjnum, pjcfg, pjshot, pjrec, pjaudios, pjknob1) | audioFeKnobValue, ldScan, psWordIdx |
+| 1221 | `sdCardLost()` | ---- the card pulled out / put back while running (2026-12-05, the owner: "je veux pouvoir retirer et remettre la carte sd en cours d'utilisation"): loop()'s... | audioDJCloseFiles, audioDJPlayPause, audioRecStop, audioSSCloseFiles, audioStopAllSamples, duoTsLive, finish, lpRecEnd +4 |
+| 1235 | `sdCardBack()` |  | msgShow |

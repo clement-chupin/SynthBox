@@ -140,6 +140,7 @@ void        simtDrums2Model(int m, int drum);
 bool        simtDrums2Sample(const char* path);
 uint32_t    simtLoop(int k);
 int         simtDuo(int k);
+int         simtLines(int k);
 float       simtAudioSeconds(const char* path);
 int         simtRackNodes();
 int         simtRackEdges();
@@ -275,6 +276,14 @@ bool metric(const char* w, double& v) {
         {"stonestart", [] { return (double)simtZoom(4); }},
         {"stonelen", [] { return (double)simtZoom(5); }},
         {"stonelist", [] { return (double)simtZoom(6); }},
+        {"lnon",     [] { return (double)simtLines(0); }},    // LIGNES
+        {"lngaina",  [] { return (double)simtLines(1); }},
+        {"lngainb",  [] { return (double)simtLines(2); }},
+        {"lnmutea",  [] { return (double)simtLines(5); }},
+        {"lnmuteb",  [] { return (double)simtLines(6); }},
+        {"lnsel",    [] { return (double)simtLines(7); }},
+        {"lnfx",     [] { return (double)simtLines(11); }},
+        {"lnstereo", [] { return (double)simtLines(18); }},
         {"duoon",    [] { return (double)simtDuo(0); }},
         {"duoxf",    [] { return (double)simtDuo(1); }},
         {"duokilla", [] { return (double)simtDuo(2); }},

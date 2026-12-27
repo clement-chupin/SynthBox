@@ -361,6 +361,13 @@ void audioDuoShiftSeek(int c);                      // the read ring emptied (a 
 uint32_t audioDuoShiftGaps(int c);
 uint32_t audioDuoShiftLost(int c);                 // the input lost (the write ring full)                  // samples lost / missing (the card too slow)
 bool audioDuoHist(int c, float seconds, uint8_t* out, int bins);   // the screen's scrolling view: the last seconds, 0..255 = -48..0 dB
+// LIGNES (MODE_LIGNES, 2026-12-27): the two inputs at once, each a line with its gain, its own FX and its level (audio_engine.cpp's
+// "LIGNES" section). Its 16 cells of FX are audioLibFxSet()'s 16..31 (16 + line x 8 + k: line A's 8, then line B's).
+void    audioLinesSet(bool on);
+void    audioLinesLine(int c, float gainLin, float vol, float pan, bool mute);   // c 0 A 1 B: the digital gain (linear), level 0..2, balance -1..1
+int     audioLinesPeak(int c, bool out);    // 0..32767 since the last call: the input after its gain / the line's output
+uint8_t audioLinesClip();                   // bit per line: its input or its gain clipped since the last call
+uint8_t audioLinesStereo();                 // bit per line: two different sides at its end
 void audioInputScope(int16_t *out, int n);   // MICRO's oscilloscope: the input's last n samples (n <= 2048), oldest first
 int      audioInputPeak();                    // 0..32767 since the last call
 // The speaker's EQ and its calibration (MODE_HPCAL, 2026-12-14): SPK_EQ_BANDS peaking bands 125 Hz .. 11.3 kHz half an octave apart

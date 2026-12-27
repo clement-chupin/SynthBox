@@ -61,6 +61,7 @@ enum AppMode : uint8_t {
     MODE_SERUM,     // "SERUM": a 4-operator wavetable FM synth for techno, RACK's sequencer (2026-12-22, src/modes/serum.inc, src/serum_dsp.inc)
     MODE_MPC2,      // "MPC2": MPC on DRUMS2's realistic drums (2026-12-23, mpc.inc again in namespace dx2)
     MODE_XFER,      // "WIFI": the card over Wi-Fi, a web page to send / receive files (2026-12-23, src/modes/transfer.inc, src/hwv2/wifi_xfer.cpp)
+    MODE_LIGNES,    // "LIGNES": the two inputs at once, each its gain and its own FX (2026-12-27, src/modes/lignes.inc)
     MODE_COUNT
 };
 
@@ -112,6 +113,7 @@ enum MenuItem : uint8_t {
     MENU_SERUM,      // SERUM (2026-12-22)
     MENU_MPC2,       // MPC2 (2026-12-23)
     MENU_XFER,       // WIFI (2026-12-23)
+    MENU_LIGNES,     // LIGNES (2026-12-27)
     MENU_ITEM_COUNT
 };
 // Two entries say "303S": MENU_303S (index 13) is the original step-sequencer mode, never
@@ -138,7 +140,7 @@ static const char* menuLabels[] = {   // in MenuItem's order
     "NOOB2",
     "BREAK",
     "RACK","FM1","MASTR",
-    "DX7","SIREN","PARAM","INPUT","MICRO","LOOP","DUO","GENE","NOISE","SLICER","LOAD","DRUMS","POLY","HP","MPC","FX","DRUMS2","RESET","SERUM","MPC2","WIFI"
+    "DX7","SIREN","PARAM","INPUT","MICRO","LOOP","DUO","GENE","NOISE","SLICER","LOAD","DRUMS","POLY","HP","MPC","FX","DRUMS2","RESET","SERUM","MPC2","WIFI","LIGNES"
 };
 static_assert(sizeof(menuLabels) / sizeof(menuLabels[0]) == MENU_ITEM_COUNT, "menuLabels[] follows MenuItem");
 #define MENU_ROWS ((MENU_ITEM_COUNT + MENU_COLS - 1) / MENU_COLS)

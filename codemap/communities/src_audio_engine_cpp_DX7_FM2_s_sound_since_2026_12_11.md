@@ -1,6 +1,6 @@
 # src/audio_engine.cpp § DX7 (FM2's sound since 2026-12-11)
 
-src/audio_engine.cpp, lines 3454-3687, 28 functions.
+src/audio_engine.cpp, lines 3458-3691, 28 functions.
 
 > The owner: "remplacer FM2 par le mode DX7, qui serait très similaire à FM1, mais avec les instruments de DX7". FM2 keeps its mode, patterns, track and bus (MIX_FM2); its part (kFeDxPart) plays the RACK's DX7 voice (T_DX7, the 128 factory patches of ritual/core/dx7_factory.c) on a small engine of its own: NOTE -> DX7 -> VOICE OUT, rendered only while it sounds. K1-K4: ALGO (1..32), FDBK (0..99), BRIL (the modulators' levels -30..+30, the carriers kept: dx7_carrier_mask()), REL (the release's times x 10..400 %); the patch is converted again and posted whole (set_blob) at each change.
 
@@ -10,31 +10,31 @@ Called from: [src/modes/gene.inc](./src_modes_gene_inc.md) (19), [src/main.cpp �
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 3454 | `dxEngineInit()` | audioInit(), the arena held |  |
-| 3456 | `buildDxGraph(GraphDesc &g, const Registry &reg)` |  |  |
-| 3475 | `dxSendPatch()` | g_dxCtl held. | dx7_carrier_mask, dx7_convert, set_blob, set_param |
-| 3495 | `dxLoad(int inst)` |  | dxSendPatch |
-| 3506 | `dxKnob(int k, int v)` |  | dxSendPatch |
-| 3514 | `dxNoteOn(uint8_t note, int vel)` |  | note_on |
-| 3520 | `dxNoteOff(uint8_t note)` |  | load, millis, note_off |
-| 3528 | `dxAllOff()` |  | all_notes_off, millis |
-| 3535 | `dxJoy(float x)` | X bends +-1 semitone (posted only when it moves; +-2 until 2026-12-18) | set_param |
-| 3544 | `audioDxCount()` |  |  |
-| 3545 | `audioDxName(int i)` |  |  |
-| 3546 | `audioDxAlgo(int i)` |  |  |
-| 3547 | `audioDxKnobLabel(int k)` |  |  |
-| 3550 | `audioDxVoiceMax(int n)` |  | set_voice_mode |
-| 3557 | `audioDxVoicesActive()` |  | active_voices |
-| 3558 | `audioDxVoiceCap()` |  |  |
-| 3559 | `audioDxKnobRange(int k, int *mn, int *mx)` |  |  |
-| 3560 | `audioDxFind(const char *name)` |  |  |
-| 3565 | `audioFeOpen(bool open)` |  | dxAllOff, fePush |
-| 3571 | `fePart(int part)` | part 2 = RACK's F1 module (2026-12-11): the host's part 1, free since FM2 plays the DX7 (kFeDxPart) |  |
-| 3572 | `audioFeLoad(int inst, bool hold, int part)` |  | dxLoad, fePart, fePush, fe_inst_engine, fe_inst_gain, fe_inst_knob |
-| 3580 | `audioFeNoteOn(uint8_t note, float vel, int part)` |  | dxNoteOn, fePart, fePush |
-| 3585 | `audioFeNoteOff(uint8_t note, int part)` |  | dxNoteOff, fePart, fePush |
-| 3586 | `audioFeAllOff(int part)` | part -1: both | dxAllOff, fePart, fePush |
-| 3594 | `audioFeKnob(int k, int value, int part)` | The knobs as the UI last set them: the loaded instrument's own values from audioFeLoad() on, then each audioFeKnob(). | dxKnob, fePart, fePush |
-| 3602 | `audioFeKnobsPlay(const int v[4], bool on, int part)` | RAND (main.cpp's FX library, 2026-12-19): the part plays these K1-K4 values (each in its knob's range) instead of the knobs', the knobs' values kept (audioFe... | dxSendPatch, fePart, fePush |
-| 3614 | `audioFeKnobValue(int k, int part)` |  | fePart |
-| 3620 | `audioFeJoy(float x, float y, int part)` | The joystick alone in FM1 (SAMPLER_PLAN.md step 1): X bends +-2 semitones, Y up opens the filter, down closes it (+-40 knob steps; | dxJoy, fePart |
+| 3458 | `dxEngineInit()` | audioInit(), the arena held |  |
+| 3460 | `buildDxGraph(GraphDesc &g, const Registry &reg)` |  |  |
+| 3479 | `dxSendPatch()` | g_dxCtl held. | dx7_carrier_mask, dx7_convert, set_blob, set_param |
+| 3499 | `dxLoad(int inst)` |  | dxSendPatch |
+| 3510 | `dxKnob(int k, int v)` |  | dxSendPatch |
+| 3518 | `dxNoteOn(uint8_t note, int vel)` |  | note_on |
+| 3524 | `dxNoteOff(uint8_t note)` |  | load, millis, note_off |
+| 3532 | `dxAllOff()` |  | all_notes_off, millis |
+| 3539 | `dxJoy(float x)` | X bends +-1 semitone (posted only when it moves; +-2 until 2026-12-18) | set_param |
+| 3548 | `audioDxCount()` |  |  |
+| 3549 | `audioDxName(int i)` |  |  |
+| 3550 | `audioDxAlgo(int i)` |  |  |
+| 3551 | `audioDxKnobLabel(int k)` |  |  |
+| 3554 | `audioDxVoiceMax(int n)` |  | set_voice_mode |
+| 3561 | `audioDxVoicesActive()` |  | active_voices |
+| 3562 | `audioDxVoiceCap()` |  |  |
+| 3563 | `audioDxKnobRange(int k, int *mn, int *mx)` |  |  |
+| 3564 | `audioDxFind(const char *name)` |  |  |
+| 3569 | `audioFeOpen(bool open)` |  | dxAllOff, fePush |
+| 3575 | `fePart(int part)` | part 2 = RACK's F1 module (2026-12-11): the host's part 1, free since FM2 plays the DX7 (kFeDxPart) |  |
+| 3576 | `audioFeLoad(int inst, bool hold, int part)` |  | dxLoad, fePart, fePush, fe_inst_engine, fe_inst_gain, fe_inst_knob |
+| 3584 | `audioFeNoteOn(uint8_t note, float vel, int part)` |  | dxNoteOn, fePart, fePush |
+| 3589 | `audioFeNoteOff(uint8_t note, int part)` |  | dxNoteOff, fePart, fePush |
+| 3590 | `audioFeAllOff(int part)` | part -1: both | dxAllOff, fePart, fePush |
+| 3598 | `audioFeKnob(int k, int value, int part)` | The knobs as the UI last set them: the loaded instrument's own values from audioFeLoad() on, then each audioFeKnob(). | dxKnob, fePart, fePush |
+| 3606 | `audioFeKnobsPlay(const int v[4], bool on, int part)` | RAND (main.cpp's FX library, 2026-12-19): the part plays these K1-K4 values (each in its knob's range) instead of the knobs', the knobs' values kept (audioFe... | dxSendPatch, fePart, fePush |
+| 3618 | `audioFeKnobValue(int k, int part)` |  | fePart |
+| 3624 | `audioFeJoy(float x, float y, int part)` | The joystick alone in FM1 (SAMPLER_PLAN.md step 1): X bends +-2 semitones, Y up opens the filter, down closes it (+-40 knob steps; | dxJoy, fePart |

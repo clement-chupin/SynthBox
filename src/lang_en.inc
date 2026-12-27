@@ -1,6 +1,13 @@
 // The UI's French -> English dictionary (MODE_PARAM's LANGUE: EN), generated sorted (byte order) for grvTr()'s binary search; the
 // phrases are matched first, longest first. Uppercase; grvTr() keeps each word's own case style.
 static const char* const kTrPhrases[][2] = {
+    {"LIGNES D'USINE ?", "FACTORY LINES?"},   // (LIGNES, 2026-12-27)
+    {"FX COUPES, GAINS +12", "FX OFF, GAINS +12"},
+    {"FX, GAINS, NIVEAUX", "FX, GAINS, LEVELS"},
+    {"NIVEAUX D'USINE", "FACTORY LEVELS"},
+    {"REGLAGES D'USINE", "FACTORY VALUES"},
+    {"PAS D'ENTREE AUDIO", "NO AUDIO INPUT"},
+    {"SUR CE SYNTHE.", "ON THIS SYNTH."},
     {"MONO: UN CANAL APRES LE MIX,", "MONO: ONE CHANNEL AFTER THE MIX"},   // (PARAM's CANAUX AUDIO, 2026-12-27)
     {"MOINS DE CALCUL (FX, EQ DU HP)", "LESS CPU (FX, SPEAKER EQ)"},
     {"CANAUX AUDIO", "AUDIO CHANNELS"},
@@ -207,7 +214,9 @@ static const char* const kTrWords[][2] = {
     {"CORDES", "STRINGS"},
     {"COTE", "SIDE"},
     {"COULEUR", "COLOR"},
+    {"COUPE", "CUT"},
     {"COUPE-BAS", "LOW CUT"},
+    {"COUPEE", "OFF"},
     {"COUPES", "CUTS"},
     {"COUPS", "HITS"},
     {"COURS", "PROGRESS"},
@@ -380,6 +389,7 @@ static const char* const kTrWords[][2] = {
     {"MUET", "MUTED"},
     {"NIV", "LVL"},
     {"NIVEAU", "LEVEL"},
+    {"NIVEAUX", "LEVELS"},
     {"NOIR/BLANC", "BLACK/WHITE"},
     {"NON", "NO"},
     {"NUAGE", "CLOUD"},
@@ -440,6 +450,7 @@ static const char* const kTrWords[][2] = {
     {"RANG", "ROW"},
     {"RANGEE", "ROW"},
     {"REDEMARRAGE", "RESTARTING"},
+    {"REFUSE", "REFUSED"},
     {"REFUSEE", "REFUSED"},
     {"REGLAGE", "SETTING"},
     {"REGLAGES", "SETTINGS"},

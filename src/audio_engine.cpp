@@ -1979,10 +1979,14 @@ std::atomic<uint8_t> g_fxOrderCur{0};
 // Since 2026-12-23 (the owner: "tous les modules de rack doivent pouvoir se retrouver en FX et inversement [...] la même manière d'être
 // réglés", "mettre 2 fois le même FX dans la grille"): one instance a cell of F3's grid, whatever module it holds (the same module twice:
 // two instances, each its values). A mono module (FILTER, SAT, COMB: rack_fx_node_mono()) is a pair, L and R.
-constexpr int kLibFxMax = 16;
+// Since 2026-12-27 the table holds LIGNES's 16 cells too (16 + line x 8 + k: the two inputs' own FX, run by lnBlock() in the input's
+// block, under g_lnFxBusy; never in the master chain, whose stages reach the first 16 only).
+constexpr int kLibFxMax = 32;
+constexpr int kLnCell0 = 16;            // LIGNES's first cell
 struct LibFx { int16_t type = -1, rtype = -1; Module *m = nullptr, *m2 = nullptr; int16_t convIr = -1, convLen = -1; float sr = 0; std::atomic<bool> on{false}; };   // (sr: the rate it was made at)
 LibFx g_libFx[kLibFxMax];
 std::atomic<bool> g_libFxBusy{false};   // the audio thread is in applyMasterFx()
+std::atomic<bool> g_lnFxBusy{false};    // the audio thread is in lnBlock() (LIGNES's cells)
 bool libFxOn(int k) { return k >= 0 && k < kLibFxMax && g_libFx[k].m && g_libFx[k].on.load(std::memory_order_relaxed); }
 bool fxStageOn(uint8_t st) {
     switch (st) {
@@ -4301,6 +4305,146 @@ bool audioDuoHist(int c, float seconds, uint8_t* out, int bins) {   // the last 
 }
 int  audioDuoPeak(int c) { return c < 0 || c > 1 ? 0 : (int)g_duoPk[c].exchange(0, std::memory_order_relaxed); }
 
+// ==================== LIGNES: the two inputs at once, each its gain and its own FX (2026-12-27, MODE_LIGNES: src/modes/lignes.inc) ====================
+// The owner: "un mode comme sample permettant de lire les entrées audio, mais cette fois-ci les 2 entrées audio en même temps, régler le
+// gain de chacune des entrées audio, et ainsi que mettre des FX, mais de manière indépendante sur les 2 lignes". The codec as DUO's
+// (codec_es8388_dual(): its left ADC on input 1, its right on input 2, each its PGA), each channel a LINE: a 60 Hz high-pass, its digital
+// gain (what the PGA's 3 dB steps do not give, ramped), its 8 cells of FX (F3's library modules: g_libFx[kLnCell0 + line x 8 + k], made /
+// freed by audioLibFxSet() as F3's cells, run here in the cells' order), its level and balance (ramped); the two summed into g_lnOut,
+// mixed by the render before the master FX (so the master volume, F3's FX on top). Run from audioInputBlock(), before the render of
+// the same frames. A line is mono (one channel computed) until a stereo module gives two different sides (a reverb, a chorus, a
+// ping-pong): from that cell on it is stereo (a mono pair FILTER / SAT / COMB then runs both its instances), held a second after the
+// sides last differed (the right instances kept warm); MONO (PARAM's CANAUX) folds every stereo module as the master chain does.
+static std::atomic<bool> g_lnOn{false};
+static std::atomic<float> g_lnGain[2] = {{1.0f}, {1.0f}};                    // linear, the digital part
+static std::atomic<float> g_lnVolL[2] = {{1.0f}, {1.0f}}, g_lnVolR[2] = {{1.0f}, {1.0f}};   // the level x the balance, per side
+static std::atomic<int32_t> g_lnPkIn[2] = {{0}, {0}}, g_lnPkOut[2] = {{0}, {0}};          // (read: reset)
+static std::atomic<uint8_t> g_lnClip{0};                                       // bit per line: its ADC or its gain clipped (read: reset)
+static std::atomic<int> g_lnFrames{0};                                         // the frames of g_lnOut not mixed yet (the render takes them)
+static std::atomic<uint8_t> g_lnStereo{0};                                     // bit per line: stereo at its end (the screen)
+struct LnLine { float hpX = 0.0f, hpY = 0.0f, g = 1.0f, vl = 1.0f, vr = 1.0f; uint16_t stHold[8] = {}; };
+static LnLine g_lnL[2];
+static int16_t *g_lnOut = nullptr;                                             // [2 x 256], PSRAM at the first audioLinesSet(true)
+static void lnBlock(const int16_t *in, int frames) {
+    if (!g_lnOut) return;
+    g_lnFxBusy.store(true);                  // (seq_cst: audioLibFxSet() frees a line's module only once it is off and this is false)
+    const bool mono = g_monoOut.load(std::memory_order_relaxed);
+    const float ramp = 1.0f / (0.006f * (float)kSampleRate);                  // (~6 ms)
+    const uint16_t stHoldN = (uint16_t)(kSampleRate / kBlock);                // (a second of chunks)
+    float gT[2], vlT[2], vrT[2];
+    int32_t pkIn[2], pkOut[2];
+    for (int c = 0; c < 2; c++) {
+        gT[c] = g_lnGain[c].load(std::memory_order_relaxed);
+        vlT[c] = g_lnVolL[c].load(std::memory_order_relaxed); vrT[c] = g_lnVolR[c].load(std::memory_order_relaxed);
+        pkIn[c] = g_lnPkIn[c].load(std::memory_order_relaxed); pkOut[c] = g_lnPkOut[c].load(std::memory_order_relaxed);
+    }
+    uint8_t clip = 0, stereoEnd = 0;
+    // the synced modules (a Delay's Sync, SLICER, DUCK, REPEAT...): the master chain's transport, its bar position as applyMasterFx()
+    // will start this block from (it advances it after)
+    const float stepPh0 = g_fxStepPh;
+    Transport tr; tr.running = true; tr.bpm = (int32_t)lroundf(g_fxClockBpm);
+    tr.inc_q32 = (uint64_t)((double)g_fxStepRate * 0.25 * 4294967296.0);
+    ProcessCtx ctx{};
+    ctx.transport = &tr; ctx.silence = g_zeroCv;
+    for (int base = 0; base < frames; base += kBlock) {
+        const int n = frames - base > kBlock ? kBlock : frames - base;
+        ctx.frames = n;
+        tr.beat_q32 = (uint64_t)((double)(stepPh0 + g_fxStepRate * (float)base) * 0.25 * 4294967296.0);
+        float accL[kBlock], accR[kBlock];
+        for (int i = 0; i < n; i++) accL[i] = accR[i] = 0.0f;
+        for (int c = 0; c < 2; c++) {
+            LnLine &L = g_lnL[c];
+            q15 l[kBlock], r[kBlock], ol[kBlock], orr[kBlock];
+            for (int i = 0; i < n; i++) {            // the input: the high-pass, the digital gain
+                const int16_t raw = in[2 * (base + i) + c];
+                if (raw >= 32700 || raw <= -32700) clip |= (uint8_t)(1 << c);
+                const float x = (float)raw;
+                L.hpY = kInHpPole * (L.hpY + x - L.hpX); L.hpX = x;
+                L.g += (gT[c] - L.g) * ramp;
+                float y = L.hpY * L.g;
+                if (y > 32767.0f) { y = 32767.0f; clip |= (uint8_t)(1 << c); } else if (y < -32768.0f) { y = -32768.0f; clip |= (uint8_t)(1 << c); }
+                const int32_t s = (int32_t)(y < 0.0f ? y - 0.5f : y + 0.5f);
+                l[i] = (q15)(s > 32767 ? 32767 : s < -32768 ? -32768 : s);
+                const int32_t a = s < 0 ? -s : s;
+                if (a > pkIn[c]) pkIn[c] = a;
+            }
+            bool st = false;                         // two different sides from here on
+            for (int k = 0; k < 8; k++) {
+                const LibFx &f = g_libFx[kLnCell0 + c * 8 + k];
+                if (!f.on.load() || !f.m) continue;   // (seq_cst, as the busy flag: audioLibFxSet()'s off() then waits for this block's end)
+                if (f.m2) {                          // a mono pair: its right instance only on a stereo line
+                    Ports pl{}; pl.in[0] = l; pl.in[1] = g_zeroCv; pl.out[0] = ol;
+                    f.m->process(ctx, pl);
+                    memcpy(l, ol, (size_t)n * sizeof(q15));
+                    if (st) {
+                        Ports pr{}; pr.in[0] = r; pr.in[1] = g_zeroCv; pr.out[0] = orr;
+                        f.m2->process(ctx, pr);
+                        memcpy(r, orr, (size_t)n * sizeof(q15));
+                    }
+                    continue;
+                }
+                Ports p{}; p.in[0] = l; p.in[1] = st ? r : l; p.out[0] = ol; p.out[1] = orr;   // (the same buffer twice: DRIVE / TAPE compute one side)
+                f.m->process(ctx, p);
+                if (mono) { for (int i = 0; i < n; i++) l[i] = (q15)(((int32_t)ol[i] + (int32_t)orr[i]) >> 1); continue; }   // (MONO: folded)
+                if (!st) {
+                    bool diff = false;
+                    for (int i = 0; i < n; i++) if (ol[i] != orr[i]) { diff = true; break; }
+                    if (diff) L.stHold[k] = stHoldN; else if (L.stHold[k]) L.stHold[k]--;
+                    if (!L.stHold[k]) { memcpy(l, ol, (size_t)n * sizeof(q15)); continue; }   // (both sides the same: still mono)
+                    st = true;
+                } else L.stHold[k] = stHoldN;
+                memcpy(l, ol, (size_t)n * sizeof(q15)); memcpy(r, orr, (size_t)n * sizeof(q15));
+            }
+            if (st) stereoEnd |= (uint8_t)(1 << c);
+            const q15 *rr = st ? r : l;
+            for (int i = 0; i < n; i++) {            // the level and the balance
+                L.vl += (vlT[c] - L.vl) * ramp; L.vr += (vrT[c] - L.vr) * ramp;
+                const float a = (float)l[i] * L.vl, b = (float)rr[i] * L.vr;
+                accL[i] += a; accR[i] += b;
+                const float m = fmaxf(fabsf(a), fabsf(b));
+                if (m > (float)pkOut[c]) pkOut[c] = (int32_t)(m > 32767.0f ? 32767.0f : m);
+            }
+        }
+        for (int i = 0; i < n; i++) {
+            const float a = accL[i], b = accR[i];
+            g_lnOut[2 * (base + i)] = (int16_t)(a > 32767.0f ? 32767.0f : a < -32768.0f ? -32768.0f : a);
+            g_lnOut[2 * (base + i) + 1] = (int16_t)(b > 32767.0f ? 32767.0f : b < -32768.0f ? -32768.0f : b);
+        }
+    }
+    for (int c = 0; c < 2; c++) { g_lnPkIn[c].store(pkIn[c], std::memory_order_relaxed); g_lnPkOut[c].store(pkOut[c], std::memory_order_relaxed); }
+    if (clip) g_lnClip.fetch_or(clip, std::memory_order_relaxed);
+    g_lnStereo.store(stereoEnd, std::memory_order_relaxed);
+    g_lnFrames.store(frames, std::memory_order_release);
+    g_lnFxBusy.store(false);
+}
+void audioLinesSet(bool on) {
+    if (on && !g_lnOut) {   // (1 KB: PSRAM, kept; the internal heap is short)
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+        g_lnOut = (int16_t *)heap_caps_calloc(2 * 256, sizeof(int16_t), MALLOC_CAP_SPIRAM);
+#else
+        g_lnOut = (int16_t *)calloc(2 * 256, sizeof(int16_t));
+#endif
+        if (!g_lnOut) { Serial.println("[LIGNES] no memory for the mix"); return; }
+    }
+    if (!on) g_lnFrames.store(0, std::memory_order_relaxed);
+    g_lnOn.store(on);
+}
+// line c's digital gain (linear), its level (0..2) and balance (-1 left .. +1 right; at the centre both sides at the level), muted or not
+void audioLinesLine(int c, float gainLin, float vol, float pan, bool mute) {
+    if (c < 0 || c > 1) return;
+    pan = pan < -1.0f ? -1.0f : pan > 1.0f ? 1.0f : pan;
+    vol = mute ? 0.0f : (vol < 0.0f ? 0.0f : vol > 2.0f ? 2.0f : vol);
+    g_lnGain[c].store(gainLin < 0.0f ? 0.0f : gainLin > 16.0f ? 16.0f : gainLin, std::memory_order_relaxed);
+    g_lnVolL[c].store(vol * (pan <= 0.0f ? 1.0f : 1.0f - pan), std::memory_order_relaxed);
+    g_lnVolR[c].store(vol * (pan >= 0.0f ? 1.0f : 1.0f + pan), std::memory_order_relaxed);
+}
+int  audioLinesPeak(int c, bool out) {   // the input after its gain (out false) or the line's output (true), since the last read
+    if (c < 0 || c > 1) return 0;
+    return (int)(out ? g_lnPkOut[c] : g_lnPkIn[c]).exchange(0, std::memory_order_relaxed);
+}
+uint8_t audioLinesClip() { return g_lnClip.exchange(0, std::memory_order_relaxed); }   // bit per line, since the last read
+uint8_t audioLinesStereo() { return g_lnStereo.load(std::memory_order_relaxed); }
+
 void grnRecBlock(const int16_t* in, int n);   // GRANU (below)
 
 // ==================== SPEAKER EQ AND CALIBRATION (2026-12-14, MODE_HPCAL: src/modes/hpcal.inc) ====================
@@ -4674,6 +4818,7 @@ extern "C" void audioInputBlock(const int16_t *in, int frames) {
     PR_BEGIN;
     struct PrEnd { uint32_t &t; ~PrEnd() { g_prCyc[PR_IN] += prNow() - t; } } prEnd{prT};
     if (frames > 256) frames = 256;
+    if (g_lnOn.load(std::memory_order_relaxed)) lnBlock(in, frames);   // LIGNES: the two inputs, their FX (none of the rest needed)
     if (!g_inUse.load(std::memory_order_relaxed) && !g_inMonQ12.load(std::memory_order_relaxed) && !g_duoOn.load(std::memory_order_relaxed) &&
         !g_rackInput.load(std::memory_order_relaxed) && !(g_recOn.load(std::memory_order_relaxed) && g_recSrc.load(std::memory_order_relaxed) == 0)) {
         g_inFrames = 0;
@@ -5298,6 +5443,7 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
     if (!g_mainReady) { memset(stereo, 0, (size_t)frames * 4); return; }
     // (the master volume too, 2026-12-01, the owner: "le volume master n'affecte pas le volume de l'écoute")
     const bool duoOn = g_duoOn.load(std::memory_order_relaxed);
+    const int lnN = g_lnFrames.exchange(0, std::memory_order_acquire);   // LIGNES's block (taken: a block not refreshed is not played twice)
     const int32_t inMon = (int32_t)((float)g_inMonQ12.load(std::memory_order_relaxed) * g_masterVolume * (1.0f / 0.7f));   // (0.7: main.cpp's kVolUnity, 100 %)
     const uint32_t tEntry = micros();
     const float volTgt = g_volReal.load(std::memory_order_relaxed) / kVolRef;   // (a division: 0.7 / 0.7 is 1 exactly, x (1 / 0.7) is not)
@@ -5442,6 +5588,7 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
         }
         if (inMon && i < g_inFrames) { const int32_t m = ((int32_t)g_inMonBlk[i] * inMon) >> 12; l += m; r += m; }   // MICRO's monitor
         if (duoOn && i < g_inFrames) { l += g_duoOut[i]; r += g_duoOut[i]; }                                       // DUO's mix
+        if (i < lnN) { l += g_lnOut[2 * i]; r += g_lnOut[2 * i + 1]; }                                             // LIGNES's two lines
         if (g_volGainCur != volTgt) {   // the master volume, ramped (g_volReal); at its target exactly (1: bit for bit as before)
             g_volGainCur += (volTgt - g_volGainCur) * volK;
             if (fabsf(volTgt - g_volGainCur) < 1e-5f) g_volGainCur = volTgt;
@@ -5900,9 +6047,10 @@ void audioSetPhaser(float mix, float rateHz, float depth, float feedback, bool o
 bool audioLibFxSet(int k, int rackType, const float *v, int nv, bool on) {
     if (k < 0 || k >= kLibFxMax) return false;
     LibFx &f = g_libFx[k];
-    auto off = [&f]() {                                         // seq_cst, then the busy flag (Dekker): either the audio thread sees it off,
+    std::atomic<bool> &busy = k < kLnCell0 ? g_libFxBusy : g_lnFxBusy;   // (the master chain's cells / LIGNES's)
+    auto off = [&f, &busy]() {                                  // seq_cst, then the busy flag (Dekker): either the audio thread sees it off,
         f.on.store(false);                                      //   or this sees it in the chain and waits for its block's end
-        for (int i = 0; i < 40 && g_libFxBusy.load(); i++) delay(1);
+        for (int i = 0; i < 40 && busy.load(); i++) delay(1);
     };
     auto drop = [&]() {
         off();

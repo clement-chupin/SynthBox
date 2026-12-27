@@ -756,6 +756,9 @@ at a queued pattern's start); **B1 = the page of 8 steps** (`srSPg`, `srSPgNext(
 sound's page** (SON LFO ENV DUB), B3 the clear popup (`srModeBtn()` in siren.inc), **encoder B = the patterns** (`hwv2PatSi()` 7; its old
 steps' case went; pushed SUPPRIMER). Screen: the page's 8 steps big, the whole pattern small under it (the page framed). Runner metrics
 `sirenspg`, `sirenlen`, `sirenstep`; tests `sim_hwv2/106_siren_boutons`, `23_seq_8pas`, `tests/sim/72_siren` (HWV2: `enc B 1`).
+**PROF on half semitones (2026-12-27**, the owner: "le paramètre de PROF en DEMI, je veux arrondir aux 0.5, de manière à avoir des notes
+cohérentes entres elles"): `srEdit()`'s case 5 keeps the turn fine in a raw value (per pad) and sets `lfoDepth` to its nearest 0.5; SIFFLE's
+factory 0.6 is 0.5. Metric `sirendepth` (x 100); test `sim_hwv2/141_siren_prof_demi`.
 
 ## F4 held = the factory sounds (2026-12-26)
 
@@ -1143,6 +1146,34 @@ label strip `indusColTheme()`, a 7-segment strip `indusStrip()`, riveted plates 
 background), then the card's themes (`g_set.theme`: their colours / background on their theme.txt's `BASE=`, `grvThemeBase()`; MINIMALISTE
 by default). A theme's background shows only where a tile's background was left to the theme (`colPixel()`), so popups and cells stay
 opaque. Runner `ui classic|game|indus`; test `sim_hwv2/12_themes` (`parui`, `partheme`).
+
+## MODE_LIGNES ("LIGNES") — the two inputs at once, each its gain and its own FX (2026-12-27, `src/modes/lignes.inc`)
+
+The owner: "un mode comme sample permettant de lire les entrées audio, mais cette fois-ci les 2 entrées audio en même temps, régler le gain
+de chacune des entrées audio, et ainsi que mettre des FX, mais de manière indépendante sur les 2 lignes". SAMPL tab after DUO (HWV2). Line A
+= input 1 (the codec's left ADC), B = input 2 (its right): `codec_es8388_dual()` as DUO (the simulator does not model the PGA: a no-op).
+**The sound**: audio_engine.cpp's "LIGNES" section, `lnBlock()` called first in `audioInputBlock()` (before its gate: no `audioInputUse()`
+needed), on the audio task: per line a 60 Hz high-pass, the digital gain (ramped), 8 FX cells = **`g_libFx[16..31]`** (`kLnCell0`: F3's
+`LibFx` table grown to 32; `audioLibFxSet(16 + line x 8 + k, ...)` makes / frees the module on the shared arena as an F3 cell, under its own
+busy flag `g_lnFxBusy`), the level and balance (ramped), into `g_lnOut` (2 x 256 int16 in PSRAM, taken at the first `audioLinesSet(true)`),
+which the render mixes before the master FX (`g_lnFrames`). **Not a MixBus**: not in MASTER, not a loop's track (in its master). A line is
+processed mono until a stereo module's two outputs differ (held 1 s, `LnLine::stHold`: a chorus, a stereo reverb; a FILTER / SAT / COMB
+pair runs its right instance only then); in MONO a stereo module's outputs are averaged. API `audioLinesSet()`, `audioLinesLine(c, gain,
+vol, pan, mute)`, `audioLinesPeak()`, `audioLinesClip()`, `audioLinesStereo()`.
+**The UI**: `LnSaved s_ln` (a PSRAM_TABLE; NVS "grvep"/"lignes" 1 s after a change and at the exit; `kPj[]` "lignes"): per line the gain
+0..36 dB (encoders A / B, 1 dB a detent, 3 turned fast; the PGA's 3 dB steps up to +24, the rest digital: `lnApply()`), level 0..200 %,
+balance, mute (the encoders' pushes), and 8 cells (`LnCellSave`: a `kFxLib[]` index, RAND left out, its page, on, its values in the rack's
+units). The 4 x 4: the left half A's cells, the right half B's, reading order = the chain; a key = its cell on / off and picked (the CPU
+checked as F3's: `lnCpuOk()`, `kFxCostUs[]`, x0.55 for the mono kinds on a mono line), done in `lnTick()` (`s_lnReq`: the keys' task never
+makes a module); the joystick picks; K1-K4 the cell's page (`lnPotLive()`, F3's enum stepping), B1 the next page, B2 the module list (B /
+JY, B2 or B pushed picks, B3 or A pushed cancels), B3 the cell's factory values; F1 ECOUTE, F2 DJ's REC (`/REC/MIXnnn.wav`), F3 F3's FX, F4
+the MIX page (K1 / K2 the levels, K3 / K4 the balances; B1 / B2 mute, B3 the levels back); F4 held = "LIGNES D'USINE ?" (`rsWhat()`,
+`lnFactoryAll()`). ECO: the cells on are made again (`audioRateResync()`). Factory chain COMPRESS DRIVE / FILT EQ / CHORUS PHASER / DELAY
+REVERB, all off, gains +12. Runner / bridge metrics `ln*` (`simtLines()`: `lnon`, `lngaina/b`, `lnpgaa/b`, `lnmutea/b`, `lnsel`, `lnmix`,
+`lnlist`, `lnlistat`, `lnfx` (a bit a cell), `lnvola/b`, `lnpana/b`, `lnlib`, `lnpage`, `lnpages`, `lnstereo`, `lncellN`, `lnkN`, `lnvN`);
+test `sim_hwv2/140_lignes` (A left / B right, a filter on A alone, B's delay echoes, a chorus making B stereo, MONO, a gain past +24, mute,
+the list, F1, F2, F4 held, the arena given back at the exit, ECO). Not yet run on the board. Seen while testing: a 44.1 -> 16 -> 44.1 kHz
+round trip leaves the shared arena's largest free block 27 KB smaller in any mode (the master FX made again: fragmentation, not a leak).
 
 ## GAMME — the keyboard's scale (2026-12-07, `src/scale_menu.inc`)
 

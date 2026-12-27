@@ -1,6 +1,6 @@
 # src/audio_engine.cpp § FELUCCA / BAUD (MODE_FELUCA, "FM1")
 
-src/audio_engine.cpp, lines 3374-3453, 4 functions.
+src/audio_engine.cpp, lines 3378-3457, 4 functions.
 
 > The Felucca-Engines and the VA engine (felucca_host.c), voices of their own like the strum's, mixed in audioEngineRenderBlock() before the master FX. The host runs on the audio thread only: the UI's requests go through a small queue (single consumer; producers serialized by a mutex: loop() and audioHandlerTask both call here), applied at the start of a block. Rendered only while one of the two modes is open.
 
@@ -10,7 +10,7 @@ Called from: [src/audio_engine.cpp § DX7 (FM2's sound since 2026-12-11)](./src_
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 3374 | `fePush(FeCmd c)` |  | load |
-| 3389 | `feHostInit()` | The host of the rate (g_feEco: src/felucca_host_eco.c), made at its first use; | fe_init |
-| 3394 | `feRateSwitch(bool toEco)` | the audio stopped (audioSetSampleRate()) | feHostInit, fe_all_off, fe_knob_set, fe_load_inst_hold, fe_part |
-| 3406 | `feService()` | audio thread | buildDxGraph, fe_all_off, fe_knob_set, fe_load_inst_hold, fe_note_off, fe_note_on, fe_part, load |
+| 3378 | `fePush(FeCmd c)` |  | load |
+| 3393 | `feHostInit()` | The host of the rate (g_feEco: src/felucca_host_eco.c), made at its first use; | fe_init |
+| 3398 | `feRateSwitch(bool toEco)` | the audio stopped (audioSetSampleRate()) | feHostInit, fe_all_off, fe_knob_set, fe_load_inst_hold, fe_part |
+| 3410 | `feService()` | audio thread | buildDxGraph, fe_all_off, fe_knob_set, fe_load_inst_hold, fe_note_off, fe_note_on, fe_part, load |

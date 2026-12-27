@@ -66,7 +66,7 @@ static void srFactory(bool pats = true) {   // pats false: the 16 sounds only (F
         {"OVNI",   74, 0, 0, 12.0f, 3, 6,  50, 1200, 0, 0.8f, 0.6f, 8},
         {"ZAP",    96, 3, 4, 14.0f, 30, 0,  1, 150, 36, 0.6f, 0.5f, 1},
         {"RAFALE", 64, 3, 5, 16.0f, 7, 0,   1, 250,  0, 0.6f, 0.4f, 2},
-        {"SIFFLE", 84, 0, 1, 5.0f, 0.6f, 4, 30, 700, 12, 0.8f, 0.5f, 4},
+        {"SIFFLE", 84, 0, 1, 5.0f, 0.5f, 4, 30, 700, 12, 0.8f, 0.5f, 4},
         {"GRONDE", 40, 2, 0, 0.3f,  5, 0, 100, 1500, 12, 0.9f, 0.5f, 8},
         {"CHUTE",  96, 1, 1, 4.0f,  2, -24, 2, 1200, 24, 0.8f, 0.6f, 8},
     };
@@ -348,7 +348,14 @@ static void srEdit(uint8_t pg, int k, float d) {
             case 2: acc[k] += d * 32.0f; if (fabsf(acc[k]) >= 1.0f) { const int m = (int)acc[k]; acc[k] -= m; P.len = (uint8_t)constrain((int)P.len + m, 1, 16); } break;
             case 3: p.level = constrain(p.level + d, 0.0f, 1.0f); break;
             case 4: p.lfoHz = constrain(p.lfoHz * exp2f(d * 8.0f), 0.05f, 25.0f); break;
-            case 5: p.lfoDepth = constrain(p.lfoDepth + d * 36.0f, 0.0f, 36.0f); break;
+            case 5: {   // PROF on half semitones (2026-12-27, the owner: "arrondir aux 0.5, de manière à avoir des notes cohérentes entre elles"):
+                        // the turn kept fine in raw (a slow turn is not lost), the value its nearest 0.5; another pad / a value set elsewhere: raw again
+                static float raw = 0.0f; static int rawPad = -1;
+                if (rawPad != srSel || fabsf(roundf(raw * 2.0f) * 0.5f - p.lfoDepth) > 0.01f) raw = p.lfoDepth;
+                rawPad = srSel;
+                raw = constrain(raw + d * 36.0f, 0.0f, 36.0f);
+                p.lfoDepth = roundf(raw * 2.0f) * 0.5f;
+            } break;
             case 6: acc[k] += d * 12.0f; if (fabsf(acc[k]) >= 1.0f) { const int m = (int)acc[k]; acc[k] -= m; p.lfoShape = (uint8_t)constrain((int)p.lfoShape + m, 0, 5); } break;
             case 7: p.sweep = constrain(p.sweep + d * 48.0f, -24.0f, 24.0f); break;
             case 8: p.attackMs = constrain(p.attackMs * exp2f(d * 8.0f), 1.0f, 3000.0f); break;
@@ -483,7 +490,7 @@ static void srLeds() {
     }
 }
 // The runner's metrics (simtSiren()): 0 voices sounding, 1 the pattern (1-based), 2 the picked pad's steps on, 3 the page,
-// 4 the picked pad (1-based), 5 REC.
+// 4 the picked pad (1-based), 5 REC, 6 its note x 10, 7 the steps' page, 8 the length, 9 the step played, 10 its PROF x 100.
 uint32_t simtSiren(int k) {
     switch (k) {
         case 0: return (uint32_t)audioSirenSounding();
@@ -496,6 +503,7 @@ uint32_t simtSiren(int k) {
         case 7: return srSPg + 1u;      // B1's steps' page (1-based)
         case 8: return srLen();
         case 9: return srStepPlayed;
+        case 10: return srMem ? (uint32_t)lroundf(srMem->pad[srSel].p.lfoDepth * 100.0f) : 0u;   // the picked siren's PROF x 100
     }
     return 0;
 }

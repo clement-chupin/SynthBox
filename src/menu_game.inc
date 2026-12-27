@@ -194,6 +194,10 @@ static void gmGlyph(MenuItem it, int cx, int cy, unsigned long t) {
             oled.drawVLine(cx - 4, cy - 5, 7); oled.drawBox(cx - 5, cy - 2, 3, 2); oled.drawVLine(cx + 4, cy - 5, 7); oled.drawBox(cx + 3, cy - 4, 3, 2);
             oled.drawHLine(cx - 5, cy + 4, 11); oled.drawBox(cx - 1, cy + 3, 3, 3);
             break;
+        case MENU_LIGNES:                                                                 // two lines, each through its FX box
+            oled.drawHLine(cx - 6, cy - 3, 4); oled.drawFrame(cx - 2, cy - 5, 5, 4); oled.drawHLine(cx + 3, cy - 3, 4);
+            oled.drawHLine(cx - 6, cy + 3, 4); oled.drawFrame(cx - 2, cy + 1, 5, 4); oled.drawHLine(cx + 3, cy + 3, 4);
+            break;
         case MENU_LOOP:                                                                   // a loop arrow
             oled.drawCircle(cx, cy, 5, U8G2_DRAW_UPPER_RIGHT | U8G2_DRAW_LOWER_RIGHT | U8G2_DRAW_LOWER_LEFT);
             oled.drawTriangle(cx - 5, cy - 4, cx - 2, cy - 1, cx - 6, cy);

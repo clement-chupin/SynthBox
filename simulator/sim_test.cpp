@@ -135,6 +135,7 @@ int         audioFeKnobValue(int k, int part);
 int         simtGene(int k);
 uint32_t    simtLoop(int k);
 int         simtDuo(int k);
+int         simtLines(int k);
 int         simtDj(int k);
 int32_t     simtSlicer(int k);
 void        simtSlicerLoad(const char* path);
@@ -1149,6 +1150,7 @@ bool run(const Line& L) {
         else if (what == "sirenspg")    v = simtSiren(7);   // B1's steps' page (1-based)
         else if (what == "sirenlen")    v = simtSiren(8);
         else if (what == "sirenstep")   v = simtSiren(9);   // the step played last
+        else if (what == "sirendepth")  v = simtSiren(10);  // the picked siren's PROF (LFO depth, semitones) x 100
         else if (what == "d2pat") v = dx2::simtDrums2(0);     // DRUMS2 (2026-12-22): its pattern, picked drum, its steps, length, hits, model
         else if (what == "d2sel") v = dx2::simtDrums2(1);
         else if (what == "d2steps") v = dx2::simtDrums2(2);
@@ -1669,6 +1671,29 @@ bool run(const Line& L) {
         else if (what == "djrec") v = simtDj(8);
         else if (what == "djspeeda") v = simtDj(9);
         else if (what == "djloopb") v = simtDj(10);
+        else if (what == "lnon") v = simtLines(0);           // LIGNES (src/modes/lignes.inc): ECOUTE
+        else if (what == "lngaina") v = simtLines(1);        // A's / B's gain (dB)
+        else if (what == "lngainb") v = simtLines(2);
+        else if (what == "lnpgaa") v = simtLines(3);         // their PGA's part (dB)
+        else if (what == "lnpgab") v = simtLines(4);
+        else if (what == "lnmutea") v = simtLines(5);
+        else if (what == "lnmuteb") v = simtLines(6);
+        else if (what == "lnsel") v = simtLines(7);          // the cell picked (0..15: A's 0..7, B's 8..15)
+        else if (what == "lnmix") v = simtLines(8);          // the MIX page
+        else if (what == "lnlist") v = simtLines(9);         // B2's list open
+        else if (what == "lnlistat") v = simtLines(10);      // its cursor (kFxLib[])
+        else if (what == "lnfx") v = simtLines(11);          // the cells on (bit per cell)
+        else if (what == "lnvola") v = simtLines(12);        // the levels (%)
+        else if (what == "lnvolb") v = simtLines(13);
+        else if (what == "lnpana") v = simtLines(14);        // the balances (-100..100)
+        else if (what == "lnpanb") v = simtLines(15);
+        else if (what == "lnlib") v = simtLines(16);         // the cell picked's module (kFxLib[])
+        else if (what == "lnpage") v = simtLines(17);        // its page
+        else if (what == "lnstereo") v = simtLines(18);      // the lines stereo (bit per line)
+        else if (what == "lnpages") v = simtLines(19);       // the cell picked's pages
+        else if (what.rfind("lncell", 0) == 0 && what.size() > 6) v = simtLines(100 + atoi(what.c_str() + 6) - 1);   // lncellN: cell N's module (1..16)
+        else if (what.rfind("lnk", 0) == 0 && what.size() == 4) v = simtLines(200 + what[3] - '1');                   // lnk1..4: the cell picked's K value (x 1000, 0..1)
+        else if (what.rfind("lnv", 0) == 0 && what.size() > 3 && isdigit((unsigned char)what[3])) v = simtLines(300 + atoi(what.c_str() + 3));   // lnvN: its v[N] (x 1000)
         else if (what == "duoon") v = simtDuo(0);
         else if (what == "duoxf") v = simtDuo(1);
         else if (what == "duokilla") v = simtDuo(2);
@@ -1701,7 +1726,7 @@ bool run(const Line& L) {
         else if (what == "octave")  v = simtOctave();
 #endif
         else { printf("  !!   l.%d: unknown expect '%s'\n", L.no, what.c_str()); return false; }
-        if (what != "overlay" && what != "menu" && what != "clearask" && what != "sdpathlen" && what.compare(0, 5, "stone") != 0 && what.compare(0, 2, "dj") != 0 && what != "winstart" && what != "winlen" && what != "keysloaded" && what != "keysempty" && what != "bpm" && what != "playing" && what != "steps" && what != "drumpat" && what != "alealoaded" && what != "aleamaxms" && what != "aleahist" && what != "aleadirs" && what != "aleadup" && what != "aleastreams" && what != "aleawhole" && what != "aleasteps" && what.compare(0, 8, "alealock") != 0 && what.compare(0, 4, "drum") != 0 && what != "tribepat" && what.compare(0, 5, "tribe") != 0 && what.compare(0, 3, "fm1") != 0 && what.compare(0, 5, "fecap") != 0 && what.compare(0, 5, "scale") != 0 && what.compare(0, 5, "chord") != 0 && what.compare(0, 3, "arp") != 0 && what != "strum" && what.compare(0, 7, "padnote") != 0 && what.compare(0, 5, "siren") != 0 && what.compare(0, 5, "metal") != 0 && what.compare(0, 3, "mac") != 0 && what.compare(0, 3, "mod") != 0 && what.compare(0, 4, "gene") != 0 && what.compare(0, 4, "loop") != 0 && what.compare(0, 3, "duo") != 0 && what.compare(0, 5, "noise") != 0 && what != "fxlfoparam" && what != "fxsel" && what != "fxpage" && what.compare(0, 3, "fxv") != 0 && what != "dlytyp" && what != "seqlen" && what.compare(0, 4, "auto") != 0 && what.compare(0, 3, "par") != 0 && what.compare(0, 4, "menu") != 0 && what.compare(0, 5, "theme") != 0 && what.compare(0, 2, "pj") != 0 && what.compare(0, 5, "punch") != 0 && what != "filttype" && what != "tribelast" && what != "tribesteps" && what != "tribemot" && what != "probesec" && what.compare(0, 3, "wav") != 0 && what != "recch" && what != "recrate" && what.compare(0, 4, "rack") != 0 && what.compare(0, 2, "rk") != 0 && what != "mmc" && what.compare(0, 3, "pot") != 0 && what != "held" && what != "resets" && what.compare(0, 3, "smq") != 0 && what != "page" && what.compare(0, 3, "mic") != 0 && what.compare(0, 6, "caught") != 0 && what.compare(0, 4, "ktgt") != 0 && what != "filtcut" && what != "filttyp" && what != "revlvl" && what != "dlylvl" && what != "gvol" && what != "octave" && what.compare(0, 6, "expsel") != 0 && what.compare(0, 2, "xf") != 0 && g_win.count == 0) { report(false, L.no, what + ": empty measure window (wait after measure)"); return true; }
+        if (what != "overlay" && what != "menu" && what != "clearask" && what != "sdpathlen" && what.compare(0, 5, "stone") != 0 && what.compare(0, 2, "dj") != 0 && what != "winstart" && what != "winlen" && what != "keysloaded" && what != "keysempty" && what != "bpm" && what != "playing" && what != "steps" && what != "drumpat" && what != "alealoaded" && what != "aleamaxms" && what != "aleahist" && what != "aleadirs" && what != "aleadup" && what != "aleastreams" && what != "aleawhole" && what != "aleasteps" && what.compare(0, 8, "alealock") != 0 && what.compare(0, 4, "drum") != 0 && what != "tribepat" && what.compare(0, 5, "tribe") != 0 && what.compare(0, 3, "fm1") != 0 && what.compare(0, 5, "fecap") != 0 && what.compare(0, 5, "scale") != 0 && what.compare(0, 5, "chord") != 0 && what.compare(0, 3, "arp") != 0 && what != "strum" && what.compare(0, 7, "padnote") != 0 && what.compare(0, 5, "siren") != 0 && what.compare(0, 5, "metal") != 0 && what.compare(0, 3, "mac") != 0 && what.compare(0, 3, "mod") != 0 && what.compare(0, 4, "gene") != 0 && what.compare(0, 4, "loop") != 0 && what.compare(0, 3, "duo") != 0 && what.compare(0, 2, "ln") != 0 && what.compare(0, 5, "noise") != 0 && what != "fxlfoparam" && what != "fxsel" && what != "fxpage" && what.compare(0, 3, "fxv") != 0 && what != "dlytyp" && what != "seqlen" && what.compare(0, 4, "auto") != 0 && what.compare(0, 3, "par") != 0 && what.compare(0, 4, "menu") != 0 && what.compare(0, 5, "theme") != 0 && what.compare(0, 2, "pj") != 0 && what.compare(0, 5, "punch") != 0 && what != "filttype" && what != "tribelast" && what != "tribesteps" && what != "tribemot" && what != "probesec" && what.compare(0, 3, "wav") != 0 && what != "recch" && what != "recrate" && what.compare(0, 4, "rack") != 0 && what.compare(0, 2, "rk") != 0 && what != "mmc" && what.compare(0, 3, "pot") != 0 && what != "held" && what != "resets" && what.compare(0, 3, "smq") != 0 && what != "page" && what.compare(0, 3, "mic") != 0 && what.compare(0, 6, "caught") != 0 && what.compare(0, 4, "ktgt") != 0 && what != "filtcut" && what != "filttyp" && what != "revlvl" && what != "dlylvl" && what != "gvol" && what != "octave" && what.compare(0, 6, "expsel") != 0 && what.compare(0, 2, "xf") != 0 && g_win.count == 0) { report(false, L.no, what + ": empty measure window (wait after measure)"); return true; }
         snprintf(buf, sizeof(buf), "%s %s %s  (is %.9g)", what.c_str(), op.c_str(), a[3].c_str(), v);
         report(compare(v, op, ref), L.no, buf);
         return true;

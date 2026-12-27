@@ -3975,7 +3975,7 @@ static const MenuItem kMenuCatSynth[] = {
 };
 static const MenuItem kMenuCatSampl[] = {
 #ifdef GRVEP_HWV2   // (MICRO is SAMPL's: 2026-12-06)
-    MENU_SAMPLE, MENU_DJ, MENU_SLICER, MENU_LOOP, MENU_DUO   // (STONE, GRANU and BREAK: SLICER's since 2026-12-10, structure/CLEANUP.md)
+    MENU_SAMPLE, MENU_DJ, MENU_SLICER, MENU_LOOP, MENU_DUO, MENU_LIGNES   // (STONE, GRANU and BREAK: SLICER's since 2026-12-10, structure/CLEANUP.md; LIGNES 2026-12-27)
 #else
     MENU_SAMPLE, MENU_STONE, MENU_GRANULAR2, MENU_DJ, MENU_SLICER, MENU_MICRO, MENU_LOOP, MENU_DUO   // (BREAK: in SLICER's B3 since 2026-12-08)
 #endif
@@ -5511,6 +5511,7 @@ static int8_t fxTriggerBtn(AppMode m) {
         case MODE_GENE: case MODE_SERUM:
         case MODE_SLICER:  // F3: FX (F2 its files, F4 its cuts)
         case MODE_GRAIN:   // F3: FX (F2 its files, F4 its options)
+        case MODE_LIGNES:  // F3: FX over both lines (F2 REC, F4 the MIX page)
 #ifdef GRVEP_HWV2
         case MODE_MIDI:    // F3: FX, twice the GAMME (2026-12-14)
 #endif
@@ -8481,6 +8482,7 @@ static void dispatchMenuItem(MenuItem item) {
         case MENU_INPUT:     switchMode(MODE_INPUT);     break;
         case MENU_MICRO:     switchMode(MODE_MICRO);     break;
         case MENU_DUO:       switchMode(MODE_DUO);       break;
+        case MENU_LIGNES:    switchMode(MODE_LIGNES);    break;
         case MENU_DRUMS2:    switchMode(MODE_DRUMS2);    break;
         case MENU_ACOU:      switchMode(MODE_ACOU);      break;
         case MENU_SERUM:     switchMode(MODE_SERUM);     break;
@@ -10406,6 +10408,9 @@ static bool peModeBtn(int i, char* lbl, size_t n, bool act);   // src/modes/para
 static void duoEnc(int ea, int eb);              // src/modes/duo.inc
 static void duoPush(int c);
 static bool duoModeBtn(int i, char* lbl, size_t n, bool act);
+static void lnEnc(int ea, int eb);               // src/modes/lignes.inc
+static void lnPush(int c);
+static bool lnModeBtn(int i, char* lbl, size_t n, bool act);
 static void lpEnc(int ea, int eb);               // src/modes/loop.inc
 static void lpPush();
 static bool slEnc(int ea, int eb);
@@ -10548,6 +10553,7 @@ static void hwv2PotsToAccum() {
     if (pjIsOpen() && eb) { pjEnc(eb); eb = 0; }   // the REC panel: B its projects
     if (currentMode == MODE_MICRO && s_overlay == OVERLAY_NONE) { if (ea || eb) micEnc(ea, eb); return; }   // MICRO: the start / end
     if (currentMode == MODE_DUO && s_overlay == OVERLAY_NONE) { if (ea || eb) duoEnc(ea, eb); return; }     // DUO: A's / B's input gain
+    if (currentMode == MODE_LIGNES && s_overlay == OVERLAY_NONE) { if (ea || eb) lnEnc(ea, eb); return; }   // LIGNES: A's / B's gain (its list: the cursor)
     if (currentMode == MODE_LOOP && s_overlay == OVERLAY_NONE) { if (ea || eb) lpEnc(ea, eb); return; }     // LOOP: the window's start / end
     if (currentMode == MODE_DJ && s_overlay == OVERLAY_NONE) { if (ea || eb) djEnc(ea, eb); return; }       // DJ: decks A / B, or its browser
     if (currentMode == MODE_STONE && s_overlay == OVERLAY_NONE && !stoneList) { if (ea || eb) stoneEnc(ea, eb); return; }   // STONE: position / zoom
@@ -10626,7 +10632,7 @@ int hwv2LayoutFor(AppMode m) {
 // old click; in the menu: select). Each button's label is in the strip (hwv2DrawStrip()).
 static bool hwv2ColsUsesHalf(AppMode m) {   // a COLS mode whose keys' right half does something
     switch (m) {
-    case MODE_SAMPLE: case MODE_MICRO: case MODE_LOOP: case MODE_DUO: case MODE_GENE: case MODE_NOISE: case MODE_DJ: case MODE_SLICER: case MODE_GRAIN: case MODE_LOAD: case MODE_PARAM: case MODE_INPUT: case MODE_BATTERY: case MODE_SYSINFO: case MODE_VID: case MODE_LIGHT: case MODE_LIGHTPLAY:
+    case MODE_SAMPLE: case MODE_MICRO: case MODE_LOOP: case MODE_DUO: case MODE_LIGNES: case MODE_GENE: case MODE_NOISE: case MODE_DJ: case MODE_SLICER: case MODE_GRAIN: case MODE_LOAD: case MODE_PARAM: case MODE_INPUT: case MODE_BATTERY: case MODE_SYSINFO: case MODE_VID: case MODE_LIGHT: case MODE_LIGHTPLAY:
     case MODE_LANIM: case MODE_ANIM: case MODE_PCMCLEAN: case MODE_USB: case MODE_IMPORT: case MODE_GEST: case MODE_HPCAL: case MODE_MPC: case MODE_MPC2: case MODE_FXLIB: case MODE_EXP: case MODE_XFER:
         return false;
     default: return true;
@@ -10701,6 +10707,7 @@ static bool hwv2ModeBtn(int i, char* lbl, size_t n, bool act) {
     if (currentMode == MODE_DJ && s_overlay == OVERLAY_NONE) return djModeBtn(i, lbl, n, act);
     if (currentMode == MODE_LOOP && s_overlay == OVERLAY_NONE) return lpModeBtn(i, lbl, n, act);
     if (currentMode == MODE_DUO && s_overlay == OVERLAY_NONE) return duoModeBtn(i, lbl, n, act);
+    if (currentMode == MODE_LIGNES && s_overlay == OVERLAY_NONE) return lnModeBtn(i, lbl, n, act);
     if (currentMode == MODE_SLICER && s_overlay == OVERLAY_NONE) return slModeBtn(i, lbl, n, act);
     if (currentMode == MODE_GRAIN && s_overlay == OVERLAY_NONE) return grModeBtn(i, lbl, n, act);
     if (currentMode == MODE_LOAD && s_overlay == OVERLAY_NONE) return ldModeBtn(i, lbl, n, act);
@@ -10792,6 +10799,7 @@ static void hwv2QuickTick() {
     else if (a && !aWas && fm1ClearAsk && fm1ClearByEnc) fm1ClearAskClose(false);   // (the popup: cancelled, nothing else)
     else if (a && !aWas && s_rsAsk) rsCancel();   // (the factory sounds asked: the same)
     else if (a && !aWas && !menuOpen && currentMode == MODE_DJ && s_overlay == OVERLAY_NONE) djPush(0);
+    else if (a && !aWas && !menuOpen && currentMode == MODE_LIGNES && s_overlay == OVERLAY_NONE) lnPush(0);   // LIGNES: line A muted (the list: cancelled)
     else if (a && !aWas && !menuOpen && currentMode == MODE_DUO && s_overlay == OVERLAY_NONE) duoPush(0);   // DUO: channel A on / off    // DJ: deck A plays / pauses, or in its files loads into A (the menu: PLAY held)
     else if (a && !aWas) {
         if (menuOpen) { if (!menuOnTabBar) menuBack(); else menuOpen = false; }
@@ -10887,7 +10895,7 @@ uint8_t modeAccent(AppMode m) {
         case MODE_FELUCA:                                                                  return GC_CYAN;
         case MODE_303S: case MODE_303S2:                                                 return GC_YELLOW;
         case MODE_GEST: case MODE_SYSEQ:                                  return GC_ORANGE;
-        case MODE_SAMPLE: case MODE_STONE: case MODE_GRANULAR2: case MODE_BREAK: case MODE_DJ: case MODE_MICRO: case MODE_LOOP: case MODE_DUO: case MODE_SLICER: case MODE_GRAIN: return GC_GREEN;
+        case MODE_SAMPLE: case MODE_STONE: case MODE_GRANULAR2: case MODE_BREAK: case MODE_DJ: case MODE_MICRO: case MODE_LOOP: case MODE_DUO: case MODE_LIGNES: case MODE_SLICER: case MODE_GRAIN: return GC_GREEN;
         case MODE_RACK:                                                                    return GC_TEAL;
         case MODE_SERUM:                                                                   return GC_PINK;
         case MODE_GEN: case MODE_EXP: return GC_VIOLET;
@@ -11355,6 +11363,7 @@ static bool srPotLive(int i, char* out, size_t n, float* norm);   // src/modes/s
 static bool lpPotLive(int i, char* out, size_t n, float* norm);   // src/modes/loop.inc
 static bool slPotLive(int i, char* out, size_t n, float* norm);   // src/modes/slicer.inc
 static bool duoPotLive(int i, char* out, size_t n, float* norm);  // src/modes/duo.inc
+static bool lnPotLive(int i, char* out, size_t n, float* norm);   // src/modes/lignes.inc
 static bool djPotLive(int i, char* out, size_t n, float* norm);   // src/modes/dj.inc
 static bool gePotLive(int i, char* out, size_t n, float* norm);   // src/modes/gene.inc
 static bool noPotLive(int i, char* out, size_t n, float* norm);   // src/modes/noise.inc
@@ -11408,6 +11417,7 @@ static bool potLive(int i, char* out, size_t n, float* norm) {
         case MODE_LOOP:  return lpPotLive(i, out, n, norm);
         case MODE_MICRO: return micPotLive(i, out, n, norm);
         case MODE_DUO:   return duoPotLive(i, out, n, norm);
+        case MODE_LIGNES: return lnPotLive(i, out, n, norm);
         case MODE_DJ:    return djPotLive(i, out, n, norm);
         case MODE_GENE:  return gePotLive(i, out, n, norm);
         case MODE_NOISE: return noPotLive(i, out, n, norm);
@@ -11465,7 +11475,7 @@ static bool potPopupOnScreen() {
         case MODE_FELUCA:   // the instrument's rows (a generated kit: TUNE / DECAY); not the bank browser nor an SD kit
             return !fm1Browsing && (!fm1IsKit(fm1Inst) || fm1Kit(fm1Inst) < FM1_GEN_KITS);
         case MODE_RACK: case MODE_DRUMS2: case MODE_ACOU: case MODE_SIREN: case MODE_MPC: case MODE_MPC2: case MODE_GENE: case MODE_POLYR: case MODE_SERUM:
-        case MODE_MICRO: case MODE_LOOP: case MODE_GRAIN: case MODE_SLICER:
+        case MODE_MICRO: case MODE_LOOP: case MODE_GRAIN: case MODE_SLICER: case MODE_LIGNES:
             return true;
         default: return false;
     }
@@ -17910,6 +17920,10 @@ void loop() {
             duoPush(1);
             joyLongFired = true;
         }
+        else if (hwv2EncPushHeld(1) && !hwv2JoyPushHeld() && currentMode == MODE_LIGNES && s_overlay == OVERLAY_NONE) {   // LIGNES: line B muted (the list: picked)
+            lnPush(1);
+            joyLongFired = true;
+        }
         else if (hwv2EncPushHeld(1) && !hwv2JoyPushHeld() && currentMode == MODE_RACK && s_overlay == OVERLAY_NONE) {   // RACK: the page (the menu: picked)
             rackPushB();
             joyLongFired = true;
@@ -18879,7 +18893,7 @@ void loop() {
         // ==================== the modes of src/modes/ (10ms tick, menu closed: proposition 05) ====================
         if (kModes[currentMode].tick && !menuOpen) {
             // the modes that write to the card do it in their tick: the reserve is the heap's meanwhile (include/sd_reserve.h)
-            const bool writes = currentMode == MODE_MICRO || currentMode == MODE_LOOP || currentMode == MODE_DUO ||
+            const bool writes = currentMode == MODE_MICRO || currentMode == MODE_LOOP || currentMode == MODE_DUO || currentMode == MODE_LIGNES ||
                                 currentMode == MODE_SLICER || currentMode == MODE_DJ || currentMode == MODE_LOAD ||
                                 currentMode == MODE_GRAIN;
             if (writes) sdReserveEnter();
@@ -20330,6 +20344,7 @@ namespace dx2 {   // DRUMS2 (2026-12-22): the same file again, its ACOUSTIC drum
 #include "modes/slicer.inc"   // (after dj.inc: its file browser)
 #include "modes/inrec.inc"    // (after micro.inc and dj.inc: MICRO's input settings, DJ's browser)
 #include "modes/duo.inc"
+#include "modes/lignes.inc"   // the two inputs at once, each its gain and FX (2026-12-27; after duo.inc: its codec call, DJ's REC)
 #include "modes/gene.inc"   // the genetic generator (2026-12-18; MOD's place, mod.inc deleted)
 #include "modes/grain.inc"  // (after browser.inc / micro.inc: the files, the input's settings)
 #include "modes/rack_seq.inc"   // RACK's sequencer (2026-12-10)
@@ -20377,6 +20392,7 @@ static const char* rsWhat(uint8_t mode, const char** sub) {
     case MODE_FELUCA: return fm1Browsing || fm1IsKit(fm1Inst) ? nullptr : "SON D'ORIGINE ?";
     case MODE_MPC: case MODE_MPC2: *sub = "LES BOUCLES RESTENT"; return "KIT D'USINE ?";
     case MODE_RACK: *sub = "LES MODULES RESTENT"; return rackPicking || rackLinking || rackDelAsk ? nullptr : "REGLAGES USINE?";
+    case MODE_LIGNES: *sub = "FX, GAINS, NIVEAUX"; return "LIGNES D'USINE ?";
     default: return nullptr;
     }
 }
@@ -20389,6 +20405,7 @@ static void rsDo(uint8_t mode) {
         bigPopupShow(fmEd ? "DX7" : "FM1", "ORIGINE", fm1Name(fm1Inst)); break;
     case MODE_MPC:  mpResetKit();      bigPopupShow("MPC", "D'USINE", "PADS ET KIT DRUMS"); break;
     case MODE_MPC2: dx2::mpResetKit(); bigPopupShow("MPC2", "D'USINE", "PADS ET KIT DRUMS2"); break;
+    case MODE_LIGNES: lnFactoryAll(); bigPopupShow("LIGNES", "D'USINE", "FX COUPES, GAINS +12"); break;
     case MODE_RACK: {
         rack_t* r = audioRack();
         if (!r) break;
@@ -20442,6 +20459,7 @@ static void audioRateResync() {
     for (uint8_t p = 0; p < 16; p++) { dxSendPad(p); pySendPad(p); }   // (DRUMS / POLY's METAL and MACHINE drums)
     srSendFx();
     dr2T303Inited = false;
+    if (currentMode == MODE_LIGNES) for (int ci = 0; ci < LN_CELLS; ci++) if (s_ln.cell[ci].on) lnPost(ci);   // (LIGNES's cells: at the new rate)
 }
 // Tests (runner / bridge "rate N"): the audio's rate set without the settings (not saved); "rate 0" = back to the quality's
 int simtSetRate(int sr) {

@@ -1,0 +1,36 @@
+# SIREN, PROF (page LFO, K2) au demi-ton près (le propriétaire, 2026-12-27 : « le paramètre de PROF en DEMI, je veux arrondir aux 0.5,
+# de manière à avoir des notes cohérentes entre elles ») : la valeur ne prend que des multiples de 0,5 ; un tour lent (des pas plus fins
+# que 0,5) finit quand même par la bouger.
+mode SIREN
+wait 300
+expect sirenpad == 1
+expect sirendepth == 1200
+hwbtn B2 press
+wait 100
+expect sirenpage == 1
+# K2 attrapé sur sa valeur (12 / 36), puis un peu plus loin : 12,6 -> 12,5
+knob K2 0.3333
+wait 50
+knob K2 0.35
+wait 100
+expect sirendepth == 1250
+# un tour lent, 0,01 de course (0,36 demi-ton) à la fois : toujours un multiple de 0,5, et il avance
+knob K2 0.36
+wait 50
+knob K2 0.37
+wait 50
+expect sirendepth == 1350
+knob K2 0.38
+wait 50
+knob K2 0.39
+wait 50
+knob K2 0.40
+wait 50
+expect sirendepth == 1400
+# au bout : 36 ; au début : 0
+knob K2 1.0
+wait 100
+expect sirendepth == 3600
+knob K2 0.0
+wait 100
+expect sirendepth == 0
