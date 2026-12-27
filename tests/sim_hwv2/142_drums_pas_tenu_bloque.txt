@@ -1,0 +1,50 @@
+# DRUMS : un pas tenu ne reste plus « tenu » après le relâchement (le propriétaire, 2026-12-27 : « je me suis softlock dans le règlage
+# des paramètres des DRUMS, ça m'affichait K1 PAS ... ») : la page changée (B1) pendant qu'un pas est tenu, ou le relâchement pris par
+# la grille FX (F3 ouverte pendant la tenue), laissaient le pas tenu pour toujours (K1-K4 = les réglages du pas).
+mode DRUMS
+wait 300
+expect dxheld == 0
+# 16 pas (F2 tenu + JY), page 1
+hwfn 2 down
+wait 50
+joy 0 1
+wait 100
+joy 0 0
+hwfn 2 up
+wait 100
+expect dxlen == 16
+expect dxpage == 1
+# un pas tenu, B1 (page 2) pendant la tenue, puis relâché : plus tenu
+hwpad 0 0 down
+wait 50
+expect dxheld > 0
+hwbtn B1 press
+wait 50
+expect dxpage == 2
+hwpad 0 0 up
+wait 50
+expect dxheld == 0
+hwbtn B1 press
+wait 50
+expect dxpage == 1
+# un pas tenu, la grille FX ouverte pendant la tenue (elle prend le relâchement) : le pas lâché au bout de 0,5 s
+hwpad 1 1 down
+wait 50
+expect dxheld > 0
+hwfn 3 press
+wait 100
+expect overlay == 1
+hwpad 1 1 up
+wait 100
+hwfn 3 press
+wait 100
+expect overlay == 0
+wait 700
+expect dxheld == 0
+# un pas tenu normalement, toujours tenu tant que la touche l'est (pas lâché par le filet de sécurité)
+hwpad 0 2 down
+wait 1500
+expect dxheld > 0
+hwpad 0 2 up
+wait 50
+expect dxheld == 0

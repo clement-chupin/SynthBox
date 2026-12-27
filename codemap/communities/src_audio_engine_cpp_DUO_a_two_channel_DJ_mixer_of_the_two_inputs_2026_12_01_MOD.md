@@ -1,10 +1,10 @@
 # src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)
 
-src/audio_engine.cpp, lines 4127-7602, 246 functions.
+src/audio_engine.cpp, lines 4127-7636, 246 functions.
 
 > The owner: "un mode s'inspirant du teenage engineering ep 136 affin d'utiliser le synthé comme un mixeur audio de 2 pistes différentes" (the EP-136 K.O. Sidekick: two channels, a crossfader, FX), with two devices plugged in: the codec's left ADC on input 1, its right on input 2 (codec_es8388_dual()), each a mono channel: its 3-band kill EQ (two-pole splits at 250 Hz / 2.5 kHz, ramped), its DJ filter (a Chamberlin SVF: low-pass left of the centre, high-pass right, off at the centre), its volume; then a constant-power crossfader (a momentary cut from the joystick / the keys overrides it). Mixed before the master FX, as MICRO's monitor (the master volume too).
 
-Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (49), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (33), [src/felucca_host.c](./src_felucca_host_c.md) (28), [src/audio_engine.cpp § RACK (MODE_RACK)](./src_audio_engine_cpp_RACK_MODE_RACK.md) (14), [engine/core/heap.cpp](./engine_core_heap_cpp.md) (8), [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](./src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) (7), [src/smp_import.cpp](./src_smp_import_cpp.md) (7), [src/serum_dsp.inc](./src_serum_dsp_inc.md) (7), [src/metal_sophie.inc](./src_metal_sophie_inc.md) (7), [src/acoustic_dsp.inc](./src_acoustic_dsp_inc.md) (7), [simulator/hal/freertos/task.h](./simulator_hal_freertos_task_h.md) (5), [src/hwv2/codec_es8388.cpp](./src_hwv2_codec_es8388_cpp.md) (3)
+Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (51), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (33), [src/felucca_host.c](./src_felucca_host_c.md) (28), [src/audio_engine.cpp § RACK (MODE_RACK)](./src_audio_engine_cpp_RACK_MODE_RACK.md) (14), [engine/core/heap.cpp](./engine_core_heap_cpp.md) (8), [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](./src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) (7), [src/smp_import.cpp](./src_smp_import_cpp.md) (7), [src/serum_dsp.inc](./src_serum_dsp_inc.md) (7), [src/metal_sophie.inc](./src_metal_sophie_inc.md) (7), [src/acoustic_dsp.inc](./src_acoustic_dsp_inc.md) (7), [simulator/hal/freertos/task.h](./simulator_hal_freertos_task_h.md) (5), [src/hwv2/codec_es8388.cpp](./src_hwv2_codec_es8388_cpp.md) (3)
 
 Called from: [src/audio_engine.h](./src_audio_engine_h.md) (115), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (82), [src/main.cpp § MOD2 HELPERS](./src_main_cpp_MOD2_HELPERS.md) (54), [src/modes/hpcal.inc](./src_modes_hpcal_inc.md) (52), [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](./src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) (46), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (44), [src/main.cpp § MODE_MASTER: the mixer](./src_main_cpp_MODE_MASTER_the_mixer.md) (29), [src/modes/duo.inc](./src_modes_duo_inc.md) (28), [src/modes/micro.inc](./src_modes_micro_inc.md) (28), [src/main.cpp § MODULATION-SLOT ENGINE](./src_main_cpp_MODULATION_SLOT_ENGINE.md) (27), [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (24), [src/project.inc](./src_project_inc.md) (21)
 
@@ -220,39 +220,39 @@ Called from: [src/audio_engine.h](./src_audio_engine_h.md) (115), [src/audio_eng
 | 6615 | `audioModularSetFilter(float cutoffHz, float resonance)` |  | hzToPitchUnits, set_param |
 | 6623 | `audioModularSetEnvelope(const EnvParams &env)` |  | set_param |
 | 6632 | `audioModularSetPitchBend(float ratio)` |  | grnService, modRetunePitch |
-| 6752 | `src1(uint8_t s1)` |  |  |
-| 6753 | `srcReady(uint8_t s1)` |  | load, src1 |
-| 6754 | `padSounding(int pad)` |  |  |
-| 6756 | `dropBlockPeaks(SmpSource &s)` |  | free |
-| 6758 | `smpAcquire(const char *path, bool normalize, int headMs, uint32_t sp...)` |  | dropBlockPeaks, load, smpCachePath |
-| 6793 | `smpSetMarks(SmpSource &s, const int32_t *frames, int n)` | The frames where a source's users start playing (see SmpSource::markWant): replaces the whole set (n 0: none). | millis |
-| 6806 | `syncMarks()` | Loader task: hands the changed mark sets to the bank (retried each pass while the bank defers one). | load, millis, set_marks |
-| 6820 | `smpRelease(uint8_t s1)` |  | millis |
-| 6829 | `nowUs()` | micros() wraps after ~71 min; SampleBank::pump() compares deadlines in 64 bits | micros |
-| 6839 | `srcCacheValid(SmpSource &s)` | smpCacheValid() for a source: also keeps the file's block peaks. | dropBlockPeaks |
-| 6849 | `startBankLoad(SmpSource &s)` |  | load |
-| 6864 | `scanSources()` | One pass over the table: finished head loads become READY, released sources are unloaded, and the next waiting file is claimed (its cache checked, else its c... | can_unload, dropBlockPeaks, largest_free, load, millis, recWavBusy, unload |
-| 6930 | `convertStep()` | One conversion step. Drops the conversion when its source was released or MODE_USB asked for quiet. | abort, djPeaksStep, fineViewStep, load, percent, recWavBusy, slicerStep, srcCacheValid +2 |
-| 6976 | `smpLoaderTask(void *)` |  | begin, convertStep, djPeaksStep, fineViewStep, grnService, millis, nowUs, pump +6 |
-| 7013 | `smpGain(float mul)` |  | padsSetBlob |
-| 7039 | `smpPadEvent(int pad, float vel, bool release)` |  | padsSetBlob |
-| 7051 | `smpSoundEnd(const SmpSource &s)` | Where a reversed key starts: the end of its sound, not of its file (the owner, 2026-11-19: "les altérations reverse ne s'entendent pas, peut-être parce que l... |  |
-| 7063 | `smpPlayKey(uint8_t k, float vel, bool rev, float semis = 0.0f, float...)` | semis: the pitch (SAMPS's pads, 2026-11-19), decayMs > 0: an exponential decay (-60 dB then), gainMul: the pad's own gain | load, smpGain, smpPadEvent, smpSetMarks, smpSoundEnd, src1 |
-| 7083 | `smpStopPad(int pad)` |  | padSounding, smpPadEvent |
-| 7085 | `smpPlayPreview()` |  | load, smpGain, smpPadEvent, src1 |
-| 7116 | `djTune(float speed)` | pitch units (1/256 semitone) |  |
-| 7120 | `djSendBlob()` | The deck's PadBlob for its current state. | djTune, load, padsSetBlob, setSvfCutoffRes, smpGain, src1 |
-| 7153 | `djStart()` | (Re)starts the deck's pad from g_dj.pos (or the stutter window). | djSendBlob, millis, smpPadEvent |
-| 7165 | `djPos()` | The playhead: the Pads module publishes where each pad's sound is in its file once per block. | millis |
-| 7173 | `djSpawnGrain()` |  | djPos, djTune, millis, random, smpGain, smpPadEvent, src1 |
-| 7194 | `djService()` |  | djPos, djSpawnGrain, load, millis, padSounding, src1 |
-| 7221 | `smpServiceMain()` |  | djService, load, smpPlayPreview, src1 |
-| 7231 | `smpLoadInfo(uint8_t s1, float *decodedSec, uint8_t *err)` |  | load, src1 |
-| 7294 | `fineRemap(const uint8_t *old, uint32_t pa, uint32_t pb, uint32_t c0...)` | The max of a finished view's columns over frames [c0, c1), or -1 when the view does not cover them. |  |
-| 7305 | `fineRemapAvg(const uint8_t *old, uint32_t pa, uint32_t pb, uint32_t c0...)` | The same for the mean levels: their mean over [c0, c1) |  |
-| 7315 | `fineAvgs(FineView &v)` | The columns' mean levels from their sums (a column past the file's end: what it holds) |  |
-| 7321 | `finePublish(FineView &v, const uint8_t *cols, const uint8_t *avgs)` |  | load |
-| 7330 | `fineViewStep()` |  | fineAvgs, finePublish, fineRemap, fineRemapAvg, load, micros, millis, src1 |
-| 7430 | `djPeaksStep()` | MODE_DJ's decks whose cache has no block peaks (made before them): read them from its frames, only while no pad sounds (on the board, read during playback th... | load, micros, smpBigAlloc, src1, write |
-| 7481 | `smpViewWave(uint8_t s1, float f0, float f1, uint8_t *out, int bins, u...)` | avg (2026-12-22, the owner on SLICER: "ça l'affiche comme un gros pâté"): each column's body level too, or null. | fineRemap, fineRemapAvg, load, millis, src1 |
-| 7534 | `smpLoaderBusy()` |  |  |
+| 6757 | `src1(uint8_t s1)` |  |  |
+| 6758 | `srcReady(uint8_t s1)` |  | load, src1 |
+| 6759 | `padSounding(int pad)` |  |  |
+| 6761 | `dropBlockPeaks(SmpSource &s)` |  | free |
+| 6763 | `smpAcquire(const char *path, bool normalize, int headMs, uint32_t sp...)` |  | dropBlockPeaks, load, millis, smpCachePath |
+| 6803 | `smpSetMarks(SmpSource &s, const int32_t *frames, int n)` | The frames where a source's users start playing (see SmpSource::markWant): replaces the whole set (n 0: none). | millis |
+| 6816 | `syncMarks()` | Loader task: hands the changed mark sets to the bank (retried each pass while the bank defers one). | load, millis, set_marks |
+| 6830 | `smpRelease(uint8_t s1)` |  | millis |
+| 6839 | `nowUs()` | micros() wraps after ~71 min; SampleBank::pump() compares deadlines in 64 bits | micros |
+| 6849 | `srcCacheValid(SmpSource &s)` | smpCacheValid() for a source: also keeps the file's block peaks. | dropBlockPeaks |
+| 6859 | `startBankLoad(SmpSource &s)` |  | load |
+| 6878 | `scanSources()` | One pass over the table: finished head loads become READY, released sources are unloaded, and the next waiting file is claimed (its cache checked, else its c... | can_unload, dropBlockPeaks, largest_free, load, millis, recWavBusy, unload |
+| 6963 | `convertStep()` | One conversion step. Drops the conversion when its source was released or MODE_USB asked for quiet. | abort, djPeaksStep, fineViewStep, load, percent, recWavBusy, slicerStep, srcCacheValid +2 |
+| 7009 | `smpLoaderTask(void *)` |  | begin, convertStep, djPeaksStep, fineViewStep, grnService, millis, nowUs, pump +6 |
+| 7047 | `smpGain(float mul)` |  | padsSetBlob |
+| 7073 | `smpPadEvent(int pad, float vel, bool release)` |  | padsSetBlob |
+| 7085 | `smpSoundEnd(const SmpSource &s)` | Where a reversed key starts: the end of its sound, not of its file (the owner, 2026-11-19: "les altérations reverse ne s'entendent pas, peut-être parce que l... |  |
+| 7097 | `smpPlayKey(uint8_t k, float vel, bool rev, float semis = 0.0f, float...)` | semis: the pitch (SAMPS's pads, 2026-11-19), decayMs > 0: an exponential decay (-60 dB then), gainMul: the pad's own gain | load, smpGain, smpPadEvent, smpSetMarks, smpSoundEnd, src1 |
+| 7117 | `smpStopPad(int pad)` |  | padSounding, smpPadEvent |
+| 7119 | `smpPlayPreview()` |  | load, smpGain, smpPadEvent, src1 |
+| 7150 | `djTune(float speed)` | pitch units (1/256 semitone) |  |
+| 7154 | `djSendBlob()` | The deck's PadBlob for its current state. | djTune, load, padsSetBlob, setSvfCutoffRes, smpGain, src1 |
+| 7187 | `djStart()` | (Re)starts the deck's pad from g_dj.pos (or the stutter window). | djSendBlob, millis, smpPadEvent |
+| 7199 | `djPos()` | The playhead: the Pads module publishes where each pad's sound is in its file once per block. | millis |
+| 7207 | `djSpawnGrain()` |  | djPos, djTune, millis, random, smpGain, smpPadEvent, src1 |
+| 7228 | `djService()` |  | djPos, djSpawnGrain, load, millis, padSounding, src1 |
+| 7255 | `smpServiceMain()` |  | djService, load, smpPlayPreview, src1 |
+| 7265 | `smpLoadInfo(uint8_t s1, float *decodedSec, uint8_t *err)` |  | load, src1 |
+| 7328 | `fineRemap(const uint8_t *old, uint32_t pa, uint32_t pb, uint32_t c0...)` | The max of a finished view's columns over frames [c0, c1), or -1 when the view does not cover them. |  |
+| 7339 | `fineRemapAvg(const uint8_t *old, uint32_t pa, uint32_t pb, uint32_t c0...)` | The same for the mean levels: their mean over [c0, c1) |  |
+| 7349 | `fineAvgs(FineView &v)` | The columns' mean levels from their sums (a column past the file's end: what it holds) |  |
+| 7355 | `finePublish(FineView &v, const uint8_t *cols, const uint8_t *avgs)` |  | load |
+| 7364 | `fineViewStep()` |  | fineAvgs, finePublish, fineRemap, fineRemapAvg, load, micros, millis, src1 |
+| 7464 | `djPeaksStep()` | MODE_DJ's decks whose cache has no block peaks (made before them): read them from its frames, only while no pad sounds (on the board, read during playback th... | load, micros, smpBigAlloc, src1, write |
+| 7515 | `smpViewWave(uint8_t s1, float f0, float f1, uint8_t *out, int bins, u...)` | avg (2026-12-22, the owner on SLICER: "ça l'affiche comme un gros pâté"): each column's body level too, or null. | fineRemap, fineRemapAvg, load, millis, src1 |
+| 7568 | `smpLoaderBusy()` |  |  |

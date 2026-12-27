@@ -129,59 +129,59 @@
 | `audioAcouSetPad(uint8_t pad, const MachinePatch &p)` | src/acoustic_dsp.inc:543 | [src/acoustic_dsp.inc](communities/src_acoustic_dsp_inc.md) |
 | `audioAcouSounding()` | src/acoustic_dsp.inc:586 | [src/acoustic_dsp.inc](communities/src_acoustic_dsp_inc.md) |
 | `audioAllNotesOff()` | src/audio_engine.cpp:2919 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `audioApplyGranular2Splits(uint8_t sampleIdx, float* splits, int N, bool lopMode)` | src/audio_engine.cpp:8420 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioApplyGranular2Splits(uint8_t sampleIdx, float* splits, int N, bool lopMode)` | src/audio_engine.cpp:8455 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
 | `audioArenaLargestFree()` | src/audio_engine.cpp:3914 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
 | `audioArenaTestHold(size_t bytes)` | src/audio_engine.cpp:3915 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
 | `audioBootError()` | src/audio_engine.cpp:2815 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `audioBusPeak(int bus)` | src/audio_engine.cpp:8913 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioBusPeak(int bus)` | src/audio_engine.cpp:8948 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioCalMeasureGet(float *toneDb, float *rmsDb)` | src/audio_engine.cpp:4761 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioCalMeasureHarm(float *h2Db, float *h3Db, float *restDb)` | src/audio_engine.cpp:4754 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioCalMeasurePeakDb()` | src/audio_engine.cpp:4753 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioCalMeasureStart(float hz, int settleMs)` | src/audio_engine.cpp:4755 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioCalTone(int kind, float hz, float dbfs)` | src/audio_engine.cpp:4703 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `audioClearAllKeys()` | src/audio_engine.cpp:8970 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioClearAllKeys()` | src/audio_engine.cpp:9005 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioClockMs()` | src/audio_engine.cpp:3988 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
-| `audioCmdDrops()` | src/audio_engine.cpp:9369 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioComputeGranular2Slices(uint8_t sampleIdx, uint8_t nSlices, uint8_t* waveform128)` | src/audio_engine.cpp:8402 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioComputeStoneWaveform(uint8_t* waveform128)` | src/audio_engine.cpp:8180 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioDJCanPlayYet(int deck)` | src/audio_engine.cpp:9068 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJCloseFiles()` | src/audio_engine.cpp:9280 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJComputeWaveform(uint8_t* waveform128, int deck)` | src/audio_engine.cpp:9135 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJForceQuiesce()` | src/audio_engine.cpp:9281 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJGetChunkGen(int deck)` | src/audio_engine.cpp:9086 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJGetChunkProgressFrac(int deck)` | src/audio_engine.cpp:9116 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJGetDecodedFrames(int deck)` | src/audio_engine.cpp:9077 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJGetGrainAmount(int deck)` | src/audio_engine.cpp:9206 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJGetLengthSeconds(int deck)` | src/audio_engine.cpp:9179 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJGetLoadGen(int deck)` | src/audio_engine.cpp:9083 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJGetPosFrac(int deck)` | src/audio_engine.cpp:9113 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJGetReverse(int deck)` | src/audio_engine.cpp:9132 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJGetSpeed(int deck)` | src/audio_engine.cpp:9125 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJIsLoaded(int deck)` | src/audio_engine.cpp:9067 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJIsPlaying(int deck)` | src/audio_engine.cpp:9102 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJIsReverseReady(int deck)` | src/audio_engine.cpp:9133 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJIsStuttering(int deck)` | src/audio_engine.cpp:9258 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJJobBusy()` | src/audio_engine.cpp:9279 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJLoadError(int deck)` | src/audio_engine.cpp:9070 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJLoop(float beats, float bpmNow, int deck)` | src/audio_engine.cpp:9264 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJPeaks(uint32_t* n, uint32_t* framesPerPeak, int deck)` | src/audio_engine.cpp:9170 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJPlayPause(bool playing, int deck)` | src/audio_engine.cpp:9088 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJPosFrames(int deck)` | src/audio_engine.cpp:9275 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJRate(int deck)` | src/audio_engine.cpp:9276 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJScratchEnd(int deck)` | src/audio_engine.cpp:9199 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJScratchNudge(float jx, int deck)` | src/audio_engine.cpp:9184 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJSeek(float posFrac, int deck)` | src/audio_engine.cpp:9105 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJSetFilter(float pos, int deck)` | src/audio_engine.cpp:9263 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJSetGain(float gain, int deck)` | src/audio_engine.cpp:9262 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJSetGrainAmount(float amount01, int deck)` | src/audio_engine.cpp:9205 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJSetReverse(bool reverse, int deck)` | src/audio_engine.cpp:9128 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJSetSpeed(float speed, int deck)` | src/audio_engine.cpp:9121 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJSetStutterParams(float lengthSec, float smooth01, float rate, bool reverse...)` | src/audio_engine.cpp:9215 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJStreamActive()` | src/audio_engine.cpp:9278 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJStutterEnd(int deck)` | src/audio_engine.cpp:9251 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJStutterStart(float bpmForSync, int deck)` | src/audio_engine.cpp:9237 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJTick()` | src/audio_engine.cpp:9103 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioDJViewWave(int32_t a, int32_t b, uint8_t* out, int bins, int deck)` | src/audio_engine.cpp:9146 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioCmdDrops()` | src/audio_engine.cpp:9404 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioComputeGranular2Slices(uint8_t sampleIdx, uint8_t nSlices, uint8_t* waveform128)` | src/audio_engine.cpp:8437 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioComputeStoneWaveform(uint8_t* waveform128)` | src/audio_engine.cpp:8215 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioDJCanPlayYet(int deck)` | src/audio_engine.cpp:9103 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJCloseFiles()` | src/audio_engine.cpp:9315 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJComputeWaveform(uint8_t* waveform128, int deck)` | src/audio_engine.cpp:9170 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJForceQuiesce()` | src/audio_engine.cpp:9316 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJGetChunkGen(int deck)` | src/audio_engine.cpp:9121 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJGetChunkProgressFrac(int deck)` | src/audio_engine.cpp:9151 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJGetDecodedFrames(int deck)` | src/audio_engine.cpp:9112 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJGetGrainAmount(int deck)` | src/audio_engine.cpp:9241 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJGetLengthSeconds(int deck)` | src/audio_engine.cpp:9214 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJGetLoadGen(int deck)` | src/audio_engine.cpp:9118 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJGetPosFrac(int deck)` | src/audio_engine.cpp:9148 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJGetReverse(int deck)` | src/audio_engine.cpp:9167 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJGetSpeed(int deck)` | src/audio_engine.cpp:9160 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJIsLoaded(int deck)` | src/audio_engine.cpp:9102 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJIsPlaying(int deck)` | src/audio_engine.cpp:9137 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJIsReverseReady(int deck)` | src/audio_engine.cpp:9168 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJIsStuttering(int deck)` | src/audio_engine.cpp:9293 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJJobBusy()` | src/audio_engine.cpp:9314 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJLoadError(int deck)` | src/audio_engine.cpp:9105 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJLoop(float beats, float bpmNow, int deck)` | src/audio_engine.cpp:9299 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJPeaks(uint32_t* n, uint32_t* framesPerPeak, int deck)` | src/audio_engine.cpp:9205 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJPlayPause(bool playing, int deck)` | src/audio_engine.cpp:9123 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJPosFrames(int deck)` | src/audio_engine.cpp:9310 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJRate(int deck)` | src/audio_engine.cpp:9311 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJScratchEnd(int deck)` | src/audio_engine.cpp:9234 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJScratchNudge(float jx, int deck)` | src/audio_engine.cpp:9219 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJSeek(float posFrac, int deck)` | src/audio_engine.cpp:9140 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJSetFilter(float pos, int deck)` | src/audio_engine.cpp:9298 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJSetGain(float gain, int deck)` | src/audio_engine.cpp:9297 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJSetGrainAmount(float amount01, int deck)` | src/audio_engine.cpp:9240 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJSetReverse(bool reverse, int deck)` | src/audio_engine.cpp:9163 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJSetSpeed(float speed, int deck)` | src/audio_engine.cpp:9156 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJSetStutterParams(float lengthSec, float smooth01, float rate, bool reverse...)` | src/audio_engine.cpp:9250 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJStreamActive()` | src/audio_engine.cpp:9313 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJStutterEnd(int deck)` | src/audio_engine.cpp:9286 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJStutterStart(float bpmForSync, int deck)` | src/audio_engine.cpp:9272 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJTick()` | src/audio_engine.cpp:9138 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioDJViewWave(int32_t a, int32_t b, uint8_t* out, int bins, int deck)` | src/audio_engine.cpp:9181 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioDrum2Choke(uint8_t padIdx, uint8_t fadeMs)` | src/audio_engine.cpp:6522 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioDrum2Hit(uint8_t padIdx, float vel, uint8_t midiNote, float decayMs)` | src/audio_engine.cpp:6517 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioDrumLegacyHit(uint8_t oldPad, float vel, uint8_t note, float decayMs)` | src/audio_engine.cpp:6541 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
@@ -233,41 +233,41 @@
 | `audioFxClock(float bpm)` | src/audio_engine.cpp:5967 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioFxStepSync(int step)` | src/audio_engine.cpp:5975 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioGetShapeDefaults(SynthShape shape, float *cutoffHz, float *resonance, floa...)` | src/audio_engine.cpp:3052 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `audioGrainCap()` | src/audio_engine.cpp:7967 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainCopy(uint32_t from, int16_t* dst, uint32_t n)` | src/audio_engine.cpp:7993 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainDiv()` | src/audio_engine.cpp:7969 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainDroneParts(const float* a, const float* b, int n)` | src/audio_engine.cpp:7935 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainFocus(float mix, uint8_t mode)` | src/audio_engine.cpp:7942 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainFrom()` | src/audio_engine.cpp:7931 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainIsLong()` | src/audio_engine.cpp:7924 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainLen()` | src/audio_engine.cpp:7966 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainLoad(const char* path, float from, float to, bool fit)` | src/audio_engine.cpp:7925 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainLoadFrac()` | src/audio_engine.cpp:7972 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainLong(bool on)` | src/audio_engine.cpp:7923 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainMaxGrains(bool reset)` | src/audio_engine.cpp:7974 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainNote(int voice, int semis)` | src/audio_engine.cpp:7958 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainNotePos(int voice, int semis, float pos)` | src/audio_engine.cpp:7947 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainOpen(bool on)` | src/audio_engine.cpp:7917 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainRate()` | src/audio_engine.cpp:7968 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainRec(uint8_t mode)` | src/audio_engine.cpp:7959 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainRecMode()` | src/audio_engine.cpp:7964 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainScan()` | src/audio_engine.cpp:7971 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainScanTo(float frac)` | src/audio_engine.cpp:7946 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainSpawned()` | src/audio_engine.cpp:7973 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainState()` | src/audio_engine.cpp:7965 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainVis(uint16_t* pos, uint8_t* amp, int max)` | src/audio_engine.cpp:7975 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainWave(uint8_t* out, int cols)` | src/audio_engine.cpp:7981 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGrainWrite()` | src/audio_engine.cpp:7970 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGranular2HasReverse(uint8_t sampleIdx)` | src/audio_engine.cpp:8709 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioGranular2Live(uint8_t oscIdx, uint8_t sampleIdx, uint8_t sliceIdx, bool...)` | src/audio_engine.cpp:8684 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioGranular2LoadGen(uint8_t sampleIdx)` | src/audio_engine.cpp:8370 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGranular2LoadInfo(uint8_t sampleIdx, float* decodedSec, uint8_t* err)` | src/audio_engine.cpp:8381 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGranular2LoadStage(uint8_t sampleIdx, uint8_t *pct, uint8_t *err)` | src/audio_engine.cpp:8367 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGranular2Peak(uint8_t sampleIdx)` | src/audio_engine.cpp:8374 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioGranular2SampleLenMs(uint8_t sampleIdx)` | src/audio_engine.cpp:8711 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioGranular2SetBoost(uint8_t sampleIdx, float boost)` | src/audio_engine.cpp:8700 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioGranular2SetBus(uint8_t bus)` | src/audio_engine.cpp:8691 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioGranular2ViewWave(uint8_t sampleIdx, float f0, float f1, uint8_t* out128, u...)` | src/audio_engine.cpp:8384 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainCap()` | src/audio_engine.cpp:8001 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainCopy(uint32_t from, int16_t* dst, uint32_t n)` | src/audio_engine.cpp:8027 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainDiv()` | src/audio_engine.cpp:8003 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainDroneParts(const float* a, const float* b, int n)` | src/audio_engine.cpp:7969 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainFocus(float mix, uint8_t mode)` | src/audio_engine.cpp:7976 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainFrom()` | src/audio_engine.cpp:7965 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainIsLong()` | src/audio_engine.cpp:7958 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainLen()` | src/audio_engine.cpp:8000 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainLoad(const char* path, float from, float to, bool fit)` | src/audio_engine.cpp:7959 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainLoadFrac()` | src/audio_engine.cpp:8006 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainLong(bool on)` | src/audio_engine.cpp:7957 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainMaxGrains(bool reset)` | src/audio_engine.cpp:8008 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainNote(int voice, int semis)` | src/audio_engine.cpp:7992 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainNotePos(int voice, int semis, float pos)` | src/audio_engine.cpp:7981 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainOpen(bool on)` | src/audio_engine.cpp:7951 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainRate()` | src/audio_engine.cpp:8002 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainRec(uint8_t mode)` | src/audio_engine.cpp:7993 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainRecMode()` | src/audio_engine.cpp:7998 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainScan()` | src/audio_engine.cpp:8005 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainScanTo(float frac)` | src/audio_engine.cpp:7980 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainSpawned()` | src/audio_engine.cpp:8007 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainState()` | src/audio_engine.cpp:7999 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainVis(uint16_t* pos, uint8_t* amp, int max)` | src/audio_engine.cpp:8009 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainWave(uint8_t* out, int cols)` | src/audio_engine.cpp:8015 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGrainWrite()` | src/audio_engine.cpp:8004 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGranular2HasReverse(uint8_t sampleIdx)` | src/audio_engine.cpp:8744 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioGranular2Live(uint8_t oscIdx, uint8_t sampleIdx, uint8_t sliceIdx, bool...)` | src/audio_engine.cpp:8719 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioGranular2LoadGen(uint8_t sampleIdx)` | src/audio_engine.cpp:8405 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGranular2LoadInfo(uint8_t sampleIdx, float* decodedSec, uint8_t* err)` | src/audio_engine.cpp:8416 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGranular2LoadStage(uint8_t sampleIdx, uint8_t *pct, uint8_t *err)` | src/audio_engine.cpp:8402 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGranular2Peak(uint8_t sampleIdx)` | src/audio_engine.cpp:8409 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioGranular2SampleLenMs(uint8_t sampleIdx)` | src/audio_engine.cpp:8746 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioGranular2SetBoost(uint8_t sampleIdx, float boost)` | src/audio_engine.cpp:8735 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioGranular2SetBus(uint8_t bus)` | src/audio_engine.cpp:8726 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioGranular2ViewWave(uint8_t sampleIdx, float f0, float f1, uint8_t* out128, u...)` | src/audio_engine.cpp:8419 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
 | `audioHandlerTask(void*)` | src/main.cpp:16425 | [src/main.cpp § MIDI IN (proposition 07)](communities/src_main_cpp_MIDI_IN_proposition_07.md) |
 | `audioHeapReport()` | src/audio_engine.cpp:3849 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
 | `audioInit()` | src/audio_engine.cpp:2827 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
@@ -284,27 +284,27 @@
 | `audioInputSetMonitor(float gain)` | src/audio_engine.cpp:4932 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioInputSetTone(float hz)` | src/audio_engine.cpp:4934 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioInputUse(bool on)` | src/audio_engine.cpp:4815 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `audioIsGranular2Ready(uint8_t sampleIdx)` | src/audio_engine.cpp:8365 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioIsStoneReady()` | src/audio_engine.cpp:8151 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioIsStreamingDone()` | src/audio_engine.cpp:9049 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeyError(uint8_t keyIdx)` | src/audio_engine.cpp:8950 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeyLengthMs(uint8_t keyIdx)` | src/audio_engine.cpp:8964 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeyLoaded(uint8_t keyIdx)` | src/audio_engine.cpp:8925 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeyLoadStage(uint8_t keyIdx, uint8_t *pct, uint8_t *err)` | src/audio_engine.cpp:8932 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeyPitchShift(float semis)` | src/audio_engine.cpp:8804 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeyPlayFrac(uint8_t k)` | src/audio_engine.cpp:8866 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeysBorrow()` | src/audio_engine.cpp:8984 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeySliceMarks(uint8_t k, int n)` | src/audio_engine.cpp:8856 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeySounding(uint8_t keyIdx)` | src/audio_engine.cpp:8963 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeySourced(uint8_t keyIdx)` | src/audio_engine.cpp:8928 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeysReturn()` | src/audio_engine.cpp:8993 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeysSetBus(uint8_t first, uint8_t n, uint8_t bus)` | src/audio_engine.cpp:8811 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeyStreamed(uint8_t keyIdx)` | src/audio_engine.cpp:8957 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeyStreamStillPlaying(uint8_t keyIdx)` | src/audio_engine.cpp:9007 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeysWhole(uint8_t from, uint8_t n)` | src/audio_engine.cpp:8011 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioKeysWithHeads(uint8_t from, uint8_t n)` | src/audio_engine.cpp:8021 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioKeyViewWave(uint8_t k, float f0, float f1, uint8_t* out128)` | src/audio_engine.cpp:8885 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioKeyWin(uint8_t k, float vel, float f0, float f1, float from, boo...)` | src/audio_engine.cpp:8814 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioIsGranular2Ready(uint8_t sampleIdx)` | src/audio_engine.cpp:8400 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioIsStoneReady()` | src/audio_engine.cpp:8186 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioIsStreamingDone()` | src/audio_engine.cpp:9084 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeyError(uint8_t keyIdx)` | src/audio_engine.cpp:8985 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeyLengthMs(uint8_t keyIdx)` | src/audio_engine.cpp:8999 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeyLoaded(uint8_t keyIdx)` | src/audio_engine.cpp:8960 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeyLoadStage(uint8_t keyIdx, uint8_t *pct, uint8_t *err)` | src/audio_engine.cpp:8967 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeyPitchShift(float semis)` | src/audio_engine.cpp:8839 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeyPlayFrac(uint8_t k)` | src/audio_engine.cpp:8901 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeysBorrow()` | src/audio_engine.cpp:9019 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeySliceMarks(uint8_t k, int n)` | src/audio_engine.cpp:8891 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeySounding(uint8_t keyIdx)` | src/audio_engine.cpp:8998 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeySourced(uint8_t keyIdx)` | src/audio_engine.cpp:8963 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeysReturn()` | src/audio_engine.cpp:9028 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeysSetBus(uint8_t first, uint8_t n, uint8_t bus)` | src/audio_engine.cpp:8846 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeyStreamed(uint8_t keyIdx)` | src/audio_engine.cpp:8992 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeyStreamStillPlaying(uint8_t keyIdx)` | src/audio_engine.cpp:9042 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeysWhole(uint8_t from, uint8_t n)` | src/audio_engine.cpp:8046 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioKeysWithHeads(uint8_t from, uint8_t n)` | src/audio_engine.cpp:8056 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioKeyViewWave(uint8_t k, float f0, float f1, uint8_t* out128)` | src/audio_engine.cpp:8920 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioKeyWin(uint8_t k, float vel, float f0, float f1, float from, boo...)` | src/audio_engine.cpp:8849 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioLibFxSet(int k, int rackType, const float *v, int nv, bool on)` | src/audio_engine.cpp:6047 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioLinesClip()` | src/audio_engine.cpp:4445 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioLinesLine(int c, float gainLin, float vol, float pan, bool mute)` | src/audio_engine.cpp:4433 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
@@ -312,19 +312,19 @@
 | `audioLinesSet(bool on)` | src/audio_engine.cpp:4420 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioLinesStereo()` | src/audio_engine.cpp:4446 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioLoad()` | src/audio_engine.cpp:2717 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `audioLoadAndPlay(const char* path, uint16_t preset, float vel)` | src/audio_engine.cpp:9021 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioLoadDJTrack(const char* path, int deck)` | src/audio_engine.cpp:9053 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioLoadFromSD(const char* path, uint16_t preset)` | src/audio_engine.cpp:9032 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioLoadGranular2Source(const char* path, uint8_t sampleIdx)` | src/audio_engine.cpp:8357 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioLoadKey(const char* path, uint8_t keyIdx)` | src/audio_engine.cpp:8767 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioLoadMp3FromSD(const char* path, uint16_t preset)` | src/audio_engine.cpp:9034 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioLoadStone(const char* path)` | src/audio_engine.cpp:8143 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioLoadWavFromSD(const char* path, uint16_t preset)` | src/audio_engine.cpp:9033 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioLoadAndPlay(const char* path, uint16_t preset, float vel)` | src/audio_engine.cpp:9056 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioLoadDJTrack(const char* path, int deck)` | src/audio_engine.cpp:9088 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioLoadFromSD(const char* path, uint16_t preset)` | src/audio_engine.cpp:9067 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioLoadGranular2Source(const char* path, uint8_t sampleIdx)` | src/audio_engine.cpp:8392 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioLoadKey(const char* path, uint8_t keyIdx)` | src/audio_engine.cpp:8802 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioLoadMp3FromSD(const char* path, uint16_t preset)` | src/audio_engine.cpp:9069 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioLoadStone(const char* path)` | src/audio_engine.cpp:8178 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioLoadWavFromSD(const char* path, uint16_t preset)` | src/audio_engine.cpp:9068 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioMachineChoke(uint8_t pad, float fadeMs)` | src/machine_dsp.inc:257 | [src/machine_dsp.inc](communities/src_machine_dsp_inc.md) |
 | `audioMachineHit(uint8_t pad, float velocity, float tuneOfs, float decayMul)` | src/machine_dsp.inc:250 | [src/machine_dsp.inc](communities/src_machine_dsp_inc.md) |
 | `audioMachineSetPad(uint8_t pad, const MachinePatch &p)` | src/machine_dsp.inc:249 | [src/machine_dsp.inc](communities/src_machine_dsp_inc.md) |
 | `audioMachineSounding()` | src/machine_dsp.inc:264 | [src/machine_dsp.inc](communities/src_machine_dsp_inc.md) |
-| `audioMasterVolume()` | src/audio_engine.cpp:8894 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioMasterVolume()` | src/audio_engine.cpp:8929 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioMetalChoke(uint8_t pad, float fadeMs)` | src/metal_sophie.inc:500 | [src/metal_sophie.inc](communities/src_metal_sophie_inc.md) |
 | `audioMetalHit(uint8_t pad, float velocity, float tuneOfs, float decayMul)` | src/metal_sophie.inc:493 | [src/metal_sophie.inc](communities/src_metal_sophie_inc.md) |
 | `audioMetalPadAmp(uint8_t pad)` | src/metal_sophie.inc:513 | [src/metal_sophie.inc](communities/src_metal_sophie_inc.md) |
@@ -355,15 +355,15 @@
 | `audioOutRender(int16_t *stereo, int frames)` | src/audio_engine.cpp:2698 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `audioOutReport(const audio_out_stats_t *s)` | src/audio_engine.cpp:2735 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `audioOutStart()` | src/audio_engine.cpp:2764 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `audioPadsHeapFree()` | src/audio_engine.cpp:8009 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioPadsHeapFree()` | src/audio_engine.cpp:8044 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
 | `audioPlayDrumPad(uint8_t col, float vel)` | src/audio_engine.cpp:6213 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `audioPlayGranular2(uint8_t oscIdx, uint8_t sampleIdx, uint8_t sliceIdx, bool...)` | src/audio_engine.cpp:8675 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioPlayGranular2Ful(uint8_t oscIdx, uint8_t sampleIdx, bool reverse, float ve...)` | src/audio_engine.cpp:8693 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioPlayKey(uint8_t keyIdx, float vel)` | src/audio_engine.cpp:8779 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioPlayKeyEx(uint8_t keyIdx, float vel, bool rev, float semis, float d...)` | src/audio_engine.cpp:8781 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioPlayKeyRev(uint8_t keyIdx, float vel)` | src/audio_engine.cpp:8780 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioPlayKeyWin(uint8_t k, float vel, float f0, float f1, bool loop, bool...)` | src/audio_engine.cpp:8796 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioPlaySamplePreset(uint16_t preset, float vel)` | src/audio_engine.cpp:9036 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioPlayGranular2(uint8_t oscIdx, uint8_t sampleIdx, uint8_t sliceIdx, bool...)` | src/audio_engine.cpp:8710 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioPlayGranular2Ful(uint8_t oscIdx, uint8_t sampleIdx, bool reverse, float ve...)` | src/audio_engine.cpp:8728 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioPlayKey(uint8_t keyIdx, float vel)` | src/audio_engine.cpp:8814 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioPlayKeyEx(uint8_t keyIdx, float vel, bool rev, float semis, float d...)` | src/audio_engine.cpp:8816 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioPlayKeyRev(uint8_t keyIdx, float vel)` | src/audio_engine.cpp:8815 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioPlayKeyWin(uint8_t k, float vel, float f0, float f1, bool loop, bool...)` | src/audio_engine.cpp:8831 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioPlaySamplePreset(uint16_t preset, float vel)` | src/audio_engine.cpp:9071 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioPostNote(uint8_t note, float vel)` | src/main.cpp:15323 | [src/main.cpp § AUDIO EVENT BRIDGE](communities/src_main_cpp_AUDIO_EVENT_BRIDGE.md) |
 | `audioProfTake(char *o, int n)` | src/audio_engine.cpp:2692 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `audioPunchCrush(int bits, int hold)` | src/audio_engine.cpp:5677 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
@@ -390,10 +390,10 @@
 | `audioRackRoute()` | src/audio_engine.cpp:3692 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
 | `audioRackTakeFull()` | src/audio_engine.cpp:3911 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
 | `audioRackTick()` | src/audio_engine.cpp:3924 | [src/audio_engine.cpp § RACK (MODE_RACK)](communities/src_audio_engine_cpp_RACK_MODE_RACK.md) |
-| `audioRateCoeffs()` | src/audio_engine.cpp:9291 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioRateCoeffs()` | src/audio_engine.cpp:9326 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioRecChannels()` | src/audio_engine.cpp:4995 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioRecLost()` | src/audio_engine.cpp:5109 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `audioRecReplayBoost()` | src/audio_engine.cpp:8893 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioRecReplayBoost()` | src/audio_engine.cpp:8928 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioRecSource(uint8_t src)` | src/audio_engine.cpp:4996 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioRecStart(uint8_t ch)` | src/audio_engine.cpp:4967 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioRecStemActive(uint32_t withinMs)` | src/audio_engine.cpp:5039 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
@@ -407,8 +407,8 @@
 | `audioRecTakeStems(int16_t *out, int16_t *stems, int max)` | src/audio_engine.cpp:5110 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioReportFlush()` | src/audio_engine.cpp:2728 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `audioRestoreShapeFilter(SynthShape shape)` | src/audio_engine.cpp:5752 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `audioSampleLevel()` | src/audio_engine.cpp:8889 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioSampleRate()` | src/audio_engine.cpp:9316 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioSampleLevel()` | src/audio_engine.cpp:8924 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioSampleRate()` | src/audio_engine.cpp:9351 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioSerumAllOff()` | src/serum_dsp.inc:310 | [src/serum_dsp.inc](communities/src_serum_dsp_inc.md) |
 | `audioSerumCap()` | src/serum_dsp.inc:321 | [src/serum_dsp.inc](communities/src_serum_dsp_inc.md) |
 | `audioSerumCostUs()` | src/audio_engine.cpp:3351 | [src/audio_engine.cpp § MACHINE (MODE_MACHINE)](communities/src_audio_engine_cpp_MACHINE_MODE_MACHINE.md) |
@@ -421,7 +421,7 @@
 | `audioSerumSounding()` | src/serum_dsp.inc:319 | [src/serum_dsp.inc](communities/src_serum_dsp_inc.md) |
 | `audioSetAllFilters(float cutoffHz, float resonance)` | src/audio_engine.cpp:5770 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSetAllFiltersT(float cutoffHz, float resonance, uint8_t filterType)` | src/audio_engine.cpp:5771 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `audioSetBusGain(int bus, float gain)` | src/audio_engine.cpp:8902 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioSetBusGain(int bus, float gain)` | src/audio_engine.cpp:8937 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioSetChorus(float level, float lfo_freq, float depth)` | src/audio_engine.cpp:5850 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSetCompExtra(float releaseMs, float makeupDb)` | src/audio_engine.cpp:6196 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSetCompressor(float threshold, float ratio, bool on)` | src/audio_engine.cpp:6197 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
@@ -441,7 +441,7 @@
 | `audioSetFmDepth(float depth)` | src/audio_engine.cpp:5824 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSetFmParams(float depth, float cutoffHz, float resonance)` | src/audio_engine.cpp:5815 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSetFxOrder(const uint8_t *fxIdx, uint8_t count)` | src/audio_engine.cpp:2610 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `audioSetGranular2Windows(uint8_t sampleIdx, const float* f0, const float* f1, int n)` | src/audio_engine.cpp:8439 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioSetGranular2Windows(uint8_t sampleIdx, const float* f0, const float* f1, int n)` | src/audio_engine.cpp:8474 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
 | `audioSetJackBoostDb(float db)` | src/audio_engine.cpp:5661 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSetLadderFilter(float cutoffHz, float resonance, bool on)` | src/audio_engine.cpp:6164 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSetMonoOut(bool on)` | src/audio_engine.cpp:2969 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
@@ -456,8 +456,8 @@
 | `audioSetReverb(float level, float liveness, float damping, float xover_hz)` | src/audio_engine.cpp:5836 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSetRingmod(float freqHz, float mix, bool on)` | src/audio_engine.cpp:6181 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSetRingMode(uint8_t mode)` | src/audio_engine.cpp:6180 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `audioSetSampleRate(int sr)` | src/audio_engine.cpp:9322 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioSetSampleVolume(float v)` | src/audio_engine.cpp:8895 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioSetSampleRate(int sr)` | src/audio_engine.cpp:9357 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioSetSampleVolume(float v)` | src/audio_engine.cpp:8930 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioSetShape(SynthShape shape)` | src/audio_engine.cpp:3021 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `audioSetSlicer(float sliceSteps, uint8_t pattern, float depth, float len...)` | src/audio_engine.cpp:6024 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSetT303Volume(float vol)` | src/audio_engine.cpp:2964 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
@@ -475,12 +475,13 @@
 | `audioSirenJoy(float bendSemis, float lfoMul)` | src/audio_engine.cpp:3326 | [src/audio_engine.cpp § SIREN (MODE_SIREN)](communities/src_audio_engine_cpp_SIREN_MODE_SIREN.md) |
 | `audioSirenSet(uint8_t voice, const SirenParams &p, bool gate, bool trigger)` | src/audio_engine.cpp:3318 | [src/audio_engine.cpp § SIREN (MODE_SIREN)](communities/src_audio_engine_cpp_SIREN_MODE_SIREN.md) |
 | `audioSirenSounding()` | src/audio_engine.cpp:3337 | [src/audio_engine.cpp § SIREN (MODE_SIREN)](communities/src_audio_engine_cpp_SIREN_MODE_SIREN.md) |
-| `audioSlicerDetect(uint8_t sampleIdx, int nCuts, float f0, float f1, int gri...)` | src/audio_engine.cpp:8471 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioSlicerResult(float* cuts)` | src/audio_engine.cpp:8480 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioSmpConversions()` | src/audio_engine.cpp:8002 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioSmpReadCost(uint32_t *n, uint32_t *us, uint32_t *maxUs, bool resetMax)` | src/audio_engine.cpp:8003 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioSmpReads()` | src/audio_engine.cpp:8007 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioSmpUnderruns()` | src/audio_engine.cpp:8001 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioSlicerDetect(uint8_t sampleIdx, int nCuts, float f0, float f1, int gri...)` | src/audio_engine.cpp:8506 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioSlicerResult(float* cuts)` | src/audio_engine.cpp:8515 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioSmpConversions()` | src/audio_engine.cpp:8036 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioSmpReadCost(uint32_t *n, uint32_t *us, uint32_t *maxUs, bool resetMax)` | src/audio_engine.cpp:8038 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioSmpReads()` | src/audio_engine.cpp:8042 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioSmpRetries()` | src/audio_engine.cpp:8037 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioSmpUnderruns()` | src/audio_engine.cpp:8035 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
 | `audioSpkCalBypass(bool on)` | src/audio_engine.cpp:4552 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSpkEqBandHz(int b)` | src/audio_engine.cpp:4486 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSpkEqResponseDb(const float* db, float hz)` | src/audio_engine.cpp:4567 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
@@ -488,27 +489,27 @@
 | `audioSpkEqSpeaker(bool speakerOn)` | src/audio_engine.cpp:4582 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSpkProtHpHz()` | src/audio_engine.cpp:4553 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSpkProtResponseDb(float hz)` | src/audio_engine.cpp:4566 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `audioSSCloseFiles()` | src/audio_engine.cpp:9016 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioSSForceQuiesce()` | src/audio_engine.cpp:9017 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioSSJobBusy()` | src/audio_engine.cpp:9015 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioSSStreamActive()` | src/audio_engine.cpp:9011 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioSSTick()` | src/audio_engine.cpp:9009 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioStoneAllNotesOff()` | src/audio_engine.cpp:8175 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioStoneApplyWindow(float startFrac, float endFrac, bool loopMode)` | src/audio_engine.cpp:8188 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioStoneGetLoopMode()` | src/audio_engine.cpp:8200 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioStoneInit()` | src/audio_engine.cpp:8137 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioStoneLengthMs()` | src/audio_engine.cpp:8154 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioStoneLoadInfo(float* decodedSec, uint8_t* err)` | src/audio_engine.cpp:8152 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioStoneNoteOff(uint8_t note)` | src/audio_engine.cpp:8171 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioStoneNoteOn(uint8_t note, float velocity)` | src/audio_engine.cpp:8159 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioStonePlayFrac()` | src/audio_engine.cpp:8874 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioStoneSetLoopMode(bool loop)` | src/audio_engine.cpp:8199 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioStoneViewWave(float f0, float f1, uint8_t* out128)` | src/audio_engine.cpp:8153 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `audioStopAllSamples()` | src/audio_engine.cpp:9000 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioStopGranular2(uint8_t oscIdx, uint32_t atMs)` | src/audio_engine.cpp:8703 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioStopKey(uint8_t keyIdx)` | src/audio_engine.cpp:8784 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioStopSamplePreset(uint16_t preset)` | src/audio_engine.cpp:9043 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioStreamWorkersInit()` | src/audio_engine.cpp:8725 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioSSCloseFiles()` | src/audio_engine.cpp:9051 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioSSForceQuiesce()` | src/audio_engine.cpp:9052 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioSSJobBusy()` | src/audio_engine.cpp:9050 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioSSStreamActive()` | src/audio_engine.cpp:9046 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioSSTick()` | src/audio_engine.cpp:9044 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioStoneAllNotesOff()` | src/audio_engine.cpp:8210 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioStoneApplyWindow(float startFrac, float endFrac, bool loopMode)` | src/audio_engine.cpp:8223 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioStoneGetLoopMode()` | src/audio_engine.cpp:8235 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioStoneInit()` | src/audio_engine.cpp:8172 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioStoneLengthMs()` | src/audio_engine.cpp:8189 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioStoneLoadInfo(float* decodedSec, uint8_t* err)` | src/audio_engine.cpp:8187 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioStoneNoteOff(uint8_t note)` | src/audio_engine.cpp:8206 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioStoneNoteOn(uint8_t note, float velocity)` | src/audio_engine.cpp:8194 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioStonePlayFrac()` | src/audio_engine.cpp:8909 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioStoneSetLoopMode(bool loop)` | src/audio_engine.cpp:8234 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioStoneViewWave(float f0, float f1, uint8_t* out128)` | src/audio_engine.cpp:8188 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `audioStopAllSamples()` | src/audio_engine.cpp:9035 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioStopGranular2(uint8_t oscIdx, uint32_t atMs)` | src/audio_engine.cpp:8738 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioStopKey(uint8_t keyIdx)` | src/audio_engine.cpp:8819 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioStopSamplePreset(uint16_t preset)` | src/audio_engine.cpp:9078 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioStreamWorkersInit()` | src/audio_engine.cpp:8760 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioSW2Deactivate()` | src/audio_engine.cpp:6497 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSW2Init(float cutoff, float reso, float decay, uint8_t numVoices,...)` | src/audio_engine.cpp:6487 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioSW2SetBlend(float p2)` | src/audio_engine.cpp:6505 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
@@ -528,15 +529,15 @@
 | `audioT303Wave(uint8_t amyWave)` | src/audio_engine.cpp:6360 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioT303Wavefold(float depth)` | src/audio_engine.cpp:6433 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `audioT303WavefoldAsym(float depth)` | src/audio_engine.cpp:6458 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `audioTestLoadFail(int n)` | src/audio_engine.cpp:8927 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioTestLoadFail(int n)` | src/audio_engine.cpp:8962 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `audioTestMeasure()` | src/audio_engine.cpp:2632 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `audioTestMute(bool on)` | src/audio_engine.cpp:2630 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `audioTestMuted()` | src/audio_engine.cpp:2631 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `audioTestStatsGet(AudioTestStats* out)` | src/audio_engine.cpp:2633 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `audioTestTap(int16_t *stereo, int frames)` | src/audio_engine.cpp:2638 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `audioUnloadGranular2()` | src/audio_engine.cpp:8723 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioUnloadGranular2Slot(uint8_t sampleIdx)` | src/audio_engine.cpp:8717 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `audioUnloadKey(uint8_t k)` | src/audio_engine.cpp:8785 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioUnloadGranular2()` | src/audio_engine.cpp:8758 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioUnloadGranular2Slot(uint8_t sampleIdx)` | src/audio_engine.cpp:8752 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `audioUnloadKey(uint8_t k)` | src/audio_engine.cpp:8820 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `autoApply(const AutoLane& L, float delta, bool steer)` | src/auto_rec.inc:200 | [src/auto_rec.inc](communities/src_auto_rec_inc.md) |
 | `autoCount()` | src/auto_rec.inc:91 | [src/auto_rec.inc](communities/src_auto_rec_inc.md) |
 | `autoCtxGet(AutoCtx& c)` | src/auto_rec.inc:43 | [src/auto_rec.inc](communities/src_auto_rec_inc.md) |
@@ -714,7 +715,7 @@
 | `conv_blobs(const int16_t *taps, int n, ConvBlob *out)` | engine/modules/fx2_modules.cpp:1218 | [engine/modules/fx2_modules.cpp](communities/engine_modules_fx2_modules_cpp.md) |
 | `conv_builtin_ir(int which, int len, int16_t *out)` | engine/modules/fx2_modules.cpp:1216 | [engine/modules/fx2_modules.cpp](communities/engine_modules_fx2_modules_cpp.md) |
 | `convertGifAnimToBvid(const String& path)` | src/main.cpp:6074 | [src/main.cpp § SAMPLE BROWSER](communities/src_main_cpp_SAMPLE_BROWSER.md) |
-| `convertStep()` | src/audio_engine.cpp:6930 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `convertStep()` | src/audio_engine.cpp:6963 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `cookAndLoadDrumSamples()` | src/audio_engine.cpp:1385 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `cookDrumSample(std::vector<uint8_t> &out, bool (*build)(GraphDesc &, con...)` | src/audio_engine.cpp:1247 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `cordic_bins_scratch()` | engine/dsp/cordic.h:37 | [engine/dsp/cordic.h](communities/engine_dsp_cordic_h.md) |
@@ -777,10 +778,10 @@
 | `djLoopSet(int d)` | src/modes/dj.inc:91 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `djModeBtn(int i, char* lbl, size_t n, bool act)` | src/modes/dj.inc:246 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `djOpen()` | src/modes/browser.inc:58 | [src/modes/browser.inc](communities/src_modes_browser_inc.md) |
-| `djPeaksStep()` | src/audio_engine.cpp:7430 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `djPeaksStep()` | src/audio_engine.cpp:7464 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `djPlay()` | src/modes/dj.inc:240 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `djPlayToggle(int d)` | src/modes/dj.inc:86 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
-| `djPos()` | src/audio_engine.cpp:7165 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `djPos()` | src/audio_engine.cpp:7199 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `djPotLive(int i, char* out, size_t n, float* norm)` | src/modes/dj.inc:284 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `djPots()` | src/modes/dj.inc:291 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `djPush(int d)` | src/modes/dj.inc:279 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
@@ -788,15 +789,15 @@
 | `djRecording()` | src/modes/dj.inc:135 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `djRecToggle()` | src/modes/dj.inc:113 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `djScroll(int d, int det)` | src/modes/dj.inc:215 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
-| `djSendBlob()` | src/audio_engine.cpp:7120 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `djService()` | src/audio_engine.cpp:7194 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `djSpawnGrain()` | src/audio_engine.cpp:7173 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `djStart()` | src/audio_engine.cpp:7153 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `djSendBlob()` | src/audio_engine.cpp:7154 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `djService()` | src/audio_engine.cpp:7228 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `djSpawnGrain()` | src/audio_engine.cpp:7207 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `djStart()` | src/audio_engine.cpp:7187 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `djStutter(int d)` | src/modes/dj.inc:97 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
-| `djStutterFrames(float sec)` | src/audio_engine.cpp:9209 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `djStutterFrames(float sec)` | src/audio_engine.cpp:9244 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `djSync(int d)` | src/modes/dj.inc:195 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `djTick()` | src/modes/dj.inc:313 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
-| `djTune(float speed)` | src/audio_engine.cpp:7116 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `djTune(float speed)` | src/audio_engine.cpp:7150 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `dlSyncEdited(rack_slot_t *s, int i)` | src/main.cpp:3688 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
 | `dlSyncPin(rack_slot_t *s)` | src/main.cpp:3679 | [src/main.cpp § THEMES](communities/src_main_cpp_THEMES.md) |
 | `dma_underrun_cb(i2s_chan_handle_t, i2s_event_data_t *, void *)` | src/audio_out_esp32.cpp:38 | [src/audio_out_esp32.cpp](communities/src_audio_out_esp32_cpp.md) |
@@ -849,7 +850,7 @@
 | `Multiplexer::dRead(uint8_t addr)` | simulator/sim_mux.cpp:71 | [simulator/sim_mux.cpp](communities/simulator_sim_mux_cpp.md) |
 | `Multiplexer::dRead(uint8_t addr)` | src/mux.cpp:28 | [src/mux.cpp](communities/src_mux_cpp.md) |
 | `driveShape(uint8_t type, int ch, float x, float pre, float invPk)` | src/audio_engine.cpp:1873 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
-| `dropBlockPeaks(SmpSource &s)` | src/audio_engine.cpp:6756 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `dropBlockPeaks(SmpSource &s)` | src/audio_engine.cpp:6761 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `drum2AltPopup(uint8_t pad, uint8_t mod)` | src/main.cpp:15393 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
 | `drum2PlayMod(uint8_t pi, uint8_t mod, float vel, uint8_t pitch, float ...)` | src/main.cpp:15370 | [src/main.cpp § NOTE KEY AUDIO HANDLER](communities/src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) |
 | `drumFnv(const uint8_t *p, size_t n)` | src/audio_engine.cpp:1369 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
@@ -913,144 +914,145 @@
 | `dx7_value_set(dx7_patch_t *p, int op, int v, float x)` | ritual/core/dx7.c:190 | [ritual/core/dx7.c](communities/ritual_core_dx7_c.md) |
 | `dx7_value_steps(int op, int v)` | ritual/core/dx7.c:211 | [ritual/core/dx7.c](communities/ritual_core_dx7_c.md) |
 | `dx7_value_valid(int op, int v)` | ritual/core/dx7.c:131 | [ritual/core/dx7.c](communities/ritual_core_dx7_c.md) |
-| `dxAfterLoad()` | src/modes/drums2.inc:1426 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxAfterLoad()` | src/modes/drums2.inc:1459 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
 | `dxAllOff()` | src/audio_engine.cpp:3532 | [src/audio_engine.cpp § DX7 (FM2's sound since 2026-12-11)](communities/src_audio_engine_cpp_DX7_FM2_s_sound_since_2026_12_11.md) |
-| `dxAlt(uint8_t pat, uint8_t pad, uint8_t s)` | src/modes/drums2.inc:173 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxAltPopup(uint8_t a, const char* what)` | src/modes/drums2.inc:822 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxBankFlip()` | src/modes/drums2.inc:816 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxButton(uint8_t btn, bool pressed)` | src/modes/drums2.inc:908 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxChoke(uint8_t pad, uint8_t fadeMs)` | src/modes/drums2.inc:517 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxCond(uint8_t pat, uint8_t pad, uint8_t s)` | src/modes/drums2.inc:175 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxCondFmt(uint8_t c, char* o, size_t n, float* norm)` | src/modes/drums2.inc:1058 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxCondOk(uint8_t p, uint8_t c)` | src/modes/drums2.inc:549 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxCurPat()` | src/modes/drums2.inc:746 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxDraw(char* buf, size_t bufN)` | src/modes/drums2.inc:1277 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxAlt(uint8_t pat, uint8_t pad, uint8_t s)` | src/modes/drums2.inc:181 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxAltPopup(uint8_t a, const char* what)` | src/modes/drums2.inc:830 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxBankFlip()` | src/modes/drums2.inc:824 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxButton(uint8_t btn, bool pressed)` | src/modes/drums2.inc:916 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxChoke(uint8_t pad, uint8_t fadeMs)` | src/modes/drums2.inc:525 | [src/modes/drums2.inc § DRUMS: the hits](communities/src_modes_drums2_inc_DRUMS_the_hits.md) |
+| `dxCond(uint8_t pat, uint8_t pad, uint8_t s)` | src/modes/drums2.inc:183 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxCondFmt(uint8_t c, char* o, size_t n, float* norm)` | src/modes/drums2.inc:1076 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxCondOk(uint8_t p, uint8_t c)` | src/modes/drums2.inc:557 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxCurPat()` | src/modes/drums2.inc:754 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxDraw(char* buf, size_t bufN)` | src/modes/drums2.inc:1310 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
 | `dxEngineInit()` | src/audio_engine.cpp:3458 | [src/audio_engine.cpp § DX7 (FM2's sound since 2026-12-11)](communities/src_audio_engine_cpp_DX7_FM2_s_sound_since_2026_12_11.md) |
-| `dxEnsure()` | src/modes/drums2.inc:244 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxEnter(uint8_t prev)` | src/modes/drums2.inc:876 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxExit(uint8_t next)` | src/modes/drums2.inc:877 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxFactoryModel(uint8_t pad)` | src/modes/drums2.inc:180 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxFactoryPad(uint8_t i)` | src/modes/drums2.inc:233 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxFamilyName(uint8_t m)` | src/modes/drums2.inc:194 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxFileName(uint8_t pad)` | src/modes/drums2.inc:195 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxFill()` | src/modes/drums2.inc:548 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxFire(uint8_t pat, uint8_t st)` | src/modes/drums2.inc:572 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxFirstHeld()` | src/modes/drums2.inc:823 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxFmt(int k, char* o, size_t n, float* norm)` | src/modes/drums2.inc:1051 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxFmtOf(uint8_t p, uint8_t dxSnd, int k, char* o, size_t n, float...)` | src/modes/drums2.inc:1021 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxGestClear(uint8_t pat)` | src/modes/drums2.inc:719 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxGestCopy(uint8_t src, uint8_t dst)` | src/modes/drums2.inc:730 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxGestLiveNext(int gn)` | src/modes/drums2.inc:741 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxGestPick(uint8_t pat)` | src/modes/drums2.inc:701 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxGestQueueNow(uint8_t pat)` | src/modes/drums2.inc:714 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxGestSetNow(uint8_t pat)` | src/modes/drums2.inc:708 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxGr()` | src/modes/drums2.inc:607 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxGrFmt(int k, char* o, size_t n, float* norm)` | src/modes/drums2.inc:1059 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxGridRows()` | src/modes/drums2.inc:1274 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxGrooveCycle()` | src/modes/drums2.inc:608 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxHasLock(uint8_t pat, uint8_t pad, uint8_t step)` | src/modes/drums2.inc:458 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxHistPush(uint8_t pad, const char* path)` | src/modes/drums2.inc:377 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxHit(uint8_t pad, float vel, float semi = 0.0f, float decMul =...)` | src/modes/drums2.inc:487 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxHitAlt(uint8_t pad, uint8_t alt, float vel, float semi, float de...)` | src/modes/drums2.inc:529 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxHitStep(uint8_t pat, uint8_t pad, uint8_t step)` | src/modes/drums2.inc:542 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxIsMetal(uint8_t pad)` | src/modes/drums2.inc:171 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxEnsure()` | src/modes/drums2.inc:252 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxEnter(uint8_t prev)` | src/modes/drums2.inc:884 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxExit(uint8_t next)` | src/modes/drums2.inc:885 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxFactoryModel(uint8_t pad)` | src/modes/drums2.inc:188 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxFactoryPad(uint8_t i)` | src/modes/drums2.inc:241 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxFamilyName(uint8_t m)` | src/modes/drums2.inc:202 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxFileName(uint8_t pad)` | src/modes/drums2.inc:203 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxFill()` | src/modes/drums2.inc:556 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxFire(uint8_t pat, uint8_t st)` | src/modes/drums2.inc:580 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxFirstHeld()` | src/modes/drums2.inc:831 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxFmt(int k, char* o, size_t n, float* norm)` | src/modes/drums2.inc:1069 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxFmtOf(uint8_t p, uint8_t dxSnd, int k, char* o, size_t n, float...)` | src/modes/drums2.inc:1039 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxGestClear(uint8_t pat)` | src/modes/drums2.inc:727 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxGestCopy(uint8_t src, uint8_t dst)` | src/modes/drums2.inc:738 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxGestLiveNext(int gn)` | src/modes/drums2.inc:749 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxGestPick(uint8_t pat)` | src/modes/drums2.inc:709 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxGestQueueNow(uint8_t pat)` | src/modes/drums2.inc:722 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxGestSetNow(uint8_t pat)` | src/modes/drums2.inc:716 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxGr()` | src/modes/drums2.inc:615 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxGrFmt(int k, char* o, size_t n, float* norm)` | src/modes/drums2.inc:1077 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxGridRows()` | src/modes/drums2.inc:1307 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxGrooveCycle()` | src/modes/drums2.inc:616 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxHasLock(uint8_t pat, uint8_t pad, uint8_t step)` | src/modes/drums2.inc:466 | [src/modes/drums2.inc § DRUMS: the hits](communities/src_modes_drums2_inc_DRUMS_the_hits.md) |
+| `dxHeldSweep()` | src/modes/drums2.inc:1268 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxHistPush(uint8_t pad, const char* path)` | src/modes/drums2.inc:385 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxHit(uint8_t pad, float vel, float semi = 0.0f, float decMul =...)` | src/modes/drums2.inc:495 | [src/modes/drums2.inc § DRUMS: the hits](communities/src_modes_drums2_inc_DRUMS_the_hits.md) |
+| `dxHitAlt(uint8_t pad, uint8_t alt, float vel, float semi, float de...)` | src/modes/drums2.inc:537 | [src/modes/drums2.inc § DRUMS: the hits](communities/src_modes_drums2_inc_DRUMS_the_hits.md) |
+| `dxHitStep(uint8_t pat, uint8_t pad, uint8_t step)` | src/modes/drums2.inc:550 | [src/modes/drums2.inc § DRUMS: the hits](communities/src_modes_drums2_inc_DRUMS_the_hits.md) |
+| `dxIsMetal(uint8_t pad)` | src/modes/drums2.inc:179 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
 | `dxJoy(float x)` | src/audio_engine.cpp:3539 | [src/audio_engine.cpp § DX7 (FM2's sound since 2026-12-11)](communities/src_audio_engine_cpp_DX7_FM2_s_sound_since_2026_12_11.md) |
-| `dxJoyBurst()` | src/modes/drums2.inc:1242 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxJoySet(float jx, float jy)` | src/modes/drums2.inc:1236 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxKey(uint8_t row, uint8_t col, bool pressed)` | src/modes/drums2.inc:948 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxJoyBurst()` | src/modes/drums2.inc:1260 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxJoySet(float jx, float jy)` | src/modes/drums2.inc:1254 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxKey(uint8_t row, uint8_t col, bool pressed)` | src/modes/drums2.inc:956 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
 | `dxKnob(int k, int v)` | src/audio_engine.cpp:3510 | [src/audio_engine.cpp § DX7 (FM2's sound since 2026-12-11)](communities/src_audio_engine_cpp_DX7_FM2_s_sound_since_2026_12_11.md) |
-| `dxLabels()` | src/modes/drums2.inc:869 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxLeds()` | src/modes/drums2.inc:1390 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxLen()` | src/modes/drums2.inc:178 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxLenChange(bool twice)` | src/modes/drums2.inc:765 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxLenOf(uint8_t pad)` | src/modes/drums2.inc:177 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxLkFmt(int k, const int8_t* l, char* o, size_t n, float* norm)` | src/modes/drums2.inc:1052 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxLkVal(int k, const int8_t* l)` | src/modes/drums2.inc:462 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxLabels()` | src/modes/drums2.inc:877 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxLeds()` | src/modes/drums2.inc:1423 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxLen()` | src/modes/drums2.inc:186 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxLenChange(bool twice)` | src/modes/drums2.inc:773 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxLenOf(uint8_t pad)` | src/modes/drums2.inc:185 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxLkFmt(int k, const int8_t* l, char* o, size_t n, float* norm)` | src/modes/drums2.inc:1070 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxLkVal(int k, const int8_t* l)` | src/modes/drums2.inc:470 | [src/modes/drums2.inc § DRUMS: the hits](communities/src_modes_drums2_inc_DRUMS_the_hits.md) |
 | `dxLoad(int inst)` | src/audio_engine.cpp:3499 | [src/audio_engine.cpp § DX7 (FM2's sound since 2026-12-11)](communities/src_audio_engine_cpp_DX7_FM2_s_sound_since_2026_12_11.md) |
-| `dxLoopTick()` | src/modes/drums2.inc:658 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxModeBtn(int i, char* lbl, size_t n, bool act)` | src/modes/drums2.inc:920 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxModelName(uint8_t m)` | src/modes/drums2.inc:187 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxLoopTick()` | src/modes/drums2.inc:666 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxModeBtn(int i, char* lbl, size_t n, bool act)` | src/modes/drums2.inc:928 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxModelName(uint8_t m)` | src/modes/drums2.inc:195 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
 | `dxNoteOff(uint8_t note)` | src/audio_engine.cpp:3524 | [src/audio_engine.cpp § DX7 (FM2's sound since 2026-12-11)](communities/src_audio_engine_cpp_DX7_FM2_s_sound_since_2026_12_11.md) |
 | `dxNoteOn(uint8_t note, int vel)` | src/audio_engine.cpp:3518 | [src/audio_engine.cpp § DX7 (FM2's sound since 2026-12-11)](communities/src_audio_engine_cpp_DX7_FM2_s_sound_since_2026_12_11.md) |
-| `dxOffsetMs(uint8_t cs, unsigned long stepMs)` | src/modes/drums2.inc:612 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxOn(uint8_t pat, uint8_t pad, uint8_t s)` | src/modes/drums2.inc:172 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPadName(uint8_t pad)` | src/modes/drums2.inc:200 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPadUsed(uint8_t pad)` | src/modes/drums2.inc:1385 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPageNext()` | src/modes/drums2.inc:785 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPages()` | src/modes/drums2.inc:179 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxParName(int k)` | src/modes/drums2.inc:815 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxParNameOf(uint8_t p, uint8_t snd, int k)` | src/modes/drums2.inc:800 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPatClear()` | src/modes/drums2.inc:753 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPatFilled(uint8_t pat)` | src/modes/drums2.inc:748 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPatStep(int d)` | src/modes/drums2.inc:745 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxpDead(const char* path)` | src/modes/drums2.inc:348 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxpDeadLearn(const char* path)` | src/modes/drums2.inc:349 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxpDirLearn(const char* dir)` | src/modes/drums2.inc:325 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxpDirPick()` | src/modes/drums2.inc:330 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxpDirUses(const char* dir)` | src/modes/drums2.inc:315 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxpDone(uint8_t pad, const String& full)` | src/modes/drums2.inc:387 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxpEligible(const char* n, bool isDir)` | src/modes/drums2.inc:354 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPendHas(int32_t n)` | src/modes/drums2.inc:622 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxpFail()` | src/modes/drums2.inc:366 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPick(uint8_t pad, bool quiet)` | src/modes/drums2.inc:304 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPickEnsure()` | src/modes/drums2.inc:298 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxpInDir(const char* path, const char* dir)` | src/modes/drums2.inc:309 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPlayedOf(uint8_t pad)` | src/modes/drums2.inc:605 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPolyOf(uint8_t pat)` | src/modes/drums2.inc:154 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPolyOn()` | src/modes/drums2.inc:155 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPolyToggle()` | src/modes/drums2.inc:1157 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxpOpen()` | src/modes/drums2.inc:359 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPotLive(int i, char* out, size_t n, float* norm)` | src/modes/drums2.inc:1063 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPots()` | src/modes/drums2.inc:1171 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxpPathUsed(const char* path, uint8_t pad)` | src/modes/drums2.inc:320 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxpRestart()` | src/modes/drums2.inc:365 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxpTick()` | src/modes/drums2.inc:395 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPyAdvance(uint32_t frac)` | src/modes/drums2.inc:589 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPyClearPat(uint8_t pat)` | src/modes/drums2.inc:715 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPyFill(uint8_t pad, int target)` | src/modes/drums2.inc:1104 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPyIdx(uint8_t pad, int64_t pos)` | src/modes/drums2.inc:585 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPyPos(uint32_t frac)` | src/modes/drums2.inc:584 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxPyReset()` | src/modes/drums2.inc:156 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxQueue(uint8_t pat)` | src/modes/drums2.inc:693 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxRecHit(uint8_t pad)` | src/modes/drums2.inc:1006 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxResetKit()` | src/modes/drums2.inc:881 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxResetPoll()` | src/modes/drums2.inc:896 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxRyEdit(int k, int m)` | src/modes/drums2.inc:1140 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxRyFmt(int k, char* o, size_t n, float* norm)` | src/modes/drums2.inc:1042 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxRyPage()` | src/modes/drums2.inc:810 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSchedule(int32_t n, uint8_t pat, uint8_t st, uint32_t at)` | src/modes/drums2.inc:623 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSendPad(uint8_t i)` | src/modes/drums2.inc:206 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxOffsetMs(uint8_t cs, unsigned long stepMs)` | src/modes/drums2.inc:620 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxOn(uint8_t pat, uint8_t pad, uint8_t s)` | src/modes/drums2.inc:180 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxPadName(uint8_t pad)` | src/modes/drums2.inc:208 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxPadUsed(uint8_t pad)` | src/modes/drums2.inc:1418 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxPageNext()` | src/modes/drums2.inc:793 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxPages()` | src/modes/drums2.inc:187 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxParName(int k)` | src/modes/drums2.inc:823 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxParNameOf(uint8_t p, uint8_t snd, int k)` | src/modes/drums2.inc:808 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxPatClear()` | src/modes/drums2.inc:761 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxPatFilled(uint8_t pat)` | src/modes/drums2.inc:756 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxPatStep(int d)` | src/modes/drums2.inc:753 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxpDead(const char* path)` | src/modes/drums2.inc:356 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxpDeadLearn(const char* path)` | src/modes/drums2.inc:357 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxpDirLearn(const char* dir)` | src/modes/drums2.inc:333 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxpDirPick()` | src/modes/drums2.inc:338 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxpDirUses(const char* dir)` | src/modes/drums2.inc:323 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxpDone(uint8_t pad, const String& full)` | src/modes/drums2.inc:395 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxpEligible(const char* n, bool isDir)` | src/modes/drums2.inc:362 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxPendHas(int32_t n)` | src/modes/drums2.inc:630 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxpFail()` | src/modes/drums2.inc:374 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxPick(uint8_t pad, bool quiet)` | src/modes/drums2.inc:312 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxPickEnsure()` | src/modes/drums2.inc:306 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxpInDir(const char* path, const char* dir)` | src/modes/drums2.inc:317 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxPlayedOf(uint8_t pad)` | src/modes/drums2.inc:613 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxPolyOf(uint8_t pat)` | src/modes/drums2.inc:162 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxPolyOn()` | src/modes/drums2.inc:163 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxPolyToggle()` | src/modes/drums2.inc:1175 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxpOpen()` | src/modes/drums2.inc:367 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxPotLive(int i, char* out, size_t n, float* norm)` | src/modes/drums2.inc:1081 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxPots()` | src/modes/drums2.inc:1189 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxpPathUsed(const char* path, uint8_t pad)` | src/modes/drums2.inc:328 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxpRestart()` | src/modes/drums2.inc:373 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxpTick()` | src/modes/drums2.inc:403 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxPyAdvance(uint32_t frac)` | src/modes/drums2.inc:597 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxPyClearPat(uint8_t pat)` | src/modes/drums2.inc:723 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxPyFill(uint8_t pad, int target)` | src/modes/drums2.inc:1122 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxPyIdx(uint8_t pad, int64_t pos)` | src/modes/drums2.inc:593 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxPyPos(uint32_t frac)` | src/modes/drums2.inc:592 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxPyReset()` | src/modes/drums2.inc:164 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxQueue(uint8_t pat)` | src/modes/drums2.inc:701 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxRecHit(uint8_t pad)` | src/modes/drums2.inc:1024 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxResetKit()` | src/modes/drums2.inc:889 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxResetPoll()` | src/modes/drums2.inc:904 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxRyEdit(int k, int m)` | src/modes/drums2.inc:1158 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxRyFmt(int k, char* o, size_t n, float* norm)` | src/modes/drums2.inc:1060 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxRyPage()` | src/modes/drums2.inc:818 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxSchedule(int32_t n, uint8_t pat, uint8_t st, uint32_t at)` | src/modes/drums2.inc:631 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxSendPad(uint8_t i)` | src/modes/drums2.inc:214 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
 | `dxSendPatch()` | src/audio_engine.cpp:3479 | [src/audio_engine.cpp § DX7 (FM2's sound since 2026-12-11)](communities/src_audio_engine_cpp_DX7_FM2_s_sound_since_2026_12_11.md) |
-| `dxSeq16()` | src/modes/drums2.inc:1481 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSetAlt(uint8_t pat, uint8_t pad, uint8_t s, uint8_t a)` | src/modes/drums2.inc:174 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSetCond(uint8_t pat, uint8_t pad, uint8_t s, uint8_t c)` | src/modes/drums2.inc:176 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSetModel(uint8_t pad, int m)` | src/modes/drums2.inc:826 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxShownPat()` | src/modes/drums2.inc:747 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSmpAssign(bool load)` | src/modes/drums2.inc:218 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSmpBack(uint8_t pad)` | src/modes/drums2.inc:450 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSmpCount(int except)` | src/modes/drums2.inc:231 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSmpLenMs(int dec)` | src/modes/drums2.inc:485 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSmpLoad(uint8_t pad)` | src/modes/drums2.inc:212 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSmpSet(uint8_t pad, const char* path, bool play)` | src/modes/drums2.inc:382 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSndEdit(uint8_t p, uint8_t dxSnd, int k, float d, float& acc)` | src/modes/drums2.inc:1075 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSndLabel()` | src/modes/drums2.inc:813 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSndLabelOf(uint8_t p, uint8_t snd)` | src/modes/drums2.inc:796 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSndNext()` | src/modes/drums2.inc:814 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSndPages()` | src/modes/drums2.inc:812 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSndPagesOf(uint8_t p)` | src/modes/drums2.inc:792 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSndReal()` | src/modes/drums2.inc:811 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxSrc(uint8_t pad)` | src/modes/drums2.inc:170 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxSeq16()` | src/modes/drums2.inc:1514 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxSetAlt(uint8_t pat, uint8_t pad, uint8_t s, uint8_t a)` | src/modes/drums2.inc:182 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxSetCond(uint8_t pat, uint8_t pad, uint8_t s, uint8_t c)` | src/modes/drums2.inc:184 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxSetModel(uint8_t pad, int m)` | src/modes/drums2.inc:834 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxShownPat()` | src/modes/drums2.inc:755 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxSmpAssign(bool load)` | src/modes/drums2.inc:226 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxSmpBack(uint8_t pad)` | src/modes/drums2.inc:458 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxSmpCount(int except)` | src/modes/drums2.inc:239 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxSmpLenMs(int dec)` | src/modes/drums2.inc:493 | [src/modes/drums2.inc § DRUMS: the hits](communities/src_modes_drums2_inc_DRUMS_the_hits.md) |
+| `dxSmpLoad(uint8_t pad)` | src/modes/drums2.inc:220 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
+| `dxSmpSet(uint8_t pad, const char* path, bool play)` | src/modes/drums2.inc:390 | [src/modes/drums2.inc § DRUMS: the SAMPLE drums' random draw (ALEA's walk, 2026-11-21)](communities/src_modes_drums2_inc_DRUMS_the_SAMPLE_drums_random_draw_ALEA_s_walk_2026_11_21.md) |
+| `dxSndEdit(uint8_t p, uint8_t dxSnd, int k, float d, float& acc)` | src/modes/drums2.inc:1093 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxSndLabel()` | src/modes/drums2.inc:821 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxSndLabelOf(uint8_t p, uint8_t snd)` | src/modes/drums2.inc:804 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxSndNext()` | src/modes/drums2.inc:822 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxSndPages()` | src/modes/drums2.inc:820 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxSndPagesOf(uint8_t p)` | src/modes/drums2.inc:800 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxSndReal()` | src/modes/drums2.inc:819 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxSrc(uint8_t pad)` | src/modes/drums2.inc:178 | [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](communities/src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) |
 | `dxSrcOf(uint8_t m)` | src/modes/drums2.inc:62 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxStepTick()` | src/modes/drums2.inc:628 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxStreamOn(uint8_t q)` | src/modes/drums2.inc:466 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxStreamRoom(uint8_t pad)` | src/modes/drums2.inc:471 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxTick()` | src/modes/drums2.inc:1250 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `dxUsesFill()` | src/modes/drums2.inc:891 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `dxStepTick()` | src/modes/drums2.inc:636 | [src/modes/drums2.inc § DRUMS: the sequencer](communities/src_modes_drums2_inc_DRUMS_the_sequencer.md) |
+| `dxStreamOn(uint8_t q)` | src/modes/drums2.inc:474 | [src/modes/drums2.inc § DRUMS: the hits](communities/src_modes_drums2_inc_DRUMS_the_hits.md) |
+| `dxStreamRoom(uint8_t pad)` | src/modes/drums2.inc:479 | [src/modes/drums2.inc § DRUMS: the hits](communities/src_modes_drums2_inc_DRUMS_the_hits.md) |
+| `dxTick()` | src/modes/drums2.inc:1282 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `dxUsesFill()` | src/modes/drums2.inc:899 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
 | `Sequencer::emit(bool on, int note, int vel)` | engine/core/sequencer.cpp:175 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `PadSequencer::emit(int pad, int level, bool release)` | engine/core/sequencer.cpp:283 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `RecWav::emit(const float* v)` | src/smp_import.cpp:711 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `encDetents(int e, int d)` | simulator/sim_window_hwv2.cpp:187 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
-| `endSession()` | src/hw_test.cpp:195 | [src/hw_test.cpp](communities/src_hw_test_cpp.md) |
+| `endSession()` | src/hw_test.cpp:196 | [src/hw_test.cpp](communities/src_hw_test_cpp.md) |
 | `endsWithNoCase(const char* s, const char* ext)` | src/smp_import.cpp:46 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `enqueue(uint8_t r, uint8_t c, bool down)` | src/hwv2/hwv2_map.cpp:23 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `enqueueEvent(uint8_t row, uint8_t col, bool pressed)` | src/keyboard.cpp:65 | [src/keyboard.cpp](communities/src_keyboard_cpp.md) |
@@ -1134,7 +1136,7 @@
 | `fftInitWindow()` | simulator/sim_spectrogram.cpp:62 | [simulator/sim_spectrogram.cpp](communities/simulator_sim_spectrogram_cpp.md) |
 | `SmpImporter::fillMp3()` | src/smp_import.cpp:378 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `SmpImporter::fillWav()` | src/smp_import.cpp:274 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
-| `filmFrame()` | simulator/sim_test.cpp:309 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
+| `filmFrame()` | simulator/sim_test.cpp:310 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
 | `filtChunk(q15 *l, q15 *r, int n)` | src/audio_engine.cpp:2042 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `filter_gain(int type, float f, float fc, float q)` | ritual/core/ui_graphs.c:214 | [ritual/core/ui_graphs.c](communities/ritual_core_ui_graphs_c.md) |
 | `filtResonances(float res, float paramMin, float paramMax, float &nativeR...)` | src/main.cpp:5122 | [src/main.cpp § MODULATION-SLOT ENGINE](communities/src_main_cpp_MODULATION_SLOT_ENGINE.md) |
@@ -1142,11 +1144,11 @@
 | `fine_int_step(int step)` | ritual/core/fine_step.h:20 | [ritual/core/fine_step.h](communities/ritual_core_fine_step_h.md) |
 | `fine_lin_step(float step, int decimals)` | ritual/core/fine_step.h:18 | [ritual/core/fine_step.h](communities/ritual_core_fine_step_h.md) |
 | `fine_log_step(float factor)` | ritual/core/fine_step.h:19 | [ritual/core/fine_step.h](communities/ritual_core_fine_step_h.md) |
-| `fineAvgs(FineView &v)` | src/audio_engine.cpp:7315 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `finePublish(FineView &v, const uint8_t *cols, const uint8_t *avgs)` | src/audio_engine.cpp:7321 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `fineRemap(const uint8_t *old, uint32_t pa, uint32_t pb, uint32_t c0...)` | src/audio_engine.cpp:7294 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `fineRemapAvg(const uint8_t *old, uint32_t pa, uint32_t pb, uint32_t c0...)` | src/audio_engine.cpp:7305 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `fineViewStep()` | src/audio_engine.cpp:7330 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `fineAvgs(FineView &v)` | src/audio_engine.cpp:7349 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `finePublish(FineView &v, const uint8_t *cols, const uint8_t *avgs)` | src/audio_engine.cpp:7355 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `fineRemap(const uint8_t *old, uint32_t pa, uint32_t pb, uint32_t c0...)` | src/audio_engine.cpp:7328 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `fineRemapAvg(const uint8_t *old, uint32_t pa, uint32_t pb, uint32_t c0...)` | src/audio_engine.cpp:7339 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `fineViewStep()` | src/audio_engine.cpp:7364 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `fingerAlloc(SDL_FingerID id)` | simulator/sim_window.cpp:218 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
 | `fingerFind(SDL_FingerID id)` | simulator/sim_window.cpp:212 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
 | `fingerToLogical(SDL_TouchFingerEvent const& tf, int* lx, int* ly)` | simulator/sim_window.cpp:244 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
@@ -1453,11 +1455,11 @@
 | `gran2NumSlices()` | src/main.cpp:1972 | [src/main.cpp § GRANULAR2 STATE](communities/src_main_cpp_GRANULAR2_STATE.md) |
 | `gran2SeqStartHead()` | src/main.cpp:1974 | [src/main.cpp § GRANULAR2 STATE](communities/src_main_cpp_GRANULAR2_STATE.md) |
 | `gran2SqlStartHead()` | src/main.cpp:1994 | [src/main.cpp § GRANULAR2 STATE](communities/src_main_cpp_GRANULAR2_STATE.md) |
-| `granAudioService()` | src/audio_engine.cpp:8340 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `granExec(const GranCmd &c)` | src/audio_engine.cpp:8276 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `granMarks(GranSample &g)` | src/audio_engine.cpp:8389 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `granPadFor(uint8_t osc)` | src/audio_engine.cpp:8261 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `granPush(const GranCmd &c)` | src/audio_engine.cpp:8248 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `granAudioService()` | src/audio_engine.cpp:8375 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `granExec(const GranCmd &c)` | src/audio_engine.cpp:8311 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `granMarks(GranSample &g)` | src/audio_engine.cpp:8424 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `granPadFor(uint8_t osc)` | src/audio_engine.cpp:8296 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `granPush(const GranCmd &c)` | src/audio_engine.cpp:8283 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
 | `grBrowseOpen()` | src/modes/grain.inc:69 | [src/modes/grain.inc](communities/src_modes_grain_inc.md) |
 | `grBrowsePick()` | src/modes/grain.inc:79 | [src/modes/grain.inc](communities/src_modes_grain_inc.md) |
 | `grButton(uint8_t btn, bool pressed)` | src/modes/grain.inc:179 | [src/modes/grain.inc](communities/src_modes_grain_inc.md) |
@@ -1476,11 +1478,11 @@
 | `grModeBtn(int i, char* lbl, size_t n, bool act)` | src/modes/grain.inc:259 | [src/modes/grain.inc](communities/src_modes_grain_inc.md) |
 | `grNoteOff(int key)` | src/modes/grain.inc:49 | [src/modes/grain.inc](communities/src_modes_grain_inc.md) |
 | `grNoteOn(int key)` | src/modes/grain.inc:42 | [src/modes/grain.inc](communities/src_modes_grain_inc.md) |
-| `grnRand()` | src/audio_engine.cpp:7603 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `grnRecBlock(const int16_t* in, int n)` | src/audio_engine.cpp:7609 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `grnRender(q15* L, q15* R, int n)` | src/audio_engine.cpp:7641 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `grnService()` | src/audio_engine.cpp:7808 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `grnTables()` | src/audio_engine.cpp:7604 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `grnRand()` | src/audio_engine.cpp:7637 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `grnRecBlock(const int16_t* in, int n)` | src/audio_engine.cpp:7643 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `grnRender(q15* L, q15* R, int n)` | src/audio_engine.cpp:7675 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `grnService()` | src/audio_engine.cpp:7842 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `grnTables()` | src/audio_engine.cpp:7638 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
 | `grOptChange(int d)` | src/modes/grain.inc:166 | [src/modes/grain.inc](communities/src_modes_grain_inc.md) |
 | `grOptValue(int i, char* o, size_t n)` | src/modes/grain.inc:154 | [src/modes/grain.inc](communities/src_modes_grain_inc.md) |
 | `grPlay()` | src/modes/grain.inc:147 | [src/modes/grain.inc](communities/src_modes_grain_inc.md) |
@@ -1617,7 +1619,7 @@
 | `hPage(httpd_req_t* r)` | src/hwv2/wifi_xfer.cpp:101 | [src/hwv2/wifi_xfer.cpp](communities/src_hwv2_wifi_xfer_cpp.md) |
 | `hRemove(httpd_req_t* r)` | src/hwv2/wifi_xfer.cpp:175 | [src/hwv2/wifi_xfer.cpp](communities/src_hwv2_wifi_xfer_cpp.md) |
 | `hUpload(httpd_req_t* r)` | src/hwv2/wifi_xfer.cpp:153 | [src/hwv2/wifi_xfer.cpp](communities/src_hwv2_wifi_xfer_cpp.md) |
-| `hwTestPoll()` | src/hw_test.cpp:1048 | [src/hw_test.cpp](communities/src_hw_test_cpp.md) |
+| `hwTestPoll()` | src/hw_test.cpp:1050 | [src/hw_test.cpp](communities/src_hw_test_cpp.md) |
 | `hwv2Banner(const char* lab, const char* val, float bar)` | src/main.cpp:10293 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `hwv2BannerHide()` | src/main.cpp:10300 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `hwv2BattIcon(int x, int y)` | src/main.cpp:10920 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
@@ -2000,7 +2002,7 @@
 | `metPsram(size_t bytes)` | src/metal_sophie.inc:461 | [src/metal_sophie.inc](communities/src_metal_sophie_inc.md) |
 | `metRecip(float d)` | src/metal_sophie.inc:46 | [src/metal_sophie.inc](communities/src_metal_sophie_inc.md) |
 | `metRenderVoice(MetVoice *v, int16_t *dly)` | src/metal_sophie.inc:253 | [src/metal_sophie.inc](communities/src_metal_sophie_inc.md) |
-| `metric(const char* w, double& v)` | src/hw_test.cpp:214 | [src/hw_test.cpp](communities/src_hw_test_cpp.md) |
+| `metric(const char* w, double& v)` | src/hw_test.cpp:215 | [src/hw_test.cpp](communities/src_hw_test_cpp.md) |
 | `metSinT(float rad)` | src/metal_sophie.inc:54 | [src/metal_sophie.inc](communities/src_metal_sophie_inc.md) |
 | `metSoft(float x)` | src/metal_sophie.inc:53 | [src/metal_sophie.inc](communities/src_metal_sophie_inc.md) |
 | `metTrigger(int pad_index, int note, float vel, float tuneOfs, float ...)` | src/metal_sophie.inc:157 | [src/metal_sophie.inc](communities/src_metal_sophie_inc.md) |
@@ -2322,7 +2324,7 @@
 | `notesIdx(int r, int c)` | src/hwv2/hwv2_map.cpp:86 | [src/hwv2/hwv2_map.cpp](communities/src_hwv2_hwv2_map_cpp.md) |
 | `NoteToFrequency(float midi_note)` | engine/mi/plaits/dsp/engine/engine.h:39 | [engine/mi/plaits/dsp/engine/engine.h](communities/engine_mi_plaits_dsp_engine_engine_h.md) |
 | `noTick()` | src/modes/noise.inc:92 | [src/modes/noise.inc](communities/src_modes_noise_inc.md) |
-| `nowUs()` | src/audio_engine.cpp:6829 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `nowUs()` | src/audio_engine.cpp:6839 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `octStepShow()` | src/main.cpp:6991 | [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](communities/src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) |
 | `oled_prepare()` | include/joystick.h:13 | [include/joystick.h](communities/include_joystick_h.md) |
 | `SampleBank::onsets(int id, Onset *out, int max)` | engine/sampler/sample_bank.cpp:585 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
@@ -2347,7 +2349,7 @@
 | `overlayKeyEvent(uint8_t row, uint8_t col, bool pressed)` | src/main.cpp:8994 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
 | `overlayKeyPress(uint8_t row, uint8_t col)` | src/main.cpp:9006 | [src/main.cpp § OVERLAY KEY HANDLER](communities/src_main_cpp_OVERLAY_KEY_HANDLER.md) |
 | `pads_graph_build(const rack_t &fx, const synth_config_t &cfg, const Regist...)` | ritual/platform/engine/rack_graph.cpp:345 | [ritual/platform/engine/rack_graph.cpp](communities/ritual_platform_engine_rack_graph_cpp.md) |
-| `padSounding(int pad)` | src/audio_engine.cpp:6754 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `padSounding(int pad)` | src/audio_engine.cpp:6759 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `padsSetBlob(const void *data, size_t bytes)` | src/audio_engine.cpp:1540 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `padsSetParam(int idx, int32_t v)` | src/audio_engine.cpp:1546 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `pairs_ok(const void *p, int n)` | engine/dsp/block.h:13 | [engine/dsp/block.h](communities/engine_dsp_block_h.md) |
@@ -2831,8 +2833,8 @@
 | `radians(float d)` | simulator/hal/Arduino.h:333 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
 | `random(long lo, long hi)` | simulator/hal/Arduino.h:335 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
 | `random(long hi)` | simulator/hal/Arduino.h:336 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
-| `rateOk(bool &ok, bool part, const char *name)` | src/audio_engine.cpp:9321 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `rateRestart(Engine &e, int nv)` | src/audio_engine.cpp:9320 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `rateOk(bool &ok, bool part, const char *name)` | src/audio_engine.cpp:9356 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `rateRestart(Engine &e, int nv)` | src/audio_engine.cpp:9355 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `readPots()` | src/main.cpp:11123 | [src/main.cpp § ENCODER READING](communities/src_main_cpp_ENCODER_READING.md) |
 | `readTcaGpios()` | simulator/sim_hwv2.cpp:20 | [simulator/sim_hwv2.cpp](communities/simulator_sim_hwv2_cpp.md) |
 | `readTcaGpios()` | simulator/sim_keyboard.cpp:19 | [simulator/sim_keyboard.cpp](communities/simulator_sim_keyboard_cpp.md) |
@@ -2887,7 +2889,7 @@
 | `renderPanels()` | simulator/sim_window.cpp:1063 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
 | `renderPots()` | simulator/sim_window.cpp:434 | [simulator/sim_window.cpp](communities/simulator_sim_window_cpp.md) |
 | `renderSerum()` | src/audio_engine.cpp:5159 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `reply(const char* fmt, ...)` | src/hw_test.cpp:188 | [src/hw_test.cpp](communities/src_hw_test_cpp.md) |
+| `reply(const char* fmt, ...)` | src/hw_test.cpp:189 | [src/hw_test.cpp](communities/src_hw_test_cpp.md) |
 | `reportPost(int i, const char *fmt, ...)` | src/audio_engine.cpp:2723 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `StepSeq::reset()` | engine/core/sequencer.cpp:19 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `ChordBank::Reset()` | engine/mi/plaits/dsp/chords/chord_bank.cpp:92 | [engine/mi/plaits/dsp/chords/chord_bank.cpp](communities/engine_mi_plaits_dsp_chords_chord_bank_cpp.md) |
@@ -2950,7 +2952,7 @@
 | `Engine::run(const Plan *pl, int first, int count, int voice, ProcessC...)` | engine/core/engine.cpp:480 | [engine/core/engine.cpp](communities/engine_core_engine_cpp.md) |
 | `StepSeq::run(const Transport &tr, int frames)` | engine/core/sequencer.cpp:111 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `Drive::run(const q15 *const in[2], q15 *const *out, int n, float *si...)` | src/grv_drive.h:277 | [src/grv_drive.h](communities/src_grv_drive_h.md) |
-| `run(char* line)` | src/hw_test.cpp:610 | [src/hw_test.cpp](communities/src_hw_test_cpp.md) |
+| `run(char* line)` | src/hw_test.cpp:612 | [src/hw_test.cpp](communities/src_hw_test_cpp.md) |
 | `sample(int c)` | src/cpu_probe.cpp:17 | [src/cpu_probe.cpp](communities/src_cpu_probe_cpp.md) |
 | `SampleBank::sample_idle(int id)` | engine/sampler/sample_bank.cpp:153 | [engine/sampler/sample_bank.cpp](communities/engine_sampler_sample_bank_cpp.md) |
 | `sampleLoadText(SampleLoadState st, float sec, uint8_t err, const char* w...)` | src/main.cpp:4533 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
@@ -2975,7 +2977,7 @@
 | `scannerRead(uint8_t* f)` | src/hwv2/board_hwv2.cpp:56 | [src/hwv2/board_hwv2.cpp](communities/src_hwv2_board_hwv2_cpp.md) |
 | `scanScanner()` | src/hwv2/board_hwv2.cpp:63 | [src/hwv2/board_hwv2.cpp](communities/src_hwv2_board_hwv2_cpp.md) |
 | `scanSensors()` | src/hwv2/board_hwv2.cpp:149 | [src/hwv2/board_hwv2.cpp](communities/src_hwv2_board_hwv2_cpp.md) |
-| `scanSources()` | src/audio_engine.cpp:6864 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `scanSources()` | src/audio_engine.cpp:6878 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `scanTask(void*)` | src/hwv2/board_hwv2.cpp:172 | [src/hwv2/board_hwv2.cpp](communities/src_hwv2_board_hwv2_cpp.md) |
 | `scratchGraph()` | src/audio_engine.cpp:926 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `sdAbsPath(const char* sdPath)` | simulator/hal/SD.h:95 | [simulator/hal/SD.h](communities/simulator_hal_SD_h.md) |
@@ -3176,11 +3178,11 @@
 | `simtDj(int k)` | src/modes/dj.inc:506 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `simtDjAct(const char* act, int d, int arg)` | src/modes/dj.inc:518 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
 | `simtDjDir(const char* p)` | src/modes/dj.inc:515 | [src/modes/dj.inc](communities/src_modes_dj_inc.md) |
-| `simtDrums2(int k)` | src/modes/drums2.inc:1439 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `simtDrums2Model(int m, int drum)` | src/modes/drums2.inc:1483 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
-| `simtDrums2Sample(const char* path)` | src/modes/drums2.inc:1484 | [src/modes/drums2.inc](communities/src_modes_drums2_inc.md) |
+| `simtDrums2(int k)` | src/modes/drums2.inc:1472 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `simtDrums2Model(int m, int drum)` | src/modes/drums2.inc:1516 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
+| `simtDrums2Sample(const char* path)` | src/modes/drums2.inc:1517 | [src/modes/drums2.inc § DRUMS: the hooks](communities/src_modes_drums2_inc_DRUMS_the_hooks.md) |
 | `simtDuo(int k)` | src/modes/duo.inc:525 | [src/modes/duo.inc](communities/src_modes_duo_inc.md) |
-| `simTestMain(const char* path)` | simulator/sim_test.cpp:1750 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
+| `simTestMain(const char* path)` | simulator/sim_test.cpp:1753 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
 | `simtFxLib(int k)` | src/modes/fxlib.inc:127 | [src/modes/fxlib.inc](communities/src_modes_fxlib_inc.md) |
 | `simtGene(int k)` | src/modes/gene.inc:864 | [src/modes/gene.inc](communities/src_modes_gene_inc.md) |
 | `simtGestSong(int k)` | src/modes/gest_song.inc:136 | [src/modes/gest_song.inc](communities/src_modes_gest_song_inc.md) |
@@ -3225,7 +3227,7 @@
 | `simtSetTheme(const char* name)` | src/modes/param.inc:421 | [src/modes/param.inc](communities/src_modes_param_inc.md) |
 | `simtSettingsReload()` | src/modes/param.inc:412 | [src/modes/param.inc](communities/src_modes_param_inc.md) |
 | `simtSetUi(int ui)` | src/modes/param.inc:413 | [src/modes/param.inc](communities/src_modes_param_inc.md) |
-| `simtSiren(int k)` | src/modes/siren.inc:487 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
+| `simtSiren(int k)` | src/modes/siren.inc:494 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
 | `simtSlicer(int k)` | src/modes/slicer.inc:1603 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
 | `simtSlicerEnc(int n)` | src/modes/slicer.inc:1679 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
 | `simtSlicerLoad(const char* path)` | src/modes/slicer.inc:1675 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
@@ -3281,8 +3283,8 @@
 | `slBrRows()` | src/modes/slicer.inc:209 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
 | `slBtnHold(int i, bool on)` | src/modes/slicer.inc:1197 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
 | `slButton(uint8_t btn, bool pressed)` | src/modes/slicer.inc:947 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
-| `slcAnalyse(const uint16_t* env, uint32_t H, uint32_t frames, File& f...)` | src/audio_engine.cpp:8487 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `slcGridCuts(const uint16_t* env, uint32_t H, uint32_t frames, float* ...)` | src/audio_engine.cpp:8561 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `slcAnalyse(const uint16_t* env, uint32_t H, uint32_t frames, File& f...)` | src/audio_engine.cpp:8522 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `slcGridCuts(const uint16_t* env, uint32_t H, uint32_t frames, float* ...)` | src/audio_engine.cpp:8596 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `slCutsToggle()` | src/modes/slicer.inc:837 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
 | `slDraw(char* buf, size_t bufN)` | src/modes/slicer.inc:1401 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
 | `slDrawBrowser(char* buf, size_t bufN)` | src/modes/slicer.inc:1360 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
@@ -3306,7 +3308,7 @@
 | `slgSyncSpeed()` | src/modes/slicer.inc:688 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
 | `slgVoiceFor(int key)` | src/modes/slicer.inc:721 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
 | `slHue(int slice)` | src/modes/slicer.inc:1400 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
-| `slicerStep()` | src/audio_engine.cpp:8613 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `slicerStep()` | src/audio_engine.cpp:8648 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `Processor::slide(FrameReader &r, q15 *dst, int64_t start, uint32_t n)` | engine/offline/process.cpp:123 | [engine/offline/process.cpp](communities/engine_offline_process_cpp.md) |
 | `slJoy()` | src/modes/slicer.inc:1172 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
 | `slKey(uint8_t row, uint8_t col, bool pressed)` | src/modes/slicer.inc:984 | [src/modes/slicer.inc](communities/src_modes_slicer_inc.md) |
@@ -3387,36 +3389,36 @@
 | `smp_compute_peaks(const int16_t *pcm, uint32_t frames, uint8_t out[kSmpPeaks])` | engine/sampler/smp_format.h:97 | [engine/sampler/smp_format.h](communities/engine_sampler_smp_format_h.md) |
 | `smp_parse_header(const uint8_t *block, uint32_t bytes, SmpHeader &h)` | engine/sampler/smp_format.h:80 | [engine/sampler/smp_format.h](communities/engine_sampler_smp_format_h.md) |
 | `smp_write_header(uint8_t *block, const SmpHeader &h)` | engine/sampler/smp_format.h:61 | [engine/sampler/smp_format.h](communities/engine_sampler_smp_format_h.md) |
-| `smpAcquire(const char *path, bool normalize, int headMs, uint32_t sp...)` | src/audio_engine.cpp:6758 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `smpAnyLoadPending()` | src/audio_engine.cpp:8033 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `smpAcquire(const char *path, bool normalize, int headMs, uint32_t sp...)` | src/audio_engine.cpp:6763 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `smpAnyLoadPending()` | src/audio_engine.cpp:8068 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
 | `smpAutomap()` | src/main.cpp:9364 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
 | `smpAutoRefill()` | src/main.cpp:9395 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
 | `smpBigAlloc(size_t n)` | src/smp_import.cpp:76 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `smpCachePath(const char* src, char* out, size_t n)` | src/smp_import.cpp:93 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `smpCacheRename(const char* fromSrc, const char* toSrc)` | src/smp_import.cpp:654 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
-| `smpCloseFiles()` | src/audio_engine.cpp:8042 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `smpGain(float mul)` | src/audio_engine.cpp:7013 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `smpIsTake(const char* path)` | src/audio_engine.cpp:8766 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `smpCloseFiles()` | src/audio_engine.cpp:8077 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `smpGain(float mul)` | src/audio_engine.cpp:7047 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `smpIsTake(const char* path)` | src/audio_engine.cpp:8801 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `smpKeyRC(int i, int& r, int& c)` | src/main.cpp:9355 | [src/main.cpp § SEQUENCER TRANSPORT](communities/src_main_cpp_SEQUENCER_TRANSPORT.md) |
-| `smpKeysInUse()` | src/audio_engine.cpp:8759 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `smpKeysInUse()` | src/audio_engine.cpp:8794 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
 | `smPlayedScan()` | src/scale_menu.inc:141 | [src/scale_menu.inc](communities/src_scale_menu_inc.md) |
-| `smpLoaderBusy()` | src/audio_engine.cpp:7534 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `smpLoaderTask(void *)` | src/audio_engine.cpp:6976 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `smpLoadInfo(uint8_t s1, float *decodedSec, uint8_t *err)` | src/audio_engine.cpp:7231 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `smpLoopXfade(const SmpSource &s, int32_t st, int32_t en, bool rev, Pad...)` | src/audio_engine.cpp:8097 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `smpPadEvent(int pad, float vel, bool release)` | src/audio_engine.cpp:7039 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `smpPlayKey(uint8_t k, float vel, bool rev, float semis = 0.0f, float...)` | src/audio_engine.cpp:7063 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `smpPlayPreview()` | src/audio_engine.cpp:7085 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `smpRefreshGains()` | src/audio_engine.cpp:8050 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `smpRelease(uint8_t s1)` | src/audio_engine.cpp:6820 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `smpServiceMain()` | src/audio_engine.cpp:7221 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `smpSetMarks(SmpSource &s, const int32_t *frames, int n)` | src/audio_engine.cpp:6793 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `smpSoundEnd(const SmpSource &s)` | src/audio_engine.cpp:7051 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `smpLoaderBusy()` | src/audio_engine.cpp:7568 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `smpLoaderTask(void *)` | src/audio_engine.cpp:7009 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `smpLoadInfo(uint8_t s1, float *decodedSec, uint8_t *err)` | src/audio_engine.cpp:7265 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `smpLoopXfade(const SmpSource &s, int32_t st, int32_t en, bool rev, Pad...)` | src/audio_engine.cpp:8132 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `smpPadEvent(int pad, float vel, bool release)` | src/audio_engine.cpp:7073 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `smpPlayKey(uint8_t k, float vel, bool rev, float semis = 0.0f, float...)` | src/audio_engine.cpp:7097 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `smpPlayPreview()` | src/audio_engine.cpp:7119 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `smpRefreshGains()` | src/audio_engine.cpp:8085 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `smpRelease(uint8_t s1)` | src/audio_engine.cpp:6830 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `smpServiceMain()` | src/audio_engine.cpp:7255 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `smpSetMarks(SmpSource &s, const int32_t *frames, int n)` | src/audio_engine.cpp:6803 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `smpSoundEnd(const SmpSource &s)` | src/audio_engine.cpp:7085 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `smpStaticAlloc(size_t n)` | src/smp_import.cpp:84 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `smpStaticBytes()` | src/smp_import.cpp:91 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
-| `smpStopPad(int pad)` | src/audio_engine.cpp:7083 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `smpStopPad(int pad)` | src/audio_engine.cpp:7117 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `smPushB()` | src/scale_menu.inc:61 | [src/scale_menu.inc](communities/src_scale_menu_inc.md) |
-| `smpViewWave(uint8_t s1, float f0, float f1, uint8_t *out, int bins, u...)` | src/audio_engine.cpp:7481 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `smpViewWave(uint8_t s1, float f0, float f1, uint8_t *out, int bins, u...)` | src/audio_engine.cpp:7515 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `smqAllOff()` | src/modes/micro.inc:549 | [src/modes/micro.inc](communities/src_modes_micro_inc.md) |
 | `smqCount()` | src/modes/micro.inc:662 | [src/modes/micro.inc](communities/src_modes_micro_inc.md) |
 | `smqEnsure()` | src/modes/micro.inc:539 | [src/modes/micro.inc](communities/src_modes_micro_inc.md) |
@@ -3443,19 +3445,19 @@
 | `spkBqMake(float db, float hz, float fs)` | src/audio_engine.cpp:4487 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `spkBqPeak(float db, float hz, float Q, float fs)` | src/audio_engine.cpp:4497 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `spkBqShelf(float db, float hz, bool high, float fs)` | src/audio_engine.cpp:4507 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `split(char* s, char** a, int max)` | src/hw_test.cpp:605 | [src/hw_test.cpp](communities/src_hw_test_cpp.md) |
+| `split(char* s, char** a, int max)` | src/hw_test.cpp:607 | [src/hw_test.cpp](communities/src_hw_test_cpp.md) |
 | `sq(T v)` | simulator/hal/Arduino.h:126 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
 | `sq2(float x)` | simulator/hal/Arduino.h:334 | [simulator/hal/Arduino.h](communities/simulator_hal_Arduino_h.md) |
 | `Squash(float x)` | engine/mi/plaits/dsp/engine/virtual_analog_engine.cpp:61 | [engine/mi/plaits/dsp/engine/virtual_analog_engine.cpp](communities/engine_mi_plaits_dsp_engine_virtual_analog_engine_cpp.md) |
 | `Squash(float x, float a)` | engine/mi/plaits/dsp/engine2/wave_terrain_engine.cpp:123 | [engine/mi/plaits/dsp/engine2/wave_terrain_engine.cpp](communities/engine_mi_plaits_dsp_engine2_wave_terrain_engine_cpp.md) |
 | `sr44(int32_t f44)` | src/audio_engine.cpp:1325 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `srButton(uint8_t btn, bool pressed)` | src/modes/siren.inc:224 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
-| `src1(uint8_t s1)` | src/audio_engine.cpp:6752 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `srcCacheValid(SmpSource &s)` | src/audio_engine.cpp:6839 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
-| `srcLoadStage(uint8_t s1, uint8_t *pct, uint8_t *err)` | src/audio_engine.cpp:8935 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
-| `srcReady(uint8_t s1)` | src/audio_engine.cpp:6753 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `src1(uint8_t s1)` | src/audio_engine.cpp:6757 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `srcCacheValid(SmpSource &s)` | src/audio_engine.cpp:6849 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `srcLoadStage(uint8_t s1, uint8_t *pct, uint8_t *err)` | src/audio_engine.cpp:8970 | [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](communities/src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) |
+| `srcReady(uint8_t s1)` | src/audio_engine.cpp:6758 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `srCurPat()` | src/modes/siren.inc:188 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
-| `srDraw(char* buf, size_t bufN)` | src/modes/siren.inc:386 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
+| `srDraw(char* buf, size_t bufN)` | src/modes/siren.inc:393 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
 | `srEdit(uint8_t pg, int k, float d)` | src/modes/siren.inc:339 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
 | `srEnsure()` | src/modes/siren.inc:89 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
 | `srEnter(uint8_t prev)` | src/modes/siren.inc:209 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
@@ -3465,7 +3467,7 @@
 | `srK(float k44)` | src/audio_engine.cpp:1330 | [src/audio_engine.cpp](communities/src_audio_engine_cpp.md) |
 | `srKey(uint8_t row, uint8_t col, bool pressed)` | src/modes/siren.inc:252 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
 | `srLabels()` | src/modes/siren.inc:198 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
-| `srLeds()` | src/modes/siren.inc:459 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
+| `srLeds()` | src/modes/siren.inc:466 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
 | `srLen()` | src/modes/siren.inc:106 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
 | `srLenChange(bool twice)` | src/modes/siren.inc:119 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
 | `srLoopTick()` | src/modes/siren.inc:174 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
@@ -3488,7 +3490,7 @@
 | `srSPages()` | src/modes/siren.inc:112 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
 | `srSPgFix()` | src/modes/siren.inc:113 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
 | `srStepTick()` | src/modes/siren.inc:160 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
-| `srTick()` | src/modes/siren.inc:366 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
+| `srTick()` | src/modes/siren.inc:373 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
 | `srVoiceOf(uint8_t pad)` | src/modes/siren.inc:135 | [src/modes/siren.inc](communities/src_modes_siren_inc.md) |
 | `ss2DecayMs(uint8_t p)` | src/main.cpp:1023 | [src/main.cpp § SS2 STATE](communities/src_main_cpp_SS2_STATE.md) |
 | `ss2Gain(uint8_t p)` | src/main.cpp:1024 | [src/main.cpp § SS2 STATE](communities/src_main_cpp_SS2_STATE.md) |
@@ -3499,13 +3501,13 @@
 | `Processor::st_hop(FrameReader &r)` | engine/offline/process.cpp:318 | [engine/offline/process.cpp](communities/engine_offline_process_cpp.md) |
 | `Processor::st_pull(FrameReader &r, q15 *dst, uint32_t n)` | engine/offline/process.cpp:329 | [engine/offline/process.cpp](communities/engine_offline_process_cpp.md) |
 | `Processor::stage1(FrameReader &r, q15 *dst, uint32_t n)` | engine/offline/process.cpp:339 | [engine/offline/process.cpp](communities/engine_offline_process_cpp.md) |
-| `startBankLoad(SmpSource &s)` | src/audio_engine.cpp:6849 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `startBankLoad(SmpSource &s)` | src/audio_engine.cpp:6859 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `startOnMain(void)` | simulator/audio_out_web.c:133 | [simulator/audio_out_web.c](communities/simulator_audio_out_web_c.md) |
 | `starts_shared(const rack_slot_t *s)` | ritual/core/rack.c:573 | [ritual/core/rack.c](communities/ritual_core_rack_c.md) |
 | `stemBuild(const q15* const (&src)[MIX_COUNT][3][2])` | src/audio_engine.cpp:5022 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `stemWaitCall()` | src/audio_engine.cpp:5045 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `Processor::step(FrameReader &r, FrameWriter &w, int chunks)` | engine/offline/process.cpp:479 | [engine/offline/process.cpp](communities/engine_offline_process_cpp.md) |
-| `step()` | simulator/sim_test.cpp:339 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
+| `step()` | simulator/sim_test.cpp:340 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
 | `SmpImporter::step()` | src/smp_import.cpp:430 | [src/smp_import.cpp](communities/src_smp_import_cpp.md) |
 | `StepSeq::step_due(uint64_t t)` | engine/core/sequencer.cpp:61 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `step_period(int32_t b)` | felucca/src/eng_lofi.c:65 | [felucca/src/eng_lofi.c](communities/felucca_src_eng_lofi_c.md) |
@@ -3513,9 +3515,9 @@
 | `stepKeptOnRelease(uint32_t pressMs, uint32_t pressMoves)` | src/main.cpp:5781 | [src/main.cpp § SAMPLE BROWSER](communities/src_main_cpp_SAMPLE_BROWSER.md) |
 | `stoneEnc(int ea, int eb)` | src/main.cpp:4485 | [src/main.cpp § DRANI STATE](communities/src_main_cpp_DRANI_STATE.md) |
 | `stoneRebuildAudioIdx()` | src/main.cpp:6281 | [src/main.cpp § SAMPLE BROWSER](communities/src_main_cpp_SAMPLE_BROWSER.md) |
-| `stoneReleaseVoice(int v)` | src/audio_engine.cpp:8131 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `stoneSendBlob(int v, const SmpSource &s, uint8_t note, bool live)` | src/audio_engine.cpp:8108 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
-| `stoneWindowFrames(const SmpSource &s, int32_t &st, int32_t &en)` | src/audio_engine.cpp:8085 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `stoneReleaseVoice(int v)` | src/audio_engine.cpp:8166 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `stoneSendBlob(int v, const SmpSource &s, uint8_t note, bool live)` | src/audio_engine.cpp:8143 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
+| `stoneWindowFrames(const SmpSource &s, int32_t &st, int32_t &en)` | src/audio_engine.cpp:8120 | [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](communities/src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) |
 | `CaptureTap::stop()` | engine/sampler/capture.cpp:37 | [engine/sampler/capture.cpp](communities/engine_sampler_capture_cpp.md) |
 | `Sequencer::stop_all()` | engine/core/sequencer.cpp:180 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
 | `PadSequencer::stop_all()` | engine/core/sequencer.cpp:288 | [engine/core/sequencer.cpp](communities/engine_core_sequencer_cpp.md) |
@@ -3537,7 +3539,7 @@
 | `svf_tick_f(const SvfCoefF &c, SvfStateF &s, float x, float &lp, floa...)` | engine/dsp/svf.h:183 | [engine/dsp/svf.h](communities/engine_dsp_svf_h.md) |
 | `svf_to_float(const SvfCoef &c)` | engine/dsp/svf.h:167 | [engine/dsp/svf.h](communities/engine_dsp_svf_h.md) |
 | `switchMode(AppMode newMode)` | src/main.cpp:8000 | [src/main.cpp § MODE_MASTER: the mixer](communities/src_main_cpp_MODE_MASTER_the_mixer.md) |
-| `syncMarks()` | src/audio_engine.cpp:6806 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
+| `syncMarks()` | src/audio_engine.cpp:6816 | [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](communities/src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) |
 | `synsFeLoad()` | src/main.cpp:1201 | [src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)](communities/src_main_cpp_THE_SEQUENCERS_PATTERNS_DRUMS_303S_SYNS_SAMPS_GEST.md) |
 | `synsNoteOff(uint8_t n)` | src/main.cpp:1206 | [src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)](communities/src_main_cpp_THE_SEQUENCERS_PATTERNS_DRUMS_303S_SYNS_SAMPS_GEST.md) |
 | `synsNoteOn(uint8_t n, float v)` | src/main.cpp:1205 | [src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)](communities/src_main_cpp_THE_SEQUENCERS_PATTERNS_DRUMS_303S_SYNS_SAMPS_GEST.md) |
@@ -3673,8 +3675,8 @@
 | `vTaskDelayUntil(uint32_t* prev, uint32_t inc)` | simulator/hal/freertos/task.h:44 | [simulator/hal/freertos/task.h](communities/simulator_hal_freertos_task_h.md) |
 | `vTaskDelete(TaskHandle_t)` | simulator/hal/freertos/task.h:48 | [simulator/hal/freertos/task.h](communities/simulator_hal_freertos_task_h.md) |
 | `waveMark(bool hw, int x, int y, int h, uint8_t col, bool dotted = ...)` | src/main.cpp:11313 | [src/main.cpp § DISPLAY](communities/src_main_cpp_DISPLAY.md) |
-| `wavHeader(FILE* f, uint32_t frames)` | simulator/sim_test.cpp:268 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
-| `wavStop()` | simulator/sim_test.cpp:278 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
+| `wavHeader(FILE* f, uint32_t frames)` | simulator/sim_test.cpp:269 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
+| `wavStop()` | simulator/sim_test.cpp:279 | [simulator/sim_test.cpp](communities/simulator_sim_test_cpp.md) |
 | `wheel(int x, int y, int d)` | simulator/sim_window_hwv2.cpp:283 | [simulator/sim_window_hwv2.cpp](communities/simulator_sim_window_hwv2_cpp.md) |
 | `wheel_block(track_t *t)` | felucca/src/eng_wheel.c:131 | [felucca/src/eng_wheel.c](communities/felucca_src_eng_wheel_c.md) |
 | `wheel_note_on(track_t *t, voice_t *v)` | felucca/src/eng_wheel.c:180 | [felucca/src/eng_wheel.c](communities/felucca_src_eng_wheel_c.md) |

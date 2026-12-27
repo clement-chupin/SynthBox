@@ -115,6 +115,14 @@ static float   dxJoyTune = 0.0f, dxJoyDecay = 1.0f;   // the joystick's burst: i
 static bool    dxJoyOn = false; static unsigned long dxJoyNextMs = 0; static uint32_t dxJoyHits = 0;
 static float    dxLkAcc[4] = {}, dxGrAcc[2] = {};
 static uint64_t dxHeld = 0, dxHeldEdit = 0, dxHeldWasOn = 0;   // the step keys held, those edited, those lit when pressed
+// The key that pressed each held step (row x 16 + col + 1, 0 none) and since when it is seen up (2026-12-27, the owner: "je me suis
+// softlock dans le règlage des paramètres des DRUMS, ça m'affichait K1 PAS ..."): a release recomputed its step from the page / length
+// of its own time (B1's page or F2 + JY changed under a held step: the wrong bit cleared, the held one stuck), and a release taken by
+// something else (an overlay opened during the hold) never came. The release now clears the step its press set (dxKeyStep[]), and
+// dxTick() drops a held step whose key has been up for 0.5 s (dxHeldSweep()).
+static uint8_t dxStepKey[DX_STEPS];
+static int8_t dxKeyStep[2][KBD_COLS];               // rows 2 / 3's keys: the step they pressed + 1 (0 none)
+static uint32_t dxStepUpMs[DX_STEPS];
 static uint32_t dxPressMs[DX_STEPS], dxPressMoves[DX_STEPS];
 // the conditions and the groove (TRIG's)
 static uint32_t dxLoops = 0;                         // the pattern's loops since play (A:B, 1ST)
@@ -874,7 +882,7 @@ static CtrlLabels dxLabels() {
     return {"PAGE", dxParName(0), dxParName(1), dxParName(2), dxParName(3), "PLAY", "FX", "REC", "BANQUE"};
 }
 static void dxEnter(uint8_t prev) { (void)prev; dxEnsure(); if (dxSnd >= dxSndPages()) dxSnd = 0; if (dxPage >= dxPages()) dxPage = 0; }
-static void dxExit(uint8_t next) { (void)next; dxRec = false; dxJoyTune = 0.0f; dxJoyDecay = 1.0f; dxJoyOn = false; dxHeld = dxHeldEdit = dxHeldWasOn = 0; dxResetAsk = false; }
+static void dxExit(uint8_t next) { (void)next; dxRec = false; dxJoyTune = 0.0f; dxJoyDecay = 1.0f; dxJoyOn = false; dxHeld = dxHeldEdit = dxHeldWasOn = 0; memset(dxKeyStep, 0, sizeof dxKeyStep); dxResetAsk = false; }
 // F4 held 1 s: "KIT D'USINE ?" (the owner, 2026-12-10: "explorer pleins de choses [...] ne pas réussir à revenir aux drums originales");
 // F4 again: the 16 drums' sounds back to the factory kit (models, METAL / MACHINE patches, pitch / length / level, samples, alterations
 // armed, mutes), the patterns kept; anything else cancels. Not while a pattern's step uses FILL (F4 held is its fill).
@@ -951,8 +959,18 @@ static void dxKey(uint8_t row, uint8_t col, bool pressed) {
     if (dxResetAsk) { if (pressed) { dxResetAsk = false; s_bigUntilMs = 0; } return; }   // a key cancels the reset asked, nothing else
     const uint8_t c7 = (uint8_t)(KBD_COLS - 1 - col);
     if (row >= 2) {                                // a step: lit at its press; released untouched and lit before: off
-        const uint8_t step = (uint8_t)(dxPage * 8 + (row == 3 ? 0 : 8) + c7);
-        if (step >= dxLen()) return;
+        int8_t& ks = dxKeyStep[row - 2][col];
+        uint8_t step;
+        if (pressed) {
+            step = (uint8_t)(dxPage * 8 + (row == 3 ? 0 : 8) + c7);
+            if (step >= dxLen()) { ks = 0; return; }
+            ks = (int8_t)(step + 1);
+            dxStepKey[step] = (uint8_t)((row * 16 + col + 1) & 0xFF); dxStepUpMs[step] = 0;
+        } else {                                   // (the step this key pressed, whatever the page / length now)
+            if (!ks) return;
+            step = (uint8_t)(ks - 1); ks = 0;
+            if (!(dxHeld >> step & 1)) return;     // (already dropped by dxHeldSweep())
+        }
         const uint64_t b = 1ull << step;
         uint8_t& v = dxMem->st[dxCur][dxSel][step];
         if (pressed) {
@@ -1247,8 +1265,23 @@ static void dxJoyBurst() {
     dxJoyHits++;
     dxJoyNextMs = now + (unsigned long)fmaxf(10.0f, 60000.0f / bpmF() / dxJoyDecay);
 }
+static void dxHeldSweep() {   // a held step whose key has been up 0.5 s: dropped (its release lost), no tap effect
+    if (!dxHeld) return;
+    const uint32_t now = millis();
+    for (int st = 0; st < DX_STEPS; st++) if (dxHeld >> st & 1) {
+        const int k = dxStepKey[st] - 1;
+        const bool down = k >= 0 && (k >> 4) < KBD_ROWS && (k & 15) < KBD_COLS && keyState[k >> 4][k & 15];
+        if (down) { dxStepUpMs[st] = 0; continue; }
+        if (!dxStepUpMs[st]) { dxStepUpMs[st] = now | 1u; continue; }
+        if (now - dxStepUpMs[st] < 500) continue;
+        const uint64_t b = 1ull << st;
+        dxHeld &= ~b; dxHeldEdit &= ~b; dxHeldWasOn &= ~b; dxStepUpMs[st] = 0;
+        for (int r = 0; r < 2; r++) for (int c = 0; c < KBD_COLS; c++) if (dxKeyStep[r][c] == st + 1) dxKeyStep[r][c] = 0;
+    }
+}
 static void dxTick() {
     dxResetPoll();
+    dxHeldSweep();
     // the joystick alone: the picked drum's burst (dxJoyBurst()); F4 held: the patterns (JX), clear (JY down)
     static bool hx = false, hy = false;
     const float jx = constrain(cachedJoyX / 64.0f, -1.0f, 1.0f), jy = constrain(cachedJoyY / 64.0f, -1.0f, 1.0f);

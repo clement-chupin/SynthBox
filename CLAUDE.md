@@ -556,6 +556,14 @@ the vendored engine's SampleBank + Pads (same engine instance as the drums), see
 - **One loader task** (`smpLoaderTask`) does all of the sampler's SD work: conversions and
   `SampleBank::pump()`. Keep `SampleBank::load()/unload()` on that task too (upstream calls them
   from its card task, never concurrently with `pump()`).
+- **A failed load is tried again by the loader itself** (2026-12-27, the owner: "par moment, je n'arrive plus du tout à charger le moindre
+  sample"; board not connected, cause not seen): `scanSources()` puts a source FAILED with KEY_ERR_IO / ALLOC back to WAIT 1.5 s later,
+  4 times (`kSmpRetries`), after closing the streams' open files (`g_smpRetryClose` -> `g_sdStorage.closeAll()`: the card's descriptors,
+  `SD_MAX_FILES` 14, are shared by the 8 streams, a conversion and the recorders: a REC loop opens up to 10); only SAMPL asked again before.
+  `kMaxSources` = the keys + 12 (was + 4: the 32 keys filled, DRUMS's 8 sample drums, SLICER / GRANU / DJ / STONE / the preview filled the
+  table, every later load got no source; logged `smp: no free source`). Runner / bridge metric `smpretries`; test
+  `sim_hwv2/143_chargement_relance`. To ask the owner: the message SAMPL shows when it happens (EN ATTENTE, ERREUR: CARTE SD / MEMOIRE /
+  TROP DE FICHIERS).
 - **Many files at once** (a folder on the 32 keys, an FM1 SD kit), fixed 2026-11-13 after the board loaded 6 of 32:
   one conversion at a time (claiming a second one used to abort the first and leave it stuck: `needConv`), up to 4
   cached files claimed a pass, the storage keeping 4 files open (`kOpenMax`) and the firmware 10 (`SD_MAX_FILES`; with
@@ -822,6 +830,11 @@ TRIG and MACHINE are deleted** (their code, menu entries, runner metrics and tes
 - From DRUMS2: two banks of 8 on the pad keys (F4 the other), B1 the steps' page (hidden at 8), B2 the pads' 2nd function = the alterations
   (NRM 50% RND DBL, armed per drum; a step held + one: that step's; F4 held + one: mute), a step held + K1-K3 its pitch / length / level,
   encoder B the 8 patterns (1 empty, 2-4 from the factory), F2 held + JY 8..64 steps, the grid of rows of 8, `fm1ClearSi` 10.
+  **A step held can no longer stick** (2026-12-27, the owner: "je me suis softlock dans le règlage des paramètres des DRUMS, ça m'affichait
+  K1 PAS ..."): a step key's release recomputed its step from the page / length of the moment (B1 or F2 + JY during the hold) or was eaten
+  by an overlay, so its `dxHeld` bit stayed and K1-K4 edited that step for good. The press keeps its step per key (`dxKeyStep`), and
+  `dxHeldSweep()` (each tick) drops a held step whose key (`dxStepKey`, read in `keyState`) has been up for 500 ms. Test
+  `sim_hwv2/142_drums_pas_tenu_bloque` (DRUMS and DRUMS2: drums2.inc is compiled twice).
 - **The joystick alone = DRUM2's burst** (2026-12-09, the owner: "un trigger qui répète le drums, en fréquence et en pitch"; `dxJoySet()` /
   `dxJoyBurst()`): the picked drum again and again, JX +-12 semitones, JY 1/4 .. 1/32 on the tempo, not recorded; the automation's joystick
   lanes replay it (runner `dxjoyhits`, `dxjoydiv`).

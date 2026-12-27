@@ -6,7 +6,7 @@ src/modes/drum_voices.inc, lines 23-196, 10 functions.
 
 Calls into: [src/main.cpp](./src_main_cpp.md) (10), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (6)
 
-Called from: [src/modes/drums2.inc](./src_modes_drums2_inc.md) (15), [src/modes/mpc.inc](./src_modes_mpc_inc.md) (3), [src/modes/polyr.inc](./src_modes_polyr_inc.md) (3)
+Called from: [src/modes/drums2.inc § DRUMS: the hooks](./src_modes_drums2_inc_DRUMS_the_hooks.md) (6), [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](./src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) (5), [src/modes/drums2.inc § DRUMS: the sequencer](./src_modes_drums2_inc_DRUMS_the_sequencer.md) (4), [src/modes/mpc.inc](./src_modes_mpc_inc.md) (3), [src/modes/polyr.inc](./src_modes_polyr_inc.md) (3)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

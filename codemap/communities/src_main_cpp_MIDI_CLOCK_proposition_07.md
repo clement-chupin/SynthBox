@@ -6,7 +6,7 @@ src/main.cpp, lines 183-334, 5 functions.
 
 Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (8)
 
-Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (20), [src/main.cpp § MODULATION-SLOT ENGINE](./src_main_cpp_MODULATION_SLOT_ENGINE.md) (5), [src/modes/drums2.inc](./src_modes_drums2_inc.md) (5), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (4), [src/project.inc](./src_project_inc.md) (4), [src/beat_menu.inc](./src_beat_menu_inc.md) (3), [src/main.cpp § MIDI IN (proposition 07)](./src_main_cpp_MIDI_IN_proposition_07.md) (3), [src/modes/dj.inc](./src_modes_dj_inc.md) (3), [src/modes/polyr.inc](./src_modes_polyr_inc.md) (3), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (2), [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (2), [src/skin_indus.inc](./src_skin_indus_inc.md) (2)
+Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (20), [src/main.cpp § MODULATION-SLOT ENGINE](./src_main_cpp_MODULATION_SLOT_ENGINE.md) (5), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (4), [src/project.inc](./src_project_inc.md) (4), [src/beat_menu.inc](./src_beat_menu_inc.md) (3), [src/main.cpp § MIDI IN (proposition 07)](./src_main_cpp_MIDI_IN_proposition_07.md) (3), [src/modes/dj.inc](./src_modes_dj_inc.md) (3), [src/modes/polyr.inc](./src_modes_polyr_inc.md) (3), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (2), [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (2), [src/skin_indus.inc](./src_skin_indus_inc.md) (2), [src/modes/drums2.inc § DRUMS: the sequencer](./src_modes_drums2_inc_DRUMS_the_sequencer.md) (2)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

@@ -6685,7 +6685,10 @@ constexpr uint32_t kUnloadGraceMs   = 300;    // a released sample stays loaded 
 constexpr int32_t  kStopTail        = 220;    // 5 ms fade when a key / the deck stops
 constexpr float    kScratchMaxSpeed = 6.0f;   // x real time. Upstream measured underruns at 8x with an 8-block ring (12 here)
 constexpr uint32_t kLoaderBudgetMs  = 15;     // conversion steps per loader iteration before pumping the streams again
-constexpr int      kMaxSources      = SAMPLE_KEY_TOTAL + 4;   // every key a different file + preview + deck (+ slack)
+// every key a different file + preview, STONE, the 2 DJ decks, GRANU / SLICER's 5, MODE_GRAIN's (+ slack). +4 until 2026-12-27 (the owner: "par moment,
+// je n'arrive plus du tout à charger le moindre sample"): the 32 keys filled by a kit / an automap, DRUMS's 8 sample drums, SLICER... filled the
+// table and every later load got no source (SAMPL: "TROP DE FICHIERS"). 52 + the 10 cooked drums stay under SampleBank::kMaxSamples (64).
+constexpr int      kMaxSources      = SAMPLE_KEY_TOTAL + 12;
 
 enum SrcState : uint8_t { SRC_FREE, SRC_WAIT, SRC_CONVERT, SRC_LOAD, SRC_READY, SRC_FAILED };
 
@@ -6703,6 +6706,8 @@ struct SmpSource {
     uint32_t wholeMax = 0;                    // held whole up to this size when it fits (kAleaWholeMax)
     int16_t slot = -1;
     uint8_t refs = 0;
+    uint8_t tries = 0;                        // automatic retries after a card / memory failure (scanSources(), kSmpRetries)
+    uint32_t failMs = 0;                      // when the loader first saw it FAILED (0: not yet)
     uint32_t releasedMs = 0;
     uint32_t frames = 0, rate = 0;
     std::atomic<uint32_t> readyGen{0};        // +1 each time it is ready (a REC take read again once closed: SLICER cuts it again)
@@ -6764,11 +6769,15 @@ uint8_t smpAcquire(const char *path, bool normalize, int headMs, uint32_t spare 
         const uint8_t st = s.state.load();
         if (st == SRC_FREE) { if (freeIdx < 0) freeIdx = i; continue; }
         if (strcmp(s.path, path) != 0) continue;
-        if (st == SRC_FAILED) { s.err = KEY_ERR_NONE; s.state = SRC_WAIT; }   // asked again: try again (card reinserted, file fixed)
+        if (st == SRC_FAILED) { s.err = KEY_ERR_NONE; s.failMs = 0; s.tries = 0; s.state = SRC_WAIT; }   // asked again: try again (card reinserted, file fixed)
         s.refs++;
         return (uint8_t)(i + 1);
     }
-    if (freeIdx < 0) return 0;
+    if (freeIdx < 0) {
+        static uint32_t said = 0;
+        if (millis() - said > 2000) { said = millis(); Serial.printf("smp: no free source for %s (%d in use)\n", path, kMaxSources); }
+        return 0;
+    }
     SmpSource &s = g_src[freeIdx];
     snprintf(s.path, sizeof s.path, "%s", path);
     smpCachePath(path, s.cache, sizeof s.cache);
@@ -6780,6 +6789,7 @@ uint8_t smpAcquire(const char *path, bool normalize, int headMs, uint32_t spare 
     s.needConv = false;
     s.slot = -1;
     s.refs = 1;
+    s.tries = 0; s.failMs = 0;
     s.frames = s.rate = 0;
     s.progress = 0;
     memset(s.wave, 0, sizeof s.wave);
@@ -6859,6 +6869,10 @@ void startBankLoad(SmpSource &s) {
     s.state = SRC_LOAD;
 }
 
+constexpr int kSmpRetries = 4;
+constexpr uint32_t kSmpRetryMs = 1500;
+static bool g_smpRetryClose = false;            // a retry asked: the streams' open files closed first (loader task)
+std::atomic<uint32_t> g_smpRetries{0};          // automatic retries since boot (the runner's / bridge's smpretries)
 // One pass over the table: finished head loads become READY, released sources are unloaded, and the next waiting
 // file is claimed (its cache checked, else its conversion started). Returns the index claimed, or -1.
 int scanSources() {
@@ -6893,6 +6907,25 @@ int scanSources() {
             dropBlockPeaks(s);
             s.state = SRC_FREE;
             continue;
+        }
+        // A load that failed on the card or the memory is tried again by itself (2026-12-27, the owner: "par moment, je n'arrive plus du
+        // tout à charger le moindre sample"): only SAMPL asked its keys again; DRUMS's sample drums, SLICER, GRANU, DJ, SAMPS kept the
+        // failure until the file was picked again. A failed open is often the card's file descriptors taken (SD_MAX_FILES: the streams
+        // keep 8, a REC loop opens up to 10) or the internal RAM short for a moment: the streams' files are closed first (they reopen).
+        if (s.state.load() == SRC_FAILED && s.refs && (s.err == KEY_ERR_IO || s.err == KEY_ERR_ALLOC) && s.tries < kSmpRetries) {
+            if (!s.failMs) { s.failMs = now ? now : 1; continue; }
+            if (now - s.failMs < kSmpRetryMs) continue;
+            if (s.slot >= 0) {
+                if (!g_sampleBank.can_unload(s.slot)) continue;
+                g_sampleBank.unload(s.slot);
+                s.slot = -1;
+            }
+            s.tries++; s.failMs = 0;
+            Serial.printf("smp: %s failed (err %u): tried again (%u/%d)\n", s.path, (unsigned)s.err, (unsigned)s.tries, kSmpRetries);
+            s.err = KEY_ERR_NONE; s.needConv = false;
+            s.state = SRC_WAIT;
+            g_smpRetryClose = true;
+            g_smpRetries.fetch_add(1);
         }
         // A file being recorded (recWavBusy(), 2026-12-27): a source on it (loaded before the take started, or asked while it records)
         // waits for the take's end, then loads it again (the live .smp, or the whole take converted). Picked while it recorded, a REC take
@@ -6978,6 +7011,7 @@ void smpLoaderTask(void *) {
         bool converting;
         {
             std::lock_guard<std::mutex> lk(g_loaderMux);
+            if (g_smpRetryClose) { g_smpRetryClose = false; g_sdStorage.closeAll(); }   // (a retry: free the card's file descriptors)
             // Up to 4 files claimed a pass (a folder put on the keys: the cached ones load at once, ~200 ms a file at one a pass)
             for (int claim = 0; claim < 4; claim++) {
             const int next = scanSources();
@@ -8000,6 +8034,7 @@ uint32_t audioGrainCopy(uint32_t from, int16_t* dst, uint32_t n) {
 // The sampler's underruns so far (the test runner's "underruns").
 uint32_t audioSmpUnderruns() { return g_sampleBank.stats.underruns.load(std::memory_order_relaxed); }
 uint32_t audioSmpConversions() { return g_smpConvs.load(std::memory_order_relaxed); }
+uint32_t audioSmpRetries() { return g_smpRetries.load(std::memory_order_relaxed); }
 void audioSmpReadCost(uint32_t *n, uint32_t *us, uint32_t *maxUs, bool resetMax) {   // the stream reads' count and time since boot
     *n = g_sdStorage.totN.load(); *us = g_sdStorage.totUs.load(); *maxUs = g_sdStorage.totMaxUs.load();
     if (resetMax) g_sdStorage.totMaxUs.store(0);

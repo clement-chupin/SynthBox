@@ -2,7 +2,7 @@
 
 src/modes/gest_song.inc, lines 20-146, 12 functions.
 
-Calls into: [src/modes/drums2.inc](./src_modes_drums2_inc.md) (3), [src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)](./src_main_cpp_THE_SEQUENCERS_PATTERNS_DRUMS_303S_SYNS_SAMPS_GEST.md) (2), [src/main.cpp § SS2 STATE](./src_main_cpp_SS2_STATE.md) (1), [src/main.cpp § GLOBAL / LOCAL VOLUME](./src_main_cpp_GLOBAL_LOCAL_VOLUME.md) (1), [src/main.cpp](./src_main_cpp.md) (1), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (1), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (1), [include/grv_color.h](./include_grv_color_h.md) (1)
+Calls into: [src/modes/drums2.inc § DRUMS: the sequencer](./src_modes_drums2_inc_DRUMS_the_sequencer.md) (3), [src/main.cpp § THE SEQUENCERS' PATTERNS (DRUMS, 303S, SYNS, SAMPS, GEST)](./src_main_cpp_THE_SEQUENCERS_PATTERNS_DRUMS_303S_SYNS_SAMPS_GEST.md) (2), [src/main.cpp § SS2 STATE](./src_main_cpp_SS2_STATE.md) (1), [src/main.cpp § GLOBAL / LOCAL VOLUME](./src_main_cpp_GLOBAL_LOCAL_VOLUME.md) (1), [src/main.cpp](./src_main_cpp.md) (1), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (1), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (1), [include/grv_color.h](./include_grv_color_h.md) (1)
 
 Called from: [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (6), [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (6), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (2), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (2), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (1), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (1)
 

@@ -38,6 +38,7 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames);
 void audioHeapReport();
 uint32_t audioSmpUnderruns();
 uint32_t audioSmpConversions();
+uint32_t audioSmpRetries();
 int audioFeVoiceCap(int part);
 int audioDxVoicesActive(); int audioDxVoiceCap();   // the DX7 engine (audio_engine.cpp)
 int audioMetalSounding(); int metalCap();
@@ -1106,6 +1107,7 @@ bool run(const Line& L) {
         else if (what == "fine")   v = g_win.count ? 100.0 * g_win.fine / g_win.count : 0.0;   // % of samples below 8 bits
         else if (what == "underruns") v = (double)(audioSmpUnderruns() - g_urBase);
         else if (what == "smpconvs") v = (double)audioSmpConversions();   // the conversions started since the boot
+        else if (what == "smpretries") v = (double)audioSmpRetries();      // the loader's automatic retries since the boot
         else if (what == "smpreads")  v = (double)(audioSmpReads() - g_rdBase);   // the streams' card reads since measure
         else if (what == "overlay") v = simtOverlay();
         else if (what == "menu")    v = simtMenuOpen();

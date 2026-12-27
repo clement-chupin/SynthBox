@@ -6,7 +6,7 @@ src/acoustic_dsp.inc, lines 64-587, 23 functions.
 
 Calls into: [src/metal_sophie.inc](./src_metal_sophie_inc.md) (1), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (1), [engine/core/heap.cpp](./engine_core_heap_cpp.md) (1)
 
-Called from: [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (7), [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (4), [src/modes/drums2.inc](./src_modes_drums2_inc.md) (3), [src/hw_test.cpp](./src_hw_test_cpp.md) (2)
+Called from: [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (7), [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (4), [src/hw_test.cpp](./src_hw_test_cpp.md) (2), [src/modes/drums2.inc § DRUMS: the hits](./src_modes_drums2_inc_DRUMS_the_hits.md) (2), [src/modes/drums2.inc § DRUMS: POLY (2026-12-18, POLY merged here)](./src_modes_drums2_inc_DRUMS_POLY_2026_12_18_POLY_merged_here.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

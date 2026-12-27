@@ -1,0 +1,18 @@
+# Un chargement raté (carte, mémoire) est relancé tout seul, dans tous les modes (le propriétaire, 2026-12-27 : « par moment, je n'arrive
+# plus du tout à charger le moindre sample » ; seul SAMPL redemandait ses touches, SLICER / DRUMS / GRANU / DJ gardaient l'échec jusqu'à
+# ce que le fichier soit choisi de nouveau). SLICER, deux chargements forcés en échec : le fichier est prêt après les relances.
+sdbeat sl/k8.wav 4 120 100
+sleep 2000
+realtime on
+mode SLICER
+wait 200
+expect smpretries == 0
+loadfail 2
+slicer /sl/k8.wav
+wait 6000
+expect smpretries >= 2
+expect slstate == 3
+measure
+hwpad 0 0 press
+wait 200
+expect rms > 300

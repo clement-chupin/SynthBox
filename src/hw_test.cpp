@@ -175,6 +175,7 @@ extern float g_testJoyX, g_testJoyY;
 void crashTestAbort();   // src/crash_log.inc
 extern U8G2_SH1107_128X128_F_HW_I2C oled;
 
+uint32_t audioSmpRetries();   // audio_engine.cpp: the sample loader's automatic retries
 namespace {
 constexpr uint32_t kIdleEndMs = 60000;
 char     g_line[600];   // (sdput's chunks: 256 bytes as hex)
@@ -529,6 +530,7 @@ bool metric(const char* w, double& v) {
         {"rackpage",   [] { return (double)simtRackPage(); }},
         {"octave",     [] { return (double)simtOctave(); }},
         {"underruns",  [] { return (double)(audioSmpUnderruns() - g_urBase); }},
+        {"smpretries", [] { return (double)audioSmpRetries(); }},   // the loader's automatic retries
         {"smprdus",    [] { uint32_t n, us, mx; audioSmpReadCost(&n, &us, &mx, false); return n > g_rcN ? (double)(us - g_rcUs) / (n - g_rcN) : 0.0; }},   // a card read's average us since measure
         {"smprdmax",   [] { uint32_t n, us, mx; audioSmpReadCost(&n, &us, &mx, false); return (double)mx; }},
         {"smpreads",   [] { return (double)(audioSmpReads() - g_rdBase); }},   // the streams' card reads since measure

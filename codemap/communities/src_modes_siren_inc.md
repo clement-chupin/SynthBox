@@ -1,12 +1,12 @@
 # src/modes/siren.inc
 
-src/modes/siren.inc, lines 52-502, 36 functions.
+src/modes/siren.inc, lines 52-510, 36 functions.
 
 > MODE_SIREN: a dub siren played like DRUMS (2026-11-27, the owner: "un SIREN, qui serait comme un drums, mais avec des FX avec delay et reverb, le but est d'avoir une siren de dub"). A mode of src/modes/ (proposition 05): its state and its hooks (kModes[], mode_table.inc); the sound is audio_engine.cpp's "SIREN" section (4 voices, the bus's own delay and reverb, MIX_SIREN). 16 pads (rows 0-1, 2026-11-27: the mutes' row became 8 more sirens, the owner: "retirer la ligne de mute pour rajouter 8 autres sirènes"; held = the siren sounds, released = its release and its pitch drop), rows 2-3 the picked pad's 16 steps (row 3 = 1-8, as DRUMS); a step triggers its pad for the pad's LONG (steps). 8 patterns on the shared
 
 Calls into: [src/audio_engine.cpp § SIREN (MODE_SIREN)](./src_audio_engine_cpp_SIREN_MODE_SIREN.md) (10), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (8), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (7), [include/grv_color.h](./include_grv_color_h.md) (7), [src/hwv2/hwv2_map.cpp](./src_hwv2_hwv2_map_cpp.md) (5), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (5), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (5), [src/main.cpp § SS2 STATE](./src_main_cpp_SS2_STATE.md) (4), [src/main.cpp § SAMPLE BROWSER](./src_main_cpp_SAMPLE_BROWSER.md) (3), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (3), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (2), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (1)
 
-Called from: [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (11), [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (11), [src/modes/rack_modes.inc](./src_modes_rack_modes_inc.md) (8), [src/hw_test.cpp](./src_hw_test_cpp.md) (6), [src/main.cpp § MODE_MASTER: the mixer](./src_main_cpp_MODE_MASTER_the_mixer.md) (4), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (4), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (3), [src/main.cpp § SAMPLE BROWSER](./src_main_cpp_SAMPLE_BROWSER.md) (2), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (1), [src/project.inc](./src_project_inc.md) (1)
+Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (12), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (11), [src/modes/rack_modes.inc](./src_modes_rack_modes_inc.md) (8), [src/hw_test.cpp](./src_hw_test_cpp.md) (6), [src/main.cpp § MODE_MASTER: the mixer](./src_main_cpp_MODE_MASTER_the_mixer.md) (4), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (4), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (3), [src/main.cpp § SAMPLE BROWSER](./src_main_cpp_SAMPLE_BROWSER.md) (2), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (1), [src/project.inc](./src_project_inc.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Called from: [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_
 | 313 | `srPotLive(int i, char* out, size_t n, float* norm)` |  | srEdit, srFmt |
 | 319 | `srPots()` |  | applyFxPots, potPopupShow, srEdit, srEnsure, srFmt |
 | 339 | `srEdit(uint8_t pg, int k, float d)` | The picked pad's value k of page pg (DUB: the bus's) moved by d (a knob's turn), the sound following (srPots(); | srPadLive, srSendFx |
-| 366 | `srTick()` |  | audioSirenJoy, fm1ClearAskOpen, joyUnderHold, seqLenJoy, srQueue |
-| 386 | `srDraw(char* buf, size_t bufN)` |  | colRect, drawBtnRow, srEnsure, srFmt, srLen, srSPages, srVoiceOf |
-| 459 | `srLeds()` |  | crdToIdx, millis, srLen, srVoiceOf |
-| 487 | `simtSiren(int k)` | The runner's metrics (simtSiren()): 0 voices sounding, 1 the pattern (1-based), 2 the picked pad's steps on, 3 the page, 4 the picked pad (1-based), 5 REC. | audioSirenSounding, srLen |
+| 373 | `srTick()` |  | audioSirenJoy, fm1ClearAskOpen, joyUnderHold, seqLenJoy, srQueue |
+| 393 | `srDraw(char* buf, size_t bufN)` |  | colRect, drawBtnRow, srEnsure, srFmt, srLen, srSPages, srVoiceOf |
+| 466 | `srLeds()` |  | crdToIdx, millis, srLen, srVoiceOf |
+| 494 | `simtSiren(int k)` | The runner's metrics (simtSiren()): 0 voices sounding, 1 the pattern (1-based), 2 the picked pad's steps on, 3 the page, 4 the picked pad (1-based), 5 REC, 6... | audioSirenSounding, srLen |
