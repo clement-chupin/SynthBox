@@ -1,0 +1,192 @@
+# F4 tenu 1 s = « SONS D'USINE ? », F4 encore = les sons d'usine (le propriétaire, 2026-12-26 : « Dans SIREN, et dans les autres modes
+# où c'est nécessaire, un appuie sur F4 permet de reset les éléments modifiés » ; choisi : comme le KIT D'USINE de DRUMS, tout le son du
+# mode, dans SIREN, SERUM, FM1 / DX7, MPC / MPC2, RACK). Une touche, un bouton ou un encodeur annule et ne fait rien d'autre ; un appui
+# court sur F4 garde son rôle.
+
+# ---- SIREN : la sirène 5 (MONTEE, note 60) changée par K1, remise ----
+mode SIREN
+wait 200
+hwpad 3 0 press
+wait 50
+expect sirenpad == 5
+expect sirennote == 600
+knob K1 0.0
+wait 200
+knob K1 1.0
+wait 300
+expect sirennote > 700
+# F4 court : la page des pads change, rien n'est demandé
+expect page == 1
+hwfn 4 press
+wait 50
+expect page == 3
+expect rsask == 0
+hwfn 4 press
+wait 50
+expect page == 1
+# F4 tenu : demandé, la page ne change pas ; une touche annule (et ne joue rien)
+hwfn 4 down
+wait 1200
+hwfn 4 up
+wait 50
+expect rsask == 1
+expect page == 1
+hwpad 3 1 press
+wait 50
+expect rsask == 0
+expect sirenpad == 5
+expect sirennote > 700
+# demandé encore : l'encodeur B annule
+hwfn 4 down
+wait 1200
+hwfn 4 up
+wait 50
+expect rsask == 1
+enc B 1
+wait 50
+expect rsask == 0
+# demandé encore : B1 annule
+hwfn 4 down
+wait 1200
+hwfn 4 up
+wait 50
+hwbtn B1 press
+wait 50
+expect rsask == 0
+expect sirennote > 700
+# demandé, F4 confirme : la note d'usine, la page gardée
+hwfn 4 down
+wait 1200
+hwfn 4 up
+wait 50
+expect rsask == 1
+hwfn 4 press
+wait 50
+expect rsask == 0
+expect sirennote == 600
+expect page == 1
+# sans réponse : la demande tombe après 5 s
+hwfn 4 down
+wait 1200
+hwfn 4 up
+wait 5300
+expect rsask == 0
+
+# ---- SERUM : le preset d'origine ----
+mode SERUM
+wait 200
+expect separ1 == 500
+knob K1 0.0
+wait 200
+knob K1 1.0
+wait 300
+knob K2 0.0
+wait 200
+expect separ1 == 0
+hwfn 4 down
+wait 1200
+hwfn 4 up
+wait 50
+expect rsask == 1
+hwfn 4 press
+wait 50
+expect separ1 == 500
+
+# ---- FM1 : les K1-K4 de l'instrument ----
+mode FM1
+wait 200
+expect feknob0 == 20
+knob K1 0.0
+wait 200
+knob K1 1.0
+wait 300
+expect feknob0 == 100
+hwfn 4 down
+wait 1200
+hwfn 4 up
+wait 50
+hwfn 4 press
+wait 50
+expect feknob0 == 20
+
+# ---- DX7 : ALGO revient à celui du patch ----
+mode DX7
+wait 200
+expect feknob0 == 5
+knob K1 0.0
+wait 200
+knob K1 1.0
+wait 300
+expect feknob0 == 32
+hwfn 4 down
+wait 1200
+hwfn 4 up
+wait 50
+hwfn 4 press
+wait 50
+expect feknob0 == 5
+
+# ---- MPC : le niveau d'appui du pad 1 ----
+mode MPC
+wait 200
+hwpad 0 0 press
+wait 50
+hwbtn B1 press
+wait 50
+expect mppage == 1
+expect mplevel == 80
+knob K3 0.0
+wait 200
+knob K3 1.0
+wait 300
+knob K3 0.3
+wait 300
+expect mplevel < 50
+hwfn 4 down
+wait 1200
+hwfn 4 up
+wait 50
+hwfn 4 press
+wait 50
+expect mplevel == 80
+expect mppage == 1
+
+# ---- RACK : les valeurs des modules, la structure gardée ----
+mode RACK
+wait 300
+expect rackvOC2 == 1000
+rackval OC 2 0.1
+wait 100
+expect rackvOC2 == 100
+hwfn 4 down
+wait 1200
+hwfn 4 up
+wait 50
+expect rsask == 1
+hwfn 4 press
+wait 50
+expect rsask == 0
+expect rackvOC2 == 1000
+
+# ---- MPC2 : la même chose sur le kit de DRUMS2 ----
+mode MPC2
+wait 200
+hwpad 0 0 press
+wait 50
+hwbtn B1 press
+wait 50
+expect mplevel == 80
+knob K3 0.0
+wait 200
+knob K3 1.0
+wait 300
+knob K3 0.3
+wait 300
+expect mplevel < 50
+hwfn 4 down
+wait 1200
+hwfn 4 up
+wait 50
+hwfn 4 press
+wait 50
+expect mplevel == 80

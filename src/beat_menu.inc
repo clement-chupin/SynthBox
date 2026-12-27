@@ -191,12 +191,13 @@ static int bmLenMax() {
         case MODE_RACK: case MODE_SERUM: return 128;
         case MODE_DRUMS2: case MODE_ACOU: return 64;
         case MODE_SLICER: return 64;
+        case MODE_SIREN: return 64;
         case MODE_MICRO: return 64;
         case MODE_MPC: case MODE_MPC2: return 4;
-        default: return 16;   // SIREN, SAMPS, DRUM2
+        default: return 16;   // SAMPS, DRUM2
     }
 }
-static int bmLenMin() { return currentMode == MODE_DRUMS2 || currentMode == MODE_ACOU ? 8 : bmLenKind() == 2 ? 1 : 16; }   // (DRUMS: 8 at least; the bars 1; the others 16)
+static int bmLenMin() { return currentMode == MODE_DRUMS2 || currentMode == MODE_ACOU || currentMode == MODE_SIREN ? 8 : bmLenKind() == 2 ? 1 : 16; }   // (DRUMS: 8 at least; the bars 1; the others 16)
 static const int kBmLen[] = {8, 16, 32, 64};
 static const int kBmBars[] = {1, 2, 4, 8};
 enum { BM_NLEN = 4 };

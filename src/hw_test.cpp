@@ -31,6 +31,7 @@
 bool        simtSetMode(const char* name);
 void        simtSetUi(int ui);
 int         simtSetRate(int sr);
+void        simtMonoOut(int on, bool save);   // src/modes/param.inc (PARAM's CANAUX AUDIO; save false: the output only)
 int         simtRackInfo(int k);
 int         simtBeatMenu(int what);
 uint32_t    simtFxRandHits();
@@ -189,6 +190,7 @@ void reply(const char* fmt, ...) {
     Serial.print("T< "); Serial.print(g_id); Serial.println(b);
 }
 static bool s_rateTouched = false;   // "rate" used: the quality's rate back at the end
+static bool s_monoTouched = false;   // "monoout" used: the owner's CANAUX AUDIO back at the end
 void endSession() {
     for (uint8_t r = 0; r < KBD_ROWS; r++)
         for (uint8_t c = 0; c < KBD_COLS; c++)
@@ -202,6 +204,7 @@ void endSession() {
 #endif
     simtUiKeep(true);   // a navigation the test picked: the owner's back
     if (s_rateTouched) { simtSetRate(0); s_rateTouched = false; }   // the rate of the owner's quality
+    if (s_monoTouched) { simtMonoOut(-1, false); s_monoTouched = false; }   // the owner's STEREO / MONO
     simtStopTransport();
     audioTestMute(false);
     g_session = false;
@@ -609,6 +612,7 @@ void run(char* line) {
     if (!strcmp(c, "shape")) { if (!need(2)) return; reply(simtShape(a[1]) ? "ok" : "err unknown shape %s", a[1]); return; }
     if (!strcmp(c, "bpm"))   { if (!need(2)) return; simtSetBpm(atoi(a[1])); reply("ok"); return; }
     if (!strcmp(c, "vol"))   { if (!need(2)) return; simtSetGVol((float)atof(a[1])); reply("ok"); return; }   // the master volume (1 = unity)
+    if (!strcmp(c, "monoout")) { if (!need(2)) return; simtMonoOut(atoi(a[1]) ? 1 : 0, false); s_monoTouched = true; reply("ok"); return; }   // the output mono / stereo, not saved; back at "end"
     if (!strcmp(c, "rate")) { if (!need(2)) return; const int r = simtSetRate(atoi(a[1])); s_rateTouched = true; reply(r > 0 ? "ok %d" : "err", r); return; }   // ECO 16000 / 44100 live, not saved; back at "end"
     if (!strcmp(c, "ui")) {   // ui classic | game | indus | list | carousel | dungeon | platform | space | board: not saved, the owner's back at "end"
         if (!need(2)) return;

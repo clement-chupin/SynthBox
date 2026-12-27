@@ -40,6 +40,10 @@ void audioFeGovernTestLoad(int pm);               // tests: the load the voice g
 void audioHeapReport();   // [HEAP] lines: every engine heap's use, high water and size
 const char *audioBootError();   // "" or the first part that failed in audioInit() (DIAG shows it, and a popup at boot)
 void psramMark(const char *stage);   // [PSRAM] free / largest block after a start stage (serial)
+// MONO (PARAM's CANAUX, 2026-12-27): the mix folded to (L + R) / 2 and everything after it on one channel (less CPU; HWV2's
+// speaker, which plays the left channel, then gets the right one too)
+void audioSetMonoOut(bool on);
+bool audioMonoOut();
 void audioSetVolume(float vol);
 // ==================== MASTER mode's mixer ====================
 // Each sound source's own gain (main.cpp's MODE_MASTER), on top of its fixed make-up (kRackGain, kFm1Level...) and of
@@ -609,7 +613,7 @@ uint32_t audioGranular2SampleLenMs(uint8_t sampleIdx);
 // MODE_SLICER (2026-12-04): any windows (fractions), the transients looked for on the loader task, then polled (1 done: 9 cuts, the
 // last the sound's end; -1 failed; 0 not yet)
 void audioSetGranular2Windows(uint8_t sampleIdx, const float* f0, const float* f1, int n);
-void audioSlicerDetect(uint8_t sampleIdx, int nCuts = 8, float f0 = 0.0f, float f1 = 1.0f);   // 8 or 16 slices, within [f0, f1] of the sample
+void audioSlicerDetect(uint8_t sampleIdx, int nCuts = 8, float f0 = 0.0f, float f1 = 1.0f, int gridSteps = 0);   // 8 or 16 slices, within [f0, f1] of the sample; gridSteps: the sample is a loop of that many steps (the cuts on them)
 
 int  audioSlicerResult(float* cuts);   // nCuts + 1 fractions (the last: the end)  // total sample duration in ms (0 if not loaded)
 
@@ -648,6 +652,10 @@ uint32_t audioGrainCopy(uint32_t from, int16_t* dst, uint32_t n);
 // `err` (optional): KEY_ERR_* when FAILED.
 enum SampleLoadState : uint8_t { SAMPLE_NONE, SAMPLE_LOADING, SAMPLE_READY, SAMPLE_FAILED };
 SampleLoadState audioGranular2LoadInfo(uint8_t sampleIdx, float* decodedSec, uint8_t* err);
+uint8_t audioGranular2LoadStage(uint8_t sampleIdx, uint8_t* pct, uint8_t* err);   // KLS_* (as audioKeyLoadStage())
+int32_t audioGranular2Peak(uint8_t sampleIdx);                                    // the loaded sample's peak (0: none)
+uint32_t audioGranular2LoadGen(uint8_t sampleIdx);                                 // +1 each time its file is ready (read again: changed)
+bool smpIsTake(const char* path);                                                 // a recorded take (/PROJETS/, /REC/): not normalised
 SampleLoadState audioStoneLoadInfo(float* decodedSec, uint8_t* err);
 // The waveform of [f0, f1] (fractions of the file) in 128 columns, for a view zoomed on the edited window: from the
 // file's block peaks (~46 ms each at 44.1 kHz), or the stretched overview for a cache converted before they existed.

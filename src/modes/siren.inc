@@ -14,17 +14,19 @@
 
 // ==================== SIREN STATE ====================
 #define SR_PADS  16
-#define SR_STEPS 16
+#define SR_STEPS 64   // (16 until 2026-12-26, the owner: "régler les step jusqu'à 64 [...] 1-8 > 9-16 ... via B1, comme dans DRUMS")
 #define SR_PATS  8
 #define SR_VOICES 4
 struct SrPad { char name[7]; SirenParams p; uint8_t len; };
 struct SrMem {
     uint8_t on[SR_PATS][SR_PADS][SR_STEPS];
     SrPad   pad[SR_PADS];
-    uint8_t plen[SR_PATS];                      // a pattern's length: 8 (SEQ_DEF_LEN) or 16 (main.cpp's seqLenChange())
+    uint8_t plen[SR_PATS];                      // a pattern's length: 8, 16, 32 or 64 (main.cpp's seqLenChange(), BEAT's PAS)
 };
 static SrMem*  srMem = nullptr;                 // PSRAM, srEnsure()
 static uint8_t srCur = 0, srSel = 0, srPage = 0;
+static uint32_t srOrg = 0;                      // the shared clock's step (seqAbsStep()) where the pattern started (32 / 64 steps)
+static uint8_t srSPg = 0;                       // the steps' page of 8 shown on the keys (B1, as DRUMS's dxPage)
 static int8_t  srQueued = -1;
 static bool    srRec = false;
 static bool    srKeyHeld[SR_PADS] = {};         // a pad's key held (its gate)
@@ -47,7 +49,7 @@ static const char* const kSrParamName[4][4] = {
 
 // The factory sirens: the classic sounds of the dub sirens (a rising whoop, a wail, a two-tone alarm, a laser, a riser,
 // a falling bomb, bubbles, a slow space wobble).
-static void srFactory() {
+static void srFactory(bool pats = true) {   // pats false: the 16 sounds only (F4 held, srResetPads())
     //                    name     note wave lfo  Hz    depth sweep  att   rel   drop  level send   len
     static const struct { const char* n; float note; uint8_t w, ls; float hz, dep, sw, at, rl, dr, lv, sd; uint8_t len; } F[SR_PADS] = {
         {"WHOOP",  72, 3, 3, 1.6f, 12, 0,   5, 600, 12, 0.8f, 0.5f, 4},
@@ -74,12 +76,16 @@ static void srFactory() {
         P.p = {F[i].note, F[i].w, F[i].ls, F[i].hz, F[i].dep, F[i].sw, F[i].at, F[i].rl, F[i].dr, F[i].lv, F[i].sd};
         P.len = F[i].len;
     }
+    if (!pats) return;
     // pattern 1 empty (as every mode's); 2: a whoop on the one, the alarm on the off-beat; 3: lasers; 4: the wail and bubbles
     auto on = [](int pat, int pad, std::initializer_list<int> st) { for (int s : st) srMem->on[pat][pad][s] = 1; };
     on(1, 0, {0}); on(1, 2, {10, 14});
     on(2, 3, {4, 12}); on(2, 3, {7}); on(2, 6, {0, 8});
     on(3, 1, {0}); on(3, 6, {6, 14}); on(3, 5, {12});
 }
+static void srEnsure();
+// F4 held 1 s, then F4 (main.cpp's rsPoll(), 2026-12-26): the 16 sirens back to the factory, the patterns kept
+static void srResetPads() { srEnsure(); if (srMem) srFactory(false); }
 static void srEnsure() {
     if (srMem) return;
     srMem = (SrMem*)audioModeMem(sizeof(SrMem));
@@ -97,17 +103,31 @@ static bool srPatFilled(uint8_t pat) {
     return false;
 }
 
-static uint8_t srLen() { return srMem && srMem->plen[srCur] == SR_STEPS ? SR_STEPS : SEQ_DEF_LEN; }
-static void srLenChange(bool twice) {   // x2 / /2 (8 <-> 16): the 2nd half a copy, or what a /2 hid
+static uint8_t srLen() {
+    if (!srMem) return SEQ_DEF_LEN;
+    const uint8_t L = srMem->plen[srCur];
+    return L == 16 || L == 32 || L == 64 ? L : SEQ_DEF_LEN;
+}
+static uint8_t srPosAt(uint32_t a) { return (uint8_t)((a >= srOrg ? a - srOrg : 0) % srLen()); }
+static uint8_t srSPages() { return (uint8_t)((srLen() + 7) / 8); }
+static void srSPgFix() { if (srSPg >= srSPages()) srSPg = 0; }
+[[maybe_unused]] static void srSPgNext() {   // B1: the next page of 8 steps
+    srSPg = (uint8_t)((srSPg + 1) % srSPages());
+    char v[12], sub[16]; snprintf(v, sizeof v, "%d / %d", srSPg + 1, srSPages()); snprintf(sub, sizeof sub, "PAS %d-%d", srSPg * 8 + 1, srSPg * 8 + 8);
+    bigPopupShow("SIREN", v, sub);
+}
+static void srLenChange(bool twice) {   // x2 / /2 (8 .. 64): the new half a copy, or what a /2 hid
     srEnsure();
     if (!srMem) return;
-    if (twice == (srLen() == SR_STEPS)) { seqLenLimit("SIREN", twice); return; }
+    const uint8_t L = srLen();
+    if ((twice && L >= SR_STEPS) || (!twice && L <= SEQ_DEF_LEN)) { seqLenLimit("SIREN", twice); return; }
     bool back = false;
     if (twice) {
-        for (int p = 0; p < SR_PADS && !back; p++) for (int st = 8; st < 16 && !back; st++) back = srMem->on[srCur][p][st];
-        if (!back) for (int p = 0; p < SR_PADS; p++) for (int st = 0; st < 8; st++) srMem->on[srCur][p][8 + st] = srMem->on[srCur][p][st];
+        for (int p = 0; p < SR_PADS && !back; p++) for (int st = L; st < 2 * L && !back; st++) back = srMem->on[srCur][p][st];
+        if (!back) for (int p = 0; p < SR_PADS; p++) for (int st = 0; st < L; st++) srMem->on[srCur][p][L + st] = srMem->on[srCur][p][st];
     }
-    srMem->plen[srCur] = twice ? SR_STEPS : SEQ_DEF_LEN;
+    srMem->plen[srCur] = (uint8_t)(twice ? L * 2 : L / 2);
+    srSPgFix();
     seqLenPopup("SIREN", srMem->plen[srCur], twice, back);
 }
 
@@ -141,8 +161,9 @@ static void srStepTick() {
     if (!srMem) return;
     for (int p = 0; p < SR_PADS; p++)
         if (srSeqLeft[p] && --srSeqLeft[p] == 0 && !srKeyHeld[p]) srPadOff((uint8_t)p);
-    if (drum2Step == 0 && srQueued >= 0) { srCur = (uint8_t)srQueued; srQueued = -1; }
-    const uint8_t st = (uint8_t)(drum2Step % srLen());
+    if (drum2Step == 0 && srQueued >= 0) { srCur = (uint8_t)srQueued; srQueued = -1; srOrg = seqAbsStep(); srSPgFix(); }
+    if (!drum2Playing || seqAbsStep() < srOrg) srOrg = 0;   // (the transport started again)
+    const uint8_t st = srPosAt(seqAbsStep());
     srStepPlayed = st;
     for (int p = 0; p < SR_PADS; p++) {
         if (!srMem->on[srCur][p][st]) continue;
@@ -158,7 +179,7 @@ static void srLoopTick() {   // loop(): the transport stopped, the sequenced gat
 static void srQueue(uint8_t pat) {
     pat %= SR_PATS;
     if (drum2Playing && pat != srCur) srQueued = (int8_t)pat;
-    else { srCur = pat; srQueued = -1; }
+    else { srCur = pat; srQueued = -1; if (!drum2Playing) srOrg = 0; srSPgFix(); }
     char b[24];
     if (srQueued >= 0) snprintf(b, sizeof b, "%d/%d A LA FIN DE LA MESURE", srQueued + 1, SR_PATS);
     else snprintf(b, sizeof b, "%d/%d", srCur + 1, SR_PATS);
@@ -169,6 +190,7 @@ static void srPatClear() {
     if (!srMem) return;
     memset(srMem->on[srCur], 0, sizeof srMem->on[srCur]);
     srMem->plen[srCur] = g_seqInitLen;
+    srSPgFix();
     msgShow("PATTERN", "EFFACE");
 }
 
@@ -187,6 +209,10 @@ static CtrlLabels srLabels() {
 static void srEnter(uint8_t prev) {
     (void)prev;
     srEnsure();
+    srSPgFix();
+#ifdef GRVEP_HWV2
+    hwv2SetPage(hwv2Page() & ~1);   // (the steps: B1's page now, never the old grid's 2nd row)
+#endif
     srSendFx();
 }
 static void srExit(uint8_t next) {
@@ -218,7 +244,7 @@ static void srPadPress(uint8_t pad, bool pressed) {
         if (srRec && drum2Playing) {          // REC: on the nearest step
             const unsigned long stepMs = (unsigned long)(60000.0f / bpmF() / 4.0f);
             const bool next = millis() - drum2LastStepMs > stepMs / 2;
-            const uint8_t at = (uint8_t)((drum2Step + (next ? 1 : 0)) % srLen());
+            const uint8_t at = srPosAt(seqAbsStep() + (next ? 1u : 0u));
             srMem->on[srCur][pad][at] = 1;
         }
     } else if (!srSeqLeft[pad]) srPadOff(pad);
@@ -234,10 +260,32 @@ static void srKey(uint8_t row, uint8_t col, bool pressed) {
         return;
     }
     if (!pressed) return;
-    const uint8_t step = (uint8_t)((row == 3 ? 0 : 8) + c7);
-    if (step >= srLen()) return;                     // (8 steps: past the pattern)
+    const uint8_t step = (uint8_t)(srSPg * 8 + (row == 3 ? 0 : 8) + c7);   // (HWV2: row 3 alone, B1's page)
+    if (step >= srLen()) return;                     // (past the pattern)
     srMem->on[srCur][srSel][step] ^= 1;
 }
+// HWV2's B1-B3 (2026-12-26, the owner: "régler les step jusqu'à 64, pouvoir passer des 1-8 step > 9-16 ..., via B1, comme dans DRUMS"): B1 the
+// steps' page of 8 (hidden at 8 steps), B2 the sound's page (SON LFO ENV DUB), B3 the clear popup; encoder B the patterns, as DRUMS
+#ifdef GRVEP_HWV2
+static bool srModeBtn(int i, char* lbl, size_t n, bool act) {
+    const bool ask = fm1ClearAsk && fm1ClearByEnc;
+    if (i == 0) {
+        if (srSPages() <= 1) return false;
+        if (act) { if (ask) fm1ClearAskClose(false); else srSPgNext(); }
+        snprintf(lbl, n, "PAS%d-%d", srSPg * 8 + 1, srSPg * 8 + 8); return true;
+    }
+    if (i == 1) {
+        if (act) { if (ask) fm1ClearAskClose(false); else { srPage = (uint8_t)((srPage + 1) % 4); potPopupShow("PAGE", kSrPageName[srPage]); } }
+        snprintf(lbl, n, "%s", kSrPageName[srPage]); return true;
+    }
+    if (act) {
+        if (ask) { fm1ClearSel = 0; fm1ClearAskClose(true); }
+        else if (!fm1ClearAsk) { fm1ClearAskOpen(7); fm1ClearSel = 0; fm1ClearByEnc = true; s_fm1ClearByB3 = true; }
+    }
+    snprintf(lbl, n, "SUPPR");
+    return true;
+}
+#endif
 // The page's value k of the picked pad (DUB: the bus's), as shown, and its place in its range (the pot popup's gauge).
 static void srFmt(int k, char* o, size_t n, float* norm) {
     const SrPad& P = srMem->pad[srSel];
@@ -344,11 +392,12 @@ static void srDraw(char* buf, size_t bufN) {
     oled.drawHLine(0, 9, 128);
     drawBtnRow(MODE_SIREN, 17);
     if (!srMem) return;
-    // the picked pad's steps, rows of 8 (one row: 8 steps)
-    for (int half = 0; half < (srLen() > 8 ? 2 : 1); half++) {
-        const int cy = 18 + half * 15;
+    // the picked pad's steps: B1's page of 8 big, under it the whole pattern small (the page framed)
+    {
+        const int cy = 18;
         for (int sc = 0; sc < 8; sc++) {
-            const uint8_t step = (uint8_t)(half * 8 + sc);
+            const uint8_t step = (uint8_t)(srSPg * 8 + sc);
+            if (step >= srLen()) break;
             const int cx = sc * 16;
             const bool on = srMem->on[srCur][srSel][step];
             const bool cur = drum2Playing && step == srStepPlayed;
@@ -356,6 +405,15 @@ static void srDraw(char* buf, size_t bufN) {
             else if (on) oled.drawBox(cx + 1, cy + 1, 13, 10);
             else oled.drawFrame(cx, cy, 15, 12);
         }
+        const int L = srLen(), w = 128 / L;   // 16 / 8 / 4 / 2 px a step
+        for (int st = 0; st < L; st++) {
+            const int x = st * w;
+            const bool on = srMem->on[srCur][srSel][st], cur = drum2Playing && st == srStepPlayed;
+            if (cur) oled.drawBox(x, 36, w > 1 ? w - 1 : 1, 8);
+            else if (on) oled.drawBox(x, 38, w > 1 ? w - 1 : 1, 5);
+            else oled.drawHLine(x, 42, w > 1 ? w - 1 : 1);
+        }
+        if (srSPages() > 1) oled.drawFrame(srSPg * 8 * w, 34, 8 * w, 12);
     }
     oled.drawHLine(0, 47, 128);
     // the 16 pads, two rows as the keys: the picked one inverted, a sounding one underlined
@@ -390,7 +448,7 @@ static void srDraw(char* buf, size_t bufN) {
     oled.drawStr(26, 118, "JOY<> BEND  ^v LFO");
     // the colour screen (include/grv_color.h): the steps red, the pads by column (as DRUMS's parts), the page yellow, P4-P7 orange
     colRect(0, 18, 128, 30, GC_RED);   // (to the line under the steps, y 47)
-    if (drum2Playing && srStepPlayed < 16) colRect((srStepPlayed & 7) * 16, 18 + (srStepPlayed >> 3) * 15, 15, 14, GC_WHITE);
+    if (drum2Playing && srStepPlayed / 8 == srSPg) colRect((srStepPlayed & 7) * 16, 18, 15, 14, GC_WHITE);
     static const uint8_t kCol[8] = {GC_RED, GC_ORANGE, GC_YELLOW, GC_LIME, GC_CYAN, GC_BLUE, GC_VIOLET, GC_PINK};
     for (int c = 0; c < 8; c++) colRect(c * 16, 48, 16, 18, kCol[c]);
     colRect(96, 64, 32, 16, GC_YELLOW);
@@ -408,7 +466,7 @@ static void srLeds() {
         const uint8_t col7 = (uint8_t)(KBD_COLS - 1 - c), pad = (uint8_t)(r == 1 ? 8 + col7 : col7), hue = (uint8_t)(pad * 16);
         if (!srMem) { leds[li] = CHSV(0, 0, 0); continue; }
         if (r >= 2) {
-            const uint8_t step = (uint8_t)((r == 3 ? 0 : 8) + col7), ph = (uint8_t)(srSel * 16);
+            const uint8_t step = (uint8_t)(srSPg * 8 + (r == 3 ? 0 : 8) + col7), ph = (uint8_t)(srSel * 16);
             if (step >= srLen()) { leds[li] = CHSV(0, 0, 0); continue; }   // (8 steps: the first board's 2nd row is off)
             const bool on = srMem->on[srCur][srSel][step], cur = drum2Playing && step == srStepPlayed;
             if (keyState[r][c])  leds[li] = CHSV(ph, 200, 255);
@@ -434,6 +492,10 @@ uint32_t simtSiren(int k) {
         case 3: return srPage;
         case 4: return srSel + 1u;
         case 5: return srRec ? 1u : 0u;
+        case 6: return srMem ? (uint32_t)lroundf(srMem->pad[srSel].p.baseNote * 10.0f) : 0u;   // the picked siren's note x 10
+        case 7: return srSPg + 1u;      // B1's steps' page (1-based)
+        case 8: return srLen();
+        case 9: return srStepPlayed;
     }
     return 0;
 }

@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cctype>
 #include <new>
+#include <atomic>
 
 #include "mp3dec.h"
 #include "engine/sampler/smp_format.h"
@@ -625,6 +626,40 @@ static void recWavHeader(uint8_t* h, uint8_t ch, uint32_t rate, uint32_t frames)
     h[20] = 1; h[21] = 0; h[22] = ch; h[23] = 0; put32(h + 24, rate); put32(h + 28, br);
     h[32] = (uint8_t)(ch * 2); h[33] = 0; h[34] = 16; h[35] = 0; memcpy(h + 36, "data", 4); put32(h + 40, bytes);
 }
+// ---- the WAVs being written (recWavBusy()) ----
+static std::atomic<const RecWav*> s_recOpen[16];
+static char s_recRes[2][64];
+static std::atomic<bool> s_recResOn[2];
+static void recOpenSet(const RecWav* w, bool on) {
+    for (auto& e : s_recOpen) {
+        const RecWav* cur = e.load();
+        if (!on && cur == w) { e.store(nullptr); return; }
+        if (on && cur == w) return;
+    }
+    if (on) for (auto& e : s_recOpen) { const RecWav* z = nullptr; if (e.compare_exchange_strong(z, w)) return; }
+}
+bool recWavBusy(const char* path) {
+    if (!path || !path[0]) return false;
+    for (auto& e : s_recOpen) { const RecWav* w = e.load(); if (w && !strcmp(w->path(), path)) return true; }   // (listed until its live .smp is done)
+    for (int i = 0; i < 2; i++) if (s_recResOn[i].load() && !strcmp(s_recRes[i], path)) return true;
+    return false;
+}
+void recPathReserve(int slot, const char* path) {
+    if (slot < 0 || slot > 1) return;
+    s_recResOn[slot].store(false);
+    if (!path || !path[0]) return;
+    snprintf(s_recRes[slot], sizeof s_recRes[slot], "%s", path);
+    s_recResOn[slot].store(true);
+}
+bool smpCacheRename(const char* fromSrc, const char* toSrc) {   // (toSrc's old cache always removed: a loop of the same length has the
+    char a[64], b[64];                                           //  same size, its cache would be taken for the new file's)
+    smpCachePath(fromSrc, a, sizeof a);
+    smpCachePath(toSrc, b, sizeof b);
+    SD.remove(b);
+    if (!SD.exists(a)) return false;
+    return SD.rename(a, b);
+}
+
 bool RecWav::begin(const char* path, uint8_t inCh, uint32_t inRate, uint8_t outCh, uint32_t outRate, bool live) {
     abort();
     SdWriteGuard g_;
@@ -652,6 +687,7 @@ bool RecWav::begin(const char* path, uint8_t inCh, uint32_t inRate, uint8_t outC
     if (!*f) { delete f; return false; }
     f->setBufferSize(512);   // (the default 4 KB of internal RAM left the card's writes none: they were lost, 2026-12-24 / 25)
     f_ = f;
+    recOpenSet(this, true);
     uint8_t h[44]; recWavHeader(h, och_, orate_, 0);
     if (f->write(h, sizeof h) != sizeof h) err_++;
     liveOn_ = live && live_.begin(path_, orate_);
@@ -729,6 +765,7 @@ bool RecWav::finish(int32_t* peak) {
     delete static_cast<File*>(f_);
     f_ = nullptr;
     if (peak) *peak = peak_;
+    // (still listed as busy: the live .smp is written below, the loader must not take the WAV before it)
     // read back: the size and the header (a header write lost left "data" at 0 or zeros: an error, or noise played)
     bool ok = err_ == 0;
     if (ok) {
@@ -738,13 +775,15 @@ bool RecWav::finish(int32_t* peak) {
         if (r) r.close();
         if (!ok) err_++;
     }
-    if (!ok) { live_.abort(); liveOn_ = false; return false; }
+    if (!ok) { live_.abort(); liveOn_ = false; recOpenSet(this, false); return false; }
     if (liveOn_ && !live_.finish(44 + out_ * och_ * 2u)) Serial.printf("[REC] %s: live .smp failed, it will be converted\n", path_);
     liveOn_ = false;
+    recOpenSet(this, false);
     return true;
 }
 void RecWav::abort() {
     if (f_) { asFile(f_).close(); delete static_cast<File*>(f_); f_ = nullptr; SD.remove(path_); }
     live_.abort(); liveOn_ = false;
+    recOpenSet(this, false);
 }
 void RecWav::remove() { live_.abort(); liveOn_ = false; if (path_[0]) SD.remove(path_); }

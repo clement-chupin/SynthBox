@@ -373,7 +373,7 @@ L'écran a 16 couleurs à la fois (la palette du thème) : les dégradés passen
 
 ## PARAMETRES — les réglages généraux (depuis le 27/11/2026)
 
-Dans l'onglet AUTRE (l'ATELIER de la carte). Huit cartes, chacune avec son icône animée (cinq à la fois : la liste défile) :
+Dans l'onglet AUTRE (l'ATELIER de la carte). Huit cartes sur le 1er prototype, quinze sur le 2e, chacune avec son icône animée (cinq à la fois : la liste défile) :
 
 | Carte | Valeurs | Quand |
 |---|---|---|
@@ -387,8 +387,11 @@ Dans l'onglet AUTRE (l'ATELIER de la carte). Huit cartes, chacune avec son icôn
 | **LANGUE** | **FR** / **EN** : tout ce que l'écran affiche, traduit au moment de l'affichage (expressions courantes, puis mot à mot : un anglais parfois télégraphique ; les noms des sons et des modes restent tels quels) | tout de suite |
 | **SORTIES** (2e prototype) | **HP + JACK**, **JACK SEUL** (le haut-parleur éteint), **HP SEUL** (le jack coupé, sauf son canal gauche : le haut-parleur joue ce canal-là, c'est la carte qui le veut) | tout de suite |
 | **BOOST JACK** (2e prototype) | 0 à +12 dB de plus (par 3 dB) : le jack plus fort, mais plus compressé à fond. Les sorties du codec sont déjà à leur maximum et le haut-parleur partage la sortie du casque : il monte aussi s'il est allumé (JACK SEUL pour ne monter que le jack) | tout de suite |
+| **EQ SPK** (2e prototype) | L'égaliseur du haut-parleur, toujours actif : à droite (ou B1, ou B poussé) sa page s'ouvre, avec sa courbe : **ACTIF**, **COUPE-BAS** (OFF, 60 à 800 Hz : le petit haut-parleur ne rend pas le grave, le couper lui évite de saturer), **MEDIUM** (dB et sa fréquence), **AIGUS** (dB à partir de sa fréquence), **BRILLANCE** (au-dessus de 10 kHz), **CALIBRATION** (le mode HP). Dans la page : le joystick (haut / bas) ou l'encodeur B tourné choisit la ligne, le joystick (gauche / droite) ou K1 la valeur, **B2** compare sans égaliseur (A/B), **B3** les valeurs d'usine de la page, **F4** celle de la ligne, **B1** ou B poussé revient ; les touches jouent les drums de DRUMS pour écouter | tout de suite |
+| **EQ JACK** (2e prototype) | L'égaliseur du casque, pareil (**ACTIF**, **COUPE-BAS** OFF / 20 à 200 Hz, **GRAVES**, **MEDIUM**, **AIGUS**). Un seul convertisseur sert les deux sorties : il ne s'entend qu'avec SORTIES sur **JACK SEUL** (sinon le casque entend celui du haut-parleur ; la page dit lequel joue) | tout de suite |
 | **REC CANAUX** (2e prototype) | **MONO** / **STEREO** : les .wav enregistrés (SAMPL, LOOP, SLICER, ENREGISTRER L'ENTREE, DJ, REC). L'entrée est en stéréo quand son canal est sur les deux entrées, sinon le même son des deux côtés ; les pistes de REC restent en mono | à la prise suivante |
 | **REC FREQUENCE** (2e prototype) | 44,1 / 32 / 22,05 / 16 / 11,025 / 8 kHz : plus bas, des fichiers plus petits et un son plus sourd, « lo-fi ». Jamais plus que le son lui-même : en ECO, on enregistre à 16 kHz | à la prise suivante |
+| **CANAUX AUDIO** (2e prototype) | **STEREO** (d'usine) / **MONO** : en MONO, tout le son est mélangé sur un seul canal juste après le mix, et la suite (les effets de F3, l'égaliseur du haut-parleur, le limiteur) ne calcule plus qu'un côté : un peu moins de calcul, surtout avec DRIVE, TAPE, FILT, SAT ou RESO allumés (environ moitié moins pour ceux-là). Le haut-parleur, qui ne joue que le canal gauche, reçoit alors aussi ce qui était à droite (une charley de DRUMS2 panoramiquée, par exemple). Au casque, plus d'image stéréo : un chorus, un phaser ou un delay ping-pong se replient au milieu (le phaser y perd un peu de volume). Les .wav enregistrés gardent leur réglage (REC CANAUX), mais ils contiennent alors deux fois le même son | tout de suite |
 
 Les profils de qualité :
 
@@ -417,6 +420,21 @@ Dans n'importe quel mode, **appuie sur B1 et B3 en même temps** : le panneau EN
 Une touche, un bouton F ou l'encodeur A poussé referme le panneau sans rien faire d'autre. Tout ce que tu enregistres depuis un même
 panneau va dans un même dossier de la carte : `/PROJETS/P001`, `P002`... (`projet.grv`, `ecran.bmp`, `audio.wav`, `nom.txt`).
 À la première CONFIG, le preset reçoit **un nom de deux mots tiré au sort** (par exemple « TIGRE SOLAIRE »), affiché dans le panneau.
+
+**Une seule boucle : B1 deux fois** (vite) dans le panneau. Au lieu d'une prise libre, le synthé enregistre **exactement une boucle** du
+motif du mode (8, 16, 32 ou 64 pas) : en lecture, il attend le début du motif (« REC 0/16 ») puis enregistre jusqu'à « 16/16 » et
+s'arrête seul ; à l'arrêt, la boucle part avec PLAY. Si plusieurs pistes jouent (par exemple FM1 + DRUMS), tu obtiens `master.wav` et un
+fichier par piste (`piste_FM1.wav`, `piste_DRUMS.wav`...).
+
+**Réutiliser la prise dans SLICER ou SAMPL** (depuis le 27/12/2026) : le navigateur de SLICER propose **la dernière prise en premier**
+(une ligne jaune sous ENREGISTRER L'ENTREE, « EN COURS » tant qu'elle s'enregistre). Tu peux la choisir **pendant** l'enregistrement :
+SLICER (ou la touche de SAMPL) affiche « PRISE EN COURS... CHARGE A LA FIN DE LA PRISE » et la charge entière dès qu'elle est finie,
+sans conversion ; si la boucle devient `master.wav`, il suit le nouveau nom. Une boucle est coupée **sur ses pas** (« GRILLE » en
+haut, des repères sous la forme d'onde) : chaque tranche commence pile sur un pas du motif. La prise est rejouée au volume où tu l'as
+entendue. Une nouvelle prise libre dans le même dossier remplace l'ancienne : SLICER la relit.
+
+**PLAY joue le premier pas tout de suite** (depuis le 27/12/2026) : avant, le premier temps d'un motif (le premier kick, le premier
+clic du métronome) n'était entendu qu'au tour suivant, et une boucle armée à l'arrêt commençait par un silence.
 
 **LOAD**, le gestionnaire de presets (onglet AUTRE, juste après PARAM), liste tes presets par leur nom, le plus récent en haut, avec
 la capture d'écran du preset choisi à droite, son dossier, son mode (« + AUDIO » s'il a un enregistrement). L'encodeur B, le joystick
@@ -816,6 +834,28 @@ Les 8 pads d'usine : **WHOOP** (la montée classique), **WAIL** (la plainte), **
 
 Le motif 1 est vide, les motifs 2 à 4 donnent des exemples. SIREN a sa ligne dans MASTER.
 
+**Sur le GRV-mini (20 touches), depuis le 26/12/2026** : un motif fait **8, 16, 32 ou 64 pas** (F2 tenu + joystick
+haut / bas, ou la ligne PAS du menu F2 tapé deux fois). Les 2 rangées du haut montrent 8 pas ; **B1** passe aux 8 suivants
+(PAS1-8, PAS9-16 ... PAS57-64, puis retour au début ; caché à 8 pas). L'écran montre ces 8 pas en grand et, dessous, tout le
+motif en petit avec la page en cours encadrée. **B2** = la page de réglages (SON, LFO, ENV, DUB), **B3** = « SUPPRIMER »
+(B3 encore : le motif effacé). **L'encodeur B** tourné = le motif (comme DRUMS), poussé = « SUPPRIMER PAT ». **F4** = les
+pads 1-8 / 9-16 ; **F4 tenu 1 s** = « SONS D'USINE ? » (voir ci-dessous).
+
+**F4 tenu : revenir aux sons d'usine (depuis le 26/12/2026, GRV-mini)**. Dans **SIREN**, **SERUM**, **FM1**, **DX7**,
+**MPC**, **MPC2** et **RACK**, F4 tenu 1 seconde affiche une question ; **F4 encore** remet les sons d'origine, n'importe
+quelle autre touche, bouton ou encodeur annule (et ne fait rien d'autre) ; sans réponse, elle disparaît après 5 s. Ce qui
+revient :
+
+| Mode | Ce qui est remis | Ce qui reste |
+|---|---|---|
+| SIREN | Les 16 sirènes d'usine (toutes leurs pages) | Les motifs, le delay / la réverbe DUB |
+| SERUM | Le preset choisi tel qu'à l'origine | Les motifs |
+| FM1 / DX7 | Les K1-K4 de l'instrument (ceux du preset) | L'instrument, les motifs (pas sur un kit) |
+| MPC / MPC2 | Les sons des pads, des charleys (et leur 2e jeu), les cymbales, et le kit DRUMS / DRUMS2 que les pages B3 règlent | Les boucles |
+| RACK | Les valeurs de tous les modules | Les modules, leurs liens, les motifs |
+
+DRUMS et DRUMS2 ont le même geste depuis le 10/12 (« KIT D'USINE ? »). Un appui court sur F4 garde son rôle habituel.
+
 Sur le GRV-mini (depuis le 22/12/2026), comme dans FM1 / DX7 : **F4** passe des pads 1-8 aux pads 9-16, **B1 / B2** le motif précédent /
 suivant, **B3** propose d'effacer le motif (B3 encore : effacé), **l'encodeur B** tourné passe des pas 1-8 aux pas 9-16.
 
@@ -870,8 +910,9 @@ en rythme.)
 - **B2 : la découpe** (depuis le 08/12/2026). **8+8** : les deux rangées du haut jouent les tranches 1 à 8 **à l'endroit**, les deux
   du bas les mêmes **à l'envers** ; **16** : 16 tranches à l'endroit, une par touche.
 - **Le poussoir de l'encodeur B** : les fichiers (le navigateur de DJ : **..** pour remonter, l'encodeur B ou le joystick pour se
-  déplacer, son poussoir pour ouvrir / charger ; la 1re ligne enregistre l'entrée ; F2 jusqu'au 22/12/2026). Juste après le chargement, les tranches sont égales et jouables ; « ANALYSE... »
-  puis les coupes se posent sur les attaques.
+  déplacer, son poussoir pour ouvrir / charger ; la 1re ligne enregistre l'entrée, la 2e propose la dernière prise du panneau REC,
+  voir « REC et LOAD » ; F2 jusqu'au 22/12/2026). Juste après le chargement, les tranches sont égales et jouables ; « ANALYSE... »
+  puis les coupes se posent sur les attaques (sur les pas pour une boucle de REC : « GRILLE »).
 - **F1 : PLAY**, **F2 : REC** — le séquenceur de SLICER (depuis le 22/12/2026), comme celui de FM1 : 4 motifs de 16 à 64 pas, deux
   tranches par pas. À l'arrêt, REC écrit pas à pas (chaque touche sur le pas du curseur, qui avance ; la même tranche encore : retirée) ;
   en lecture, la touche tombe sur le pas le plus proche, sa durée = le temps qu'on la tient. F2 tenu + joystick haut / bas : 32 / 16 pas

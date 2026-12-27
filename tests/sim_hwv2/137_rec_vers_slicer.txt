@@ -1,0 +1,153 @@
+# 137 — REC vers SLICER et SAMPL (2026-12-27, le propriétaire : « ça bug un peu quand je fais FM1 et/ou DRUMS > record via B1 > utiliser
+# de ce record dans le SLICER. Je veux un système robuste et optimisé, qui permet une expérience utilisateur libre et creative ») :
+# la boucle commence sur la première frame de son pas (ses coups sur la grille) ; la prise écrit son .smp pendant l'enregistrement
+# (aucune conversion) ; une prise choisie pendant qu'elle s'enregistre attend, se charge entière à la fin et suit son renommage en
+# master.wav (SLICER et SAMPL) ; le navigateur de SLICER la propose en premier ; SLICER coupe une boucle sur ses pas (boucle.txt) et la
+# rejoue au niveau entendu ; une prise réécrite dans le même dossier est relue.
+bpm 120
+mode DRUMS
+wait 300
+enc B 1
+wait 200
+mode FM1
+wait 300
+hwbtn B2 press
+wait 200
+hwfn 1 press
+wait 2500
+expect playing == 1
+expect smpconvs == 0
+mode DRUMS
+wait 200
+hwfn 2 down
+wait 50
+joy 0 1
+wait 100
+joy 0 0
+hwfn 2 up
+wait 100
+expect dxlen == 16
+# REC : B1 B1 = une boucle de 16 pas (FM1 + DRUMS : master + 2 pistes) ; F2 ferme le panneau, la boucle continue
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+hwbtn B1 press
+wait 100
+hwbtn B1 press
+wait 100
+expect pjloop >= 1
+expect pjlooplen == 16
+hwfn 2 press
+wait 50
+expect pjopen == 0
+realtime on
+# SLICER : le navigateur s'ouvre sur la prise en cours ; choisie, elle attend sa fin
+mode SLICER
+wait 200
+expect slbrowse == 1
+expect sltakeline == 1
+encpush B
+wait 200
+expect slbrowse == 0
+expect slstate == 1
+expect pjrec == 1
+# SAMPL : la même prise sur une touche, en attente elle aussi
+mode MICRO
+micdir /PROJETS/P001
+wait 300
+hwpad 0 0 press
+wait 100
+encpush B
+wait 300
+expect micisfile == 1
+expect micbusy == 1
+expect micready == 0
+expect pjrec == 1
+# la boucle se termine (2 s après son 0/16) : master.wav + ses pistes, la touche suit la prise renommée, chargée sans conversion
+wait 4500
+expect pjrec == 0
+expect pjstemskept == 2
+wait 300
+expect mictakedone == 1
+expect micbusy == 0
+expect micready == 1
+expect smpconvs == 0
+# SLICER : la prise suivie dans master.wav, entière (2 s), coupée sur ses pas (125 ms), au niveau entendu (le gain de SAMPL)
+mode SLICER
+wait 500
+expect slstate == 3
+expect sltakedone == 1
+expect sllen >= 1990
+expect sllen <= 2010
+expect slgrid == 16
+expect slcut1 == 0
+expect slcut2 == 250
+expect slcut3 == 500
+expect slcut4 == 750
+expect slcut5 == 1000
+expect slcut6 == 1125
+expect slcut7 == 1500
+expect slcut8 == 1750
+expect slcut9 == 2000
+expect slboost == 340
+expect smpconvs == 0
+expect underruns == 0
+# le navigateur ne repropose pas la prise déjà chargée : son curseur sur le fichier (après ".."), la ligne de la prise au-dessus de la
+# liste, sous ENREGISTRER L'ENTREE
+encpush B
+wait 200
+expect slbrowse == 1
+expect sltakeline == 0
+enc B -2
+wait 100
+expect sltakeline == 1
+enc B -1
+wait 100
+expect sltakeline == 0
+expect slrecline == 1
+enc B 1
+wait 100
+expect sltakeline == 1
+expect slrecline == 0
+encpush B
+wait 200
+expect slbrowse == 0
+expect sltakedone == 1
+# une prise libre qui réécrit audio.wav dans un dossier déjà chargé : SLICER attend puis relit la nouvelle
+hwfn 1 press
+wait 300
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+expect pjopen == 1
+hwbtn B1 press
+wait 1500
+expect pjrec == 1
+slicer /PROJETS/P002/audio.wav
+wait 300
+expect slstate == 1
+hwbtn B1 press
+wait 1000
+expect pjrec == 0
+expect slstate == 3
+expect sllen >= 1800
+expect sllen <= 2050
+expect slgrid == 0
+expect slboost == 340
+hwbtn B1 press
+wait 2500
+expect pjrec == 1
+expect slstate == 1
+hwbtn B1 press
+wait 1000
+expect pjrec == 0
+expect slstate == 3
+expect sllen >= 2450
+expect sllen <= 2750
+expect smpconvs == 0

@@ -300,7 +300,16 @@ constexpr float kVolumeHeadroom = 0.15f;
 // asked to check for. 0.55 brings drums to roughly 1.2-1.4x SYNTH's chord level — still
 // punchier (reasonable for percussive hits vs. a sustained pad) without dominating it.
 constexpr float kDrumBaseLevel = 0.55f;
-float g_masterVolume = 0.15f;
+// The master volume (2026-12-26, the owner: "Le synthé grésille parfois quand je tourne le potard de volume en même temps que je joue
+// qqch"): every engine, pad blob, sample key, bus scaling... read g_masterVolume, which now stays at the reference kVolRef (main.cpp's
+// kVolUnity, 100 %); the real volume is g_volReal, applied ONCE, ramped a sample at a time (~5 ms), where the sources are summed before the
+// master FX (audioEngineRenderBlock()'s mix loop: the same place in the chain as before, so the same sound at a steady volume). Before, each
+// turn stepped every engine's level at its block (a zipper), re-sent the drums' blobs and the sample keys' (bursts in the Pads' 32-deep
+// queue). After the mix (the metronome, HP's tone, the recordings' gain) the real volume is read.
+constexpr float kVolRef = 0.7f;
+float g_masterVolume = kVolRef;
+static std::atomic<float> g_volReal{kVolRef};
+static float g_volGainCur = -1.0f;   // the audio task's ramped gain (g_volReal / kVolRef); < 0: not started (jumps to the target)
 static void smpRefreshGains();   // "SD streaming" section, near the end of this file
 // MODE_MASTER's mixer (audio_engine.h): the float gains for the pads' blobs (UI side), Q12 copies for the audio thread
 // (4096 = 0 dB), and each source's peak since the UI last read it.
@@ -409,7 +418,10 @@ enum T303Node : int { T3_NOTE = 1, T3_OSC, T3_SHAPE, T3_FILTER, T3_ENV, T3_VCA, 
 constexpr int kT303Voices = 1;
 constexpr float kT303BaseLevel = 0.5f;
 float g_t303Volume = -1.0f;   // audioSetT303Volume(); < 0: follows g_masterVolume
-float t303Volume() { return g_t303Volume < 0.0f ? g_masterVolume : g_t303Volume; }
+float t303Volume() {   // the 303's own level against the master volume (applied at the mix): kVolRef when they are the same
+    const float r = g_volReal.load(std::memory_order_relaxed);
+    return g_t303Volume < 0.0f || r < 0.005f ? kVolRef : fminf(4.0f * kVolRef, g_t303Volume / r * kVolRef);
+}
 RoleEngine g_t303Role;
 std::atomic<int> g_t303Held{0};       // T303 notes on and not yet off (keeps the engine rendering while held)
 float g_t303ReleaseMs = 10.0f;         // its envelope's release (T3_ENV ENV_RELEASE, built at 10)    // reuses the same {ptr, heap, ready, nvoices, activeUntilMs} shape initRoleEngine() already handles
@@ -2006,6 +2018,17 @@ void fxOrderPublish(const uint8_t *fxIdx, uint8_t count) {
     g_fxOrderCur.store(w, std::memory_order_release);
 }
 
+// MONO (2026-12-27, the owner: "Je veux pouvoir régler dans paramètres mono ou stéréo pour alléger un peu le cpu"): PARAM's CANAUX. The
+// mix is folded to (L + R) / 2 in audioEngineRenderBlock()'s loop, then what follows it runs on one channel: the master FX (each one's
+// left side; a mono pair (FOLD, COMB, F3's FILTER / SAT / COMB cells) its left instance alone), the speaker's EQ (eqRunMono()), the
+// limiter; the right side is the left one's copy. A stereo module gets the same pointer on both inputs and its two outputs averaged (a
+// stereo reverb, a chorus, a ping-pong folded); GrvEP's own DRIVE and TAPE (grv_drive.h, grv_master_fx.h) then compute one side. The
+// right sides' states are kept equal to the left ones' where they are ours (FILT, DRIVE, CRUSH, TAPE, the EQ), so a switch back to
+// STEREO is seamless there; an engine module's right instance (a mono pair) restarts from where it stopped. HWV2's speaker plays the
+// left channel only: in MONO it gets the right one too. Read once a block (g_monoBlk: the audio task's).
+static std::atomic<bool> g_monoOut{false};
+static bool g_monoBlk = false;   // (audioSetMonoOut() / audioMonoOut(): beside audioSetVolume(), out of this namespace)
+
 // FILT's per-sample code, on a 32-frame chunk: in applyMasterFx(), or after the punch looper while a filter punch plays over a
 // loop (applyPunch(), 2026-11-30, the owner: "loop 1/4 + LP/HP sweep ne fonctionne pas": the loop replays what was recorded
 // before the sweep, so a sweep placed before it changed nothing)
@@ -2013,8 +2036,9 @@ void fxOrderPublish(const uint8_t *fxIdx, uint8_t count) {
 IRAM_ATTR
 #endif
 static void filtChunk(q15 *l, q15 *r, int n) {
+    const int nch = g_monoBlk ? 1 : 2;   // (MONO: the left side, then copied)
     for (int i = 0; i < n; i++) {
-        for (int ch = 0; ch < 2; ch++) {
+        for (int ch = 0; ch < nch; ch++) {
             q15 &smp = ch ? r[i] : l[i];
             float x = (float)smp * (1.0f / 32768.0f);
             float lp, bp, hp;
@@ -2033,6 +2057,7 @@ static void filtChunk(q15 *l, q15 *r, int n) {
             smp = svf_out_f(x);
         }
     }
+    if (nch == 1) { for (int i = 0; i < n; i++) r[i] = l[i]; g_filtState[1] = g_filtState[0]; g_ladderState[1] = g_ladderState[0]; }
 }
 static std::atomic<bool> g_filtPunch{false};   // a filter punch (LP / HP SWEEP, PHONE) held: audioPunchFilt()
 static bool g_filtPostBlk = false;               // this block's FILT runs after the looper
@@ -2087,13 +2112,16 @@ void applyMasterFx(int16_t *stereo, int frames) {
         int n = frames - base; if (n > kBlock) n = kBlock;
         ctx.frames = n;
         q15 l[kBlock], r[kBlock], outl[kBlock], outr[kBlock];
-        for (int i = 0; i < n; i++) { l[i] = stereo[2*(base+i)]; r[i] = stereo[2*(base+i)+1]; }
+        const bool mono = g_monoBlk;   // (MONO: l alone is kept up to date, r is l's copy at the end)
+        if (mono) for (int i = 0; i < n; i++) l[i] = stereo[2*(base+i)];
+        else for (int i = 0; i < n; i++) { l[i] = stereo[2*(base+i)]; r[i] = stereo[2*(base+i)+1]; }
 
         auto runStereo = [&](Module *m) {
             if (!m) return;
-            Ports p{}; p.in[0] = l; p.in[1] = r; p.out[0] = outl; p.out[1] = outr;
+            Ports p{}; p.in[0] = l; p.in[1] = mono ? l : r; p.out[0] = outl; p.out[1] = outr;
             m->process(ctx, p);
-            for (int i = 0; i < n; i++) { l[i] = outl[i]; r[i] = outr[i]; }
+            if (mono) for (int i = 0; i < n; i++) l[i] = (q15)(((int32_t)outl[i] + (int32_t)outr[i]) >> 1);   // (a stereo FX folded)
+            else for (int i = 0; i < n; i++) { l[i] = outl[i]; r[i] = outr[i]; }
         };
         for (int s = 0; s < nStages; s++) {
             switch (stages[s]) {
@@ -2111,55 +2139,68 @@ void applyMasterFx(int16_t *stereo, int frames) {
                         // just switched on: the peak, the two loudness meters and the gain primed from this chunk (input and
                         // voicing, the tone filter left out), so the first samples come out at the input's level
                         int pk = 0;
-                        for (int k = 0; k < n; k++) { const int a = abs((int)l[k]), b = abs((int)r[k]); pk = a > pk ? a : pk; pk = b > pk ? b : pk; }
+                        for (int k = 0; k < n; k++) { const int a = abs((int)l[k]), b = mono ? a : abs((int)r[k]); pk = a > pk ? a : pk; pk = b > pk ? b : pk; }
                         g_drvPeak = fmaxf((float)pk * (1.0f / 32768.0f), 0.02f);
                         invPk = 1.0f / g_drvPeak;
                         const float pr = (1.0f + g_driveAmt) * invPk;
                         float si = 0.0f, so = 0.0f;
                         for (int pass = 0; pass < 2; pass++) {   // (the first pass settles the filters' states)
                             si = so = 0.0f;
-                            for (int k = 0; k < n; k++) for (int ch = 0; ch < 2; ch++) {
+                            for (int k = 0; k < n; k++) for (int ch = 0; ch < (mono ? 1 : 2); ch++) {
                                 const float x = (float)(ch ? r[k] : l[k]) * (1.0f / 32768.0f), y = driveShape(g_driveType, ch, x, pr, invPk);
-                                si += wsq(x, g_drvWIn[ch]); so += wsq(y, g_drvWOut[ch]);
+                                const float wi = wsq(x, g_drvWIn[ch]), wo = wsq(y, g_drvWOut[ch]);
+                                si += mono ? wi + wi : wi; so += mono ? wo + wo : wo;   // (MONO: the right side's, the same)
                             }
                         }
                         g_drvInRms = si / (float)n; g_drvOutRms = so / (float)n;
                         g_drvGain = so > 1e-9f ? constrain(sqrtf(si / so), 0.02f, 8.0f) : 0.02f;
                     }
                     for (int i = 0; i < n; i++) {
-                        const float xl = (float)l[i] * (1.0f / 32768.0f), xr = (float)r[i] * (1.0f / 32768.0f);
+                        const float xl = (float)l[i] * (1.0f / 32768.0f), xr = mono ? xl : (float)r[i] * (1.0f / 32768.0f);
                         if ((i & 7) == 0) {
                             int pk = 0;
-                            for (int k = i; k < i + 8 && k < n; k++) { const int a = abs((int)l[k]), b = abs((int)r[k]); pk = a > pk ? a : pk; pk = b > pk ? b : pk; }
+                            for (int k = i; k < i + 8 && k < n; k++) { const int a = abs((int)l[k]), b = mono ? a : abs((int)r[k]); pk = a > pk ? a : pk; pk = b > pk ? b : pk; }
                             const float pf = (float)pk * (1.0f / 32768.0f);
                             g_drvPeak = pf > g_drvPeak ? pf : g_drvPeak + (pf - g_drvPeak) * kDrvPeakRel8;
                             invPk = 1.0f / fmaxf(g_drvPeak, 0.02f);
                             pre = (1.0f + g_driveAmt) * invPk;
                         }
                         float y[2];
-                        for (int ch = 0; ch < 2; ch++) {
+                        for (int ch = 0; ch < (mono ? 1 : 2); ch++) {
                             const float v = driveShape(g_driveType, ch, ch ? xr : xl, pre, invPk);
                             float lp, bp, hp;
                             svf_tick_f(g_driveToneCoef[ch], g_driveToneState[ch], v, lp, bp, hp);
                             y[ch] = lp;
                         }
-                        g_drvInRms += (wsq(xl, g_drvWIn[0]) + wsq(xr, g_drvWIn[1]) - g_drvInRms) * kDrvRmsK;
-                        g_drvOutRms += (wsq(y[0], g_drvWOut[0]) + wsq(y[1], g_drvWOut[1]) - g_drvOutRms) * kDrvRmsK;
+                        if (mono) {   // (the right side's meters: the left ones')
+                            const float wi = wsq(xl, g_drvWIn[0]), wo = wsq(y[0], g_drvWOut[0]);
+                            g_drvInRms += (wi + wi - g_drvInRms) * kDrvRmsK;
+                            g_drvOutRms += (wo + wo - g_drvOutRms) * kDrvRmsK;
+                        } else {
+                            g_drvInRms += (wsq(xl, g_drvWIn[0]) + wsq(xr, g_drvWIn[1]) - g_drvInRms) * kDrvRmsK;
+                            g_drvOutRms += (wsq(y[0], g_drvWOut[0]) + wsq(y[1], g_drvWOut[1]) - g_drvOutRms) * kDrvRmsK;
+                        }
                         if ((i & 7) == 0 && g_drvOutRms > 1e-9f) {
                             const float gt = constrain(sqrtf(g_drvInRms / g_drvOutRms), 0.02f, 8.0f);
                             g_drvGain += (gt - g_drvGain) * 0.02f;
                         }
                         const float gg = g_drvGain * g_driveLevel;
                         l[i] = svf_out_f(y[0] * gg);
-                        r[i] = svf_out_f(y[1] * gg);
+                        if (!mono) r[i] = svf_out_f(y[1] * gg);
                     }
+                    if (mono) { g_driveToneState[1] = g_driveToneState[0]; g_drvWIn[1] = g_drvWIn[0]; g_drvWOut[1] = g_drvWOut[0]; }
                     break;
                 }
                 case ST_CRUSH:
                     {
                     const float lv = g_crushLevels * (1.0f / 32768.0f), inv = 1.0f / g_crushLevels;
                     auto rnd = [](float v) { return (float)(int)(v < 0.0f ? v - 0.5f : v + 0.5f); };   // roundf() without the call
-                    for (int i = 0; i < n; i++) {
+                    if (mono) for (int i = 0; i < n; i++) {
+                        if (++g_crushCnt >= g_crushDown) { g_crushCnt = 0; g_crHold[0] = g_crHold[1] = rnd((float)l[i] * lv) * inv; }
+                        const float dl = (float)l[i] * (1.0f / 32768.0f);
+                        l[i] = svf_out_f(dl + (g_crHold[0] - dl) * g_crushMix);
+                    }
+                    else for (int i = 0; i < n; i++) {
                         if (++g_crushCnt >= g_crushDown) {
                             g_crushCnt = 0;
                             g_crHold[0] = rnd((float)l[i] * lv) * inv;
@@ -2184,7 +2225,7 @@ void applyMasterFx(int16_t *stereo, int frames) {
                     const float hiss = g_tapeAge * 0.006f;
                     for (int i = 0; i < n; i++) {
                         int16_t *bl = g_tapeBuf, *br = g_tapeBuf + kTapeLen;
-                        bl[g_tapeW] = l[i]; br[g_tapeW] = r[i];
+                        bl[g_tapeW] = l[i]; br[g_tapeW] = mono ? l[i] : r[i];   // (MONO: the right line kept current)
                         const float d = d0 + dd * (float)i;
                         float rp = (float)g_tapeW - d; if (rp < 0.0f) rp += (float)kTapeLen;
                         const int a = (int)rp, b = (a + 1) & (kTapeLen - 1);
@@ -2192,7 +2233,7 @@ void applyMasterFx(int16_t *stereo, int frames) {
                         g_tapeW = (g_tapeW + 1) & (kTapeLen - 1);
                         g_tapeNoise = g_tapeNoise * 1664525u + 1013904223u;
                         const float nz = ((float)(int32_t)g_tapeNoise * (1.0f / 2147483648.0f)) * hiss;
-                        for (int ch = 0; ch < 2; ch++) {
+                        for (int ch = 0; ch < (mono ? 1 : 2); ch++) {
                             const int16_t *bf = ch ? br : bl;
                             float w = ((float)bf[a] + ((float)bf[b] - (float)bf[a]) * f) * (1.0f / 32768.0f);
                             w = fxTanhT(w * sat) * invSat + nz;          // unity for a small signal, peaks rounded
@@ -2202,6 +2243,7 @@ void applyMasterFx(int16_t *stereo, int frames) {
                             smp = svf_out_f(dry + (g_tapeLp[ch] - dry) * g_tapeMix);
                         }
                     }
+                    if (mono) g_tapeLp[1] = g_tapeLp[0];
                     break;
                 }
                 case ST_TREM: {
@@ -2222,6 +2264,7 @@ void applyMasterFx(int16_t *stereo, int frames) {
                         const float gl = 1.0f - g_tremDepth * u;
                         const float gr = g_tremMode ? 1.0f - g_tremDepth * (1.0f - u) : gl;
                         g_tremGl += (gl - g_tremGl) * kGate2ms; g_tremGr += (gr - g_tremGr) * kGate2ms;
+                        if (mono) { l[i] = (q15)((float)l[i] * (0.5f * (g_tremGl + g_tremGr))); continue; }   // (an autopan folded)
                         l[i] = (q15)((float)l[i] * g_tremGl);
                         r[i] = (q15)((float)r[i] * g_tremGr);
                     }
@@ -2239,7 +2282,7 @@ void applyMasterFx(int16_t *stereo, int frames) {
                         const float gt = open ? 1.0f : 1.0f - g_slcDepth;
                         g_slcGain += (gt - g_slcGain) * kGate2ms;
                         l[i] = (q15)((float)l[i] * g_slcGain);
-                        r[i] = (q15)((float)r[i] * g_slcGain);
+                        if (!mono) r[i] = (q15)((float)r[i] * g_slcGain);
                     }
                     break;
                 }
@@ -2254,7 +2297,7 @@ void applyMasterFx(int16_t *stereo, int frames) {
                         const float gt = 1.0f - g_duckDepth * (1.0f - u) * (1.0f - u);
                         g_duckGain += (gt - g_duckGain) * (gt < g_duckGain ? kGate3ms : 0.02f);
                         l[i] = (q15)((float)l[i] * g_duckGain);
-                        r[i] = (q15)((float)r[i] * g_duckGain);
+                        if (!mono) r[i] = (q15)((float)r[i] * g_duckGain);
                     }
                     break;
                 }
@@ -2262,6 +2305,7 @@ void applyMasterFx(int16_t *stereo, int frames) {
                 case ST_COMB: {
                     Ports pl{}; pl.in[0] = l; pl.in[1] = g_zeroCv; pl.out[0] = outl;
                     g_fxCombL->process(ctx, pl);
+                    if (mono) { for (int i = 0; i < n; i++) l[i] = outl[i]; break; }
                     Ports pr{}; pr.in[0] = r; pr.in[1] = g_zeroCv; pr.out[0] = outr;
                     g_fxCombR->process(ctx, pr);
                     for (int i = 0; i < n; i++) { l[i] = outl[i]; r[i] = outr[i]; }
@@ -2279,12 +2323,15 @@ void applyMasterFx(int16_t *stereo, int frames) {
                     tr.inc_q32 = (uint64_t)((double)g_fxStepRate * 0.25 * 4294967296.0);
                     ctx.transport = &tr; ctx.silence = g_zeroCv;
                     const LibFx &f = g_libFx[stages[s] - ST_LIB0];
-                    if (f.m2) {   // a mono pair: L, R (a comb's pitch CV: none)
+                    if (f.m2) {   // a mono pair: L, R (a comb's pitch CV: none); MONO: L alone
                         Ports pl{}; pl.in[0] = l; pl.in[1] = g_zeroCv; pl.out[0] = outl;
                         f.m->process(ctx, pl);
-                        Ports pr{}; pr.in[0] = r; pr.in[1] = g_zeroCv; pr.out[0] = outr;
-                        f.m2->process(ctx, pr);
-                        for (int i = 0; i < n; i++) { l[i] = outl[i]; r[i] = outr[i]; }
+                        if (mono) for (int i = 0; i < n; i++) l[i] = outl[i];
+                        else {
+                            Ports pr{}; pr.in[0] = r; pr.in[1] = g_zeroCv; pr.out[0] = outr;
+                            f.m2->process(ctx, pr);
+                            for (int i = 0; i < n; i++) { l[i] = outl[i]; r[i] = outr[i]; }
+                        }
                     } else runStereo(f.m);
                     ctx.transport = nullptr;
                     break;
@@ -2298,6 +2345,7 @@ void applyMasterFx(int16_t *stereo, int frames) {
                     // Shaper: n_in=1,n_out=1 (mono) — one instance per channel.
                     Ports pl{}; pl.in[0] = l; pl.out[0] = outl;
                     g_fxFoldL->process(ctx, pl);
+                    if (mono) { for (int i = 0; i < n; i++) l[i] = outl[i]; break; }
                     Ports pr{}; pr.in[0] = r; pr.out[0] = outr;
                     g_fxFoldR->process(ctx, pr);
                     for (int i = 0; i < n; i++) { l[i] = outl[i]; r[i] = outr[i]; }
@@ -2308,7 +2356,8 @@ void applyMasterFx(int16_t *stereo, int frames) {
                 case ST_RES:     runStereo(g_fxResDelayMod); break;
             }
         }
-        for (int i = 0; i < n; i++) { stereo[2*(base+i)] = l[i]; stereo[2*(base+i)+1] = r[i]; }
+        if (mono) for (int i = 0; i < n; i++) stereo[2*(base+i)] = stereo[2*(base+i)+1] = l[i];
+        else for (int i = 0; i < n; i++) { stereo[2*(base+i)] = l[i]; stereo[2*(base+i)+1] = r[i]; }
     }
 }
 
@@ -2354,6 +2403,16 @@ static void applyOutputGate(int16_t *stereo, int frames) {
 }
 
 void applyMasterLimiter(int16_t *stereo, int frames) {
+    if (g_monoBlk) {   // (MONO: L = R, one side computed)
+        for (int i = 0; i < frames; i++) {
+            const float l = (float)stereo[2 * i] * g_outBoost, peak = fabsf(l);
+            g_limEnv += (peak - g_limEnv) * (peak > g_limEnv ? kLimAttack : kLimRelease);
+            float gain = g_limEnv > kLimThresh ? kLimThresh / g_limEnv : 1.0f;
+            if (peak * gain > 0.98f) gain = 0.98f / peak;
+            stereo[2 * i] = stereo[2 * i + 1] = svf_out_f(l * gain);
+        }
+        return;
+    }
     for (int i = 0; i < frames; i++) {
         float l = (float)stereo[2 * i] * g_outBoost;
         float r = (float)stereo[2 * i + 1] * g_outBoost;
@@ -2612,6 +2671,14 @@ static const char *const kPrName[PR_N] = {"in", "main", "pads", "eng", "gc", "ot
 static uint32_t g_prCyc[PR_N], g_prCalls;
 #if defined(ESP_PLATFORM) && !defined(SIMULATOR)
 static inline uint32_t prNow() { return (uint32_t)esp_cpu_get_cycle_count(); }
+#elif defined(SIMULATOR) && !defined(__EMSCRIPTEN__)
+#include <chrono>
+// (the simulators, 2026-12-27: nanoseconds x 0.24, as the board's 240 MHz cycles; the runner's "prof". A PC's figures: a ratio between
+// two settings, never the board's microseconds. Not the web build: its render runs in an audio worklet, where the clock behind
+// steady_clock (performance.now()) does not exist: the worklet died at its first block, the page silent)
+static inline uint32_t prNow() {
+    return (uint32_t)((uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() * 6u / 25u);
+}
 #else
 static inline uint32_t prNow() { return 0; }
 #endif
@@ -2895,16 +2962,11 @@ void audioSetT303Volume(float vol) {
     if (g_t303Role.ready) g_t303Engine.set_param(T3_VOUT, VO_LEVEL, (int32_t)(t303Volume() * kT303BaseLevel * 32767.0f));
 }
 
+void audioSetMonoOut(bool on) { g_monoOut.store(on, std::memory_order_relaxed); }   // (PARAM's CANAUX AUDIO: MONO, above applyMasterFx())
+bool audioMonoOut() { return g_monoOut.load(std::memory_order_relaxed); }
 void audioSetVolume(float vol) {
-    g_masterVolume = vol;
-    if (g_mainReady) g_mainEngine.set_param(N_VOICE_OUT, VO_LEVEL, (int32_t)(vol * kVolumeHeadroom * 32767.0f));
-    // Pads has no single master VO_LEVEL — each pad's own gain_l/gain_r is a field in its
-    // PadBlob, so the VOL pot re-sends every blob (setupPadBlobs() already reads
-    // g_masterVolume into that same gain calculation; same table, so they can't drift).
-    if (g_padsReady) setupPadBlobs();
-    smpRefreshGains();   // the sample keys / preview / DJ deck pads, same reason (see "SD streaming")
-    if (g_t303Role.ready) g_t303Engine.set_param(T3_VOUT, VO_LEVEL, (int32_t)(t303Volume() * kT303BaseLevel * 32767.0f));
-    if (g_modRole.ready) g_modEngine.set_param(MODN_VOUT, VO_LEVEL, (int32_t)(vol * kModBaseLevel * 32767.0f));
+    g_volReal.store(vol < 0.0f ? 0.0f : vol, std::memory_order_relaxed);   // (applied at the mix, ramped; g_masterVolume stays kVolRef)
+    if (g_t303Role.ready) g_t303Engine.set_param(T3_VOUT, VO_LEVEL, (int32_t)(t303Volume() * kT303BaseLevel * 32767.0f));   // (its own level: relative)
 }
 
 // Early approximation, not the real Phase 3 per-shape graph table: picks a wave +
@@ -4409,6 +4471,36 @@ static void eqRun(int16_t *stereo, int frames, SpkBq* bq, float (*z)[2][2], int 
         for (int i = 0; i < 2 * n; i++) { const float v = x[i]; dst[i] = (int16_t)(v > 32767.0f ? 32767.0f : (v < -32768.0f ? -32768.0f : v)); }
     }
 }
+// MONO (PARAM's CANAUX): the left side alone, the right one its copy, the right states the left ones' (a switch back: seamless)
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+__attribute__((noinline)) IRAM_ATTR
+#endif
+static void eqRunMono(int16_t *stereo, int frames, SpkBq* bq, float (*z)[2][2], int n0, int nst) {
+    bool any = false;
+    for (int b = n0; b < nst; b++) any |= bq[b].on;
+    if (!any) return;
+    float x[128];
+    for (int i0 = 0; i0 < frames; i0 += 128) {
+        const int n = frames - i0 < 128 ? frames - i0 : 128;
+        const int16_t *src = stereo + 2 * i0;
+        for (int i = 0; i < n; i++) x[i] = (float)src[2 * i];
+        for (int b = n0; b < nst; b++) {
+            const SpkBq &q = bq[b];
+            if (!q.on) continue;
+            const float b0 = q.b0, b1 = q.b1, b2 = q.b2, a1 = q.a1, a2 = q.a2;
+            float l1 = z[b][0][0], l2 = z[b][0][1];
+            for (int i = 0; i < n; i++) {
+                const float il = x[i], yl = b0 * il + l1;
+                l1 = b1 * il - a1 * yl + l2;
+                l2 = b2 * il - a2 * yl;
+                x[i] = yl;
+            }
+            z[b][0][0] = z[b][1][0] = l1; z[b][0][1] = z[b][1][1] = l2;
+        }
+        int16_t *dst = stereo + 2 * i0;
+        for (int i = 0; i < n; i++) { const float v = x[i]; dst[2 * i] = dst[2 * i + 1] = (int16_t)(v > 32767.0f ? 32767.0f : (v < -32768.0f ? -32768.0f : v)); }
+    }
+}
 static void applySpeakerEq(int16_t *stereo, int frames) {
     const uint32_t gen = g_spkEqGen.load(std::memory_order_acquire);
     if (gen != g_spkEqGenUsed || g_spkEqRateUsed != (float)kSampleRate) {
@@ -4422,8 +4514,9 @@ static void applySpeakerEq(int16_t *stereo, int frames) {
         }
     }
     if (g_spkCalBypass.load(std::memory_order_relaxed) || g_outEqAB.load(std::memory_order_relaxed) || g_outEqTestOff.load(std::memory_order_relaxed)) return;
-    if (!g_spkEqSpeaker.load(std::memory_order_relaxed)) { eqRun(stereo, frames, g_jackBq, g_jackZ, 0, kOutEqStages); return; }   // JACK SEUL
-    eqRun(stereo, frames, g_spkBq, g_spkZ, g_spkEqOn.load(std::memory_order_relaxed) ? 0 : SPK_EQ_BANDS, kSpkStages);
+    auto run = g_monoBlk ? eqRunMono : eqRun;
+    if (!g_spkEqSpeaker.load(std::memory_order_relaxed)) { run(stereo, frames, g_jackBq, g_jackZ, 0, kOutEqStages); return; }   // JACK SEUL
+    run(stereo, frames, g_spkBq, g_spkZ, g_spkEqOn.load(std::memory_order_relaxed) ? 0 : SPK_EQ_BANDS, kSpkStages);
 }
 
 // the calibration's signals
@@ -4449,7 +4542,7 @@ static void applyMetro(int16_t *stereo, int frames) {
         const float hz = one ? 1800.0f : 1200.0f;
         g_metroK = 2.0f * sinf(3.14159265f * hz / (float)kSampleRate);   // (a magic-circle oscillator: no sinf a sample)
         g_metroC = 1.0f; g_metroS = 0.0f;
-        float vol = g_masterVolume * (1.0f / 0.7f); if (vol > 2.0f) vol = 2.0f;
+        float vol = g_volReal.load(std::memory_order_relaxed) * (1.0f / 0.7f); if (vol > 2.0f) vol = 2.0f;
         g_metroAmp = (float)(req % 1000) * 0.01f * 16000.0f * vol * (one ? 1.0f : 0.8f);
         g_metroDec = expf(-1.0f / (0.03f * (float)kSampleRate));
     }
@@ -4471,7 +4564,7 @@ void audioCalTone(int kind, float hz, float dbfs) {
 static void applyCalTone(int16_t *stereo, int frames) {
     const int kind = g_calKind.load(std::memory_order_acquire);
     if (!kind && g_calCur < 1.0f) return;
-    const float vol = g_masterVolume * (1.0f / 0.7f);
+    const float vol = g_volReal.load(std::memory_order_relaxed) * (1.0f / 0.7f);
     const float target = kind ? 32767.0f * powf(10.0f, g_calDb.load(std::memory_order_relaxed) / 20.0f) * (vol > 2.0f ? 2.0f : vol) : 0.0f;
     // a new frequency (the sweep's next point): the tone fades out, changes, fades in, a clean beep each (2026-12-15, the owner: "le test
     // est fait avec des sons bizarres": the sine jumped from one point to the next while sounding)
@@ -4777,12 +4870,13 @@ static std::atomic<uint32_t> g_stemGen{0};                // render calls since 
 // and as at volume 100 % (the volume is applied again when it is played: it counted twice), through a limiter of its own.
 static float g_recLimEnv = 0.0f;
 static float recGain() {   // the output's gain, the master volume taken out (as at 100 %, main.cpp's kVolUnity 0.7)
-    const float v = g_masterVolume > 0.175f ? g_masterVolume : 0.175f;
+    const float vr = g_volReal.load(std::memory_order_relaxed);
+    const float v = vr > 0.175f ? vr : 0.175f;
     return g_outBoost * (0.7f / v);
 }
 static void stemBuild(const q15* const (&src)[MIX_COUNT][3][2]) {
     // the output's own gain (HWV2's +10 dB, the jack's boost: the master gets it before its limiter), so the tracks keep the master's levels
-    const int32_t og = (int32_t)(recGain() * 32768.0f * 4096.0f);   // (the master's gain: recOutput())
+    const int32_t og = (int32_t)(g_outBoost * 32768.0f * 4096.0f);   // (the master's gain without its volume: the tracks are taken before the mix's)
     for (int b = 0; b < MIX_COUNT; b++) {
         int32_t pk = 0;
         for (int k = 0; k < kBlock; k++) {
@@ -5206,6 +5300,10 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
     const bool duoOn = g_duoOn.load(std::memory_order_relaxed);
     const int32_t inMon = (int32_t)((float)g_inMonQ12.load(std::memory_order_relaxed) * g_masterVolume * (1.0f / 0.7f));   // (0.7: main.cpp's kVolUnity, 100 %)
     const uint32_t tEntry = micros();
+    const float volTgt = g_volReal.load(std::memory_order_relaxed) / kVolRef;   // (a division: 0.7 / 0.7 is 1 exactly, x (1 / 0.7) is not)
+    const float volK = 1.0f / (0.005f * (float)kSampleRate);   // (~5 ms)
+    if (g_volGainCur < 0.0f) g_volGainCur = volTgt;
+    g_monoBlk = g_monoOut.load(std::memory_order_relaxed);   // (PARAM's CANAUX: this whole block)
     PR_BEGIN;
     uint32_t prLoop0 = prNow(), prInner = 0;
     g_prCalls++;
@@ -5344,6 +5442,19 @@ extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames) {
         }
         if (inMon && i < g_inFrames) { const int32_t m = ((int32_t)g_inMonBlk[i] * inMon) >> 12; l += m; r += m; }   // MICRO's monitor
         if (duoOn && i < g_inFrames) { l += g_duoOut[i]; r += g_duoOut[i]; }                                       // DUO's mix
+        if (g_volGainCur != volTgt) {   // the master volume, ramped (g_volReal); at its target exactly (1: bit for bit as before)
+            g_volGainCur += (volTgt - g_volGainCur) * volK;
+            if (fabsf(volTgt - g_volGainCur) < 1e-5f) g_volGainCur = volTgt;
+        }
+        if (g_monoBlk) {   // MONO: the mix folded, (L + R) / 2 on both sides (a sound in the centre keeps its level)
+            int32_t m = (l + r) >> 1;
+            if (g_volGainCur != 1.0f) m = (int32_t)((float)m * g_volGainCur);
+            if (m > 32767) m = 32767; else if (m < -32768) m = -32768;
+            stereo[2 * i] = stereo[2 * i + 1] = (int16_t)m;
+            blockPos++;
+            continue;
+        }
+        if (g_volGainCur != 1.0f) { l = (int32_t)((float)l * g_volGainCur); r = (int32_t)((float)r * g_volGainCur); }
         if (l > 32767) l = 32767; else if (l < -32768) l = -32768;
         if (r > 32767) r = 32767; else if (r < -32768) r = -32768;
         stereo[2 * i] = (int16_t)l;
@@ -6446,6 +6557,7 @@ struct SmpSource {
     uint8_t refs = 0;
     uint32_t releasedMs = 0;
     uint32_t frames = 0, rate = 0;
+    std::atomic<uint32_t> readyGen{0};        // +1 each time it is ready (a REC take read again once closed: SLICER cuts it again)
     std::atomic<uint32_t> progress{0};        // frames converted so far (MODE_DJ's "Chargement..." readout)
     std::atomic<uint8_t> pct{0};              // the conversion's share done, 0..99 (SAMPL's "CHARGEMENT 42%", audioKeyLoadStage())
     uint8_t wave[SMP_WAVE_BINS] = {};
@@ -6615,6 +6727,7 @@ int scanSources() {
                 const SampleSlot *sl = g_sampleBank.slot(s.slot);
                 s.frames = sl->h.frames;
                 s.rate = sl->h.sample_rate;
+                s.readyGen.fetch_add(1);
                 s.state = SRC_READY;
             } else if (g_sampleBank.failed(s.slot)) {
                 s.err = KEY_ERR_ALLOC;   // the header was checked before load(): a failure here is the heads not fitting the heap
@@ -6631,6 +6744,21 @@ int scanSources() {
             s.slot = -1;
             dropBlockPeaks(s);
             s.state = SRC_FREE;
+            continue;
+        }
+        // A file being recorded (recWavBusy(), 2026-12-27): a source on it (loaded before the take started, or asked while it records)
+        // waits for the take's end, then loads it again (the live .smp, or the whole take converted). Picked while it recorded, a REC take
+        // was converted as far as the card held it (1.2 s of 4) and that source kept for good (smpAcquire() returns a READY one as it is).
+        if (recWavBusy(s.path)) {
+            if (st == SRC_READY || st == SRC_FAILED || st == SRC_LOAD) {
+                if (s.slot >= 0 && !g_sampleBank.can_unload(s.slot)) continue;   // (a voice still on it, a head read in flight: next pass)
+                if (s.slot >= 0) g_sampleBank.unload(s.slot);
+                s.slot = -1;
+                dropBlockPeaks(s);
+                s.needConv = false; s.err = KEY_ERR_NONE; s.frames = 0; s.progress = 0; s.pct = 0;
+                s.state = SRC_WAIT;
+                Serial.printf("smp: %s is being recorded: loaded again once it is closed\n", s.path);
+            }
             continue;
         }
         // One conversion at a time: while one runs, a file already known to need its own waits (needConv), the
@@ -6655,10 +6783,12 @@ void convertStep() {
     SmpSource &s = g_src[g_convSrc];
     bool drop;
     { std::lock_guard<std::mutex> lk(g_srcMux); drop = s.refs == 0; }
-    if (drop || g_abortConv.exchange(false)) {
+    const bool quiet = g_abortConv.exchange(false), busy = recWavBusy(s.path);   // (busy: its WAV is being written again)
+    if (drop || quiet || busy) {
         g_imp->abort();
         std::lock_guard<std::mutex> lk(g_srcMux);
         if (s.refs == 0) s.state = SRC_FREE;
+        else if (busy && !quiet) { s.needConv = false; s.state = SRC_WAIT; }
         else { s.err = KEY_ERR_IO; s.state = SRC_FAILED; }
         g_convSrc = -1;
         return;
@@ -6694,6 +6824,7 @@ constexpr UBaseType_t kLoaderPrioLow = 2, kLoaderPrioStream = 4;
 // Card reads a pump at the raised priority when they run inline on the loader (the simulator; on the board they have their
 // own task, SdFileStorage::startReader()): while a pad sounds one, at rest 3 (a folder on the 32 keys loads faster).
 constexpr int kPumpReads = 3, kPumpReadsPlaying = 1;
+static std::atomic<uint32_t> g_smpConvs{0};   // conversions started (a REC take has its .smp already: none; the runner's smpconvs)
 void smpLoaderTask(void *) {
     for (;;) {
         bool converting;
@@ -6707,7 +6838,7 @@ void smpLoaderTask(void *) {
                 SmpSource &s = g_src[next];
                 if (srcCacheValid(s)) startBankLoad(s);
                 else if (g_convSrc >= 0) { s.needConv = true; s.state = SRC_WAIT; }   // after the one converting now
-                else if (g_imp->begin(s.path, s.cache, s.normalize)) { s.progress = 0; s.pct = 0; g_convSrc = next; }
+                else if (g_imp->begin(s.path, s.cache, s.normalize)) { s.progress = 0; s.pct = 0; g_convSrc = next; g_smpConvs.fetch_add(1); }
                 else { s.err = g_imp->error(); s.state = SRC_FAILED; Serial.printf("smp: %s unreadable (err %u)\n", s.path, (unsigned)s.err); }
             }
             }
@@ -7720,6 +7851,7 @@ uint32_t audioGrainCopy(uint32_t from, int16_t* dst, uint32_t n) {
 }
 // The sampler's underruns so far (the test runner's "underruns").
 uint32_t audioSmpUnderruns() { return g_sampleBank.stats.underruns.load(std::memory_order_relaxed); }
+uint32_t audioSmpConversions() { return g_smpConvs.load(std::memory_order_relaxed); }
 void audioSmpReadCost(uint32_t *n, uint32_t *us, uint32_t *maxUs, bool resetMax) {   // the stream reads' count and time since boot
     *n = g_sdStorage.totN.load(); *us = g_sdStorage.totUs.load(); *maxUs = g_sdStorage.totMaxUs.load();
     if (resetMax) g_sdStorage.totMaxUs.store(0);
@@ -8076,13 +8208,28 @@ void granAudioService() {
 
 void audioLoadGranular2Source(const char* path, uint8_t sampleIdx) {
     if (sampleIdx >= GRAN2_ENGINE_SAMPLES || !g_gs) return;
-    const uint8_t n = smpAcquire(path, true, kKeyHeadMs);
+    const uint8_t n = smpAcquire(path, !smpIsTake(path), kKeyHeadMs);   // (a take: its level kept, SLICER raises it)
     smpRelease(g_gs->sample[sampleIdx].src1);
     g_gs->sample[sampleIdx] = GranSample{};
     g_gs->sample[sampleIdx].src1 = n;
 }
 
 bool audioIsGranular2Ready(uint8_t sampleIdx) { return g_gs && sampleIdx < GRAN2_ENGINE_SAMPLES && srcReady(g_gs->sample[sampleIdx].src1); }
+uint8_t srcLoadStage(uint8_t s1, uint8_t *pct, uint8_t *err);
+uint8_t audioGranular2LoadStage(uint8_t sampleIdx, uint8_t *pct, uint8_t *err) {   // KLS_* (SLICER's "CONVERSION 42%", 2026-12-27)
+    return srcLoadStage(g_gs && sampleIdx < GRAN2_ENGINE_SAMPLES ? g_gs->sample[sampleIdx].src1 : 0, pct, err);
+}
+uint32_t audioGranular2LoadGen(uint8_t sampleIdx) {   // +1 at each time its source is ready (0: none)
+    SmpSource *s = g_gs && sampleIdx < GRAN2_ENGINE_SAMPLES ? src1(g_gs->sample[sampleIdx].src1) : nullptr;
+    return s ? s->readyGen.load() : 0;
+}
+int32_t audioGranular2Peak(uint8_t sampleIdx) {   // the loaded sample's peak (its overview: 128 steps of 1 / 256), 0 none
+    SmpSource *s = g_gs && sampleIdx < GRAN2_ENGINE_SAMPLES ? src1(g_gs->sample[sampleIdx].src1) : nullptr;
+    if (!s || s->state.load() != SRC_READY) return 0;
+    int m = 0;
+    for (int i = 0; i < SMP_WAVE_BINS; i++) m = s->wave[i] > m ? s->wave[i] : m;
+    return (int32_t)m * 128 + 64;
+}
 SampleLoadState audioGranular2LoadInfo(uint8_t sampleIdx, float* decodedSec, uint8_t* err) {
     return smpLoadInfo(g_gs && sampleIdx < GRAN2_ENGINE_SAMPLES ? g_gs->sample[sampleIdx].src1 : 0, decodedSec, err);
 }
@@ -8167,15 +8314,17 @@ constexpr uint32_t kSlcHop = 256, kSlcMaxSec = 30;
 struct SlcJob {
     std::atomic<uint8_t> state{0};      // 0 idle, 1 asked, 2 being read (loader), 3 done, 4 failed
     uint8_t s1 = 0, n = 8;              // 8 or 16 slices
+    uint16_t grid = 0;                  // the sample = that many steps (a REC loop, 2026-12-27; 0: none)
     float f0 = 0.0f, f1 = 1.0f;         // the part of the sample cut (SLICER's window, 2026-12-10)
     float cuts[17] = {};
 };
 SlcJob g_slc;
 }
-void audioSlicerDetect(uint8_t sampleIdx, int nCuts, float f0, float f1) {
+void audioSlicerDetect(uint8_t sampleIdx, int nCuts, float f0, float f1, int gridSteps) {
     if (!g_gs || sampleIdx >= GRAN2_ENGINE_SAMPLES) return;
     g_slc.s1 = g_gs->sample[sampleIdx].src1;
     g_slc.n = nCuts == 16 ? 16 : 8;
+    g_slc.grid = (uint16_t)(gridSteps > 0 && gridSteps <= 1024 ? gridSteps : 0);
     g_slc.f0 = f0 < 0.0f ? 0.0f : f0 > 1.0f ? 1.0f : f0;
     g_slc.f1 = f1 <= g_slc.f0 ? 1.0f : f1 > 1.0f ? 1.0f : f1;
     g_slc.state.store(1);
@@ -8256,6 +8405,61 @@ static bool slcAnalyse(const uint16_t* env, uint32_t H, uint32_t frames, File& f
     if (cuts[N] <= cuts[N - 1]) cuts[N] = (float)eWin / (float)frames;
     return true;
 }
+// A loop of the REC panel (2026-12-27, the owner: "FM1 et/ou DRUMS > record via B1 > utiliser de ce record dans le SLICER"): the file
+// is `grid` steps long, so its slices start on steps: the window's start, then the steps whose onset is the strongest (each scored over
+// an eighth of a step before it to three eighths after: a step's notes come a little late, never early), a step's halves when there are
+// more slices than steps; a silent step goes by its place in the bar (the beat before the off-beat). No cut moved onto its frames (the
+// slices stay whole steps: BREAK / the sequencer keep the loop's time), the last one at the window's end. false: too short a grid.
+static bool slcGridCuts(const uint16_t* env, uint32_t H, uint32_t frames, float* cuts, int N, uint32_t hB, uint32_t w0, uint32_t eWin, int grid) {
+    if (grid <= 0 || eWin <= w0 + 64) return false;
+    constexpr int kPts = 128;                                 // (64 steps at most: PAS, MPC's 4 bars)
+    double st = (double)frames / (double)grid;
+    int sub = 1;                                              // (2: half steps...)
+    uint32_t pt[kPts]; int np = 0;
+    for (;;) {                                                // the points: w0, then the (sub-)steps inside the window
+        np = 0;
+        pt[np++] = w0;
+        for (int64_t k = (int64_t)((double)w0 / st) + 1; np < kPts; k++) {
+            const double x = (double)k * st;
+            if (x >= (double)eWin - st * 0.25) break;
+            if (x <= (double)w0 + st * 0.25) continue;
+            pt[np++] = (uint32_t)llround(x);
+        }
+        if (np >= N || st * 0.5 < 441.0 || sub >= 8) break;   // (a slice of 10 ms at least, at 44.1 kHz)
+        st *= 0.5; sub *= 2;
+    }
+    if (np < N) return false;
+    uint32_t emax = 0;
+    for (uint32_t h = 0; h < H; h++) if (env[h] > emax) emax = env[h];
+    auto rise = [&](int64_t h) -> float {
+        if (h < 2 || h >= (int64_t)H) return 0.0f;
+        const float base = (float)(env[h - 1] > env[h - 2] ? env[h - 1] : env[h - 2]);
+        const float d = (float)env[h] - base;
+        return d <= 0.0f ? 0.0f : d * (1.0f + d / (base + 0.05f * (float)emax + 1.0f));
+    };
+    const int64_t before = (int64_t)(st / 8.0 / kSlcHop) + 1, after = (int64_t)(st * 3.0 / 8.0 / kSlcHop) + 2;
+    float sc[kPts];
+    for (int i = 1; i < np; i++) {
+        const int64_t h = (int64_t)(pt[i] / kSlcHop) - (int64_t)hB;
+        float best = 0.0f;
+        for (int64_t k = h - before; k <= h + after; k++) { const float r = rise(k); if (r > best) best = r; }
+        const int64_t q = llround((double)pt[i] / st);           // its place: the trailing zeros of its index on the (sub-)grid
+        int tz = 0; for (int64_t v = q; v && !(v & 1) && tz < 12; v >>= 1) tz++;
+        sc[i] = best + 0.001f * (float)(emax + 1) * (float)(tz + 1);
+    }
+    bool take[kPts] = {};
+    take[0] = true;
+    for (int c = 1; c < N; c++) {                             // the N - 1 best
+        int bi = -1;
+        for (int i = 1; i < np; i++) if (!take[i] && (bi < 0 || sc[i] > sc[bi])) bi = i;
+        if (bi < 0) return false;
+        take[bi] = true;
+    }
+    int n = 0;
+    for (int i = 0; i < np && n < N; i++) if (take[i]) cuts[n++] = (float)((double)pt[i] / (double)frames);
+    cuts[N] = (float)((double)eWin / (double)frames);
+    return n == N;
+}
 // Loader task: a few blocks a pass (one every 15 ms while a pad sounds: the card is the streams' first).
 namespace {
 void slicerStep() {
@@ -8312,7 +8516,9 @@ void slicerStep() {
     nextUs = micros() + 15000;
     if (done < H) return;
     float cuts[17];
-    if (!slcAnalyse(env, H, frames, f, cuts, g_slc.n, hB, eWin)) { finish(4); return; }
+    const uint32_t w0 = (uint32_t)((double)g_slc.f0 * (double)frames);
+    if (!(g_slc.grid && slcGridCuts(env, H, frames, cuts, g_slc.n, hB, w0, eWin, g_slc.grid))
+        && !slcAnalyse(env, H, frames, f, cuts, g_slc.n, hB, eWin)) { finish(4); return; }
     memcpy(g_slc.cuts, cuts, sizeof cuts);
     finish(3);
 }
@@ -8406,10 +8612,14 @@ static bool smpKeysInUse() {
     for (uint8_t k = 0; k < SAMPLE_KEY_COUNT; k++) if (g_keySrc1[k]) return true;
     return false;
 }
+// A recorded take (REC's /PROJETS/, the modes' /REC/): never normalised by the conversion, whoever loads it first (2026-12-27: SAMPL kept a
+// /PROJETS/ take's level, SLICER normalised it, and the cache, one per file, was the first one's: a take came back 6x too loud in SAMPL after
+// SLICER had loaded it, or quieter in SLICER after SAMPL). Its users raise it at playback (SAMPL's MicSlot::boost, SLICER's boost).
+bool smpIsTake(const char* path) { return path && (!strncmp(path, "/PROJETS/", 9) || !strncmp(path, "/REC/", 5)); }
 void audioLoadKey(const char* path, uint8_t keyIdx) {
     if (keyIdx >= SAMPLE_KEY_TOTAL) return;
     // (a REC take of /PROJETS/ keeps its level: SAMPL gives it audioRecReplayBoost(); normalised, a quiet take played 6x too loud)
-    const uint8_t n = smpAcquire(path, strncmp(path, "/PROJETS/", 9) != 0, kKeyHeadMs,     // before the release: the same file keeps its slot
+    const uint8_t n = smpAcquire(path, !smpIsTake(path), kKeyHeadMs,     // before the release: the same file keeps its slot
                                  keyIdx < SAMPLE_KEY_COUNT ? kAleaHeadSpare : 0,
                                  keyIdx < SAMPLE_KEY_COUNT || smpKeysInUse() ? 0 : kAleaWholeMax);
     smpStopPad(kPadKeyBase + keyIdx);
@@ -8533,7 +8743,7 @@ float audioSampleLevel() { return kPadBaseLevel * g_sampleVolume * g_busGain[MIX
 // output's gain at volume 100 %, a sample key plays at kPadBaseLevel x the volume (0.7 at 100 %) x the mode's level (kVolUnity 0.7 in
 // a mode with its track: main.cpp's audioSetSampleVolume(local)) and the output's gain again
 float audioRecReplayBoost() { return 1.0f / (kPadBaseLevel * 0.7f * 0.7f * g_outBoost * 32768.0f); }
-float audioMasterVolume() { return g_masterVolume; }
+float audioMasterVolume() { return g_volReal.load(std::memory_order_relaxed); }
 void audioSetSampleVolume(float v) {
     g_sampleVolume = v < 0.0f ? 0.0f : (v > 2.0f ? 2.0f : v);
     smpRefreshGains();
@@ -8572,9 +8782,12 @@ bool audioKeySourced(uint8_t keyIdx) { return keyIdx < SAMPLE_KEY_TOTAL && g_key
 // Where a key's load is (2026-12-24, the owner: "dans SAMPL, certains reste bloqué en LOADING..., je veux un affichage de chargement en
 // pourcentage, et un affichage de l'erreur"): KLS_* (audio_engine.h), *pct the conversion's share, *err the failure's KEY_ERR_*.
 uint8_t audioKeyLoadStage(uint8_t keyIdx, uint8_t *pct, uint8_t *err) {
+    return srcLoadStage(keyIdx < SAMPLE_KEY_TOTAL ? g_keySrc1[keyIdx] : 0, pct, err);
+}
+uint8_t srcLoadStage(uint8_t s1, uint8_t *pct, uint8_t *err) {
     if (pct) *pct = 0;
     if (err) *err = KEY_ERR_NONE;
-    SmpSource *s = keyIdx < SAMPLE_KEY_TOTAL ? src1(g_keySrc1[keyIdx]) : nullptr;
+    SmpSource *s = src1(s1);
     if (!s) return KLS_NONE;
     switch (s->state.load()) {
         case SRC_READY:   return KLS_READY;

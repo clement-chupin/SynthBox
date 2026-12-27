@@ -37,6 +37,7 @@ using sc::kSampleRate;
 extern "C" void audioEngineRenderBlock(int16_t *stereo, int frames);
 void audioHeapReport();
 uint32_t audioSmpUnderruns();
+uint32_t audioSmpConversions();
 int audioFeVoiceCap(int part);
 int audioDxVoicesActive(); int audioDxVoiceCap();   // the DX7 engine (audio_engine.cpp)
 int audioMetalSounding(); int metalCap();
@@ -129,6 +130,8 @@ void        simtDrums2Model(int m, int drum);
 bool        simtDrums2Sample(const char* path);
 uint32_t    simtPoly(int k);
 uint32_t    simtMpc(int k);
+uint32_t    simtResetAsk();
+int         audioFeKnobValue(int k, int part);
 int         simtGene(int k);
 uint32_t    simtLoop(int k);
 int         simtDuo(int k);
@@ -154,6 +157,8 @@ bool        simtDjAct(const char* act, int d, int arg);
 int         simtSdPathLen();
 uint32_t    simtParam(int k);
 void        simtRecFmt(int ch, int hz);
+void        simtMonoOut(int on, bool save);
+void        audioProfTake(char* o, int n);   // src/audio_engine.cpp
 void        simtSettingsReload();
 void        simtSetUi(int ui);
 int         simtSetRate(int sr);
@@ -235,6 +240,7 @@ constexpr int kChans  = 2;
 // Measurement window (reset by "measure"), over the left channel.
 struct Stats {
     double   sumSq = 0, diffSq = 0;
+    double   sumSqR = 0, sideSq = 0;  // the right channel, and L - R (2026-12-27, PARAM's CANAUX AUDIO: rmsr, side)
     double   prevD = 0, jump = 0;    // the largest |second difference|: a sudden break in the wave (a click)
     int32_t  peak = 0;
     long     clips = 0, count = 0, upCross = 0;
@@ -407,6 +413,7 @@ void step() {
     }
     for (int i = 0; i < kFrames; i++) {
         int16_t v = buf[i * kChans];
+        { const double vr = (double)buf[i * kChans + 1], sd = (double)v - vr; g_win.sumSqR += vr * vr; g_win.sideSq += sd * sd; }
         double d = (double)v - g_win.prev;
         g_win.sumSq += (double)v * v; g_win.diffSq += d * d; g_win.prev = v;
         if (g_win.count >= 2 && fabs(d - g_win.prevD) > g_win.jump) g_win.jump = fabs(d - g_win.prevD);
@@ -967,6 +974,7 @@ bool run(const Line& L) {
     if (c == "stall")   { if (!need(2)) return false; g_stallBlocks = lround(atof(a[1].c_str()) * kSampleRate / 1000.0 / kFrames); return true; }
     if (c == "wait")    { if (!need(2)) return false; waitMs(atof(a[1].c_str())); return true; }
     if (c == "loadfail") { if (!need(2)) return false; audioTestLoadFail(atoi(a[1].c_str())); return true; }   // loadfail N: the next N sample loads fail
+    if (c == "monoout") { if (!need(2)) return false; simtMonoOut(atoi(a[1].c_str()) ? 1 : 0, true); return true; }   // monoout 0|1: PARAM's CANAUX AUDIO
     if (c == "recfmt") { if (!need(3)) return false; simtRecFmt(atoi(a[1].c_str()), atoi(a[2].c_str())); return true; }   // recfmt 1|2 HZ: PARAM's REC CANAUX / FREQUENCE
     if (c == "writefail") { if (!need(2)) return false; g_simSdWriteFail = atoi(a[1].c_str()); return true; }   // writefail N: the next N card writes fail
     if (c == "sdlatency") { if (!need(2)) return false; g_simSdReadUs = (uint32_t)atoi(a[1].c_str()); return true; }
@@ -1088,12 +1096,15 @@ bool run(const Line& L) {
         double ref = atof(a[3].c_str()), v;
         if      (what == "rms")    v = winRms();
         else if (what == "peak")   v = g_win.peak;
+        else if (what == "rmsr")   v = g_win.count ? sqrt(g_win.sumSqR / g_win.count) : 0;   // the right channel's RMS
+        else if (what == "side")   v = g_win.count ? sqrt(g_win.sideSq / g_win.count) : 0;   // L - R's RMS (0: mono)
         else if (what == "clip")   v = (double)g_win.clips;
         else if (what == "bright") v = winBright();
         else if (what == "hz")     v = zcHz();
         else if (what == "jump")   v = g_win.jump;
         else if (what == "fine")   v = g_win.count ? 100.0 * g_win.fine / g_win.count : 0.0;   // % of samples below 8 bits
         else if (what == "underruns") v = (double)(audioSmpUnderruns() - g_urBase);
+        else if (what == "smpconvs") v = (double)audioSmpConversions();   // the conversions started since the boot
         else if (what == "smpreads")  v = (double)(audioSmpReads() - g_rdBase);   // the streams' card reads since measure
         else if (what == "overlay") v = simtOverlay();
         else if (what == "menu")    v = simtMenuOpen();
@@ -1121,6 +1132,10 @@ bool run(const Line& L) {
         else if (what == "punchrate")  v = audioPunchRate();
         else if (what == "punchloopms") v = audioPunchLoopFrames() * 1000.0 / (double)ENGINE_SR;
         else if (what == "clearask")   v = simtClearAsk();
+        else if (what == "rsask")      v = simtResetAsk();   // F4 held: the factory sounds asked (1)
+        else if (what == "sirennote")  v = simtSiren(6);
+        else if (what == "mplevel")    v = simtMpc(24);
+        else if (what.rfind("feknob", 0) == 0 && what.size() == 7) v = audioFeKnobValue(what[6] - '0', (int)simtSeqLong(23));   // feknobK: the shown track's knob K
         else if (what == "drumjoyhits")  v = simtDrumJoy(0);
         else if (what == "drumjoysemi")  v = simtDrumJoy(1);
         else if (what == "drumjoydiv") v = simtDrumJoy(2);
@@ -1131,6 +1146,9 @@ bool run(const Line& L) {
         else if (what == "sirenpage")   v = simtSiren(3);
         else if (what == "sirenpad")    v = simtSiren(4);
         else if (what == "sirenrec")    v = simtSiren(5);
+        else if (what == "sirenspg")    v = simtSiren(7);   // B1's steps' page (1-based)
+        else if (what == "sirenlen")    v = simtSiren(8);
+        else if (what == "sirenstep")   v = simtSiren(9);   // the step played last
         else if (what == "d2pat") v = dx2::simtDrums2(0);     // DRUMS2 (2026-12-22): its pattern, picked drum, its steps, length, hits, model
         else if (what == "d2sel") v = dx2::simtDrums2(1);
         else if (what == "d2steps") v = dx2::simtDrums2(2);
@@ -1322,6 +1340,7 @@ bool run(const Line& L) {
         else if (what == "parboost") v = simtParam(15);
         else if (what == "recch")    v = simtParam(60);   // the WAVs recorded: channels, rate in Hz (PARAM, 2026-12-25)
         else if (what == "recrate")  v = simtParam(61);
+        else if (what == "parmono")  v = simtParam(62);   // the output: 0 stereo 1 mono (PARAM's CANAUX AUDIO, 2026-12-27)
         else if (what == "fm1pos") v = simtSeqLong(1);
         else if (what == "fm1page") v = simtSeqLong(2);
         else if (what == "fm1pat") v = simtSeqLong(3);
@@ -1515,6 +1534,8 @@ bool run(const Line& L) {
         else if (what == "micqueue") v = simtMicro(27);
         else if (what == "micqhead") v = simtMicro(28);
         else if (what == "micisfile") v = simtMicro(29);
+        else if (what == "mictakedone") v = simtMicro(60);      // the selected key holds the REC panel's last take (as it ended)
+        else if (what == "micbusy") v = simtMicro(61);          // the selected key's file is being recorded
         else if (what == "micnext") v = simtMicro(33);   // the next take's number (MICnnn)
         else if (what == "micretries") v = simtMicro(34);
         else if (what == "micbad") v = simtMicro(47);   // SAMPL: takes thrown away (a write lost, 2026-12-25)   // SAMPL: loads asked again after a failure
@@ -1638,6 +1659,9 @@ bool run(const Line& L) {
         else if (what == "slqhits") v = simtSlicer(60);          // the slices the pattern played
         else if (what == "slqev") v = simtSlicer(61);            // slice + 1 at the cursor (0 none)
         else if (what == "slqmaxlen") v = simtSlicer(62);        // the longest event (steps)
+        else if (what == "slgrid")   v = simtSlicer(68);         // a REC loop's steps (its boucle.txt; 0 none)
+        else if (what == "sltakeline") v = simtSlicer(69);       // the browser's cursor on the REC take's line
+        else if (what == "sltakedone") v = simtSlicer(70);       // SLICER holds the REC panel's last take (as it ended)
         else if (what.rfind("slstart", 0) == 0) v = simtSlicer(100 + atoi(what.c_str() + 7) - 1);   // slstartN: slice N's start (ms)
         else if (what == "slrec")    v = simtSlicer(17);   // recording the input / the browser on "ENREGISTRER" / the take's boost x 100
         else if (what == "slrecline") v = simtSlicer(18);
@@ -1680,6 +1704,12 @@ bool run(const Line& L) {
         if (what != "overlay" && what != "menu" && what != "clearask" && what != "sdpathlen" && what.compare(0, 5, "stone") != 0 && what.compare(0, 2, "dj") != 0 && what != "winstart" && what != "winlen" && what != "keysloaded" && what != "keysempty" && what != "bpm" && what != "playing" && what != "steps" && what != "drumpat" && what != "alealoaded" && what != "aleamaxms" && what != "aleahist" && what != "aleadirs" && what != "aleadup" && what != "aleastreams" && what != "aleawhole" && what != "aleasteps" && what.compare(0, 8, "alealock") != 0 && what.compare(0, 4, "drum") != 0 && what != "tribepat" && what.compare(0, 5, "tribe") != 0 && what.compare(0, 3, "fm1") != 0 && what.compare(0, 5, "fecap") != 0 && what.compare(0, 5, "scale") != 0 && what.compare(0, 5, "chord") != 0 && what.compare(0, 3, "arp") != 0 && what != "strum" && what.compare(0, 7, "padnote") != 0 && what.compare(0, 5, "siren") != 0 && what.compare(0, 5, "metal") != 0 && what.compare(0, 3, "mac") != 0 && what.compare(0, 3, "mod") != 0 && what.compare(0, 4, "gene") != 0 && what.compare(0, 4, "loop") != 0 && what.compare(0, 3, "duo") != 0 && what.compare(0, 5, "noise") != 0 && what != "fxlfoparam" && what != "fxsel" && what != "fxpage" && what.compare(0, 3, "fxv") != 0 && what != "dlytyp" && what != "seqlen" && what.compare(0, 4, "auto") != 0 && what.compare(0, 3, "par") != 0 && what.compare(0, 4, "menu") != 0 && what.compare(0, 5, "theme") != 0 && what.compare(0, 2, "pj") != 0 && what.compare(0, 5, "punch") != 0 && what != "filttype" && what != "tribelast" && what != "tribesteps" && what != "tribemot" && what != "probesec" && what.compare(0, 3, "wav") != 0 && what != "recch" && what != "recrate" && what.compare(0, 4, "rack") != 0 && what.compare(0, 2, "rk") != 0 && what != "mmc" && what.compare(0, 3, "pot") != 0 && what != "held" && what != "resets" && what.compare(0, 3, "smq") != 0 && what != "page" && what.compare(0, 3, "mic") != 0 && what.compare(0, 6, "caught") != 0 && what.compare(0, 4, "ktgt") != 0 && what != "filtcut" && what != "filttyp" && what != "revlvl" && what != "dlylvl" && what != "gvol" && what != "octave" && what.compare(0, 6, "expsel") != 0 && what.compare(0, 2, "xf") != 0 && g_win.count == 0) { report(false, L.no, what + ": empty measure window (wait after measure)"); return true; }
         snprintf(buf, sizeof(buf), "%s %s %s  (is %.9g)", what.c_str(), op.c_str(), a[3].c_str(), v);
         report(compare(v, op, ref), L.no, buf);
+        return true;
+    }
+    if (c == "prof") {   // prof [TAG]: the render's stages since the last prof (audioProfTake(): "in main pads ... tail", "us" a block of
+                         // the runner's frames, from this PC's clock: compare two settings, never with the board's figures)
+        char o[256]; audioProfTake(o, sizeof o);
+        printf("  ..   l.%-3d prof %s  %s\n", L.no, a.size() > 1 ? a[1].c_str() : "", o);
         return true;
     }
     if (c == "show") {   // print the current window's numbers, no pass/fail

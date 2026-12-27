@@ -81,17 +81,20 @@ public:
             return;
         }
         if (sr_ != kSampleRate) coeffs();
+        // The same buffer on both inputs (2026-12-27: the master chain in MONO, PARAM's CANAUX; a mono row of RACK): one side computed,
+        // the other its copy, the right side's state kept equal to the left one's. Bit for bit what both sides gave (the same arithmetic).
+        const bool mono = in[0] == in[1];
         if (!primed_) {   // the first block run once unheard: the peak, the meters and the gain primed (no burst at the start)
             primed_ = true;
             int pk = 0;
             for (int k = 0; k < n; k++) for (int ch = 0; ch < 2; ch++) { const int a = abs((int)in[ch][k]); pk = a > pk ? a : pk; }
             peak_ = fmaxf((float)pk * (1.0f / 32768.0f), 0.02f);
             float si = 0.0f, so = 0.0f;
-            run(in, nullptr, n, &si, &so);
+            if (mono) run<true>(in, nullptr, n, &si, &so); else run<false>(in, nullptr, n, &si, &so);
             inRms_ = si / (float)n; outRms_ = so / (float)n;
             gain_ = so > 1e-9f ? clampf(sqrtf(si / so), 1e-4f, 8.0f) : 1.0f;
         }
-        run(in, p.out, n, nullptr, nullptr);
+        if (mono) run<true>(in, p.out, n, nullptr, nullptr); else run<false>(in, p.out, n, nullptr, nullptr);
     }
 private:
     static constexpr int L = 4;                                     // the halfbands: 4L - 1 = 15 taps (flat to ~17 kHz), 2L - 1 = 7 samples of latency
@@ -240,10 +243,10 @@ private:
     }
     // A chunk at twice the rate, both channels in the same loop (two independent chains: the FPU's latency, not its throughput, set the
     // cost of one), the states in locals (in IRAM it was no cheaper, board 2026-12-24: the cost is the arithmetic, not the cache)
-    void shapeAll(float *uL, float *uR, int m);
+    template <bool M> void shapeAll(float *uL, float *uR, int m);   // (M: the left side alone)
     // By chunks of C frames on the stack (internal RAM; the module's state lives in the PSRAM arena): no copy a sample, the FIRs folded
     // on their symmetry with two accumulators, the voicing's loop chosen once (board, 2026-12-24: a sample at a time, it took 1.2 ms a block)
-    void run(const q15 *const in[2], q15 *const *out, int n, float *si, float *so);
+    template <bool M> void run(const q15 *const in[2], q15 *const *out, int n, float *si, float *so);
     int type_ = 0, sr_ = 0;
     float drv_ = 0.4f, toneHz_ = 7600.0f;
     float peak_ = 0.02f, inRms_ = 0.0f, outRms_ = 0.0f, gain_ = 1.0f, mix_ = 1.0f;
@@ -254,22 +257,24 @@ private:
     float kPeakRel8_ = 0, kRms8_ = 0, kW_ = 0, kDc_ = 0.998f, a1_ = 1, a2_ = 0, a3_ = 0;
 };
 
-inline void Drive::shapeAll(float *uL, float *uR, int m) {
+template <bool M> inline void Drive::shapeAll(float *uL, float *uR, int m) {
     St a = ch_[0].st, b = ch_[1].st;
     const Co q = co_;
     const float *K = kGdvK;
     asm volatile("" : "+r"(K));   // (opaque: the constants stay loads from internal RAM, not literals folded back)
+#define GDV_SHAPE(T) for (int i = 0; i < m; i++) { uL[i] = shapeT<T>(a, q, uL[i], K); if (!M) uR[i] = shapeT<T>(b, q, uR[i], K); } break;
     switch (type_) {
-        case GDV_OVRD: for (int i = 0; i < m; i++) { uL[i] = shapeT<GDV_OVRD>(a, q, uL[i], K); uR[i] = shapeT<GDV_OVRD>(b, q, uR[i], K); } break;
-        case GDV_DIST: for (int i = 0; i < m; i++) { uL[i] = shapeT<GDV_DIST>(a, q, uL[i], K); uR[i] = shapeT<GDV_DIST>(b, q, uR[i], K); } break;
-        case GDV_FUZZ: for (int i = 0; i < m; i++) { uL[i] = shapeT<GDV_FUZZ>(a, q, uL[i], K); uR[i] = shapeT<GDV_FUZZ>(b, q, uR[i], K); } break;
-        case GDV_FOLD: for (int i = 0; i < m; i++) { uL[i] = shapeT<GDV_FOLD>(a, q, uL[i], K); uR[i] = shapeT<GDV_FOLD>(b, q, uR[i], K); } break;
-        case GDV_TUBE: for (int i = 0; i < m; i++) { uL[i] = shapeT<GDV_TUBE>(a, q, uL[i], K); uR[i] = shapeT<GDV_TUBE>(b, q, uR[i], K); } break;
-        default:       for (int i = 0; i < m; i++) { uL[i] = shapeT<GDV_TAPE>(a, q, uL[i], K); uR[i] = shapeT<GDV_TAPE>(b, q, uR[i], K); } break;
+        case GDV_OVRD: GDV_SHAPE(GDV_OVRD)
+        case GDV_DIST: GDV_SHAPE(GDV_DIST)
+        case GDV_FUZZ: GDV_SHAPE(GDV_FUZZ)
+        case GDV_FOLD: GDV_SHAPE(GDV_FOLD)
+        case GDV_TUBE: GDV_SHAPE(GDV_TUBE)
+        default:       GDV_SHAPE(GDV_TAPE)
     }
-    ch_[0].st = a; ch_[1].st = b;
+#undef GDV_SHAPE
+    ch_[0].st = a; ch_[1].st = M ? a : b;
 }
-inline void Drive::run(const q15 *const in[2], q15 *const *out, int n, float *si, float *so) {
+template <bool M> inline void Drive::run(const q15 *const in[2], q15 *const *out, int n, float *si, float *so) {
     constexpr int C = 16, H = 2 * L - 1;
     float invPk = 1.0f / (peak_ > 0.02f ? peak_ : 0.02f);
     float cu[L], cd[L];
@@ -282,7 +287,7 @@ inline void Drive::run(const q15 *const in[2], q15 *const *out, int n, float *si
             const int i = base + j;
             if ((i & 7) == 0) {
                 int pk = 0;
-                for (int k = i; k < i + 8 && k < n; k++) for (int ch = 0; ch < 2; ch++) { const int a = abs((int)in[ch][k]); pk = a > pk ? a : pk; }
+                for (int k = i; k < i + 8 && k < n; k++) for (int ch = 0; ch < (M ? 1 : 2); ch++) { const int a = abs((int)in[ch][k]); pk = a > pk ? a : pk; }
                 const float pf = (float)pk * (1.0f / 32768.0f);
                 peak_ = pf > peak_ ? pf : peak_ + (pf - peak_) * kPeakRel8_;
                 invPk = 1.0f / (peak_ > 0.02f ? peak_ : 0.02f);
@@ -291,49 +296,64 @@ inline void Drive::run(const q15 *const in[2], q15 *const *out, int n, float *si
         }
         {   // up, both channels in one loop: the even sample is the input (delayed L), the odd one the halfband's
             float xa[H + C], xc[H + C];
-            std::memcpy(xa, ch_[0].hist, sizeof(float) * H); std::memcpy(xc, ch_[1].hist, sizeof(float) * H);
-            for (int j = 0; j < m; j++) { xa[H + j] = (float)in[0][base + j] * (1.0f / 32768.0f); xc[H + j] = (float)in[1][base + j] * (1.0f / 32768.0f); }
+            std::memcpy(xa, ch_[0].hist, sizeof(float) * H);
+            if (!M) std::memcpy(xc, ch_[1].hist, sizeof(float) * H);
+            for (int j = 0; j < m; j++) { xa[H + j] = (float)in[0][base + j] * (1.0f / 32768.0f); if (!M) xc[H + j] = (float)in[1][base + j] * (1.0f / 32768.0f); }
             for (int j = 0; j < m; j++) {
                 const float *h = xa + j, *g = xc + j;
                 float o0 = 0.0f, o1 = 0.0f;
-                for (int t = 0; t < L; t++) { o0 += cu[t] * (h[t] + h[H - t]); o1 += cu[t] * (g[t] + g[H - t]); }
-                dry[0][j] = h[0]; dry[1][j] = g[0];
+                if (M) for (int t = 0; t < L; t++) o0 += cu[t] * (h[t] + h[H - t]);
+                else for (int t = 0; t < L; t++) { o0 += cu[t] * (h[t] + h[H - t]); o1 += cu[t] * (g[t] + g[H - t]); }
+                dry[0][j] = h[0];
                 up[0][2 * j] = h[L - 1] * ipk[j]; up[0][2 * j + 1] = o0 * ipk[j];
-                up[1][2 * j] = g[L - 1] * ipk[j]; up[1][2 * j + 1] = o1 * ipk[j];
+                if (!M) { dry[1][j] = g[0]; up[1][2 * j] = g[L - 1] * ipk[j]; up[1][2 * j + 1] = o1 * ipk[j]; }
             }
-            std::memcpy(ch_[0].hist, xa + m, sizeof(float) * H); std::memcpy(ch_[1].hist, xc + m, sizeof(float) * H);
+            std::memcpy(ch_[0].hist, xa + m, sizeof(float) * H);
+            if (!M) std::memcpy(ch_[1].hist, xc + m, sizeof(float) * H);
         }
-        shapeAll(up[0], up[1], 2 * m);
+        shapeAll<M>(up[0], up[1], 2 * m);
         {   // down, DC out, the tone (a TPT state-variable low-pass, Q 0.7), both channels in one loop
             Ch &c0 = ch_[0], &c1 = ch_[1];
             float oa[H + C], ea[L - 1 + C], oc[H + C], ec[L - 1 + C];
             std::memcpy(oa, c0.oh, sizeof(float) * H); std::memcpy(ea, c0.eh, sizeof(float) * (L - 1));
-            std::memcpy(oc, c1.oh, sizeof(float) * H); std::memcpy(ec, c1.eh, sizeof(float) * (L - 1));
+            if (!M) { std::memcpy(oc, c1.oh, sizeof(float) * H); std::memcpy(ec, c1.eh, sizeof(float) * (L - 1)); }
             for (int j = 0; j < m; j++) {
                 oa[H + j] = up[0][2 * j + 1]; ea[L - 1 + j] = up[0][2 * j];
-                oc[H + j] = up[1][2 * j + 1]; ec[L - 1 + j] = up[1][2 * j];
+                if (!M) { oc[H + j] = up[1][2 * j + 1]; ec[L - 1 + j] = up[1][2 * j]; }
             }
             float dx0 = c0.dcX, dy0 = c0.dcY, i10 = c0.ic1, i20 = c0.ic2, dx1 = c1.dcX, dy1 = c1.dcY, i11 = c1.ic1, i21 = c1.ic2;
             for (int j = 0; j < m; j++) {
-                const float *o = oa + j, *q = oc + j;
-                float va = 0.5f * ea[j], vc = 0.5f * ec[j];
-                for (int t = 0; t < L; t++) { va += cd[t] * (o[t] + o[H - t]); vc += cd[t] * (q[t] + q[H - t]); }
-                const float da = va - dx0 + kDc * dy0, dc = vc - dx1 + kDc * dy1;
-                dx0 = va; dy0 = da; dx1 = vc; dy1 = dc;
+                const float *o = oa + j;
+                float va = 0.5f * ea[j];
+                for (int t = 0; t < L; t++) va += cd[t] * (o[t] + o[H - t]);
+                const float da = va - dx0 + kDc * dy0;
+                dx0 = va; dy0 = da;
                 const float a3 = da - i20, a1 = A1 * i10 + A2 * a3, a2 = i20 + A2 * i10 + A3 * a3;
-                const float b3 = dc - i21, b1 = A1 * i11 + A2 * b3, b2 = i21 + A2 * i11 + A3 * b3;
-                i10 = 2.0f * a1 - i10; i20 = 2.0f * a2 - i20; i11 = 2.0f * b1 - i11; i21 = 2.0f * b2 - i21;
-                y[0][j] = a2; y[1][j] = b2;
+                i10 = 2.0f * a1 - i10; i20 = 2.0f * a2 - i20;
+                y[0][j] = a2;
+                if (!M) {
+                    const float *q = oc + j;
+                    float vc = 0.5f * ec[j];
+                    for (int t = 0; t < L; t++) vc += cd[t] * (q[t] + q[H - t]);
+                    const float dc = vc - dx1 + kDc * dy1;
+                    dx1 = vc; dy1 = dc;
+                    const float b3 = dc - i21, b1 = A1 * i11 + A2 * b3, b2 = i21 + A2 * i11 + A3 * b3;
+                    i11 = 2.0f * b1 - i11; i21 = 2.0f * b2 - i21;
+                    y[1][j] = b2;
+                }
             }
-            c0.dcX = dx0; c0.dcY = dy0; c0.ic1 = i10; c0.ic2 = i20; c1.dcX = dx1; c1.dcY = dy1; c1.ic1 = i11; c1.ic2 = i21;
+            c0.dcX = dx0; c0.dcY = dy0; c0.ic1 = i10; c0.ic2 = i20;
             std::memcpy(c0.oh, oa + m, sizeof(float) * H); std::memcpy(c0.eh, ea + m, sizeof(float) * (L - 1));
-            std::memcpy(c1.oh, oc + m, sizeof(float) * H); std::memcpy(c1.eh, ec + m, sizeof(float) * (L - 1));
+            if (!M) {
+                c1.dcX = dx1; c1.dcY = dy1; c1.ic1 = i11; c1.ic2 = i21;
+                std::memcpy(c1.oh, oc + m, sizeof(float) * H); std::memcpy(c1.eh, ec + m, sizeof(float) * (L - 1));
+            }
         }
         // the loudness match: the mid (L + R) of the dry and of the drive, both weighted, averaged over 8 frames, then the 250 ms meters
         float wI = ch_[0].wIn, wO = ch_[0].wOut, ai = 0.0f, ao = 0.0f, gw = gain_ * mix_;
         const float gd = 1.0f - mix_, kW = kW_;
         for (int j = 0; j < m; j++) {
-            const float di = dry[0][j] + dry[1][j], dO = y[0][j] + y[1][j];
+            const float di = dry[0][j] + dry[M ? 0 : 1][j], dO = y[0][j] + y[M ? 0 : 1][j];   // (M: the right side is the left one)
             wI += (di - wI) * kW; const float a = di + (di - wI);
             wO += (dO - wO) * kW; const float b = dO + (dO - wO);
             ai += a * a; ao += b * b;
@@ -348,6 +368,13 @@ inline void Drive::run(const q15 *const in[2], q15 *const *out, int n, float *si
                 ai = ao = 0.0f;
             }
             if (si) continue;
+            if (M) {
+                const float o = (y[0][j] * gw + dry[0][j] * gd) * 32768.0f;
+                const q15 v = (q15)(o > 32767.0f ? 32767.0f : o < -32768.0f ? -32768.0f : o);
+                if (out[0]) out[0][base + j] = v;
+                if (out[1]) out[1][base + j] = v;
+                continue;
+            }
             for (int ch = 0; ch < 2; ch++) if (out[ch]) {
                 const float o = (y[ch][j] * gw + dry[ch][j] * gd) * 32768.0f;
                 out[ch][base + j] = (q15)(o > 32767.0f ? 32767.0f : o < -32768.0f ? -32768.0f : o);
@@ -355,6 +382,7 @@ inline void Drive::run(const q15 *const in[2], q15 *const *out, int n, float *si
         }
         ch_[0].wIn = wI; ch_[0].wOut = wO;
     }
+    if (M) { const float wI = ch_[1].wIn, wO = ch_[1].wOut; ch_[1] = ch_[0]; ch_[1].wIn = wI; ch_[1].wOut = wO; }   // (a STEREO block next: seamless)
 }
 
 template <typename T>

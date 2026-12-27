@@ -749,6 +749,26 @@ block, `srLoopTick()`), P2 = the page (SON / LFO / ENV / DUB), the joystick alon
 **HWV2's buttons (2026-12-22**, the owner: "F4 pour PAD 1-8 / 9-16, et B1-3 comme dans FM1 / DX7"): F4 = pads 1-8 / 9-16 (`hwv2Page()` bit 2;
 HWV1's B4 keeps `srQueue`), B1 / B2 the previous / next pattern, B3 the clear popup (FM1's `hwv2ModeBtn()` block, `fm1ClearSi` 7), encoder B
 turned = the steps' page 1-8 / 9-16. Test `sim_hwv2/106_siren_boutons`.
+**64 steps, B1 the steps' page (2026-12-26**, the owner: "régler les step jusqu'à 64, pouvoir passer des 1-8 step > 9-16 ..., via B1,
+comme dans DRUMS"): `SR_STEPS` 64 (a project saved before skips SIREN's `srMem`: its size changed), `plen` 8 / 16 / 32 / 64
+(`srLenChange()` x2 copies / /2 hides, BEAT's PAS 8..64); the position counts the shared clock's bars (`srPosAt(seqAbsStep())`, `srOrg`
+at a queued pattern's start); **B1 = the page of 8 steps** (`srSPg`, `srSPgNext()`, hidden at 8; the keys and LEDs `srSPg * 8 +`), **B2 = the
+sound's page** (SON LFO ENV DUB), B3 the clear popup (`srModeBtn()` in siren.inc), **encoder B = the patterns** (`hwv2PatSi()` 7; its old
+steps' case went; pushed SUPPRIMER). Screen: the page's 8 steps big, the whole pattern small under it (the page framed). Runner metrics
+`sirenspg`, `sirenlen`, `sirenstep`; tests `sim_hwv2/106_siren_boutons`, `23_seq_8pas`, `tests/sim/72_siren` (HWV2: `enc B 1`).
+
+## F4 held = the factory sounds (2026-12-26)
+
+The owner: "Dans SIREN, et dans les autres modes où c'est nécessaire, un appuie sur F4 permet de reset les éléments modifiés" (picked:
+DRUMS's KIT D'USINE way, the whole mode's sounds; SIREN, SERUM, FM1 / DX7, MPC / MPC2, RACK). main.cpp: `s_rsAsk` (after
+`bigPopupShow()`), `rsPoll()` from `loop()` (HWV2; F4 = `g_physHeld[3]` 1 s untouched, no overlay / panel / clear popup: asked, F4's
+release then does nothing), `rsWhat()` (each mode's question, nullptr = none: an FM1 kit, RACK's menu / LIER) and `rsDo()` at the end
+of main.cpp: SIREN `srResetPads()` (`srFactory(false)`: the 16 sounds, the patterns kept), SERUM `seLoadPreset(sePreset)`, FM1 / DX7
+`feApplySound()` (the instrument loaded again: its K1-K4), MPC / MPC2 `mpResetKit()` (mpc.inc, both instances: the pads, the charleys'
+2nd set, the cymbals, then `dxResetKit()`: DRUMS's / DRUMS2's kit, which B3's pages edit), RACK `rack_slot_reset()` on every module +
+`audioRackApply()`. While asked: F4 = done, any other button (`handleButton()`), B1-B3 (`hwv2ModeBtn()`), a key (the eat block before
+the mode's key hook), an encoder's turn or push cancels and does nothing else; 5 s without an answer, or the mode left: dropped. DRUMS /
+DRUMS2 keep their own (`dxResetPoll()`). Runner metrics `rsask`, `sirennote`, `mplevel`, `feknobK`; test `sim_hwv2/135_f4_reglages_usine`.
 
 ## MODE_LOOP (2026-12-01)
 
@@ -1335,6 +1355,44 @@ only when the value moves; no cable, bit for bit as before. DL Time uses the eng
 200 ms at most). RV Damp's cable is inverted (the knob darkens). `run()` is `noinline` (it and the setters stay in the flash): inlined into the IRAM `process()`es they took ~9 KB of IRAM, the board's heap fell to 9 KB in RACK / SAMPL (43.2 KB at "I2S running" and 13.7 KB there with it). Test `sim_hwv2/87_rack_modulation_cibles` (each target without / with a
 slow square LFO).
 
+## The master volume applied once, at the mix (2026-12-26)
+
+The owner: "Le synthé grésille parfois quand je tourne le potard de volume en même temps que je joue qqch". Each engine took the volume
+in its own level (the engines' VoiceOut `VO_LEVEL`, Felucca / DX7 / RACK / SIREN / METAL per block, the pad blobs, the sample keys), so a
+turn stepped every level at its block's start (a zipper; sim: the largest second difference 188 for 10 held) and re-sent the drums' and
+sample keys' blobs (bursts into the Pads' 32-deep queue). Now `g_masterVolume` stays at `kVolRef` 0.7 (main.cpp's kVolUnity) for every
+engine; the real volume is `g_volReal` (`audioSetVolume()`), applied once, ramped a sample at a time (~5 ms, `g_volGainCur`), in
+`audioEngineRenderBlock()`'s mix loop (before the clamp and the master FX: the same place in the chain, the same sound at a steady
+volume). After the mix the real one is read: the metronome, HP's tone, `recGain()` (the recordings as at 100 %); the loop's tracks
+(`stemBuild()`) are taken before the mix's gain (`g_outBoost` alone). `audioMasterVolume()` = `g_volReal`; the T303's own level is
+relative (`t303Volume()`); main.cpp re-sends the sample keys only when the mode's local level moves; SAMPL's `micVolFollow()` follows
+the samples' level only. **A new engine or voice: take `g_masterVolume` (= the reference) as before, never `g_volReal`.** Test
+`sim_hwv2/136_volume_sans_gresillement` (jump 188 -> 7 across 1.0 / 0.5 / 1.5 / 0.3 jumps; a kick at 0.5 = half).
+
+## MONO: PARAM's CANAUX AUDIO (2026-12-27)
+
+The owner: "Je veux pouvoir régler dans paramètres mono ou stéréo pour alléger un peu le cpu". PARAM's 15th card (HWV2; `g_set.mono`,
+factory STEREO; `audioSetMonoOut()` at once, and from `grvSettingsApplyOutputs()` at boot). audio_engine.cpp (the MONO comment above
+`filtChunk()`): `g_monoBlk`, read once a block; the mix loop folds `(L + R) >> 1` (MICRO's monitor and DUO included) onto both sides;
+then one channel: `applyMasterFx()` keeps `l` alone (each hand-written FX its left side; FOLD, COMB and F3's mono pairs FILTER / SAT /
+COMB their left instance; a stereo module (`runStereo`) gets `l` on both inputs and its two outputs averaged: a chorus, a phaser, a
+ping-pong folded, the phaser ~2 dB lower), `eqRunMono()` (IRAM), the limiter's mono branch. GrvEP's DRIVE (`grv_drive.h`, `run<true>`)
+and TAPE (`grv_master_fx.h`) compute one side whenever both inputs are the same buffer (a RACK row feeding one input too: bit for bit as
+before). Our own right-side states are kept equal to the left ones, so a switch back to STEREO is seamless there; an engine module's right
+instance (a mono pair) restarts from where it stopped (a small click on the right is possible at the switch). The punch, the metronome,
+HP's tone and the output gate stay as they were (both sides equal in MONO). F3's admission counts FILTER / DRIVE / TAPE / COMB / SAT at
+0.55 in MONO (`fxMonoScale()`). HWV2's speaker plays the left channel only: in MONO it also gets what was on the right. **The saving**: PC
+(the runner's `prof`), the master with FILT DRIVE TAPE SAT RESO CRUSH 28 -> 18 us a block (-36 %); the board not measured yet: expect
+about half of the speaker's EQ (~100 us a block, always on) and of those FX (DRIVE ~320 -> ~170 us), nothing on the voices. Runner verb
+`monoout 0|1`, metrics `rmsr` (the right channel), `side` (L - R's RMS), `parmono`; the bridge's `monoout` (not saved, back at `end`);
+test `sim_hwv2/139_mono`.
+**The runner's `prof`** (same day): the stage profiler (`audioProfTake()`, the bridge's `prof`) has a clock in the simulators too
+(`prNow()`: nanoseconds x 0.24, as the board's 240 MHz cycles): `prof [TAG]` prints the render's stages since the last one, in this PC's
+microseconds: to compare two settings, never to read as the board's figures. **Not in the web build** (`!__EMSCRIPTEN__`): its render
+runs in an audio worklet, where steady_clock's clock (`performance.now()`) does not exist: the worklet died at its first block and the
+web simulator was silent (caught before the release by a headless Chromium check: `Module._grvAudioBlocks()`, ~690 a second). **Any
+clock or browser call added to the render must stay out of the web build.**
+
 ## The shared clock catches up (2026-12-23)
 
 The owner: "avec FM1 > ACID 303 + MPC2, on entend des saccades. j'aimerais un mécanisme de rattrapage, même si le cpu bug ou quoi, rester
@@ -1439,6 +1497,36 @@ started, the ring emptied) and the waiting's frames dropped. A lock (`PjLock`) a
 **SAMPL could not load the recorded loop** (same day): the internal heap, not the files (MICKEYS.TXT written with 512 zeros: the known
 lost write; ~5.8 KB free while SAMPL recorded). Hadamard and Erosion went back to the flash (`SC_HOT_X`, 4.8 KB of IRAM): after boot
 16.5 -> 21.4 KB; the scenario then loads P019's 4 files in SAMPL (heap min 10.9 KB). The bridge has `micdir PATH` now.
+**A take into SLICER / SAMPL** (2026-12-27, the owner: "ça bug un peu quand je fais FM1 et/ou DRUMS > record via B1 > utiliser de ce
+record dans le SLICER. Je veux un système robuste et optimisé, qui permet une expérience utilisateur libre et creative"):
+- **PLAY plays step 0 at once** (main.cpp's step block, `clkFresh`): every start set `drum2Step` 0 and the time, but the first block came
+  a 16th later and had already advanced to step 1: a pattern's downbeat was never heard at PLAY (the first kick, the metronome's first
+  click), a loop armed while stopped began on a silent 16th, and under a host's clock every step ran one ahead (a stale `seen16` granted at
+  once). The first pass after a start is now step 0: no advance, none of a bar's changes (GEST LIVE / SONG, CHAIN), the grid from there
+  (the first pass, ~1 ms after the press in the simulator: a test's screenshot exactly on a step's boundary flipped, `tests/sim/36`
+  waits 60 ms more; HWV1's `76_loop` golden remade: the output's take has its kicks a pixel further); GENE counts its phrases from that
+  bar 0 (its first phrase was 5 bars: `94_gene` sees its 3rd child before GEL).
+  Test `sim_hwv2/138_play_pas_zero`.
+- A loop armed while stopped begins at the transport's first step (`pjLoopStep()`, `s_pjSeenStop`), one armed while playing at 0/L. The
+  take's WAV writes its live .smp (`recWavOpen(..., true)`): no conversion afterwards (runner `smpconvs` = `audioSmpConversions()`).
+- **A take is busy while it records**: `recWavBusy(path)` (smp_import: every `RecWav` registered until its live .smp is done, plus
+  `recPathReserve(slot, path)`: slot 1 the panel's take, slot 0 the loop's future master.wav). The sampler's loader leaves a busy path in
+  WAIT (`scanSources()`; `convertStep()` aborts), SLICER says PRISE EN COURS... / CHARGE A LA FIN DE LA PRISE, SAMPL's key the same
+  (KLS_WAIT; `micTakeFollow()` stops a loaded key whose file turns busy); at the take's end the whole file loads.
+- **The take is followed** (main.cpp's `g_takeRec` / `g_takeFrom` / `g_takeDone` / `g_takeGen`, set by `pjRecToggle()` / `pjRecFinish()`):
+  a loop with 2 tracks or more renames audio.wav to master.wav (`smpCacheRename()`: its .smp cache follows, the destination's old one of
+  the same size removed); SLICER (`slTakeFollow()`) and SAMPL's keys (`micTakeFollow()`) on audio.wav move to master.wav; the old path
+  stays reserved until the next take (the loader would claim a missing file: "unreadable"). A file written again (a free take into the
+  same folder) is read again: SLICER compares `audioGranular2LoadGen()` (`SmpSource::readyGen`).
+- **SLICER's browser offers the take** (`slTakeLine`: the line under ENREGISTRER L'ENTREE, yellow, "EN COURS P031/master"; the cursor
+  on it at the browser's opening while it is not loaded). Errors shown (`slErr`): FICHIER ABSENT, ERREUR: FORMAT, FICHIER VIDE, ERREUR:
+  MEMOIRE, ERREUR: CARTE SD.
+- **A loop is cut on its steps**: `pjLoopInfoWrite()` writes `boucle.txt` beside it ("PAS 16 BPM 120.00 MS 2000"), `slGridOf()` reads it
+  (the length within 2 % + 20 ms), `audioSlicerDetect(..., gridSteps)` -> `slcGridCuts()` (audio_engine.cpp): cuts only on the steps
+  (halved while fewer than the slices), the downbeat + the N-1 strongest rises; "GRILLE" in the header, ticks under the wave.
+- **The level heard**: a /PROJETS/ take in SLICER gets `audioRecReplayBoost()` (as SAMPL), a /REC/ take its peak to -1 dBFS
+  (`smpIsTake()`: a take is never normalised by the conversion, SLICER or SAMPL); test 137: SLICER's slice peak = SAMPL's.
+- Runner metrics `slgrid`, `sltakeline`, `sltakedone`, `mictakedone`, `micbusy`, `smpconvs`; test `sim_hwv2/137_rec_vers_slicer`.
 
 The owner: "une fonctionnalité REC dans tous les modes [...] l'audio, la config actuelle [...] un screenshot de l'écran" + "un mode LOAD
 qui vient charger une config, et qui nous place dans le dernier mode sélectionné" (picked: B1 + B3 together, the whole project). HWV2:

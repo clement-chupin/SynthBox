@@ -1,17 +1,31 @@
-# SIREN (le propriétaire, 2026-12-22) : « je veux utiliser F4 pour PAD 1-8 / 9-16, et B1-3 comme dans FM1 / DX7 » : B1 / B2 le motif
-# précédent / suivant, B3 la question SUPPRIMER (B3 encore : effacé), F4 les pads 9-16, l'encodeur B les pas 9-16.
+# SIREN (le propriétaire, 2026-12-26 : « Dans Siren, je veux pouvoir régler les step jusqu'à 64, pouvoir passer des 1-8 step > 9-16 ...,
+# via B1, comme dans DRUMS ») : B1 la page de 8 pas (cachée à 8 pas), B2 la page du son (SON LFO ENV DUB), B3 la question SUPPRIMER,
+# l'encodeur B les motifs (poussé : SUPPRIMER), F4 les pads 9-16 ; 8 .. 64 pas (F2 tenu + JY, ou le PAS de BEAT).
+# (2026-12-22 .. 12-26 : B1 / B2 les motifs, l'encodeur B les pas 9-16.)
 mode SIREN
 wait 300
 expect sirenpat == 1
-hwbtn B2 press
+expect sirenlen == 8
+# l'encodeur B : les motifs
+enc B 1
 wait 100
 expect sirenpat == 2
-hwbtn B2 press
+enc B 1
 wait 100
 expect sirenpat == 3
-hwbtn B1 press
+enc B -1
 wait 100
 expect sirenpat == 2
+# B2 : la page du son
+expect sirenpage == 0
+hwbtn B2 press
+wait 100
+expect sirenpage == 1
+hwbtn B2 press
+hwbtn B2 press
+hwbtn B2 press
+wait 100
+expect sirenpage == 0
 # F4 : les pads 9-16 (la page de la grille), encore : 1-8
 expect page == 1
 hwfn 4 press
@@ -20,7 +34,7 @@ expect page == 3
 hwfn 4 press
 wait 100
 expect page == 1
-# B3 : la question (ouverte par B3), B3 encore efface le motif 2 (d'usine) ; un pas posé ensuite
+# B3 : la question, B3 encore efface le motif 2 (d'usine) ; un pas posé ensuite
 hwbtn B3 press
 wait 100
 expect clearask == 2
@@ -32,3 +46,54 @@ expect sirenpat == 2
 hwpad 0 0 press
 wait 100
 expect sirensteps == 1
+# 64 pas : x2 trois fois (le pas 1 copié dans chaque moitié nouvelle : 8 pas posés)
+hwfn 2 down
+wait 50
+joy 0 1
+wait 100
+joy 0 0
+wait 400
+joy 0 1
+wait 100
+joy 0 0
+wait 400
+joy 0 1
+wait 100
+joy 0 0
+hwfn 2 up
+wait 100
+expect sirenlen == 64
+expect sirensteps == 8
+hwfn 2 down
+wait 50
+joy 0 1
+wait 100
+joy 0 0
+hwfn 2 up
+wait 100
+expect sirenlen == 64
+# B1 : les pages 1-8, 9-16 ... 57-64 puis 1-8 ; un pas posé sur la page 8 (le pas 58)
+expect sirenspg == 1
+hwbtn B1 press
+wait 100
+expect sirenspg == 2
+hwbtn B1 press
+hwbtn B1 press
+hwbtn B1 press
+hwbtn B1 press
+hwbtn B1 press
+hwbtn B1 press
+wait 100
+expect sirenspg == 8
+hwpad 0 1 press
+wait 100
+expect sirensteps == 9
+hwbtn B1 press
+wait 100
+expect sirenspg == 1
+# joué : les 64 pas en 4 mesures (le pas 58 sonne dans la 4e)
+hwfn 1 press
+wait 100
+expect sirenstep < 4
+wait 8400
+expect sirenstep > 40

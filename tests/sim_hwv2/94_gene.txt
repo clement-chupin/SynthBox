@@ -60,13 +60,15 @@ expect genedxpat == 6
 expect genefmpat == 6
 expect genedx7pat == 6
 expect genefollow == 7
-# F2 GEL: no more evolution
+# F2 GEL: no more evolution (the phrases count from PLAY's bar 0 since 2026-12-27: children at 8, 16 and 24 s, the third just
+# before GEL; none after it)
 hwfn 2 press
 wait 100
 expect genegel == 1
+expect genechild == 3
 measure
 wait 9000
-expect genechild == 2
+expect genechild == 3
 hwfn 2 press
 wait 100
 expect genegel == 0

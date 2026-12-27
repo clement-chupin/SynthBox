@@ -258,6 +258,28 @@ static void micRetryTick() {
         micLoadSlot(k);
     }
 }
+// A key on a REC take (2026-12-27): a file being recorded again is stopped (the loader reads it again once closed), and a take picked
+// while it recorded (audio.wav) follows it to master.wav when it ends beside its tracks (src/project.inc's g_takeFrom / g_takeDone).
+static uint32_t s_micTakeGen = 0, s_micBusyAt = 0;
+static void micTakeFollow() {
+    if (!s_micPath) return;
+    if (millis() - s_micBusyAt >= 250) {
+        s_micBusyAt = millis();
+        for (int k = 0; k < MIC_SLOTS; k++)
+            if (s_micSlot[k].take == MIC_FILE && recWavBusy(s_micPath[k]) && audioKeyLoaded((uint8_t)k)) audioStopKey((uint8_t)k);
+    }
+    if (s_micTakeGen == g_takeGen) return;
+    s_micTakeGen = g_takeGen;
+    if (!g_takeFrom[0] || !strcmp(g_takeFrom, g_takeDone)) return;
+    for (int k = 0; k < MIC_SLOTS; k++) {
+        if (s_micSlot[k].take != MIC_FILE || strcmp(s_micPath[k], g_takeFrom)) continue;
+        snprintf(s_micPath[k], 96, "%s", g_takeDone);
+        s_micRetry[k] = 0;
+        micLoadSlot(k);
+        s_micDirty = true;
+        Serial.printf("[MICRO] key %d: the take is now %s\n", k + 1, g_takeDone);
+    }
+}
 // A full key not loaded yet (2026-12-24, the owner: "certains reste bloqué en LOADING..., je veux un affichage de chargement en
 // pourcentage, et un affichage de l'erreur"): the stage, the conversion's percentage and a bar, or the error and the retries.
 static bool s_micLoadErrShown = false;
@@ -270,7 +292,10 @@ static void micLoadDraw(int k) {
         case KLS_CONVERT: snprintf(l1, sizeof l1, "CHARGEMENT %u%%", (unsigned)pct); bar = true; break;
         case KLS_LOAD:    snprintf(l1, sizeof l1, "CHARGEMENT 100%%"); pct = 100; bar = true; break;
         case KLS_QUEUED:  snprintf(l1, sizeof l1, "EN ATTENTE"); snprintf(l2, sizeof l2, "UN AUTRE FICHIER SE CONVERTIT"); break;
-        case KLS_WAIT:    snprintf(l1, sizeof l1, "CHARGEMENT..."); break;
+        case KLS_WAIT:    // (a REC take still recording: the loader waits for its end)
+            if (s_micSlot[k].take == MIC_FILE && recWavBusy(micFilePath(k))) { snprintf(l1, sizeof l1, "PRISE EN COURS..."); snprintf(l2, sizeof l2, "CHARGE A LA FIN DE LA PRISE"); }
+            else snprintf(l1, sizeof l1, "CHARGEMENT...");
+            break;
         default: {   // KLS_FAILED, or KLS_NONE: no room for one more file
             snprintf(l1, sizeof l1, "ERREUR: %s", st == KLS_NONE ? "TROP DE FICHIERS" : err == KEY_ERR_FORMAT ? "FORMAT"
                                                   : err == KEY_ERR_EMPTY ? "FICHIER VIDE" : err == KEY_ERR_ALLOC ? "MEMOIRE" : "CARTE SD");
@@ -915,7 +940,7 @@ static void micLiveSend() {
 // samples' level) is sent to the sounding keys live, every 30 ms at most, 6 keys a pass (the engine's queue is 32 deep); the monitor too.
 static void micVolFollow() {
     static float last = -1.0f; static uint32_t lastMs = 0; static uint8_t next = 0; static bool pend = false;
-    const float lv = audioMasterVolume() * audioSampleLevel();
+    const float lv = audioSampleLevel();   // (the master volume: applied at the mix since 2026-12-26, nothing to re-send)
     if (fabsf(lv - last) > 0.0005f) { last = lv; pend = true; if (s_micMon) micApply(); }
     if (!pend || millis() - lastMs < 30) return;
     lastMs = millis();
@@ -963,6 +988,7 @@ static void micTick() {
     if (s_micReqBrowse >= 0) { const int k = s_micReqBrowse; s_micReqBrowse = -1; s_micOpt = false; micBrowseOpen(k); }
     micDrain();
     micRetryTick();
+    micTakeFollow();
     micLiveSend();
     micVolFollow();
     micQTick();
@@ -1322,6 +1348,8 @@ int simtMicro(int k) {
         case 44: return smqCursor;
         case 45: return (int)smqHits;
         case 46: { int m = 0; if (smqMem) for (int s = 0; s < smqLen(); s++) for (int i = 0; i < SMQ_POLY; i++) m = smqMem->st[smqCur][s].len[i] > m ? smqMem->st[smqCur][s].len[i] : m; return m; }
+        case 60: return s_micSlot[s_micSel].take == MIC_FILE && g_takeDone[0] && !strcmp(micFilePath(s_micSel), g_takeDone);   // (the REC take as it ended)
+        case 61: return s_micSlot[s_micSel].take == MIC_FILE && recWavBusy(micFilePath(s_micSel));                          // (its file being recorded)
         default: return s_micArm;
     }
 }

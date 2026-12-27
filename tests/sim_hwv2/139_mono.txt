@@ -1,0 +1,197 @@
+# 139 — CANAUX AUDIO : la sortie en MONO (2026-12-27, le propriétaire : « Je veux pouvoir régler dans paramètres mono ou stéréo pour
+# alléger un peu le cpu ») : PARAM > CANAUX AUDIO. En MONO le mix est replié en (G + D) / 2, puis tout ce qui suit (les FX du master, l'EQ
+# du HP, le limiteur) ne calcule qu'un canal, l'autre en est la copie : les deux canaux égaux, un son au centre à son niveau.
+bpm 120
+expect parmono == 0
+# STÉRÉO (l'usine) : la charley fermée de DRUMS2 est à gauche (le pan du batteur)
+mode DRUMS2
+wait 300
+measure
+hwpad 2 2 press
+wait 150
+expect side > 150
+expect rms > 450
+expect rmsr < 350
+# MONO : les deux canaux identiques, la charley au milieu
+monoout 1
+expect parmono == 1
+wait 50
+measure
+hwpad 2 2 press
+wait 150
+expect side == 0
+expect rms > 250
+expect rms < 450
+expect rmsr > 250
+expect clip == 0
+measure
+hwpad 2 0 press
+wait 400
+expect side == 0
+expect rms > 2000
+expect clip == 0
+# un son au centre (FM1) garde son niveau
+monoout 0
+mode FM1
+wait 300
+measure
+hwpad 1 0 down
+wait 600
+hwpad 1 0 up
+wait 100
+expect side == 0
+expect rms > 1000
+expect rms < 1120
+monoout 1
+wait 300
+measure
+hwpad 1 0 down
+wait 600
+hwpad 1 0 up
+wait 100
+expect side == 0
+expect rms > 1000
+expect rms < 1120
+# les FX qui ne calculent qu'un côté en MONO (GrvEP's DRIVE, TAPE ; les paires mono FILT, SAT, RESO ; CRUSH) : le même niveau qu'en
+# stéréo, aucun écart G / D (un passage d'abord : le niveau de DRIVE se règle sur la première note, la coupure de FILT glisse)
+fx DRIVE on
+fxparam DRIVE 1 0.7
+monoout 0
+measure
+hwpad 1 0 down
+wait 500
+hwpad 1 0 up
+wait 300
+measure
+hwpad 1 0 down
+wait 500
+hwpad 1 0 up
+wait 300
+expect rms > 960
+expect rms < 1050
+monoout 1
+wait 50
+measure
+hwpad 1 0 down
+wait 500
+hwpad 1 0 up
+wait 300
+expect side == 0
+expect rms > 960
+expect rms < 1050
+expect clip == 0
+fx DRIVE off
+fx TAPE on
+measure
+hwpad 1 0 down
+wait 500
+hwpad 1 0 up
+wait 300
+expect side == 0
+expect rms > 900
+expect rms < 1010
+fx TAPE off
+fx FILT on
+fxparam FILT 1 0.3
+fxparam FILT 2 0.6
+hwpad 1 0 down
+wait 500
+hwpad 1 0 up
+wait 300
+measure
+hwpad 1 0 down
+wait 500
+hwpad 1 0 up
+wait 300
+expect side == 0
+expect rms > 40
+expect rms < 75
+fx FILT off
+fx RESO on
+measure
+hwpad 1 0 down
+wait 500
+hwpad 1 0 up
+wait 300
+expect side == 0
+expect rms > 420
+expect rms < 510
+fx RESO off
+fx CRUSH on
+measure
+hwpad 1 0 down
+wait 500
+hwpad 1 0 up
+wait 300
+expect side == 0
+expect rms > 940
+expect rms < 1050
+fx CRUSH off
+wait 300
+# un FX stéréo est replié : le chorus est large en stéréo, au milieu en MONO
+fx CHORUS on
+monoout 0
+wait 50
+measure
+hwpad 1 0 down
+wait 500
+hwpad 1 0 up
+wait 300
+expect side > 500
+monoout 1
+wait 50
+measure
+hwpad 1 0 down
+wait 500
+hwpad 1 0 up
+wait 300
+expect side == 0
+expect rms > 850
+expect clip == 0
+fx CHORUS off
+wait 300
+# passer de MONO à STÉRÉO et retour sous une note tenue, DRIVE et TAPE allumés : pas de claquement (un son au centre ne change pas)
+fx DRIVE on
+fx TAPE on
+hwpad 1 0 down
+wait 400
+measure
+wait 150
+monoout 0
+wait 150
+monoout 1
+wait 150
+expect jump < 1500
+expect clip == 0
+hwpad 1 0 up
+wait 300
+fx DRIVE off
+fx TAPE off
+monoout 0
+# la carte de PARAM : la dernière, CANAUX AUDIO ; JX à droite = MONO, à gauche = STÉRÉO, B4 l'usine (STÉRÉO)
+mode PARAM
+wait 300
+joy 0 -1
+wait 3500
+joy 0 0
+wait 200
+expect parsel == 15
+expect parmono == 0
+joy 1 0
+wait 100
+joy 0 0
+wait 200
+expect parmono == 1
+joy -1 0
+wait 100
+joy 0 0
+wait 200
+expect parmono == 0
+joy 1 0
+wait 100
+joy 0 0
+wait 200
+expect parmono == 1
+btn 4 press
+wait 200
+expect parmono == 0

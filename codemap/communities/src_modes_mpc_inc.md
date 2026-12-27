@@ -1,12 +1,12 @@
 # src/modes/mpc.inc
 
-src/modes/mpc.inc, lines 107-810, 67 functions.
+src/modes/mpc.inc, lines 107-826, 68 functions.
 
 > MODE_MPC ("MPC"): finger drumming, drum and bass (2026-12-16, the owner: "un mode MPC. Prenant entièrement utilisation du côté finger drumming de l'objet [...] tapoter afin de générer des rythmes et des FX en mode drum and bass [...] des touches où à l'appui et au relâchement, un son est produit permettant de multiplier les sons joués et la réactivité"; picked: a mode of its own, DRUMS's kit, a sound on the press and one on the release set per key, a row of FX held). 2026-12-18 (the owner: "retire la ligne de FX, je veux du charley, c'est à dire une cymbal qui s'ouvre et qui se ferme selon l'appui de la touche"): the top row = 4 CHARLEY pads (13..16, `mpIsHat()`): the press opens the hat (it rings while held: a long DUREE), the release closes it (its sound choked over JEU's K2 FERMETURE ms, `dxChoke()`, then the release's chick if it has one); recorded and played
 
-Calls into: [src/main.cpp](./src_main_cpp.md) (15), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (13), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (12), [src/modes/drums2.inc](./src_modes_drums2_inc.md) (10), [src/metal_sophie.inc](./src_metal_sophie_inc.md) (9), [src/main.cpp § MODULATION-SLOT ENGINE](./src_main_cpp_MODULATION_SLOT_ENGINE.md) (8), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (5), [include/grv_color.h](./include_grv_color_h.md) (5), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (4), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (3), [src/modes/drum_voices.inc](./src_modes_drum_voices_inc.md) (3), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (3)
+Calls into: [src/main.cpp](./src_main_cpp.md) (15), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (13), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (12), [src/modes/drums2.inc](./src_modes_drums2_inc.md) (11), [src/metal_sophie.inc](./src_metal_sophie_inc.md) (9), [src/main.cpp § MODULATION-SLOT ENGINE](./src_main_cpp_MODULATION_SLOT_ENGINE.md) (8), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (5), [include/grv_color.h](./include_grv_color_h.md) (5), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (4), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (3), [src/modes/drum_voices.inc](./src_modes_drum_voices_inc.md) (3), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (3)
 
-Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (25), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (16), [src/modes/rack_modes.inc](./src_modes_rack_modes_inc.md) (15), [src/hw_test.cpp](./src_hw_test_cpp.md) (13), [src/beat_menu.inc](./src_beat_menu_inc.md) (6), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (4), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (4), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (2), [src/project.inc](./src_project_inc.md) (2)
+Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (26), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (16), [src/modes/rack_modes.inc](./src_modes_rack_modes_inc.md) (15), [src/hw_test.cpp](./src_hw_test_cpp.md) (13), [src/beat_menu.inc](./src_beat_menu_inc.md) (6), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (4), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (4), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (4), [src/project.inc](./src_project_inc.md) (2)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
@@ -43,37 +43,38 @@ Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (25), [src/ma
 | 254 | `mpEdEdit(int d, int pg, int k, float dl, float& acc)` |  | dxSndEdit, mpCyEnsure, mpCySend, mpIsCy, mtEditP |
 | 268 | `mpFactoryKit()` |  |  |
 | 294 | `mpEnsure()` |  | audioModeMem, dxEnsure, mpFactoryKit |
-| 311 | `mpPlaySnd(const MpSnd& s, float velMul, int pad = -1, bool rel = fa...)` | pad: a charley's, its own engine pads | audioMetalHit, dxHit, fxRandHit, grvClamp, mpCyEng, mpCyShared, mpDrumOf, mpIsCy +1 |
-| 325 | `mpCyDamp(uint8_t pad, float velMul, int bank = -1)` | the damping of charley `pad`'s open cymbal, at its release: its level = the press's x what still rings (the cymbal's decay since the press) | audioMetalHit, grvClamp, millis, mpCyEng, mpCyHolds, mpCyPatch, mpSndAt |
-| 342 | `mpHit(uint8_t pad, bool rel, float velMul = 1.0f, int bank = -1)` | bank: the one the hit was played in (-1 F4's) | audioMetalChoke, dxChoke, millis, mpBankOf, mpCyDamp, mpDrumOf, mpIsCy, mpIsHat +2 |
-| 358 | `mpQPush(uint8_t f)` |  | millis |
-| 366 | `mpS16()` |  | bpmF |
-| 368 | `mpPosAt(uint32_t ms)` | the shared clock's position in ticks from mpOrg's bar, at the time ms | grvClamp, mpS16 |
-| 373 | `mpMod(int64_t a, int64_t m)` |  |  |
-| 374 | `mpRecord(uint8_t f, int64_t raw, bool fromRoll)` |  | grvClamp, mpLen, mpLp, mpMod, msgShow |
-| 396 | `mpAdvance(int64_t pos)` | plays the events in (mpLastPos, pos] | mpHit, mpLen, mpLp, mpMod |
-| 411 | `mpStartRun()` |  |  |
-| 412 | `mpQueue(uint8_t l)` |  | bigPopupShow, millis, mpPosAt |
-| 418 | `mpPatStep(int d)` |  | mpEnsure, mpQueue |
-| 419 | `mpCurPat()` |  |  |
-| 420 | `mpPatClear()` |  | mpLp, msgShow |
-| 421 | `mpUndo()` |  | max, mpLp, msgShow |
-| 433 | `mpFxSet(uint8_t k, bool on)` | the FX keys (loop()): on at the press, back at the release | fxPunchApply, fxPunchRevert, millis |
-| 444 | `mpFxSync(uint8_t want)` |  | mpFxSet |
-| 450 | `mpRollTicks()` |  | max |
-| 455 | `mpRollTick(uint32_t now)` |  | mpHit, mpPosAt, mpRecord, mpRollTicks, mpS16 |
-| 472 | `mpLoopTick()` | loop(), every mode: the queued hits recorded, the FX, the loop played on the shared clock | applyFxSys, audioMetalChoke, dxChoke, grvClamp, millis, mpAdvance, mpDrumOf, mpFxSync +7 |
-| 519 | `mpLabels()` |  | fxParamName, mpDrumEd, mpEdPar |
-| 530 | `mpEnter(uint8_t prev)` | (MPC2: no METAL cymbals) | audioPunchPrepare, mpCySend, mpEnsure |
-| 531 | `mpExit(uint8_t next)` |  | mpFxSync |
-| 536 | `mpButton(uint8_t btn, bool pressed)` | the logical buttons (btnMap kB2Fx): 1 FX, 2 REC, 3 the bank | msgShow |
-| 545 | `mpDrumBtn()` |  | bigPopupShow, mpDrumEd, mpEdLabel, mpEdName, mpEdPages, mpLp, potPopupShow |
-| 564 | `mpModeBtn(int i, char* lbl, size_t n, bool act)` | HWV2's B1..B3: the page, undo the last pass, the loop's length | mpDrumBtn, mpDrumEd, mpEdLabel, mpUndo |
-| 580 | `mpKey(uint8_t row, uint8_t col, bool pressed)` | (the keys' task: plays, queues; loop() records) | mpHit, mpIsHat, mpPadOfSlot, mpQPush, mpSlotOf, mpSndAt |
-| 592 | `mpFmt(int k, char* o, size_t n, float* norm)` |  | mpDrumEd, mpDrumOf, mpEdFmt, mpLp, mpSndAt, mpSndName, potEnum |
-| 616 | `mpPotLive(int i, char* out, size_t n, float* norm)` |  | mpFmt |
-| 621 | `mpPots()` |  | applyFxPots, grvClamp, mpDrumEd, mpEdEdit, mpEdFmt, mpEdPar, mpEnsure, mpLp +4 |
-| 665 | `mpTick()` |  |  |
-| 671 | `mpDraw(char* buf, size_t bufN)` |  | colRect, millis, mpDrumEd, mpDrumOf, mpEdLabel, mpEdName, mpEdPar, mpEnsure +8 |
-| 751 | `mpLeds()` |  | crdToIdx, millis, mpIsHat, mpPadOfSlot, mpSlotOf, mpSndAt |
-| 774 | `simtMpc(int k)` | The runner's metrics: 0 the loop (1-based), 1 its events, 2 hits since boot, 3 the picked pad (1-based), 4 the page, 5 REC, 6 QUANT, 7 the loop's bars, 8 ROL... | audioMetalPadAmp, mpDrumEd, mpEnsure, mpLp, mpSndAt |
+| 311 | `mpResetKit()` | F4 held 1 s, then F4 (main.cpp's rsPoll(), 2026-12-26): the pads' sounds, the charleys' second set, the cymbals and the kit B3's pages edit (DRUMS's, MPC2 DR... | dxResetKit, mpCyEnsure, mpCyFactory, mpCySend, mpEnsure, mpFactoryKit, mpH2Ensure, mpH2Factory |
+| 326 | `mpPlaySnd(const MpSnd& s, float velMul, int pad = -1, bool rel = fa...)` | pad: a charley's, its own engine pads | audioMetalHit, dxHit, fxRandHit, grvClamp, mpCyEng, mpCyShared, mpDrumOf, mpIsCy +1 |
+| 340 | `mpCyDamp(uint8_t pad, float velMul, int bank = -1)` | the damping of charley `pad`'s open cymbal, at its release: its level = the press's x what still rings (the cymbal's decay since the press) | audioMetalHit, grvClamp, millis, mpCyEng, mpCyHolds, mpCyPatch, mpSndAt |
+| 357 | `mpHit(uint8_t pad, bool rel, float velMul = 1.0f, int bank = -1)` | bank: the one the hit was played in (-1 F4's) | audioMetalChoke, dxChoke, millis, mpBankOf, mpCyDamp, mpDrumOf, mpIsCy, mpIsHat +2 |
+| 373 | `mpQPush(uint8_t f)` |  | millis |
+| 381 | `mpS16()` |  | bpmF |
+| 383 | `mpPosAt(uint32_t ms)` | the shared clock's position in ticks from mpOrg's bar, at the time ms | grvClamp, mpS16 |
+| 388 | `mpMod(int64_t a, int64_t m)` |  |  |
+| 389 | `mpRecord(uint8_t f, int64_t raw, bool fromRoll)` |  | grvClamp, mpLen, mpLp, mpMod, msgShow |
+| 411 | `mpAdvance(int64_t pos)` | plays the events in (mpLastPos, pos] | mpHit, mpLen, mpLp, mpMod |
+| 426 | `mpStartRun()` |  |  |
+| 427 | `mpQueue(uint8_t l)` |  | bigPopupShow, millis, mpPosAt |
+| 433 | `mpPatStep(int d)` |  | mpEnsure, mpQueue |
+| 434 | `mpCurPat()` |  |  |
+| 435 | `mpPatClear()` |  | mpLp, msgShow |
+| 436 | `mpUndo()` |  | max, mpLp, msgShow |
+| 448 | `mpFxSet(uint8_t k, bool on)` | the FX keys (loop()): on at the press, back at the release | fxPunchApply, fxPunchRevert, millis |
+| 459 | `mpFxSync(uint8_t want)` |  | mpFxSet |
+| 465 | `mpRollTicks()` |  | max |
+| 470 | `mpRollTick(uint32_t now)` |  | mpHit, mpPosAt, mpRecord, mpRollTicks, mpS16 |
+| 487 | `mpLoopTick()` | loop(), every mode: the queued hits recorded, the FX, the loop played on the shared clock | applyFxSys, audioMetalChoke, dxChoke, grvClamp, millis, mpAdvance, mpDrumOf, mpFxSync +7 |
+| 534 | `mpLabels()` |  | fxParamName, mpDrumEd, mpEdPar |
+| 545 | `mpEnter(uint8_t prev)` | (MPC2: no METAL cymbals) | audioPunchPrepare, mpCySend, mpEnsure |
+| 546 | `mpExit(uint8_t next)` |  | mpFxSync |
+| 551 | `mpButton(uint8_t btn, bool pressed)` | the logical buttons (btnMap kB2Fx): 1 FX, 2 REC, 3 the bank | msgShow |
+| 560 | `mpDrumBtn()` |  | bigPopupShow, mpDrumEd, mpEdLabel, mpEdName, mpEdPages, mpLp, potPopupShow |
+| 579 | `mpModeBtn(int i, char* lbl, size_t n, bool act)` | HWV2's B1..B3: the page, undo the last pass, the loop's length | mpDrumBtn, mpDrumEd, mpEdLabel, mpUndo |
+| 595 | `mpKey(uint8_t row, uint8_t col, bool pressed)` | (the keys' task: plays, queues; loop() records) | mpHit, mpIsHat, mpPadOfSlot, mpQPush, mpSlotOf, mpSndAt |
+| 607 | `mpFmt(int k, char* o, size_t n, float* norm)` |  | mpDrumEd, mpDrumOf, mpEdFmt, mpLp, mpSndAt, mpSndName, potEnum |
+| 631 | `mpPotLive(int i, char* out, size_t n, float* norm)` |  | mpFmt |
+| 636 | `mpPots()` |  | applyFxPots, grvClamp, mpDrumEd, mpEdEdit, mpEdFmt, mpEdPar, mpEnsure, mpLp +4 |
+| 680 | `mpTick()` |  |  |
+| 686 | `mpDraw(char* buf, size_t bufN)` |  | colRect, millis, mpDrumEd, mpDrumOf, mpEdLabel, mpEdName, mpEdPar, mpEnsure +8 |
+| 766 | `mpLeds()` |  | crdToIdx, millis, mpIsHat, mpPadOfSlot, mpSlotOf, mpSndAt |
+| 789 | `simtMpc(int k)` | The runner's metrics: 0 the loop (1-based), 1 its events, 2 hits since boot, 3 the picked pad (1-based), 4 the page, 5 REC, 6 QUANT, 7 the loop's bars, 8 ROL... | audioMetalPadAmp, mpDrumEd, mpEnsure, mpLp, mpSndAt |

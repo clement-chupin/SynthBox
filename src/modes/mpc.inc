@@ -306,6 +306,21 @@ static void mpEnsure() {
     ev(1, 7 * MP_TPS, MP_ACOU ? 7 : 8, false); ev(1, 15 * MP_TPS, MP_ACOU ? 7 : 8, false);   // (ghost rims: MPC2's RIM on pad 8)
     for (int s = 0; s < 16; s += 2) { ev(1, s * MP_TPS, 4, false); ev(1, (s + 1) * MP_TPS, 4, true); }
 }
+// F4 held 1 s, then F4 (main.cpp's rsPoll(), 2026-12-26): the pads' sounds, the charleys' second set, the cymbals and the kit B3's pages
+// edit (DRUMS's, MPC2 DRUMS2's) back to the factory; the loops kept
+static void mpResetKit() {
+    mpEnsure();
+    if (!mpMem) return;
+    mpFactoryKit();
+    mpH2Ensure();
+    if (mpH2) mpH2Factory();
+#if !MP_ACOU
+    mpCyEnsure();
+    if (mpCyM) for (int i = 0; i < MP_CY_N; i++) MP_Q mpCyFactory(i, mpCyM->p[i]);
+    mpCySend();
+#endif
+    dxResetKit();
+}
 
 // ==================== MPC: the hits ====================
 static void mpPlaySnd(const MpSnd& s, float velMul, int pad = -1, bool rel = false, int bank = -1) {   // pad: a charley's, its own engine pads
@@ -798,6 +813,7 @@ uint32_t simtMpc(int k) {
         case 17: return (uint32_t)(mpDrumEd() + 1);
         case 18: return mpDampHits;
         case 23: return (uint32_t)(mpLastDrum + 1);
+        case 24: return mpMem ? mpMem->snd[mpSel % MP_PADS][0].lvl : 0u;   // the picked pad's press level (F4's factory kit, test 135)
         case 19: case 20: case 21: case 22: return (uint32_t)lroundf(audioMetalPadAmp((uint8_t)(MP_HAT_ENG + k - 19)) * 1000.0f);   // charley 1..4's open voice (x 1000)
     }
     return 0;

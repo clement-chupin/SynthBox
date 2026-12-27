@@ -141,6 +141,17 @@ static uint32_t slHitMs[16] = {}, slHitDur[16] = {};   // the keys' LEDs: when h
 static uint32_t slLenMs = 0;
 static uint8_t  slWave[128], slWaveAvg[128];   // (the peaks, the mean levels: wavePaint()'s body, 2026-12-22)
 static float    slBoost = 1.0f;     // the loaded sample's voices raised (a recorded take), applied once it is ready
+// A REC take (2026-12-27, the owner: "ça bug un peu quand je fais FM1 et/ou DRUMS > record via B1 > utiliser de ce record dans le SLICER.
+// Je veux un système robuste et optimisé, qui permet une expérience utilisateur libre et creative"): a take picked while it records waits
+// ("PRISE EN COURS", the loader leaves it alone until it is closed) and follows it when it becomes master.wav; it plays at the level it
+// was heard (audioRecReplayBoost(), as SAMPL); a loop's steps (its boucle.txt) are the AUTO cuts' grid; the browser offers the last take
+// on the line under ENREGISTRER L'ENTREE ("EN COURS P031/master" while it records, then "PRISE P031/master").
+static uint16_t slGrid = 0;          // the file is a REC loop of that many steps (0: none)
+static bool     slBoostSet = false;  // slBoost given (the input's take, a project): kept when the file is ready
+static const char* slErr = "ERREUR DE LECTURE";   // state 4: why
+static bool     slTakeLine = false;  // the browser's cursor on the take's line
+static char     slTakeOffered[64] = "";   // (the take the browser last put its cursor on)
+static uint32_t slSrcGen = 0;        // its source's audioGranular2LoadGen() when it was ready (read again while SLICER was away: cut again)
 // recording the input (the browser's first line)
 static bool     slRec = false, slRecLine = false;   // recording / the browser's cursor on "ENREGISTRER"
 PSRAM_TABLE(slRecW, RecWav);   // (PSRAM: ~420 bytes each)
@@ -165,7 +176,7 @@ static void slApply() {                           // the windows to the engine
 static void slRecut() {                           // the slices in the window again: equal, or detected in it
     if (slState < 2) { slEqual(); return; }
     slEqual();
-    if (slAuto) { audioSlicerDetect(SL_IDX, slN, slW0, slW1); slState = 2; } else slState = 3;
+    if (slAuto) { audioSlicerDetect(SL_IDX, slN, slW0, slW1, slGrid); slState = 2; } else slState = 3;
     slApply();
 }
 static void slgAllOff();
@@ -181,12 +192,28 @@ static void slLoad(const char* path, const char* name) {
     memset(slWave, 0, sizeof slWave); memset(slWaveAvg, 0, sizeof slWaveAvg);
     slEqual();
     slBrowsing = false;
-    slBoost = 1.0f;
+    slBoost = 1.0f; slBoostSet = false; slGrid = 0;
     msgShow("SLICER", "CHARGEMENT");
+}
+// The REC panel's take for the browser's second line: the one recording, else the last one closed (gone from the card: none)
+static bool slTakeOk = false;                     // (looked at when the browser opens: SD.exists() is not for the drawing)
+static const char* slTakePath() { return !slTakeOk ? "" : g_takeRec[0] ? g_takeRec : g_takeDone; }
+static void slTakeName(const char* p, char* o, size_t n) {   // "P031/master" (the header shows 14 letters)
+    const char* a = strrchr(p, '/');
+    const char* b = a;
+    while (b && b > p && b[-1] != '/') b--;
+    snprintf(o, n, "%s", b ? b : p);
+    char* d = strrchr(o, '.');
+    if (d && !strchr(d, '/')) *d = 0;
+}
+static int slBrRows() { return slTakePath()[0] ? 11 : 12; }   // the list's lines under the top ones
+static void slBrFit() {                           // (djBrowseMove() keeps the cursor within 12 lines)
+    const int r = slBrRows();
+    if (s_djBrCur >= s_djBrTop + r) s_djBrTop = s_djBrCur - r + 1;
 }
 static void slBrowseOpen() {
     slBrowsing = true;
-    slRecLine = false;
+    slRecLine = slTakeLine = false;
     char d[96] = "/";                             // DJ's list, in the loaded file's folder, on that file
     const char* sl = strrchr(slFile, '/');
     if (sl && sl > slFile) { const size_t n = (size_t)(sl - slFile) < sizeof d - 1 ? (size_t)(sl - slFile) : sizeof d - 1; memcpy(d, slFile, n); d[n] = 0; }
@@ -194,13 +221,24 @@ static void slBrowseOpen() {
         djBrowse(d);
         if (sl) for (int i = 0; i < s_djBrN; i++) if (!strcmp(s_djBr[i], sl + 1)) { s_djBrCur = i; djBrowseMove(0); break; }
     }
-    if (!s_djBrN) slRecLine = true;               // (nothing to load: the input)
+    slTakeOk = g_takeRec[0] || (g_takeDone[0] && sdReady && SD.exists(g_takeDone));
+    const char* tk = slTakePath();
+    if (tk[0] && strcmp(tk, slFile) && strcmp(tk, slTakeOffered)) {   // a take not offered yet: the cursor on it
+        slTakeLine = true;
+        snprintf(slTakeOffered, sizeof slTakeOffered, "%s", tk);
+    } else if (!s_djBrN) slRecLine = true;        // (nothing to load: the input)
+    slBrFit();
 }
-static void slBrowseMove(int d) {                 // the list, "ENREGISTRER L'ENTREE" above its first entry
+static void slBrowseMove(int d) {                 // the list; above its first entry the last take, then "ENREGISTRER L'ENTREE"
     if (!d) return;
-    if (slRecLine) { if (d > 0 && s_djBrN) { slRecLine = false; s_djBrCur = 0; djBrowseMove(d - 1); } return; }
-    if (d < 0 && s_djBrCur + d < 0) { slRecLine = true; s_djBrCur = 0; s_djBrTop = 0; return; }
-    djBrowseMove(d);
+    const int top = slTakePath()[0] ? 2 : 1;      // (the lines above the list: the input, the take)
+    int i = slRecLine ? 0 : slTakeLine ? 1 : top + s_djBrCur;
+    i = grvClamp(i + d, 0, top + s_djBrN - 1);
+    slRecLine = i == 0;
+    slTakeLine = top == 2 && i == 1;
+    if (i >= top) djBrowseMove(i - top - s_djBrCur);
+    else { s_djBrCur = 0; s_djBrTop = 0; }
+    slBrFit();
 }
 // ---- the input recorded instead of a file ----
 static void slRecPath(int n, char* o, size_t z) { snprintf(o, z, "/REC/SLICE%03d.wav", n + 1); }
@@ -251,9 +289,20 @@ static void slRecStop() {
     slRecNext++;
     slLoad(p, p + 5);
     slBoost = pk > 0 ? grvClamp(29205.0f / (float)pk, 1.0f, 64.0f) : 1.0f;   // -1 dBFS at playback
+    slBoostSet = true;
 }
 static void slBrowsePick() {                      // the cursor's entry: the input recorded, a folder opened, a file loaded
     if (slRecLine) { slRecStart(); return; }
+    if (slTakeLine) {                             // the REC panel's take (recording: it waits for its end)
+        const char* tk = slTakePath();
+        if (!tk[0]) return;
+        char path[64], nm[40];
+        snprintf(path, sizeof path, "%s", tk);
+        slTakeName(path, nm, sizeof nm);
+        slTakeLine = false;
+        slLoad(path, nm);
+        return;
+    }
     char p[96];
     if (!djEntryPath(p, sizeof p)) return;
     if (!strcmp(s_djBr[s_djBrCur], "..") || s_djBrDir[s_djBrCur]) { djOpen(); return; }
@@ -1146,6 +1195,32 @@ static void slJoy() {
     }
 }
 static void slBtnHold(int i, bool on) { slHelp = on ? (int8_t)i : (int8_t)-1; }   // B1..B3 held: what it does (main.cpp's hwv2QuickTick())
+// boucle.txt beside a REC loop (project.inc's pjLoopInfoWrite(): "PAS 16 BPM 120.00 MS 2000"): its steps, when the file is that loop
+// (its length within 2 %: a free take recorded in the folder afterwards is not)
+static uint16_t slGridOf(const char* path, uint32_t lenMs) {
+    if (strncmp(path, "/PROJETS/", 9) || !lenMs) return 0;
+    const char* sl = strrchr(path, '/');
+    char p[112]; snprintf(p, sizeof p, "%.*s/boucle.txt", (int)(sl - path), path);
+    File f = SD.open(p, FILE_READ);
+    if (!f) return 0;
+    char t[64];
+    const int n = f.read((uint8_t*)t, sizeof t - 1);
+    f.close();
+    if (n <= 0) return 0;
+    t[n] = 0;
+    int steps = 0; float bpm = 0.0f; unsigned long ms = 0;
+    if (sscanf(t, "PAS %d BPM %f MS %lu", &steps, &bpm, &ms) != 3 || steps < 1 || steps > 1024 || !ms) return 0;
+    const unsigned long d = lenMs > ms ? lenMs - ms : ms - lenMs;
+    return d <= ms / 50 + 20 ? (uint16_t)steps : 0;
+}
+static void slTakeFollow() {   // a REC take picked while it recorded (audio.wav), closed as master.wav beside its tracks
+    if (slState != 1 && slState != 4) return;
+    if (!g_takeFrom[0] || strcmp(slFile, g_takeFrom) || !strcmp(g_takeFrom, g_takeDone)) return;
+    char path[64], nm[40];
+    snprintf(path, sizeof path, "%s", g_takeDone);
+    slTakeName(path, nm, sizeof nm);
+    slLoad(path, nm);
+}
 static void slTick() {
     if (slRec) {
         slRecDrain();
@@ -1154,12 +1229,27 @@ static void slTick() {
         if (slRecN >= kSlRecMax) { slRecStop(); msgShow("SLICER", "60 S: ARRET"); }
         else if (slRecStopReq) slRecStop();
     }
+    if (slState >= 2 && (recWavBusy(slFile) || audioGranular2LoadGen(SL_IDX) != slSrcGen)) {   // its file recorded again (REC's
+        slStopAll(); slRunOn = false; slState = 1;                                                     //  panel, the same folder): read again
+    }
+    slTakeFollow();
     if (slState == 1) {
         float sec = 0.0f; uint8_t err = 0;
-        if (audioGranular2LoadInfo(SL_IDX, &sec, &err) == SAMPLE_FAILED) { slState = 4; msgShow("SLICER", "ERREUR DE LECTURE"); return; }
+        if (audioGranular2LoadInfo(SL_IDX, &sec, &err) == SAMPLE_FAILED) {
+            slErr = !SD.exists(slFile) ? "FICHIER ABSENT" : err == KEY_ERR_FORMAT ? "ERREUR: FORMAT" : err == KEY_ERR_EMPTY ? "FICHIER VIDE"
+                  : err == KEY_ERR_ALLOC ? "ERREUR: MEMOIRE" : "ERREUR: CARTE SD";
+            slState = 4; msgShow("SLICER", slErr); return;
+        }
         if (audioIsGranular2Ready(SL_IDX) && audioComputeGranular2Slices(SL_IDX, 8, nullptr) > 0) {
-            audioGranular2SetBoost(SL_IDX, slBoost);
             slLenMs = audioGranular2SampleLenMs(SL_IDX);
+            if (!slBoostSet) {   // a REC take at the level it was heard; an input's take of /REC at -1 dBFS (the others are normalised)
+                const int32_t pk = audioGranular2Peak(SL_IDX);
+                slBoost = !strncmp(slFile, "/PROJETS/", 9) ? audioRecReplayBoost()
+                        : smpIsTake(slFile) && pk > 0 ? grvClamp(29205.0f / (float)pk, 1.0f, 64.0f) : 1.0f;
+            }
+            slGrid = slGridOf(slFile, slLenMs);
+            slSrcGen = audioGranular2LoadGen(SL_IDX);
+            audioGranular2SetBoost(SL_IDX, slBoost);
             slState = 3;
             if (slPjPending) { slPjPending = false; slApply(); }   // (a project's cuts and windows: kept as saved)
             else slRecut();
@@ -1250,6 +1340,7 @@ static void slPjApply(SlSaved& o) {
     slBrowsing = false;
     slN = o.n == 16 ? 16 : 8;
     slBoost = o.boost > 0.0f && o.boost < 100.0f ? o.boost : 1.0f;
+    slBoostSet = true;
     slW0 = grvClamp(o.w0, 0.0f, 1.0f); slW1 = grvClamp(o.w1, slW0, 1.0f);
     memcpy(slCut, o.cut, sizeof slCut); memcpy(slA, o.a, sizeof slA); memcpy(slB, o.b, sizeof slB);
     memcpy(slSpd, o.spd, sizeof slSpd); memcpy(slPit, o.pit, sizeof slPit);
@@ -1281,17 +1372,28 @@ static void slDrawBrowser(char* buf, size_t bufN) {
         oled.setDrawColor(1);
         colRect(0, 16, 128, 8, GC_RED);
     }
-    for (int i = 0; i < 12; i++) {
+    const char* tk = slTakePath();
+    const int rows = slBrRows(), y0 = tk[0] ? 39 : 31;
+    if (tk[0]) {   // the REC panel's take: the one recording, else the last one
+        char nm[40]; slTakeName(tk, nm, sizeof nm);
+        if (slTakeLine) { oled.drawBox(0, 24, 128, 8); oled.setDrawColor(0); }
+        oled.drawTriangle(2, 25, 2, 30, 6, 27);
+        snprintf(buf, bufN, "%s %.20s", g_takeRec[0] ? "EN COURS" : "PRISE", nm);
+        oled.drawStr(9, 30, buf);
+        oled.setDrawColor(1);
+        colRect(0, 24, 128, 8, GC_YELLOW);
+    }
+    for (int i = 0; i < rows; i++) {
         const int e = s_djBrTop + i;
         if (e >= s_djBrN) break;
-        const int y = 31 + i * 8;
-        if (e == s_djBrCur && !slRecLine) { oled.drawBox(0, y - 7, 128, 8); oled.setDrawColor(0); }
+        const int y = y0 + i * 8;
+        if (e == s_djBrCur && !slRecLine && !slTakeLine) { oled.drawBox(0, y - 7, 128, 8); oled.setDrawColor(0); }
         snprintf(buf, bufN, s_djBrDir[e] ? "[%.28s]" : " %.29s", s_djBr[e]);
         oled.drawStr(1, y - 1, buf);
         oled.setDrawColor(1);
     }
-    if (!s_djBrN) oled.drawStr(0, 38, sdReady ? "(DOSSIER VIDE)" : "(PAS DE CARTE SD)");
-    colRect(0, 24, 128, 96, GC_WHITE);
+    if (!s_djBrN) oled.drawStr(0, y0 + 7, sdReady ? "(DOSSIER VIDE)" : "(PAS DE CARTE SD)");
+    colRect(0, y0 - 7, 128, rows * 8, GC_WHITE);
     oled.drawStr(0, 127, "ENC B: LISTE  POUSSOIR: CHARGER");
     colRect(0, 120, 128, 8, GC_GREY);
 }
@@ -1304,8 +1406,8 @@ static void slDraw(char* buf, size_t bufN) {
     snprintf(buf, bufN, "%.14s", slRec ? "ENTREE" : slState ? slName : "SLICER");
     oled.drawStr(0, 7, buf);
     char stb[20];
-    if (slState == 3 && !slRec) snprintf(stb, sizeof stb, "%s%s %d", slPitch ? "PITCH " : "", slAlgo == 2 ? "GRANU" : slAlgo == 1 ? "BREAK" : (slAuto ? "AUTO" : "EGAL"), slN);
-    const char* st = slRec ? "REC" : slState == 1 ? "CHARGE" : slState == 2 ? "ANALYSE" : slState == 4 ? "ERREUR" : slState ? stb : "VIDE";
+    if (slState == 3 && !slRec) snprintf(stb, sizeof stb, "%s%s %d", slPitch ? "PITCH " : "", slAlgo == 2 ? "GRANU" : slAlgo == 1 ? "BREAK" : (slAuto ? (slGrid ? "GRILLE" : "AUTO") : "EGAL"), slN);
+    const char* st = slRec ? "REC" : slState == 1 ? (recWavBusy(slFile) ? "PRISE" : "CHARGE") : slState == 2 ? "ANALYSE" : slState == 4 ? "ERREUR" : slState ? stb : "VIDE";
     oled.drawStr(127 - oled.getStrWidth(st), 7, st);
     colRect(0, 0, 128, 8, slState == 4 || slRec ? GC_RED : GC_GREEN);
     // the sample (48 px), the 8 slices: their cuts, their numbers, the last one played lit
@@ -1330,6 +1432,14 @@ static void slDraw(char* buf, size_t bufN) {
         wavePaint(hw, 0, wy, 128, wh, slWave, -1, slAlgo == 2 ? GC_VIOLET : GC_GREEN, false, wa, wb, slWaveAvg);
         if (!hw) { oled.setDrawColor(2); oled.drawBox(xs, wy, xe > xs ? xe - xs : 1, 3); oled.setDrawColor(1); }
         else for (int x = xs; x < xe && x < 128; x++) for (int j = 0; j < 3; j++) colBgPx(x, wy + j, GC_WHITE);
+        if (slGrid && slGrid <= 128) {            // a REC loop: its steps under the waveform (the beats longer)
+            for (int k = 0; k <= slGrid; k++) {
+                const float f = (float)k / (float)slGrid;
+                if (f < v0 || f > v1) continue;
+                const int x = px(f), h = k % 4 ? 2 : 4;
+                for (int j = 0; j < h; j++) { if (hw) colBgPx(x, wy + wh - 1 - j, GC_GREY); else oled.drawPixel(x, wy + wh - 1 - j); }
+            }
+        }
         waveMark(hw, wa, wy, wh, GC_YELLOW); waveMark(hw, wb > 0 ? wb - 1 : 0, wy, wh, GC_YELLOW);   // the window's edges
         if (!hw) { oled.drawVLine(wa, wy, wh); oled.drawVLine(wb > 0 ? wb - 1 : 0, wy, wh); }
         if (slAlgo == 2 && slgOpen && audioGrainState() == 3 && (drum2Playing || slgHeld)) {   // GRANU: the playhead
@@ -1350,8 +1460,23 @@ static void slDraw(char* buf, size_t bufN) {
         if (slState == 2) { oled.setDrawColor(0); oled.drawBox(36, wy + 18, 56, 10); oled.setDrawColor(1); colBgRect(36, wy + 18, 56, 10, GC_UNSET); oled.drawStr(44, wy + 26, "ANALYSE..."); }
     } else {
         oled.setFont(u8g2_font_5x7_tf);
-        const char* m = slState == 1 ? "CHARGEMENT..." : slState == 4 ? "ERREUR DE LECTURE" : "CLIC B: UN SAMPLE / L'ENTREE";
+        char lm[28];
+        const char* m = slState == 4 ? slErr : slState != 1 ? "CLIC B: UN SAMPLE / L'ENTREE" : lm;
+        if (slState == 1) {   // where the load is: the take still recording, its conversion, its reading
+            uint8_t pct = 0, err = 0;
+            const uint8_t ls = audioGranular2LoadStage(SL_IDX, &pct, &err);
+            if (recWavBusy(slFile)) snprintf(lm, sizeof lm, "PRISE EN COURS...");
+            else if (ls == KLS_CONVERT) snprintf(lm, sizeof lm, "CONVERSION %u%%", (unsigned)pct);
+            else if (ls == KLS_QUEUED) snprintf(lm, sizeof lm, "EN ATTENTE");
+            else snprintf(lm, sizeof lm, "CHARGEMENT...");
+        }
         oled.drawStr(64 - oled.getStrWidth(m) / 2, wy + 26, m);
+        if (slState == 1 && recWavBusy(slFile)) {
+            oled.setFont(u8g2_font_4x6_tf);
+            const char* m2 = "CHARGE A LA FIN DE LA PRISE";
+            oled.drawStr(64 - oled.getStrWidth(m2) / 2, wy + 36, m2);
+            oled.setFont(u8g2_font_5x7_tf);
+        }
         colRect(0, wy, 128, wh, slState == 4 ? GC_RED : GC_GREY);
     }
     // the run, the slice picked: its start and length
@@ -1536,6 +1661,9 @@ int32_t simtSlicer(int k) {
         case 65: return slgOpen ? (int32_t)lroundf(audioGrainScan() * 1000.0f) : -1;
         case 66: return (int32_t)lroundf(slgMorph * 1000.0f);
         case 67: return (int32_t)lroundf(slgSpeedNow() * 100.0f);
+        case 68: return slGrid;                          // a REC take (2026-12-27): the loop's steps (its grid), the cursor on the browser's
+        case 69: return slTakeLine;                      //  take line, the take's name compared (1: the file loaded is g_takeDone)
+        case 70: return g_takeDone[0] && !strcmp(slFile, g_takeDone);
         case 53: case 54: {   // the grains' places in the buffer since the last read (slTick() keeps them): the lowest, the highest (x 1000)
             const int lo = s_slgVisLo, hi = s_slgVisHi;
             if (k == 54) { s_slgVisLo = 65535; s_slgVisHi = -1; }   // (read lo then hi: the window starts again)

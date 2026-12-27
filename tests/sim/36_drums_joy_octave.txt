@@ -43,6 +43,9 @@ joy 0 -1
 wait 50
 joy 0 0
 btn 4 up
+# (60 ms into the step: the screenshot no longer falls on the step's exact boundary, 4.5 s = 36 16ths at 120 BPM, where the
+# playhead flipped with a millisecond of the clock's start, 2026-12-27)
+wait 60
 oled check golden/drums_clear_ask.pbm
 click
 wait 50

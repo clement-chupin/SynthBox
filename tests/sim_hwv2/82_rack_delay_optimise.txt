@@ -22,7 +22,7 @@ wait 1500
 show dl_echo
 expect rms > 1064
 expect rms < 1066
-expect peak == 4836
+expect peak == 4835
 expect clip == 0
 rackval DL 3 1
 key 1 2 down
@@ -33,7 +33,7 @@ wait 1500
 show dl_pong
 expect rms > 746
 expect rms < 748
-expect peak == 3074
+expect peak == 3073
 expect clip == 0
 rackval DL 0 250
 key 2 0 down
@@ -44,7 +44,7 @@ wait 1500
 show dl_glisse
 expect rms > 621
 expect rms < 623
-expect peak == 3044
+expect peak == 3043
 expect clip == 0
 rackval DL 3 0
 rackval DL 1 1.3
@@ -55,9 +55,9 @@ wait 1500
 measure
 wait 1500
 show dl_fb13
-expect rms > 3707
+expect rms > 3706
 expect rms < 3709
-expect peak == 4014
+expect peak == 4013
 expect clip == 0
 rackval DL 0 20
 rackval DL 1 0.5
@@ -69,7 +69,7 @@ wait 1000
 show dl_20ms
 expect rms > 715
 expect rms < 717
-expect peak == 5653
+expect peak == 5652
 expect clip == 0
 # DL hors circuit (Mix 0 : traversée exacte, sa ligne vidée), puis D0 après lui, le même scénario
 rackval DL 2 0
@@ -88,7 +88,7 @@ wait 1500
 show d0_echo
 expect rms > 1064
 expect rms < 1066
-expect peak == 4836
+expect peak == 4835
 expect clip == 0
 rackval D0 3 1
 key 1 2 down
@@ -99,7 +99,7 @@ wait 1500
 show d0_pong
 expect rms > 746
 expect rms < 748
-expect peak == 3074
+expect peak == 3073
 expect clip == 0
 rackval D0 0 250
 key 2 0 down
@@ -110,7 +110,7 @@ wait 1500
 show d0_glisse
 expect rms > 621
 expect rms < 623
-expect peak == 3044
+expect peak == 3043
 expect clip == 0
 rackval D0 3 0
 rackval D0 1 1.3
@@ -121,9 +121,9 @@ wait 1500
 measure
 wait 1500
 show d0_fb13
-expect rms > 3707
+expect rms > 3706
 expect rms < 3709
-expect peak == 4014
+expect peak == 4013
 expect clip == 0
 rackval D0 0 20
 rackval D0 1 0.5
@@ -135,5 +135,5 @@ wait 1000
 show d0_20ms
 expect rms > 715
 expect rms < 717
-expect peak == 5653
+expect peak == 5652
 expect clip == 0

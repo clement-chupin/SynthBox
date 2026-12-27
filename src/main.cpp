@@ -2394,6 +2394,7 @@ static uint8_t srCurPat();
 // = 8 again (the 2nd half kept, silent). Played from the shared clock's step modulo the length. DRUMS (8..64) and FM1 (8..128) have their
 // own (dxLenChange(), fm1LenChange()). Each mode's xxLen() / xxLenChange(); seqCurLen() / seqLenChange() pick the current mode's.
 static uint8_t srLen();
+static bool srModeBtn(int i, char* lbl, size_t n, bool act);   // src/modes/siren.inc (HWV2's B1-B3)
 static void srLenChange(bool twice);
 static int  seqCurLen();             // the current mode's pattern length, -1: not one of these sequencers
 static bool seqLenJoy();             // F2 held + JY: x2 / /2 (true while F2 is held: the joystick is that, not the sound)
@@ -3128,10 +3129,12 @@ struct GrvSettings { uint8_t ver; uint8_t quality; uint8_t ui; uint8_t volPct; u
                      // the arpeggiator (2026-12-21, F4 double-tapped: src/arp_menu.inc): its mode (0 off), rate, octaves 1..4, gate %, latch
                      uint8_t arpMode, arpRate, arpOct, arpGate, arpLatch;
                      // the WAVs recorded (2026-12-25, PARAM's REC CANAUX / REC FREQUENCE): 0 mono 1 stereo; kRecRates[]'s index
-                     uint8_t recCh, recRate; };   // the speaker's protection (2026-12-15, PARAM): high-pass Hz / 10 (0 off), the 6.4 / 1.6 kHz cuts, dB   // GAMME's chords (src/scale_menu.inc, 2026-12-12): the chord a key plays, its strum -100..100 % of a beat   // BEAT (src/beat_menu.inc, 2026-12-12): the shared clock's groove, its %, the drift
-static GrvSettings g_set = {1, QUAL_NORMAL, UI_CLASSIC, 100, 100, 100, 0, 100, 100, {0, 0}, "", 0, 0, 0, 50, 0, 0, 0, 48, -4, -3, 1, 80, 128, 0, 1, 0, 0, 0, 50, 0, 1, 100, 45, 0, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16}, 0, 3, 1, 50, 0, 0, 0};
+                     uint8_t recCh, recRate;
+                     // the output's channels (2026-12-27, PARAM's CANAUX): 0 stereo, 1 mono (audioSetMonoOut(): one channel after the mix)
+                     uint8_t mono; };   // the speaker's protection (2026-12-15, PARAM): high-pass Hz / 10 (0 off), the 6.4 / 1.6 kHz cuts, dB   // GAMME's chords (src/scale_menu.inc, 2026-12-12): the chord a key plays, its strum -100..100 % of a beat   // BEAT (src/beat_menu.inc, 2026-12-12): the shared clock's groove, its %, the drift
+static GrvSettings g_set = {1, QUAL_NORMAL, UI_CLASSIC, 100, 100, 100, 0, 100, 100, {0, 0}, "", 0, 0, 0, 50, 0, 0, 0, 48, -4, -3, 1, 80, 128, 0, 1, 0, 0, 0, 50, 0, 1, 100, 45, 0, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16}, 0, 3, 1, 50, 0, 0, 0, 0};
 static const GrvSettings kSetFactory = {1, QUAL_NORMAL, UI_CLASSIC, 100, 100, 100, 0, 100, 100, {0, 0}, "", 0, 0, 0, 50, 0, 0, 0, 48, -4, -3,
-                                        1, 80, 128, 0, 1, 0, 0, 0, 50, 0, 1, 100, 45, 0, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16}, 0, 3, 1, 50, 0, 0, 0};
+                                        1, 80, 128, 0, 1, 0, 0, 0, 50, 0, 1, 100, 45, 0, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16}, 0, 3, 1, 50, 0, 0, 0, 0};
 // The WAVs' format (2026-12-25, the owner: "je veux pouvoir régler l'enregistrement des .wav, en mono ou stéréo, et en khz dans le menu
 // param"): every take of the input or the output (SAMPL, LOOP, SLICER, RECORD INPUT, DJ's REC, REC's audio and its loop: the master; its
 // tracks stay mono, at that rate) goes through RecWav (smp_import.h). Never above the engine's rate (ECO: 16 kHz at most).
@@ -3143,6 +3146,12 @@ static uint32_t recFmtRate() { const uint32_t r = kRecRates[g_set.recRate % kRec
 static bool recWavOpen(RecWav& w, const char* p, bool live, bool mono = false) {
     return w.begin(p, mono ? 1 : recFmtCh(), audioSampleRate(), mono ? 1 : recFmtCh(), recFmtRate(), live);
 }
+// The REC panel's last take (src/project.inc, 2026-12-27): the path it was recorded under and the one it ended as (audio.wav renamed
+// master.wav beside its tracks), +1 at each take closed: SLICER / SAMPL follow a take picked while it recorded, SLICER's browser
+// offers it on the line under ENREGISTRER L'ENTREE ("EN COURS P031/master", then "PRISE ...").
+static char     g_takeFrom[64] = "", g_takeDone[64] = "";
+static char     g_takeRec[64] = "";         // the take recording now ("": none)
+static uint32_t g_takeGen = 0;
 // GAMME, the keyboard's scale (src/scale_menu.inc, included at the end)
 static bool scaleNoteMode(AppMode m);
 bool slPitchOn();   // src/modes/slicer.inc: PITCH PLAY (the keys in fourths, the GAMME)
@@ -3382,6 +3391,7 @@ static inline uint8_t grvJackBoost() { return g_set.pad[1] <= 12 ? g_set.pad[1] 
 static constexpr float kOutEqQ = 0.7f;           // PARAM EQ's bells (wide: no notch)
 static bool g_grvAudioOpen = false;                // (the boot is over: the speaker may be switched on)
 static void grvSettingsApplyOutputs() {
+    audioSetMonoOut(g_set.mono != 0);   // (PARAM's CANAUX: the output in mono, one channel after the mix)
     audioSetJackBoostDb((float)grvJackBoost());
     audioSpkEqSpeaker(grvOutMode() != 1);   // (the speaker's EQ, MODE_HPCAL: not with the jack alone)
     // each output's own EQ (PARAM's EQ HP / EQ JACK pages, src/modes/param.inc)
@@ -3432,6 +3442,8 @@ static void grvSettingsLoad(bool applyBoot) {
         if (n < offsetof(GrvSettings, arpLatch) + 1) { v.arpMode = 0; v.arpRate = kSetFactory.arpRate; v.arpOct = 1; v.arpGate = kSetFactory.arpGate; v.arpLatch = 0; }   // (before the arpeggiator)
         if (n < offsetof(GrvSettings, recRate) + 1) { v.recCh = 0; v.recRate = 0; }   // (before the WAVs' format, 2026-12-25)
         v.recCh = v.recCh ? 1 : 0; if (v.recRate >= kRecRateN) v.recRate = 0;
+        if (n < offsetof(GrvSettings, mono) + 1) v.mono = 0;   // (before the output's CANAUX, 2026-12-27: stereo)
+        v.mono = v.mono ? 1 : 0;
         if (v.arpMode >= 7) v.arpMode = 0;
         if (v.arpRate >= 6) v.arpRate = kSetFactory.arpRate;
         v.arpOct = (uint8_t)grvClamp((int)v.arpOct, 1, 4); v.arpGate = (uint8_t)grvClamp((int)v.arpGate, 10, 100); v.arpLatch = v.arpLatch ? 1 : 0;
@@ -4216,6 +4228,17 @@ static void bigPopupShow(const char* top, const char* val, const char* sub) {
     s_bigUntilMs = millis() + BIG_POPUP_HOLD_MS;
     s_msgUntilMs = 0;   // one popup at a time
 }
+// F4 held 1 s = "the factory sounds ?", F4 again = done (2026-12-26, the owner: "Dans SIREN, et dans les autres modes où c'est nécessaire,
+// un appuie sur F4 permet de reset les éléments modifiés"; picked: DRUMS's KIT D'USINE way, the whole mode's sounds, in SIREN, SERUM,
+// FM1 / DX7, MPC / MPC2, RACK; DRUMS / DRUMS2 keep their own, drums2.inc's dxResetPoll()). Anything else pressed or turned cancels and does
+// nothing else. rsWhat() (which mode, its words) and rsDo() (the reset) are at the end of main.cpp, after the modes' files; rsPoll() from loop().
+static bool     s_rsAsk = false;
+static uint32_t s_rsAskMs = 0;
+static uint8_t  s_rsMode = 0;
+static void rsCancel() { if (s_rsAsk) { s_rsAsk = false; s_bigUntilMs = 0; } }
+static const char* rsWhat(uint8_t mode, const char** sub);
+static void rsDo(uint8_t mode);
+static void rsPoll();
 static uint32_t s_potPopupUntilMs = 0;
 static uint32_t s_potPopupSuppressUntilMs = 0;
 static int8_t   s_potPopupSlot = -1;              // 0..3 = P4..P7, -1 = nothing touched yet this mode
@@ -7611,7 +7634,7 @@ static void volPotTick() {
         // the samples' own factor is the mode's local level only: the master volume already multiplies their gain (smpGain()). It was
         // eff (2026-12-07): the volume applied twice, the samples fading as its square, not with the synths (the owner: "manque de
         // synchronicité entre la lecture du sample et le volume master"). At the neutral volume nothing changes (local = kVolUnity).
-        audioSetSampleVolume(local);
+        { static float lastLocal = -1.0f; if (local != lastLocal) { audioSetSampleVolume(local); lastLocal = local; } }   // (the keys' blobs re-sent only when the mode's level moves: the master volume is applied at the mix, 2026-12-26)
         lastEff = eff; lastEff303 = eff303;
     }
 }
@@ -8808,11 +8831,17 @@ static float fxLoadMax() {
     // METAL: the owner accepts its crackles rather than refused FX (2026-12-01: "accepter les craquements"): only past a full block
     return currentMode == MODE_DRUMS2 || currentMode == MODE_ACOU || currentMode == MODE_POLYR || currentMode == MODE_MPC || currentMode == MODE_MPC2 ? 1.0f : qFxLoadMax();
 }
+// MONO (PARAM's CANAUX, 2026-12-27): these compute one side then (a mono pair's left instance: FILTER / SAT / COMB; GrvEP's DRIVE and
+// TAPE on the same buffer twice): about half their cost. (The rest of the chain's saving is in audioLoad() already.)
+static float fxMonoScale(uint8_t lib) {
+    if (!g_set.mono || lib >= FX_LIB_N) return 1.0f;
+    switch (kFxLib[lib].type) { case MOD_FILTER: case MOD_DRIVE: case MOD_TAPE: case MOD_COMB: case MOD_SAT: return 0.55f; default: return 1.0f; }
+}
 // A cell of F3's grid on / off (its module made / freed by applyFxEffect()), refused past the CPU's budget.
 static void overlayFxToggle(uint8_t opt) {
     if (opt >= FX_GRID) return;
     fxSelected = opt;
-    const float cost = kFxCostUs[fxLibOf(opt)] / 1451.0f;
+    const float cost = kFxCostUs[fxLibOf(opt)] * fxMonoScale(fxLibOf(opt)) / 1451.0f;
     if (!fxList[opt].active && audioLoad() > 0.0f && audioLoad() + cost > fxLoadMax()) {   // (FX_LOAD_MAX: NORMAL's; the quality profile, MODE_PARAM)
         char b[16]; snprintf(b, sizeof b, "CPU %d%%", (int)lroundf(audioLoad() * 100.0f));
         msgShow("FX REFUSE", b);
@@ -9423,6 +9452,11 @@ void handleButton(uint8_t rawBtn, bool pressed) {
 #endif
         if (pjIsOpen()) { pjFnKey(phys); armed[phys] = false; g_physJoyUsed[phys] = true; return; }   // (the REC panel: F4 its list, else closed)
         if (fm1ClearAsk && fm1ClearByEnc) { fm1ClearAskClose(false); armed[phys] = false; g_physJoyUsed[phys] = true; return; }   // (its release: nothing)
+        if (s_rsAsk) {   // the factory sounds asked (F4 held): F4 = yes, any other button cancels; its release does nothing
+            const uint8_t m = s_rsMode; rsCancel();
+            if (phys == 3 && m == (uint8_t)currentMode) rsDo(m);
+            armed[phys] = false; g_physJoyUsed[phys] = true; return;
+        }
     }
 #ifdef GRVEP_HWV2
     if (menuOpen) { if (!pressed) armed[phys] = false; handleButtonLogical(phys, pressed); return; }   // (MIDI: the F keys as in every mode, 2026-12-14)
@@ -10508,6 +10542,7 @@ static void hwv2PotsToAccum() {
     }
     if (smIsOpen() && (ea || eb)) { smEnc(ea, eb); ea = eb = 0; }   // GAMME: B the line, A its value
     if (ea || eb) s_bmF2At = s_arF4At = 0;   // a detent between F2's (F4's) two taps: no double tap
+    if (s_rsAsk && (ea || eb)) { rsCancel(); ea = eb = 0; }   // (the factory sounds asked: a turn cancels, nothing else)
     if (arIsOpen() && (ea || eb)) { arEnc(ea, eb); ea = eb = 0; }   // ARPEGE: the same
     if (bmIsOpen() && (ea || eb)) { bmEnc(ea, eb); ea = eb = 0; }   // BEAT: the same
     if (pjIsOpen() && eb) { pjEnc(eb); eb = 0; }   // the REC panel: B its projects
@@ -10544,10 +10579,6 @@ static void hwv2PotsToAccum() {
     if (eb) {
         if (hwv2EncPushHeld(1)) { s_hwv2BTurned = true; pots[1].accum += eb * HWV2_ENC_DETENT_VALUE * 100.0f; }
         else if (hwv2Fm1Inst()) { if (fm1ClearAsk && fm1ClearByEnc) fm1ClearAskClose(false); fm1InstStep(eb); }   // FM1 / FM2: the instrument
-        else if (currentMode == MODE_SIREN && s_overlay == OVERLAY_NONE) {   // SIREN: the steps 1-8 / 9-16 (B1-B2 are the patterns, 2026-12-22)
-            if (fm1ClearAsk && fm1ClearByEnc) fm1ClearAskClose(false);
-            if (!hwv2Short8()) hwv2SetPage(eb > 0 ? (hwv2Page() | 1) : (hwv2Page() & ~1));
-        }
         else if (hwv2PatSi() >= 0) { if (fm1ClearAsk && fm1ClearByEnc) fm1ClearAskClose(false); for (int i = 0; i < abs(eb); i++) hwv2PatStep(eb > 0 ? 1 : -1); }
         else pots[1].accum += eb * HWV2_ENC_DETENT_VALUE * 100.0f;
     }
@@ -10638,6 +10669,7 @@ static bool midiModeBtn(int i, char* lbl, size_t n, bool act) {
 #endif
 }
 static bool hwv2ModeBtn(int i, char* lbl, size_t n, bool act) {
+    if (act && s_rsAsk) { rsCancel(); act = false; }   // (the factory sounds asked: B1-B3 cancel, nothing else)
     if (menuOpen) return false;
     if (pjIsOpen()) { if (act) pjButton(i); pjBtnLabel(i, lbl, n); return true; }   // the REC panel
     // F3's grid (2026-12-23, the owner: "un système de page dans le menu F3 via B1-3. B1 pour changer de page, B2 pour accéder au lfo du
@@ -10698,9 +10730,12 @@ static bool hwv2ModeBtn(int i, char* lbl, size_t n, bool act) {
     if (currentMode == MODE_VID && s_overlay == OVERLAY_NONE && phModeBtn(i, lbl, n, act)) return true;   // MEDIA's photo
     // FM1 / FM2: the patterns; SIREN the same (2026-12-22, the owner: "pour SIREN, je veux utiliser F4 pour PAD 1-8 / 9-16, et B1-3 comme
     // dans FM1 / DX7": its pads' page on F4, the steps' on encoder B)
-    if (hwv2Fm1Inst() || (currentMode == MODE_SIREN && s_overlay == OVERLAY_NONE)) {
+    // SIREN (2026-12-26, the owner: "régler les step jusqu'à 64, pouvoir passer des 1-8 step > 9-16 ..., via B1, comme dans DRUMS"): B1 the
+    // steps' page of 8 (hidden at 8 steps), B2 the sound's page (SON LFO ENV DUB), B3 the clear popup; encoder B the patterns, as DRUMS
+    if (currentMode == MODE_SIREN && s_overlay == OVERLAY_NONE) return srModeBtn(i, lbl, n, act);
+    if (hwv2Fm1Inst()) {
         const bool ask = fm1ClearAsk && fm1ClearByEnc;
-        const uint8_t csi = currentMode == MODE_SIREN ? 7 : 2;
+        const uint8_t csi = 2;
         if (i == 0) { if (act) { if (ask) fm1ClearAskClose(false); else hwv2PatStep(-1); } snprintf(lbl, n, "<PAT"); return true; }
         if (i == 1) { if (act) { if (ask) fm1ClearAskClose(false); else hwv2PatStep(1); } snprintf(lbl, n, "PAT>"); return true; }
         if (act) {
@@ -10755,6 +10790,7 @@ static void hwv2QuickTick() {
     else if (a && !aWas && arIsOpen()) arClose();   // (ARPEGE: the same)
     else if (a && !aWas && pjIsOpen()) pjClose();   // (the REC panel: closed, nothing else)
     else if (a && !aWas && fm1ClearAsk && fm1ClearByEnc) fm1ClearAskClose(false);   // (the popup: cancelled, nothing else)
+    else if (a && !aWas && s_rsAsk) rsCancel();   // (the factory sounds asked: the same)
     else if (a && !aWas && !menuOpen && currentMode == MODE_DJ && s_overlay == OVERLAY_NONE) djPush(0);
     else if (a && !aWas && !menuOpen && currentMode == MODE_DUO && s_overlay == OVERLAY_NONE) duoPush(0);   // DUO: channel A on / off    // DJ: deck A plays / pauses, or in its files loads into A (the menu: PLAY held)
     else if (a && !aWas) {
@@ -10773,6 +10809,7 @@ static void hwv2QuickTick() {
     // menu, and the first key only closed it, 2026-12-03, the owner: "les drums ne se jouent pas, et on ne peut plus placer de drums";
     // FM1 moved to its next category)
     if (bp && !bWas) s_hwv2BTurned = menuOpen || s_hwv2BMenuPush;
+    if (bp && !bWas && s_rsAsk) { rsCancel(); s_hwv2BTurned = true; }   // (the factory sounds asked: B's push cancels, its release nothing)
     if (bp && !bWas && !s_hwv2BTurned && bmTapLine()) { bmTapIn(millis()); s_hwv2BTurned = true; }   // BEAT's TAP BPM: a tap at the press
     if (!bp) s_hwv2BMenuPush = false;
     if (!bp && bWas && !s_hwv2BTurned) {
@@ -15408,6 +15445,7 @@ static void handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)
         if (row < KBD_ROWS && col < 16) {
             if (pressed && pjIsOpen()) { pjClose(); eat[row] |= (uint16_t)(1u << col); return; }   // (the REC panel)
             if (pressed && fm1ClearAsk && fm1ClearByEnc) { fm1ClearAskClose(false); eat[row] |= (uint16_t)(1u << col); return; }
+            if (pressed && s_rsAsk) { rsCancel(); eat[row] |= (uint16_t)(1u << col); return; }   // (the factory sounds asked)
             if (pressed && bmTapLine()) { bmTapIn(millis()); eat[row] |= (uint16_t)(1u << col); return; }   // BEAT's TAP BPM: a key = a tap
             if (!pressed && (eat[row] >> col & 1)) { eat[row] &= (uint16_t)~(1u << col); return; }
         }
@@ -18174,6 +18212,14 @@ void loop() {
     }
     // ---- SHARED DRUM2+SYSEQ SEQUENCER TICK ----
     if (!drum2Playing) { g_seqBars = 0; for (uint8_t t = 0; t < FM_TRACKS; t++) { fmT[t].org = 0; fmT[t].queued = -1; } }
+    // The transport's start plays step 0 at once (2026-12-27, the owner's REC loops into SLICER): every start path sets
+    // drum2Step 0 and the time, but the first step block came a 16th later and had already advanced to step 1, so a pattern's
+    // downbeat was never heard at PLAY (the first kick, the metronome's first click), a loop armed while stopped recorded a
+    // silent first 16th, and under a host's clock every step ran one ahead of the host (a stale `seen16` granted at once).
+    // Now the first pass after a start is that step: no advance, none of a bar's change (GEST LIVE / SONG, CHAIN), the grid from now.
+    static bool s_clkWasOn = false;
+    const bool clkFresh = drum2Playing && !s_clkWasOn;
+    s_clkWasOn = drum2Playing;
     if(drum2Playing){
         // The joystick is the shared swing / velocity only in the rhythm modes, with no button held (a held one + the
         // joystick navigates); elsewhere it plays its own mode's sound (SAMPLER_PLAN.md step 1, 2026-11-18: it used to
@@ -18192,14 +18238,18 @@ void loop() {
         if (!extClockActive()) waitMs += g_clkHoldMs;   // (TAP BPM's phase: this step later, the grid with it)
         g_nextStepAt = extClockActive() ? 0 : drum2LastStepMs + waitMs;   // (the screen's frame waits for it: below)
         static uint32_t drum2Seen16 = 0;
-        if(seqStepDue(drum2LastStepMs, waitMs, drum2Seen16)){
+        if (clkFresh) { drum2Seen16 = g_ext16; drum2LastStepMs = millis(); drum2Step = 0; g_nextStepAt = drum2LastStepMs + waitMs; }
+        if(clkFresh || seqStepDue(drum2LastStepMs, waitMs, drum2Seen16)){
             g_clkHoldMs = 0;
-            drum2Step = (drum2Step + 1) % DR2_STEPS;
-            if (drum2Step == 0) { g_seqBars++; bmNewBar(); }   // (long patterns: FM1's position, seqAbsStep(); BEAT's drifts)
+            if (clkFresh) bmNewBar();
+            else {
+                drum2Step = (drum2Step + 1) % DR2_STEPS;
+                if (drum2Step == 0) { g_seqBars++; bmNewBar(); }   // (long patterns: FM1's position, seqAbsStep(); BEAT's drifts)
+            }
             Serial.printf("S:%d\n", drum2Step);
             // LIVE mode: at bar start, advance each sequencer to next filled pattern
-            if (gestPlayMode == GEST_SONG && drum2Step == 0) gestSongBar();   // (a song goes on in a mode opened from GEST too)
-            if (gestPlayMode == GEST_LIVE && drum2Step == 0 && !gestDrillDown) {
+            if (gestPlayMode == GEST_SONG && drum2Step == 0 && !clkFresh) gestSongBar();   // (a song goes on in a mode opened from GEST too)
+            if (gestPlayMode == GEST_LIVE && drum2Step == 0 && !gestDrillDown && !clkFresh) {
                 auto gestSaveDrum = [&](uint8_t p){ memcpy(g_drumPats[p].vel,drum2SeqVel,sizeof(drum2SeqVel)); memcpy(g_drumPats[p].row,drum2SeqRow,sizeof(drum2SeqRow)); memcpy(g_drumPats[p].mod,drum2SeqMod,sizeof(drum2SeqMod)); memcpy(g_drumPats[p].pit,drum2SeqPitchOff,sizeof(drum2SeqPitchOff)); memcpy(g_drumPats[p].dec, drum2SeqDec, sizeof(drum2SeqDec)); g_patFilled[0][p]=true; };
                 auto gestSave303 = [&](uint8_t p){ memcpy(g_303sPats[p].seq,s303s2Seq,sizeof(s303s2Seq)); memcpy(g_303sPats[p].alt,s303s2Alt,sizeof(s303s2Alt)); g_303sPats[p].count=s303s2Count; g_303sPats[p].head=s303s2Head; g_patFilled[1][p]=true; };
                 auto gestSaveSyns = [&](uint8_t p){ (void)p; };   // FM1 (in place of SYNS): its slot is its pattern, nothing to save
@@ -18223,7 +18273,7 @@ void loop() {
                     else if(si==2 || si==SEQ_FM2){ const uint8_t t = si == 2 ? 0 : 1; fmPatternRelease(t); fmT[t].org = seqAbsStep(); fmT[t].queued = -1; }   // FM1 / DX7: gestActPat[si] is the pattern
                     else{ memcpy(ss2Seq,g_sampsPats[nxt].seq,sizeof(ss2Seq)); }
                 }
-            } else if (drum2Chain && drum2Step == 0) {
+            } else if (drum2Chain && drum2Step == 0 && !clkFresh) {
                 // DRUMS's CHAIN: the next filled pattern (the one playing kept with its edits, seqPatSelect())
                 const uint8_t cur = gestActPat[0];
                 for (uint8_t p = 1; p < GEST_PATS; p++) {
@@ -18963,6 +19013,7 @@ void loop() {
         readPots();
 #ifdef GRVEP_HWV2
         hwv2QuickTick();
+        rsPoll();   // F4 held: the factory sounds asked
         // HWV2: 2 cells, on mux channel 7 through R20 + R21 over R22: 3300 mV on the pin = 11.065 V (computed from the parts, not metered)
         s_battVSmooth += (hwv2BattMv() * (11.065f / 3300.0f) - s_battVSmooth) * 0.05f;
         if (g_testBattV > 0.0f) s_battVSmooth = g_testBattV;
@@ -20316,6 +20367,57 @@ namespace dx2 {   // MPC2 (2026-12-23): the same file again inside DRUMS2's name
 #include "scale_menu.inc"   // GAMME: the keyboard's scale (FX double-tapped)
 #include "beat_menu.inc"    // BEAT: the sequencers' length and groove (F2 double-tapped)
 #include "arp_menu.inc"     // ARPEGE: the arpeggiator (F4 double-tapped)
+
+// F4 held 1 s: the factory sounds (see s_rsAsk). The words of each mode's question (a title of 15 characters at most); nullptr: none here.
+static const char* rsWhat(uint8_t mode, const char** sub) {
+    *sub = "LES MOTIFS RESTENT";
+    switch (mode) {
+    case MODE_SIREN: return "SONS D'USINE ?";
+    case MODE_SERUM: return "SON D'ORIGINE ?";
+    case MODE_FELUCA: return fm1Browsing || fm1IsKit(fm1Inst) ? nullptr : "SON D'ORIGINE ?";
+    case MODE_MPC: case MODE_MPC2: *sub = "LES BOUCLES RESTENT"; return "KIT D'USINE ?";
+    case MODE_RACK: *sub = "LES MODULES RESTENT"; return rackPicking || rackLinking || rackDelAsk ? nullptr : "REGLAGES USINE?";
+    default: return nullptr;
+    }
+}
+static void rsDo(uint8_t mode) {
+    switch (mode) {
+    case MODE_SIREN: srResetPads(); bigPopupShow("SIREN", "D'USINE", "LES 16 SONS REMIS"); break;
+    case MODE_SERUM: seLoadPreset(sePreset); bigPopupShow("SERUM", "ORIGINE", kSePresets[sePreset].name); break;
+    case MODE_FELUCA:
+        audioFeAllOff(); fm1PatternRelease(); feApplySound();
+        bigPopupShow(fmEd ? "DX7" : "FM1", "ORIGINE", fm1Name(fm1Inst)); break;
+    case MODE_MPC:  mpResetKit();      bigPopupShow("MPC", "D'USINE", "PADS ET KIT DRUMS"); break;
+    case MODE_MPC2: dx2::mpResetKit(); bigPopupShow("MPC2", "D'USINE", "PADS ET KIT DRUMS2"); break;
+    case MODE_RACK: {
+        rack_t* r = audioRack();
+        if (!r) break;
+        for (int i = 0; i < r->count; i++) rack_slot_reset(r, i);
+        audioRackApply(); rackPotsPickup();
+        bigPopupShow("RACK", "D'USINE", "VALEURS DES MODULES");
+        break;
+    }
+    default: break;
+    }
+}
+static void rsPoll() {   // from loop() (HWV2)
+    const uint32_t now = millis();
+    const char* sub = nullptr;
+    if (s_rsAsk) {
+        const char* t = s_rsMode == (uint8_t)currentMode && !menuOpen && now - s_rsAskMs <= 5000 ? rsWhat(s_rsMode, &sub) : nullptr;
+        if (!t) { rsCancel(); return; }
+        bigPopupShow(t, "F4: OUI", sub);   // (kept on screen while asked)
+        return;
+    }
+    if (!g_physHeld[3] || !g_physPressMs[3] || g_physJoyUsed[3] || now - g_physPressMs[3] < 1000) return;
+    if (menuOpen || s_overlay != OVERLAY_NONE || fm1ClearAsk || pjIsOpen() || smIsOpen() || bmIsOpen() || arIsOpen()) return;
+    const char* t = rsWhat((uint8_t)currentMode, &sub);
+    if (!t) return;
+    g_physJoyUsed[3] = true;   // (its release: not F4's own job)
+    s_rsAsk = true; s_rsAskMs = now; s_rsMode = (uint8_t)currentMode;
+    bigPopupShow(t, "F4: OUI", sub);
+}
+uint32_t simtResetAsk() { return s_rsAsk ? 1u : 0u; }
 
 // The runner's seq16: every 16-step sequencer's patterns at 16 steps, the default before 2026-12-03 (the tests written for it start with it,
 // as DRUMS's tribe16 was): SIREN, SAMPS / DRUM2 (live and GEST's bank), FM1 / FM2 (their 8 -> 16).

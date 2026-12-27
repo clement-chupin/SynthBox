@@ -54,6 +54,7 @@ wait 2000
 show boucle_seule
 expect rms > 300
 expect clip == 0
+# (image refaite le 2026-12-27 : la grille du PLAY part de son premier passage, où le pas 0 sonne ; les coups de la prise ~1 px plus loin)
 oled check golden/loop_ecran.pbm
 # B1 : la boucle arrêtée
 btn 1 press

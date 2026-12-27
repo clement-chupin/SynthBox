@@ -1,6 +1,6 @@
 # src/main.cpp § LANGUAGE
 
-src/main.cpp, lines 3041-3247, 18 functions.
+src/main.cpp, lines 3042-3256, 18 functions.
 
 > The UI in English (2026-12-01, the owner: "un paramètre de langue, avec actuellement uniquement FR et EN"): include/oled.h's GrvTrDisplay hands every string drawn / measured to grvTr() while g_grvLang is 1: the phrases of src/lang_en.inc first (whole words, case-insensitive), then each word through its dictionary (a binary search), in the word's own case style (UPPER, Capitalized, lower); "L'" / "D'" before an unknown word are dropped. Unknown words (names, English already) pass as they are. 8 buffers in turn: the display task (the strip) and loop() may both translate.
 
@@ -10,21 +10,21 @@ Called from: [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (7), [src/main.c
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 3041 | `trUp(char c)` |  |  |
-| 3042 | `trWordCh(char c)` |  |  |
-| 3043 | `trCmpN(const char* a, const char* key, int n)` | a (n chars, any case) against an uppercase key | trUp |
-| 3051 | `trWord(const char* w, int n)` |  | trCmpN |
-| 3061 | `grvTr(const char* s)` |  | put, trUp, trWord, trWordCh |
-| 3140 | `recFmtCh()` | The WAVs' format (2026-12-25, the owner: "je veux pouvoir régler l'enregistrement des .wav, en mono ou stéréo, et en khz dans le menu param"): every take of ... |  |
-| 3141 | `recFmtRate()` |  | audioSampleRate |
-| 3143 | `recWavOpen(RecWav& w, const char* p, bool live, bool mono = false)` | a take's file at that format; | arClose, arDraw, arEnc, arIsOpen, arOpen, arPushB, arTick, arpKey +43 |
-| 3205 | `uiGame()` |  |  |
-| 3206 | `uiIndus()` |  |  |
-| 3207 | `uiGameAny()` | a game: the hero, the iris |  |
-| 3208 | `uiRowNav()` | one row |  |
-| 3212 | `qFxLoadMax()` | The quality profile: what each one changes (the screen of MODE_PARAM says it too). |  |
-| 3213 | `qRackFmMax()` |  |  |
-| 3214 | `qRackStrMax()` |  |  |
-| 3215 | `qSampleRate()` | (ECO 16 kHz since 2026-12-20) |  |
-| 3217 | `bpmToPot(int b)` | P3's value for a BPM (loop() maps it back: 40 + v^2 x 560), so the first pass keeps the BPM set at boot / by PARAM. |  |
-| 3222 | `grvSettingsApplyQuality()` |  | audioSampleRate, audioSetQuality, audioSetSampleRate, menuLayDefault, menuLayParse, menuTabCount, millis, qSampleRate +1 |
+| 3042 | `trUp(char c)` |  |  |
+| 3043 | `trWordCh(char c)` |  |  |
+| 3044 | `trCmpN(const char* a, const char* key, int n)` | a (n chars, any case) against an uppercase key | trUp |
+| 3052 | `trWord(const char* w, int n)` |  | trCmpN |
+| 3062 | `grvTr(const char* s)` |  | put, trUp, trWord, trWordCh |
+| 3143 | `recFmtCh()` | The WAVs' format (2026-12-25, the owner: "je veux pouvoir régler l'enregistrement des .wav, en mono ou stéréo, et en khz dans le menu param"): every take of ... |  |
+| 3144 | `recFmtRate()` |  | audioSampleRate |
+| 3146 | `recWavOpen(RecWav& w, const char* p, bool live, bool mono = false)` | a take's file at that format; | arClose, arDraw, arEnc, arIsOpen, arOpen, arPushB, arTick, arpKey +43 |
+| 3214 | `uiGame()` |  |  |
+| 3215 | `uiIndus()` |  |  |
+| 3216 | `uiGameAny()` | a game: the hero, the iris |  |
+| 3217 | `uiRowNav()` | one row |  |
+| 3221 | `qFxLoadMax()` | The quality profile: what each one changes (the screen of MODE_PARAM says it too). |  |
+| 3222 | `qRackFmMax()` |  |  |
+| 3223 | `qRackStrMax()` |  |  |
+| 3224 | `qSampleRate()` | (ECO 16 kHz since 2026-12-20) |  |
+| 3226 | `bpmToPot(int b)` | P3's value for a BPM (loop() maps it back: 40 + v^2 x 560), so the first pass keeps the BPM set at boot / by PARAM. |  |
+| 3231 | `grvSettingsApplyQuality()` |  | audioSampleRate, audioSetQuality, audioSetSampleRate, menuLayDefault, menuLayParse, menuTabCount, millis, qSampleRate +1 |

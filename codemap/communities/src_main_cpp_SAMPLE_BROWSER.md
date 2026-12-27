@@ -1,6 +1,6 @@
 # src/main.cpp § SAMPLE BROWSER
 
-src/main.cpp, lines 5668-6276, 32 functions.
+src/main.cpp, lines 5691-6299, 32 functions.
 
 Calls into: [engine/core/heap.cpp](./engine_core_heap_cpp.md) (11), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (10), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (9), [src/modes/drums2.inc](./src_modes_drums2_inc.md) (6), [src/modes/rack_seq.inc](./src_modes_rack_seq_inc.md) (4), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (3), [src/modes/siren.inc](./src_modes_siren_inc.md) (2), [src/modes/slicer.inc](./src_modes_slicer_inc.md) (2), [src/modes/micro.inc](./src_modes_micro_inc.md) (2), [src/smp_import.cpp](./src_smp_import_cpp.md) (1), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (1), [src/main.cpp § MIDI CLOCK (proposition 07)](./src_main_cpp_MIDI_CLOCK_proposition_07.md) (1)
 
@@ -8,35 +8,35 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (51), [src/main.cpp 
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 5668 | `grvSdBegin()` |  | begin |
-| 5686 | `isAudioFile(const char* name)` |  |  |
-| 5691 | `isWavFile(const char* name)` |  |  |
-| 5695 | `isVidFile(const char* name)` |  |  |
-| 5702 | `alLe32(const uint8_t* b)` | A WAV's / MP3's length in seconds from its header, or -1 when it cannot be read. |  |
-| 5703 | `alBe32(const uint8_t* b)` |  |  |
-| 5704 | `alAudioSeconds(File& f, bool mp3)` |  | alBe32, alLe32, smpBigAlloc |
-| 5757 | `stepKeptOnRelease(uint32_t pressMs, uint32_t pressMoves)` | A lit step pressed again and released: off only after a short tap untouched (2026-12-05, the owner: "quand je modifie un élément spécifique dans DRUMS ou MET... | millis |
-| 5758 | `seqLenPopup(const char* mode, int len, bool twice, bool back)` |  | bigPopupShow |
-| 5763 | `seqLenLimit(const char* mode, bool twice)` |  | bigPopupShow |
-| 5767 | `dr2Played()` |  |  |
-| 5768 | `ss2LenChange(bool twice)` | SAMPS: x2 / /2 (8 <-> 16), as the others | seqLenLimit, seqLenPopup |
-| 5778 | `dr2LenChange(bool twice)` | DRUM2: x2 / /2 (8 <-> 16), as the others | seqLenLimit, seqLenPopup |
-| 5793 | `seqCurLen()` |  | dxLen, dxPolyOn, rkLen, slqLen, smqLen, srLen |
-| 5807 | `seqLenChange(bool twice)` |  | dr2LenChange, dxLenChange, rkLenChange, slqLenChange, smqLenChange, srLenChange, ss2LenChange |
-| 5821 | `seqLenJoy()` |  | joyUnderHold, seqCurLen, seqLenChange |
-| 5839 | `drumJoyTick()` |  | bpmF, millis, playDrum |
-| 5865 | `isImgFile(const char* name)` | Plain photos browsable alongside .bvid in MODE_VID / DRUM2-anim — auto-converted on first use by loadOrConvertBvid(). |  |
-| 5875 | `isGifFile(const char* name)` | Animated GIF — auto-converted like isImgFile() above, but on the simulator/Android target only (see imgDecodeGifFrames(): no on-device decoder on ESP32 yet, ... |  |
-| 5879 | `isVidOrImgFile(const char* name)` |  | isGifFile, isImgFile, isVidFile |
-| 5883 | `isMediaFile(const char* name)` | MEDIA mode's own browser filter — everything MODE_VID can open (.bvid/.png/.jpg/.jpeg plus .wav/.mp3). | isAudioFile, isVidOrImgFile |
-| 5890 | `bvidEncodeFromGray(const uint8_t* gray, int srcW, int srcH, uint8_t* outFram...)` | Floyd-Steinberg-dithers `gray` (srcW x srcH, 1 byte/pixel) into a centered, letterboxed 128x128 1bpp frame (MSB-first per byte, row-major) — a C++ port of to... | free, ps_malloc |
-| 5944 | `loadOrConvertBvid(const String& path, uint8_t* outFrame2048)` | Cache-or-convert entry point for a still image path: `path` may be a native .bvid (read directly) or a .jpg/.jpeg/.png (decoded via imgDecodeGray() + encoded... | bvidEncodeFromGray, free, isGifFile, isImgFile, isVidFile, ps_malloc, write |
-| 6050 | `convertGifAnimToBvid(const String& path)` | Convert an animated GIF to a proper multi-frame .bvid, cached alongside the source as `<path>.anim.bvid` (+ `.anim.bvid.meta` for the same srcSize-based stal... | bvidEncodeFromGray, free, ps_malloc, write |
-| 6130 | `simtRecLine(bool on)` |  |  |
-| 6131 | `irBrowserMode(int m)` |  |  |
-| 6133 | `sdListDir(const String &path, bool(*filter)(const char*) = nullptr)` |  | irBrowserMode |
-| 6184 | `usbMscBeginEnter()` | NON-blocking: this used to sit in a delay() loop (and be retried from loop()), which froze the UI — B1 was never read — whenever something stayed busy. | audioDJForceQuiesce, audioDJPlayPause, audioSSForceQuiesce, audioStopAllSamples, millis |
-| 6193 | `usbMscPoll()` |  | audioDJCloseFiles, audioDJJobBusy, audioIsStreamingDone, audioSSCloseFiles, audioSSJobBusy, begin, grvSdBegin, millis |
-| 6231 | `usbMscExit()` | Hides the card from the USB host again, then forces a fresh SD remount so the app's own FatFs view picks up whatever the PC changed (new/deleted/renamed file... | delay, grvSdBegin, sdListDir |
-| 6247 | `buildSdFilePath()` |  |  |
-| 6257 | `stoneRebuildAudioIdx()` | Rebuild the STONE P2 cycle list: indices into sdFiles[] that are (non-".." ) audio files. |  |
+| 5691 | `grvSdBegin()` |  | begin |
+| 5709 | `isAudioFile(const char* name)` |  |  |
+| 5714 | `isWavFile(const char* name)` |  |  |
+| 5718 | `isVidFile(const char* name)` |  |  |
+| 5725 | `alLe32(const uint8_t* b)` | A WAV's / MP3's length in seconds from its header, or -1 when it cannot be read. |  |
+| 5726 | `alBe32(const uint8_t* b)` |  |  |
+| 5727 | `alAudioSeconds(File& f, bool mp3)` |  | alBe32, alLe32, smpBigAlloc |
+| 5780 | `stepKeptOnRelease(uint32_t pressMs, uint32_t pressMoves)` | A lit step pressed again and released: off only after a short tap untouched (2026-12-05, the owner: "quand je modifie un élément spécifique dans DRUMS ou MET... | millis |
+| 5781 | `seqLenPopup(const char* mode, int len, bool twice, bool back)` |  | bigPopupShow |
+| 5786 | `seqLenLimit(const char* mode, bool twice)` |  | bigPopupShow |
+| 5790 | `dr2Played()` |  |  |
+| 5791 | `ss2LenChange(bool twice)` | SAMPS: x2 / /2 (8 <-> 16), as the others | seqLenLimit, seqLenPopup |
+| 5801 | `dr2LenChange(bool twice)` | DRUM2: x2 / /2 (8 <-> 16), as the others | seqLenLimit, seqLenPopup |
+| 5816 | `seqCurLen()` |  | dxLen, dxPolyOn, rkLen, slqLen, smqLen, srLen |
+| 5830 | `seqLenChange(bool twice)` |  | dr2LenChange, dxLenChange, rkLenChange, slqLenChange, smqLenChange, srLenChange, ss2LenChange |
+| 5844 | `seqLenJoy()` |  | joyUnderHold, seqCurLen, seqLenChange |
+| 5862 | `drumJoyTick()` |  | bpmF, millis, playDrum |
+| 5888 | `isImgFile(const char* name)` | Plain photos browsable alongside .bvid in MODE_VID / DRUM2-anim — auto-converted on first use by loadOrConvertBvid(). |  |
+| 5898 | `isGifFile(const char* name)` | Animated GIF — auto-converted like isImgFile() above, but on the simulator/Android target only (see imgDecodeGifFrames(): no on-device decoder on ESP32 yet, ... |  |
+| 5902 | `isVidOrImgFile(const char* name)` |  | isGifFile, isImgFile, isVidFile |
+| 5906 | `isMediaFile(const char* name)` | MEDIA mode's own browser filter — everything MODE_VID can open (.bvid/.png/.jpg/.jpeg plus .wav/.mp3). | isAudioFile, isVidOrImgFile |
+| 5913 | `bvidEncodeFromGray(const uint8_t* gray, int srcW, int srcH, uint8_t* outFram...)` | Floyd-Steinberg-dithers `gray` (srcW x srcH, 1 byte/pixel) into a centered, letterboxed 128x128 1bpp frame (MSB-first per byte, row-major) — a C++ port of to... | free, ps_malloc |
+| 5967 | `loadOrConvertBvid(const String& path, uint8_t* outFrame2048)` | Cache-or-convert entry point for a still image path: `path` may be a native .bvid (read directly) or a .jpg/.jpeg/.png (decoded via imgDecodeGray() + encoded... | bvidEncodeFromGray, free, isGifFile, isImgFile, isVidFile, ps_malloc, write |
+| 6073 | `convertGifAnimToBvid(const String& path)` | Convert an animated GIF to a proper multi-frame .bvid, cached alongside the source as `<path>.anim.bvid` (+ `.anim.bvid.meta` for the same srcSize-based stal... | bvidEncodeFromGray, free, ps_malloc, write |
+| 6153 | `simtRecLine(bool on)` |  |  |
+| 6154 | `irBrowserMode(int m)` |  |  |
+| 6156 | `sdListDir(const String &path, bool(*filter)(const char*) = nullptr)` |  | irBrowserMode |
+| 6207 | `usbMscBeginEnter()` | NON-blocking: this used to sit in a delay() loop (and be retried from loop()), which froze the UI — B1 was never read — whenever something stayed busy. | audioDJForceQuiesce, audioDJPlayPause, audioSSForceQuiesce, audioStopAllSamples, millis |
+| 6216 | `usbMscPoll()` |  | audioDJCloseFiles, audioDJJobBusy, audioIsStreamingDone, audioSSCloseFiles, audioSSJobBusy, begin, grvSdBegin, millis |
+| 6254 | `usbMscExit()` | Hides the card from the USB host again, then forces a fresh SD remount so the app's own FatFs view picks up whatever the PC changed (new/deleted/renamed file... | delay, grvSdBegin, sdListDir |
+| 6270 | `buildSdFilePath()` |  |  |
+| 6280 | `stoneRebuildAudioIdx()` | Rebuild the STONE P2 cycle list: indices into sdFiles[] that are (non-".." ) audio files. |  |

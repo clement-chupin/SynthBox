@@ -133,6 +133,15 @@ private:
 // REC's tracks stay aligned with their master). 1 -> 2 channels copies; 2 -> 1 averages. Its live .smp (optional) is the mono mix at outRate,
 // valid for the WAV's final size. Every write is checked and the file read back at finish() (its size, header, format): a take written wrong
 // (the card's writes lost without an error when the internal RAM runs short) is reported, never kept as if it were whole. From one task.
+// The WAVs being written (2026-12-27, the owner: "ça bug un peu quand je fais FM1 et/ou DRUMS > record via B1 > utiliser de ce record dans
+// le SLICER"): a take picked while it still recorded was converted as far as it was on the card (1.2 s of 4) and that source kept for good.
+// Every RecWav open is listed here, and a path can be reserved (REC's loop: the master.wav it will replace); the sample loader leaves such a
+// file alone until it is closed, then loads it again (audio_engine.cpp's scanSources()). From any task.
+bool recWavBusy(const char* path);
+void recPathReserve(int slot, const char* path);   // slot 0..1; nullptr / "" frees it
+// A WAV's cache renamed with it (REC's audio.wav -> master.wav: its live .smp found under the new name)
+bool smpCacheRename(const char* fromSrc, const char* toSrc);
+
 class RecWav {
 public:
     bool begin(const char* path, uint8_t inCh, uint32_t inRate, uint8_t outCh, uint32_t outRate, bool live);

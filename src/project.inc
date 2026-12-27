@@ -615,28 +615,71 @@ static void pjLoopBegin() {   // loop() (the step block), no card: 0/L, what the
     snprintf(s_pjMsg, sizeof s_pjMsg, "BOUCLE EN COURS");
 }
 // the shared clock's step block (main.cpp), after the step's notes: the loop's start at the pattern's step 1
-static void pjLoopStep() { if (s_pjRec && s_pjLoop == 1 && pjLoopPos() == 0) pjLoopBegin(); }
+// (only here, 2026-12-27: a loop started by B1's second tap or by pjTick() when the pattern was "at its step 1" began wherever in that
+// step the tap fell, 17 ms after the downbeat in the simulator: the bar's first hit cut, the next one's attack at the loop's end, every
+// slice of it off the grid. Here the step's notes are queued and nothing of them rendered yet: the loop starts on their first frame.)
+static bool s_pjSeenStop = true;   // pjTick(): the transport stopped since the last step (its first step is the loop's 0/L)
+static void pjLoopStep() {
+    const bool first = s_pjSeenStop;
+    s_pjSeenStop = false;
+    if (s_pjRec && s_pjLoop == 1 && (first || pjLoopPos() == 0)) pjLoopBegin();
+}
+// The take for SLICER / SAMPL at once (2026-12-27, the owner: "ça bug un peu quand je fais FM1 et/ou DRUMS > record via B1 > utiliser
+// de ce record dans le SLICER. Je veux un système robuste et optimisé"): the master take writes its .smp while it records (RecWav's live
+// .smp: no conversion, playable the moment it closes); its path stays reserved until pjRecFinish() is done (and master.wav's, which a
+// loop may replace), so the sample loader waits instead of reading half a file (audio_engine.cpp's scanSources()); g_takeFrom /
+// g_takeDone tell a mode holding audio.wav that it became master.wav; a loop writes boucle.txt beside it ("PAS 16 BPM 120.00 MS 2000"):
+// SLICER cuts such a file on its steps.
+static void pjMasterPath(char* o, size_t n) {   // the folder's master.wav
+    const char* sl = strrchr(s_pjRecPath, '/');
+    snprintf(o, n, "%.*s/master.wav", sl ? (int)(sl - s_pjRecPath) : 0, s_pjRecPath);
+}
+static void pjLoopInfoWrite(uint32_t frames, uint32_t rate) {   // loop(), the card's write reserve held: boucle.txt beside the loop
+    char p[64]; const char* sl = strrchr(s_pjRecPath, '/');
+    snprintf(p, sizeof p, "%.*s/boucle.txt", sl ? (int)(sl - s_pjRecPath) : 0, s_pjRecPath);
+    char t[48];
+    const int n = snprintf(t, sizeof t, "PAS %d BPM %.2f MS %lu\n", s_pjLoopLen, (double)bpmF(),
+                           (unsigned long)(rate ? (uint64_t)frames * 1000u / rate : 0));
+    File f = SD.open(p, FILE_WRITE);
+    if (!f) { Serial.printf("[PROJ] %s: not written\n", p); return; }
+    f.setBufferSize(512);
+    if (f.write((const uint8_t*)t, (size_t)n) != (size_t)n) Serial.printf("[PROJ] %s: write failed\n", p);
+    f.close();
+}
 static void pjRecFinish() {   // loop(), locked: the take closed (its length in the WAV's header)
     SdWriteGuard g_;
     audioRecStop();
     s_pjRec = false;
+    const int loop = s_pjLoop;
     const bool wavOk = s_pjRecW.finish();
     if (!wavOk) { Serial.printf("[PROJ] %s: %lu writes failed or wrong when read back, removed\n", s_pjRecPath, (unsigned long)s_pjRecW.errors()); s_pjRecW.remove(); }
+    char fin[64]; snprintf(fin, sizeof fin, "%s", s_pjRecPath);   // (where the take ends: audio.wav, or master.wav beside its tracks)
+    bool renamed = false;
     if (s_pjStemOn || s_pjStemReady || s_pjStemPrepReq) {
-        pjStemsClose(s_pjLoop == 2 && s_pjRecN >= s_pjLoopN);
-        if (s_pjStemKept >= 2) {   // the master beside its tracks
-            char p[64]; const char* sl = strrchr(s_pjRecPath, '/');
-            snprintf(p, sizeof p, "%.*s/master.wav", sl ? (int)(sl - s_pjRecPath) : 0, s_pjRecPath);
+        pjStemsClose(loop == 2 && s_pjRecN >= s_pjLoopN);
+        if (s_pjStemKept >= 2 && wavOk) {   // the master beside its tracks
+            char p[64]; pjMasterPath(p, sizeof p);
             SD.remove(p);
             if (!SD.rename(s_pjRecPath, p)) Serial.printf("[PROJ] %s: not renamed\n", p);
+            else { smpCacheRename(s_pjRecPath, p); snprintf(fin, sizeof fin, "%s", p); renamed = true; }   // (its live .smp with it)
             Serial.printf("[PROJ] loop: master + %d tracks, %lu lost\n", s_pjStemKept, (unsigned long)audioRecLost());
         }
     }
-    if (s_pjLoop == 2 && s_pjStemKept >= 2) { snprintf(s_pjMsg, sizeof s_pjMsg, "MASTER + %d PISTES", s_pjStemKept); msgShow("BOUCLE ENREGISTREE", s_pjMsg); }
-    else if (s_pjLoop == 2) { snprintf(s_pjMsg, sizeof s_pjMsg, "BOUCLE %d PAS OK", s_pjLoopLen); msgShow("BOUCLE ENREGISTREE", s_pjMsg); }
-    else if (s_pjLoop == 1) { SD.remove(s_pjRecPath); snprintf(s_pjMsg, sizeof s_pjMsg, "BOUCLE ANNULEE"); }   // (nothing recorded yet)
+    if (loop == 2 && wavOk) pjLoopInfoWrite(s_pjRecW.frames(), s_pjRecW.rate());
+    if (loop == 2 && s_pjStemKept >= 2) { snprintf(s_pjMsg, sizeof s_pjMsg, "MASTER + %d PISTES", s_pjStemKept); msgShow("BOUCLE ENREGISTREE", s_pjMsg); }
+    else if (loop == 2) { snprintf(s_pjMsg, sizeof s_pjMsg, "BOUCLE %d PAS OK", s_pjLoopLen); msgShow("BOUCLE ENREGISTREE", s_pjMsg); }
+    else if (loop == 1) { SD.remove(s_pjRecPath); snprintf(s_pjMsg, sizeof s_pjMsg, "BOUCLE ANNULEE"); }   // (nothing recorded yet)
     else snprintf(s_pjMsg, sizeof s_pjMsg, "AUDIO %lus", (unsigned long)(s_pjRecN / audioSampleRate()));
-    if (!wavOk && s_pjLoop != 1) { snprintf(s_pjMsg, sizeof s_pjMsg, "CARTE: ECRITURE PERDUE"); msgShow("REC", s_pjMsg); }
+    if (!wavOk && loop != 1) { snprintf(s_pjMsg, sizeof s_pjMsg, "CARTE: ECRITURE PERDUE"); msgShow("REC", s_pjMsg); }
+    if (wavOk && loop != 1) {   // (SLICER / SAMPL holding audio.wav while it recorded: where it is now)
+        snprintf(g_takeFrom, sizeof g_takeFrom, "%s", s_pjRecPath);
+        snprintf(g_takeDone, sizeof g_takeDone, "%s", fin);
+        g_takeGen++;
+    }
+    // (last: the loader may read them now; audio.wav renamed stays reserved, gone: a mode holding it waits and follows it to master.wav
+    //  instead of failing on a missing file first; the next take reserves its own path)
+    recPathReserve(0, nullptr); recPathReserve(1, renamed ? s_pjRecPath : nullptr);
+    g_takeRec[0] = 0;
     s_pjLoop = 0;
     s_pjDoneReq = false;
 }
@@ -656,11 +699,13 @@ static void pjRecToggle() {
     PjLock l_;
     snprintf(s_pjRecPath, sizeof s_pjRecPath, "%s", p);
     s_pjLoop = 0; s_pjDoneReq = false;
-    if (!recWavOpen(s_pjRecW, p, false)) { s_pjRecW.abort(); snprintf(s_pjMsg, sizeof s_pjMsg, "CARTE: ECRITURE REFUSEE"); return; }
+    recPathReserve(1, p);                       // (busy until pjRecFinish() is done: see pjMasterPath())
+    if (!recWavOpen(s_pjRecW, p, true)) { s_pjRecW.abort(); recPathReserve(1, nullptr); snprintf(s_pjMsg, sizeof s_pjMsg, "CARTE: ECRITURE REFUSEE"); return; }
     audioRecSource(1);
-    if (!audioRecStart(s_pjRecW.channels())) { s_pjRecW.abort(); snprintf(s_pjMsg, sizeof s_pjMsg, "PLUS DE MEMOIRE"); return; }
+    if (!audioRecStart(s_pjRecW.channels())) { s_pjRecW.abort(); recPathReserve(1, nullptr); snprintf(s_pjMsg, sizeof s_pjMsg, "PLUS DE MEMOIRE"); return; }
     s_pjRecN = 0; s_pjRecMs = millis(); s_pjRecNum = s_pjNum;
     s_pjRec = true;
+    snprintf(g_takeRec, sizeof g_takeRec, "%s", p);
     snprintf(s_pjMsg, sizeof s_pjMsg, "AUDIO EN COURS");
 }
 
@@ -704,15 +749,16 @@ static void pjButton(int i) {   // B1..B3 while the panel is open
             SdWriteGuard g2_;
             PjLock l_;
             s_pjRecW.abort();
-            if (!recWavOpen(s_pjRecW, s_pjRecPath, false)) {             // (made again: emptied)
-                s_pjRecW.abort(); audioRecStop(); s_pjRec = false; snprintf(s_pjMsg, sizeof s_pjMsg, "CARTE: ECRITURE REFUSEE"); return;
+            if (!recWavOpen(s_pjRecW, s_pjRecPath, true)) {             // (made again: emptied)
+                s_pjRecW.abort(); audioRecStop(); s_pjRec = false; recPathReserve(1, nullptr); g_takeRec[0] = 0;
+                snprintf(s_pjMsg, sizeof s_pjMsg, "CARTE: ECRITURE REFUSEE"); return;
             }
+            { char m[64]; pjMasterPath(m, sizeof m); recPathReserve(0, m); }   // (the loop may end as master.wav: the old one left alone)
             s_pjRecN = 0;
             s_pjLoopLen = pjLoopLen();
             s_pjLoop = 1;
             s_pjStemPrepReq = true;                                 // (the task opens the tracks' files while it waits)
-            snprintf(s_pjMsg, sizeof s_pjMsg, "BOUCLE: ATTENTE 0/%d", s_pjLoopLen);
-            if (drum2Playing && pjLoopPos() == 0) pjLoopBegin();
+            snprintf(s_pjMsg, sizeof s_pjMsg, "BOUCLE: ATTENTE 0/%d", s_pjLoopLen);   // (the step block starts it: pjLoopStep())
         } else pjRecToggle();
     }
     else if (i == 1) { s_pjErr = "CARTE: ECRITURE REFUSEE"; s_pjCfgDone = pjSaveConfig(); snprintf(s_pjMsg, sizeof s_pjMsg, "%s", s_pjCfgDone ? "CONFIG OK" : s_pjErr); }
@@ -724,9 +770,7 @@ static void pjButton(int i) {   // B1..B3 while the panel is open
 }
 static void pjTick() {   // loop()
     SdWriteGuard g_;
-    static bool s_wasPlaying = false;   // one loop waiting: the transport started = the pattern's step 1
-    if (s_pjRec && s_pjLoop == 1 && drum2Playing && !s_wasPlaying) pjLoopBegin();
-    s_wasPlaying = drum2Playing;
+    if (!drum2Playing) s_pjSeenStop = true;   // (one loop waiting: the transport's first step will be its 0/L, pjLoopStep())
     if (s_pjRec && s_pjLoop == 1) while (audioRecTake(g_ioScratch, 512) > 0) {}   // (waiting for 0/L: dropped, no card)
 #if !(defined(ESP_PLATFORM) && !defined(SIMULATOR))
     { PjLock l_; pjWriterStep(); }   // (the board: the task "pjRec")
@@ -1175,6 +1219,7 @@ long simtProj(int what) {
 // the sampler's open files closed, the samples stopped; the synths, sequencers and the mode go on. Back: mounted again, the browser read.
 static void sdCardLost() {
     { PjLock l_; if (s_pjRec) { audioRecStop(); s_pjRec = false; s_pjLoop = 0; s_pjDoneReq = false; s_pjRecW.finish(); if (s_pjStemOn || s_pjStemReady || s_pjStemPrepReq) pjStemsClose(false); } }
+    recPathReserve(0, nullptr); recPathReserve(1, nullptr); g_takeRec[0] = 0;
     micRecStop();
     lpRecEnd(false);
     if (s_djRec) { audioRecStop(); s_djRec = false; s_djRecW.finish(); }

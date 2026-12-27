@@ -1,12 +1,12 @@
 # src/main.cpp § RACK STATE (MODE_RACK)
 
-src/main.cpp, lines 2140-3040, 70 functions.
+src/main.cpp, lines 2140-3041, 70 functions.
 
 > ---- MODE_FELUCA ("FM1"): the FM-1 custom firmwares' instruments and a 16-step pattern (felucca_host.h) ---- 128 instruments in 8 categories (src/fm1_bank.inc: Felucca's factory sounds, Baud Girl's VA pack and GrvEP's own on their engines; the owner, 2026-11-13). Template SYNTH: P2 = the instrument (all of them in a row), click = the next category P3 = BPM (as everywhere)   P4-P7 = its engine's four knobs (Felucca's HOME knobs; VA: Cutoff, Res, Env, Decay) B1 = FX   B2 = play / stop the pattern   B3 = record on / off   B2 + B3 held together = clear   B4 = octave JX left / right = the previous / next of the 4 patterns, JY down held = clear it (the owner, 2026-11-13: the joystick for the sequencer)
 
-Calls into: [src/modes/drums2.inc](./src_modes_drums2_inc.md) (43), [src/modes/rack_seq.inc](./src_modes_rack_seq_inc.md) (32), [src/main.cpp § SS2 STATE](./src_main_cpp_SS2_STATE.md) (26), [ritual/core/rack.c](./ritual_core_rack_c.md) (26), [src/felucca_host.c](./src_felucca_host_c.md) (19), [src/modes/mpc.inc](./src_modes_mpc_inc.md) (16), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (12), [src/audio_engine.cpp § DX7 (FM2's sound since 2026-12-11)](./src_audio_engine_cpp_DX7_FM2_s_sound_since_2026_12_11.md) (11), [src/main.cpp § SAMPLE BROWSER](./src_main_cpp_SAMPLE_BROWSER.md) (10), [src/modes/siren.inc](./src_modes_siren_inc.md) (10), [src/modes/polyr.inc](./src_modes_polyr_inc.md) (8), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (6)
+Calls into: [src/modes/drums2.inc](./src_modes_drums2_inc.md) (43), [src/modes/rack_seq.inc](./src_modes_rack_seq_inc.md) (32), [src/main.cpp § SS2 STATE](./src_main_cpp_SS2_STATE.md) (26), [ritual/core/rack.c](./ritual_core_rack_c.md) (26), [src/felucca_host.c](./src_felucca_host_c.md) (19), [src/modes/mpc.inc](./src_modes_mpc_inc.md) (16), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (12), [src/audio_engine.cpp § DX7 (FM2's sound since 2026-12-11)](./src_audio_engine_cpp_DX7_FM2_s_sound_since_2026_12_11.md) (11), [src/modes/siren.inc](./src_modes_siren_inc.md) (11), [src/main.cpp § SAMPLE BROWSER](./src_main_cpp_SAMPLE_BROWSER.md) (10), [src/modes/polyr.inc](./src_modes_polyr_inc.md) (8), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (6)
 
-Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (25), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (21), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (18), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (8), [src/main.cpp § SEQUENCER TRANSPORT](./src_main_cpp_SEQUENCER_TRANSPORT.md) (8), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (8), [src/arp_menu.inc](./src_arp_menu_inc.md) (6), [src/scale_menu.inc](./src_scale_menu_inc.md) (6), [src/beat_menu.inc](./src_beat_menu_inc.md) (3), [src/main.cpp § SS2 STATE](./src_main_cpp_SS2_STATE.md) (3), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (3), [src/main.cpp § MODE_MASTER: the mixer](./src_main_cpp_MODE_MASTER_the_mixer.md) (3)
+Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (28), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (20), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (18), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (8), [src/main.cpp § SEQUENCER TRANSPORT](./src_main_cpp_SEQUENCER_TRANSPORT.md) (8), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (8), [src/arp_menu.inc](./src_arp_menu_inc.md) (6), [src/scale_menu.inc](./src_scale_menu_inc.md) (6), [src/modes/siren.inc](./src_modes_siren_inc.md) (5), [src/beat_menu.inc](./src_beat_menu_inc.md) (3), [src/main.cpp § SS2 STATE](./src_main_cpp_SS2_STATE.md) (3), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (3)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
@@ -34,49 +34,49 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (25), [src/main.cpp 
 | 2352 | `feApplySound()` |  | audioFeAllOff, audioFeLoad, fe_inst_count, fm1Count, fm1IsKit, fm1Kit, fm1ScanKits, fm1SdKitLoad |
 | 2364 | `fmPatternRelease(uint8_t t)` |  | fmNoteOff |
 | 2368 | `fm1SeqClear()` |  | fmSi |
-| 2387 | `fm1ClearAskOpen(uint8_t si = 2)` |  | arSeqTake, dxCurPat, dxEnsure, dxGestClear, dxGestCopy, dxGestLiveNext, dxGestPick, dxGestQueueNow +87 |
-| 2504 | `fm1ClearAskClose(bool validate)` |  | bigPopupShow, dxPatClear, fm1SeqClear, geNewPop, mpPatClear, msgShow, pyPatClear, rkPatClear +3 |
-| 2522 | `fm1PatSelect(int p)` | Another pattern: the notes of this one end, the step goes on (a switch in time). | fmSi, seqPatSelect |
-| 2529 | `fmQueueAny(uint8_t t, uint8_t p)` | any of GEST's 8 (MASTER): the same rule, track t | fmSi, seqPatSelect |
-| 2536 | `fmQueueApply(uint8_t t)` | At the bar's start (the shared tick, before the step plays): the queued pattern takes over, from its step 1. | fmSi, seqAbsStep, seqPatSelect |
-| 2544 | `fm1Pages()` | The pages (16 steps each) and the length: B2 held + the joystick (the owner, 2026-11-25). | fm1CurLen |
-| 2545 | `fm1ShownPage()` |  | fm1Pages |
-| 2550 | `fm1PageStep(int d)` | from SUIVI: the page next to the one shown (wrapping); past the last / first: SUIVI | bigPopupShow, fm1Pages, fm1ShownPage |
-| 2564 | `fm1CursorMove(int d)` | The cursor a step left / right (the joystick alone, JX), wrapping on the pattern's length; | fm1CurLen |
-| 2571 | `fm1StepHasNote(const Fm1Step& x)` |  |  |
-| 2574 | `fm1LenChange(bool twice)` | x2: the pattern twice as long; | bigPopupShow, fm1CurLen, fm1Pages, fm1StepHasNote |
-| 2597 | `fm1NextCategory()` | The click: the first instrument of the next category. | audioFeAllOff, feApplySound, fe_cat_count, fe_inst_cat, fe_inst_count, fm1CatName, fm1IsKit, fm1Name +1 |
-| 2610 | `fm1InitPatterns()` | The factory patterns, in A minor as the other sequencers' (initGestPresets()): pattern 1 empty (as every mode's, the owner 2026-11-13), then an arpeggio, the... | put |
-| 2640 | `fmStepPlay(uint8_t t)` | From the shared sequencer tick, at each new drum2Step (BPM, or the computer's MIDI clock): end the notes whose length ran out, then start the step's own (GES... | arSeqTake, fm1IsKit, fmNoteOff, fmNoteOn, fmOct, fmPatOf, fmPos, fmQueueApply +1 |
-| 2665 | `fm1StepRecord(uint8_t note, uint8_t vel)` | A key while recording: stored on the nearest step (this one, or the next when past its half), length set at release. | fm1CurLen, fm1StepHasNote, fmSi, seqStepPut, seqStepRemapMask |
-| 2693 | `stepJoyRepeat(float jx)` | Held notes in step entry (2026-12-22, the owner: "si je veux enregistrer des notes maintenues, que je fasse REC on, je maintiens les notes, et je me déplace ... | millis |
-| 2701 | `fm1StepExtend(int d)` |  | fm1CurLen, grvClamp, max |
-| 2713 | `fm1StepJoy(float jx)` |  | fm1CursorMove, fm1StepExtend, stepJoyRepeat |
-| 2717 | `fm1RecordPress(uint8_t row, uint8_t col, uint8_t note, uint8_t vel)` |  | bpmF, fm1CurLen, fm1StepRecord, fmSi, millis, seqStepPut, seqStepRemapKeys |
-| 2731 | `fm1RecordRelease(uint8_t row, uint8_t col)` |  | bpmF, fm1CurLen, millis |
-| 2782 | `rackPresetOsc(rack_t *r, int row, int wave, int coarse = 0, int fine = 0)` | Factory racks (the owner, 2026-11-13: "des presets au mode RACK, me permettant de tester facilement plusieurs pipelines"): the menu's last family, PRESET, re... | rack_insert_row |
-| 2788 | `rackPresetAdd(rack_t *r, int row, module_type_t t)` |  | rack_add_m, rack_insert_row |
-| 2792 | `rackPresetFilter(rack_t *r, int row, int type, float cut, float res, float...)` |  | rackPresetAdd |
-| 2800 | `rackPresetAim(rack_t *r, int mod, int tgt, int param, float depth)` | A modulator (LFO / ENV / an OSC) aimed at `param` of the module in slot `tgt`, at `depth` (the target's unit). | rack_depth_index |
-| 2807 | `rackPresetAcid(rack_t *r)` | saw -> ladder low-pass, high resonance, short envelope -> saturator; delay | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 2816 | `rackPresetSupersaw(rack_t *r)` | the SSaw engine -> LP24; chorus and reverb on the sum | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 2826 | `rackPresetPluck(rack_t *r)` | the Karplus string engine -> low-pass; a ping-pong delay | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 2833 | `rackPresetFmBell(rack_t *r)` | two sines: the second (muted, +19 st) modulates the first's pitch; an envelope on that depth | rackPresetAdd, rackPresetAim, rackPresetOsc, rack_clear |
-| 2842 | `rackPresetBranches(rack_t *r)` | branch 1: saw -> low-pass; branch 2: pulse an octave up -> high-pass; a delay on the mix | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 2852 | `rackPresetPad(rack_t *r)` | two detuned saws -> low-pass swept by a slow LFO; ensemble and a long reverb | rackPresetAdd, rackPresetAim, rackPresetFilter, rackPresetOsc, rack_clear |
-| 2864 | `rackPresetModal(rack_t *r)` | the Modal engine -> a tuned resonator a fifth up; reverb | rackPresetAdd, rackPresetOsc, rack_clear |
-| 2872 | `rackPresetRing(rack_t *r)` | triangle -> ring modulator -> phaser (per voice); reverb | rackPresetAdd, rackPresetOsc, rack_clear |
-| 2881 | `rackPresetVowel(rack_t *r)` | the Vowel engine, its morph swept by an LFO; chorus | rackPresetAdd, rackPresetAim, rackPresetOsc, rack_clear |
-| 2890 | `rackPresetCrush(rack_t *r)` | pulse -> bit crusher -> low-pass with an envelope -> cabinet | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 2902 | `rackPresetFm2Lead(rack_t *r)` | More factory racks (the owner, 2026-11-13: "rajouter plus de preset"), among them ones standing for the modes removed that day (AMBNT -> AMBIENT, SERUM -> WA... | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 2910 | `rackPresetFoldBass(rack_t *r)` | the Fold engine an octave down -> ladder with an envelope -> saturator | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 2918 | `rackPresetAddOrgan(rack_t *r)` | the additive engine -> chorus -> a small reverb | rackPresetAdd, rackPresetOsc, rack_clear |
-| 2926 | `rackPresetDust(rack_t *r)` | the Dust engine, dense -> low-pass -> a long reverb (rain) | rackPresetAdd, rackPresetOsc, rack_clear |
-| 2937 | `rackPresetStrings(rack_t *r)` | the string engine -> ensemble -> reverb | rackPresetAdd, rackPresetOsc, rack_clear |
-| 2944 | `rackPresetAmbient(rack_t *r)` | AMBNT's drone: two detuned saws and a sub, a low-pass breathing on a slow LFO, a big reverb | rackPresetAdd, rackPresetAim, rackPresetFilter, rackPresetOsc, rack_clear |
-| 2956 | `rackPresetWavetable(rack_t *r)` | SERUM's moving wavetable: the SSaw engine, its morph swept by an LFO -> LP24 -> chorus | rackPresetAdd, rackPresetAim, rackPresetFilter, rackPresetOsc, rack_clear |
-| 2966 | `rackPresetSquelch(rack_t *r)` | a pulse -> ladder, very resonant, short envelope -> saturator; delay | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 2976 | `rackPresetFlangePad(rack_t *r)` | two detuned saws -> flanger -> reverb | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 2985 | `rackPresetTremKeys(rack_t *r)` | a triangle -> tremolo -> reverb (an electric piano's wobble) | rackPresetAdd, rackPresetOsc, rack_clear |
-| 2993 | `rackPresetPunchBass(rack_t *r)` | a sine an octave down with a saw -> compressor -> cabinet | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
-| 3002 | `rackPresetSpectral(rack_t *r)` | a saw -> the spectral processor on the sum -> reverb | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 2387 | `fm1ClearAskOpen(uint8_t si = 2)` |  | arSeqTake, dxCurPat, dxEnsure, dxGestClear, dxGestCopy, dxGestLiveNext, dxGestPick, dxGestQueueNow +88 |
+| 2505 | `fm1ClearAskClose(bool validate)` |  | bigPopupShow, dxPatClear, fm1SeqClear, geNewPop, mpPatClear, msgShow, pyPatClear, rkPatClear +3 |
+| 2523 | `fm1PatSelect(int p)` | Another pattern: the notes of this one end, the step goes on (a switch in time). | fmSi, seqPatSelect |
+| 2530 | `fmQueueAny(uint8_t t, uint8_t p)` | any of GEST's 8 (MASTER): the same rule, track t | fmSi, seqPatSelect |
+| 2537 | `fmQueueApply(uint8_t t)` | At the bar's start (the shared tick, before the step plays): the queued pattern takes over, from its step 1. | fmSi, seqAbsStep, seqPatSelect |
+| 2545 | `fm1Pages()` | The pages (16 steps each) and the length: B2 held + the joystick (the owner, 2026-11-25). | fm1CurLen |
+| 2546 | `fm1ShownPage()` |  | fm1Pages |
+| 2551 | `fm1PageStep(int d)` | from SUIVI: the page next to the one shown (wrapping); past the last / first: SUIVI | bigPopupShow, fm1Pages, fm1ShownPage |
+| 2565 | `fm1CursorMove(int d)` | The cursor a step left / right (the joystick alone, JX), wrapping on the pattern's length; | fm1CurLen |
+| 2572 | `fm1StepHasNote(const Fm1Step& x)` |  |  |
+| 2575 | `fm1LenChange(bool twice)` | x2: the pattern twice as long; | bigPopupShow, fm1CurLen, fm1Pages, fm1StepHasNote |
+| 2598 | `fm1NextCategory()` | The click: the first instrument of the next category. | audioFeAllOff, feApplySound, fe_cat_count, fe_inst_cat, fe_inst_count, fm1CatName, fm1IsKit, fm1Name +1 |
+| 2611 | `fm1InitPatterns()` | The factory patterns, in A minor as the other sequencers' (initGestPresets()): pattern 1 empty (as every mode's, the owner 2026-11-13), then an arpeggio, the... | put |
+| 2641 | `fmStepPlay(uint8_t t)` | From the shared sequencer tick, at each new drum2Step (BPM, or the computer's MIDI clock): end the notes whose length ran out, then start the step's own (GES... | arSeqTake, fm1IsKit, fmNoteOff, fmNoteOn, fmOct, fmPatOf, fmPos, fmQueueApply +1 |
+| 2666 | `fm1StepRecord(uint8_t note, uint8_t vel)` | A key while recording: stored on the nearest step (this one, or the next when past its half), length set at release. | fm1CurLen, fm1StepHasNote, fmSi, seqStepPut, seqStepRemapMask |
+| 2694 | `stepJoyRepeat(float jx)` | Held notes in step entry (2026-12-22, the owner: "si je veux enregistrer des notes maintenues, que je fasse REC on, je maintiens les notes, et je me déplace ... | millis |
+| 2702 | `fm1StepExtend(int d)` |  | fm1CurLen, grvClamp, max |
+| 2714 | `fm1StepJoy(float jx)` |  | fm1CursorMove, fm1StepExtend, stepJoyRepeat |
+| 2718 | `fm1RecordPress(uint8_t row, uint8_t col, uint8_t note, uint8_t vel)` |  | bpmF, fm1CurLen, fm1StepRecord, fmSi, millis, seqStepPut, seqStepRemapKeys |
+| 2732 | `fm1RecordRelease(uint8_t row, uint8_t col)` |  | bpmF, fm1CurLen, millis |
+| 2783 | `rackPresetOsc(rack_t *r, int row, int wave, int coarse = 0, int fine = 0)` | Factory racks (the owner, 2026-11-13: "des presets au mode RACK, me permettant de tester facilement plusieurs pipelines"): the menu's last family, PRESET, re... | rack_insert_row |
+| 2789 | `rackPresetAdd(rack_t *r, int row, module_type_t t)` |  | rack_add_m, rack_insert_row |
+| 2793 | `rackPresetFilter(rack_t *r, int row, int type, float cut, float res, float...)` |  | rackPresetAdd |
+| 2801 | `rackPresetAim(rack_t *r, int mod, int tgt, int param, float depth)` | A modulator (LFO / ENV / an OSC) aimed at `param` of the module in slot `tgt`, at `depth` (the target's unit). | rack_depth_index |
+| 2808 | `rackPresetAcid(rack_t *r)` | saw -> ladder low-pass, high resonance, short envelope -> saturator; delay | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 2817 | `rackPresetSupersaw(rack_t *r)` | the SSaw engine -> LP24; chorus and reverb on the sum | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 2827 | `rackPresetPluck(rack_t *r)` | the Karplus string engine -> low-pass; a ping-pong delay | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 2834 | `rackPresetFmBell(rack_t *r)` | two sines: the second (muted, +19 st) modulates the first's pitch; an envelope on that depth | rackPresetAdd, rackPresetAim, rackPresetOsc, rack_clear |
+| 2843 | `rackPresetBranches(rack_t *r)` | branch 1: saw -> low-pass; branch 2: pulse an octave up -> high-pass; a delay on the mix | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 2853 | `rackPresetPad(rack_t *r)` | two detuned saws -> low-pass swept by a slow LFO; ensemble and a long reverb | rackPresetAdd, rackPresetAim, rackPresetFilter, rackPresetOsc, rack_clear |
+| 2865 | `rackPresetModal(rack_t *r)` | the Modal engine -> a tuned resonator a fifth up; reverb | rackPresetAdd, rackPresetOsc, rack_clear |
+| 2873 | `rackPresetRing(rack_t *r)` | triangle -> ring modulator -> phaser (per voice); reverb | rackPresetAdd, rackPresetOsc, rack_clear |
+| 2882 | `rackPresetVowel(rack_t *r)` | the Vowel engine, its morph swept by an LFO; chorus | rackPresetAdd, rackPresetAim, rackPresetOsc, rack_clear |
+| 2891 | `rackPresetCrush(rack_t *r)` | pulse -> bit crusher -> low-pass with an envelope -> cabinet | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 2903 | `rackPresetFm2Lead(rack_t *r)` | More factory racks (the owner, 2026-11-13: "rajouter plus de preset"), among them ones standing for the modes removed that day (AMBNT -> AMBIENT, SERUM -> WA... | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 2911 | `rackPresetFoldBass(rack_t *r)` | the Fold engine an octave down -> ladder with an envelope -> saturator | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 2919 | `rackPresetAddOrgan(rack_t *r)` | the additive engine -> chorus -> a small reverb | rackPresetAdd, rackPresetOsc, rack_clear |
+| 2927 | `rackPresetDust(rack_t *r)` | the Dust engine, dense -> low-pass -> a long reverb (rain) | rackPresetAdd, rackPresetOsc, rack_clear |
+| 2938 | `rackPresetStrings(rack_t *r)` | the string engine -> ensemble -> reverb | rackPresetAdd, rackPresetOsc, rack_clear |
+| 2945 | `rackPresetAmbient(rack_t *r)` | AMBNT's drone: two detuned saws and a sub, a low-pass breathing on a slow LFO, a big reverb | rackPresetAdd, rackPresetAim, rackPresetFilter, rackPresetOsc, rack_clear |
+| 2957 | `rackPresetWavetable(rack_t *r)` | SERUM's moving wavetable: the SSaw engine, its morph swept by an LFO -> LP24 -> chorus | rackPresetAdd, rackPresetAim, rackPresetFilter, rackPresetOsc, rack_clear |
+| 2967 | `rackPresetSquelch(rack_t *r)` | a pulse -> ladder, very resonant, short envelope -> saturator; delay | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 2977 | `rackPresetFlangePad(rack_t *r)` | two detuned saws -> flanger -> reverb | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 2986 | `rackPresetTremKeys(rack_t *r)` | a triangle -> tremolo -> reverb (an electric piano's wobble) | rackPresetAdd, rackPresetOsc, rack_clear |
+| 2994 | `rackPresetPunchBass(rack_t *r)` | a sine an octave down with a saw -> compressor -> cabinet | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |
+| 3003 | `rackPresetSpectral(rack_t *r)` | a saw -> the spectral processor on the sum -> reverb | rackPresetAdd, rackPresetFilter, rackPresetOsc, rack_clear |

@@ -70,6 +70,7 @@ public:
         const float sat = 1.0f + age_ * 2.0f, invSat = 1.0f / sat;
         const float dd = (d1 - d0) / (float)n, hiss = age_ * 0.006f;
         const q15 *in[2] = {p.in[0] ? p.in[0] : ctx.silence, p.in[1] ? p.in[1] : (p.in[0] ? p.in[0] : ctx.silence)};
+        const int nch = in[0] == in[1] ? 1 : 2;   // (the same buffer twice, 2026-12-27: MONO's master chain, a mono row: one side computed)
         for (int i = 0; i < n; i++) {
             buf_[0][w_] = in[0][i]; buf_[1][w_] = in[1][i];
             const float d = d0 + dd * (float)i;
@@ -79,15 +80,18 @@ public:
             w_ = (w_ + 1) & (kLen - 1);
             noise_ = noise_ * 1664525u + 1013904223u;
             const float nz = ((float)(int32_t)noise_ * (1.0f / 2147483648.0f)) * hiss;
-            for (int ch = 0; ch < 2; ch++) {
+            for (int ch = 0; ch < nch; ch++) {
                 const int16_t *bf = buf_[ch];
                 float w = ((float)bf[a] + ((float)bf[b] - (float)bf[a]) * f) * (1.0f / 32768.0f);
                 w = mfx::tanhR(w * sat) * invSat + nz;
                 lp_[ch] += (w - lp_[ch]) * lpk;
                 const float dry = (float)in[ch][i] * (1.0f / 32768.0f);
-                if (p.out[ch]) p.out[ch][i] = (q15)mfx::sat16((dry + (lp_[ch] - dry) * mix_) * 32768.0f);
+                const q15 v = (q15)mfx::sat16((dry + (lp_[ch] - dry) * mix_) * 32768.0f);
+                if (p.out[ch]) p.out[ch][i] = v;
+                if (nch == 1 && p.out[1]) p.out[1][i] = v;
             }
         }
+        if (nch == 1) lp_[1] = lp_[0];
     }
 private:
     static constexpr int kLen = 1024;

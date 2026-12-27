@@ -1,0 +1,64 @@
+# 138 — le PLAY joue le pas 0 tout de suite (2026-12-27, trouvé avec le REC d'une boucle vers SLICER) : chaque départ mettait le pas 0
+# et l'heure, mais le premier bloc des pas venait une double croche plus tard et avançait déjà au pas 1 : le premier temps d'un motif
+# n'était jamais entendu au PLAY (le premier kick, le premier clic du métronome), une boucle armée à l'arrêt enregistrait une première
+# double croche muette, et sous l'horloge d'un ordinateur chaque pas tombait un cran avant le sien. Maintenant le premier passage
+# après un départ est ce pas 0 : pas d'avance, rien d'un changement de mesure (LIVE, SONG, CHAIN), la grille part de là ; les
+# positions ensuite sont les mêmes qu'avant.
+bpm 120
+mode DRUMS
+wait 300
+enc B 1
+wait 300
+expect playing == 0
+measure
+wait 100
+expect rms == 0
+# PLAY : le kick du pas 0 sonne dans les 100 ms (il attendait la mesure suivante, 2 s)
+hwfn 1 press
+measure
+wait 100
+expect playing == 1
+expect rms > 1000
+expect dxhits >= 1
+expect steps == 0
+wait 60
+expect steps == 1
+hwfn 1 press
+wait 300
+expect playing == 0
+
+# FM1 : la position au départ et une double croche après, comme avant (fm1pos compte depuis 1)
+mode FM1
+wait 300
+hwfn 1 down
+wait 100
+hwfn 1 up
+wait 5
+expect playing == 1
+expect fm1pos == 1
+wait 125
+expect fm1pos == 2
+hwfn 1 press
+wait 300
+expect playing == 0
+
+# sous l'horloge d'un ordinateur qui tourne déjà (des tops reçus à l'arrêt) : Start = le pas 0 à cet instant (avant : le pas 1 tout de
+# suite, un `seen16` resté d'avant), le pas 1 six tops après, puis un pas tous les 6 tops (steps compte depuis le début du test : 3 avant)
+mode DRUMS
+wait 300
+midiclock 120 2
+expect playing == 0
+expect steps == 3
+midi 0xFA 0 0
+measure
+midiclock 120 0.2
+expect playing == 1
+expect rms > 1000
+expect steps == 3
+midiclock 120 0.1
+expect steps == 4
+midiclock 120 3.7
+wait 10
+expect steps == 19
+midi 0xFC 0 0
+expect playing == 0

@@ -1,0 +1,52 @@
+# Le potard VOLUME tourné pendant qu'on joue (le propriétaire, 2026-12-26 : « Le synthé grésille parfois quand je tourne le potard de
+# volume en même temps que je joue qqch ») : chaque moteur changeait son niveau par paliers à chaque bloc (et les pads recevaient tous
+# leurs réglages à chaque cran) ; le volume est maintenant appliqué une fois, au mixage, avec une rampe de ~5 ms. Le saut le plus grand
+# (jump, la plus grande différence seconde) reste celui du son tenu seul, et les niveaux suivent le volume comme avant.
+mode FM1
+wait 300
+key 0 0 down
+wait 600
+measure
+wait 1500
+show tenu
+expect jump < 30
+measure
+vol 0.5
+wait 20
+vol 1.5
+wait 20
+vol 0.3
+wait 20
+vol 1.0
+wait 20
+vol 0.6
+wait 30
+vol 0.62
+wait 20
+vol 0.65
+wait 20
+vol 0.68
+wait 20
+show balaye
+expect jump < 30
+expect clip == 0
+key 0 0 up
+wait 1500
+# DRUMS (les pads) : un coup à 1.0 puis à 0.5, la moitié du niveau
+mode DRUMS
+vol 1.0
+wait 300
+measure
+hwpad 3 0 press
+wait 300
+show kick1
+expect rms > 1200
+vol 0.5
+wait 600
+measure
+hwpad 3 0 press
+wait 300
+show kick05
+# (la moitié du coup à 1.0)
+expect rms > 600
+expect rms < 720

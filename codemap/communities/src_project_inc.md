@@ -1,12 +1,12 @@
 # src/project.inc
 
-src/project.inc, lines 142-1192, 68 functions.
+src/project.inc, lines 142-1237, 70 functions.
 
 > REC and LOAD (2026-12-04, the owner: "une fonctionnalité REC dans tous les modes, qui permet de choisir d'enregistrer sur la carte sd : l'audio, la config actuelle (l'instrument choisi, le pattern édité, les paramètres, les automations de paramètres...), un screenshot de l'écran actuel" + "un mode LOAD qui vient charger une config, et qui nous place dans le dernier mode sélectionné"; picked: B1 + B3 together open REC, a config is the whole project). REC (HWV2: B1 + B3 pressed together, hwv2QuickTick()): a panel over the mode, B1 the AUDIO (the output, mono 16-bit 44.1 kHz, as DJ's "mix to the card": started, stopped by B1 again from the panel), B2 the CONFIG, B3 the SCREEN (the next frame without the panel, a 24-bit BMP). A key, an F key or encoder A's push closes it. Everything a panel saves goes in one folder, /PROJETS/Pnnn/ (projet.grv,
 
-Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (25), [include/grv_color.h](./include_grv_color_h.md) (22), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (21), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (21), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (13), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (8), [src/main.cpp § SS2 STATE](./src_main_cpp_SS2_STATE.md) (7), [src/hwv2/codec_es8388.cpp](./src_hwv2_codec_es8388_cpp.md) (5), [src/hwv2/wifi_xfer.cpp](./src_hwv2_wifi_xfer_cpp.md) (5), [simulator/sim_window_hwv2.cpp](./simulator_sim_window_hwv2_cpp.md) (5), [src/main.cpp § FX STATE](./src_main_cpp_FX_STATE.md) (4), [src/audio_engine.cpp § DX7 (FM2's sound since 2026-12-11)](./src_audio_engine_cpp_DX7_FM2_s_sound_since_2026_12_11.md) (4)
+Calls into: [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (25), [include/grv_color.h](./include_grv_color_h.md) (22), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (21), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (21), [src/smp_import.cpp](./src_smp_import_cpp.md) (14), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (13), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (8), [src/main.cpp § SS2 STATE](./src_main_cpp_SS2_STATE.md) (7), [src/hwv2/codec_es8388.cpp](./src_hwv2_codec_es8388_cpp.md) (5), [src/hwv2/wifi_xfer.cpp](./src_hwv2_wifi_xfer_cpp.md) (5), [simulator/sim_window_hwv2.cpp](./simulator_sim_window_hwv2_cpp.md) (5), [src/main.cpp § FX STATE](./src_main_cpp_FX_STATE.md) (4)
 
-Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (23), [src/main.cpp § SEQUENCER TRANSPORT](./src_main_cpp_SEQUENCER_TRANSPORT.md) (20), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (16), [src/hw_test.cpp](./src_hw_test_cpp.md) (13), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (4), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (2), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (1), [src/main.cpp § DISPLAY TASK](./src_main_cpp_DISPLAY_TASK.md) (1)
+Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (23), [src/main.cpp § SEQUENCER TRANSPORT](./src_main_cpp_SEQUENCER_TRANSPORT.md) (20), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (16), [src/hw_test.cpp](./src_hw_test_cpp.md) (13), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (5), [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AUDIO_HANDLER.md) (2), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (1), [src/main.cpp § DISPLAY TASK](./src_main_cpp_DISPLAY_TASK.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
@@ -35,46 +35,48 @@ Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (23), [src/ma
 | 596 | `pjLoopLen()` | the loop's length: the shown mode's pattern (FM1 / DX7, MPC's bars, BEAT's PAS elsewhere), 16 steps where there is none | fmLen, seqCurLen, simtMpc |
 | 604 | `pjLoopPos()` | where the pattern is, 0..L-1 | fmPos |
 | 608 | `pjLoopBegin()` | loop() (the step block), no card: 0/L, what the ring holds is from before it, dropped; the loop from now | audioRecStemPeakReset, audioRecTake, audioSampleRate, bpmF, millis, pjStemsStart |
-| 618 | `pjLoopStep()` | the shared clock's step block (main.cpp), after the step's notes: the loop's start at the pattern's step 1 | pjLoopBegin, pjLoopPos |
-| 619 | `pjRecFinish()` | loop(), locked: the take closed (its length in the WAV's header) | audioRecLost, audioRecStop, audioSampleRate, finish, msgShow, pjStemsClose, remove |
-| 643 | `pjRecToggle()` |  | abort, audioRecSource, audioRecStart, djRecording, ldLoad, ldMove, ldScan, millis +5 |
-| 674 | `pjListOpen()` | ---- the panel ---- The panel's 4th choice (2026-12-05, the owner: "une 4ème option de load config, ce serait un accès beaucoup plus simple que le mode dédié... | ldScan |
-| 675 | `pjEnc(int d)` |  | ldMove, pjListOpen |
-| 676 | `pjPushB()` |  | ldLoad, pjListOpen |
-| 682 | `pjFnKey(uint8_t f)` | F1..F4 (0..3) while the panel is open: F4 the list (again: back), the others close it | pjListOpen |
-| 686 | `pjBtnLabel(int i, char* lbl, size_t n)` |  |  |
-| 690 | `pjOpen()` |  |  |
-| 697 | `pjClose()` |  |  |
-| 698 | `pjIsOpen()` |  |  |
-| 699 | `pjButton(int i)` | B1..B3 while the panel is open | abort, audioRecStop, millis, pjLoopBegin, pjLoopLen, pjLoopPos, pjPushB, pjRecToggle +3 |
-| 725 | `pjTick()` | loop() | audioRecTake, drawScreen, free, joyStepY, millis, msgShow, pjEnc, pjLoopBegin +3 |
-| 749 | `pjDraw()` | drawScreen(), over the mode | colRect, millis |
-| 819 | `ldScan()` | The projects of /PROJETS (the folders holding a projet.grv, newest first), each its name (2026-12-08, the owner: "un mode de gestion des preset enregistrés, ... | ldReadPreview, psReadName |
-| 865 | `ldLoad()` |  | msgShow, pjApply, pjLoadFile |
-| 876 | `ldRescanAt(int num)` | the list read again, the cursor on that folder (or where it was) | ldScan, min |
-| 883 | `ldDeleteNow()` | the picked folder: its files, then itself (never anything outside it) | ldRescanAt, remove |
-| 903 | `ldNameOpen()` |  | psWordIdx, random |
-| 914 | `ldNameStep(int col, int d)` | a wheel turned (stops at its list's ends) | grvClamp |
-| 919 | `ldNameRandom()` |  | random |
-| 920 | `ldNameSaveNow()` |  | msgShow, psWriteName |
-| 929 | `ldAskLoad()` | The three actions, from any hook (done by ldTick()) |  |
-| 930 | `ldB1()` |  | ldAskLoad |
-| 935 | `ldB2()` |  | ldNameOpen, ldNameRandom |
-| 940 | `ldB3()` |  |  |
-| 945 | `ldPushB()` |  | ldAskLoad |
-| 946 | `ldMove(int d)` |  |  |
-| 948 | `ldEnc(int ea, int eb)` | Encoders (HWV2, main.cpp): naming, A the noun and B the adjective (a fast turn x4); | abs, ldMove, ldNameStep, millis |
-| 959 | `ldEnter(uint8_t prev)` |  | ldScan |
-| 961 | `ldButton(uint8_t btn, bool pressed)` | The old buttons (HWV1's B1 / B2 / B4; | ldB1, ldB2, ldB3 |
-| 965 | `ldModeBtn(int i, char* lbl, size_t n, bool act)` | HWV2's B1..B3 | ldB1, ldB2, ldB3 |
-| 971 | `ldKey(uint8_t row, uint8_t col, bool pressed)` | the 16 keys: the list's first 16 (the picked key again: loaded) | ldAskLoad |
-| 979 | `ldPots()` |  |  |
-| 980 | `ldTick()` |  | joyStepY, ldDeleteNow, ldLoad, ldMove, ldNameSaveNow, ldNameStep, ldReadPreview, msgShow +1 |
-| 999 | `ldLabels()` |  |  |
-| 1003 | `ldReadPreview()` | the picked project's screen, if any | smpBigAlloc |
-| 1022 | `ldLeds()` |  | crdToIdx |
-| 1032 | `ldDrawNaming()` | two wheels: the noun, the adjective; the picked words in the middle, boxed | colRect |
-| 1076 | `ldDraw(char* buf, size_t bufN)` |  | colBgBegin, colBgRect, colRect, ldDrawNaming |
-| 1140 | `simtProj(int what)` | The test runner's metrics (pjopen, pjcount, pjnum, pjcfg, pjshot, pjrec, pjaudios, pjknob1) | audioFeKnobValue, ldScan, psWordIdx |
-| 1176 | `sdCardLost()` | ---- the card pulled out / put back while running (2026-12-05, the owner: "je veux pouvoir retirer et remettre la carte sd en cours d'utilisation"): loop()'s... | audioDJCloseFiles, audioDJPlayPause, audioRecStop, audioSSCloseFiles, audioStopAllSamples, duoTsLive, finish, lpRecEnd +3 |
-| 1189 | `sdCardBack()` |  | msgShow |
+| 622 | `pjLoopStep()` |  | pjLoopBegin, pjLoopPos |
+| 633 | `pjMasterPath(char* o, size_t n)` | The take for SLICER / SAMPL at once (2026-12-27, the owner: "ça bug un peu quand je fais FM1 et/ou DRUMS > record via B1 > utiliser de ce record dans le SLICER. |  |
+| 637 | `pjLoopInfoWrite(uint32_t frames, uint32_t rate)` | loop(), the card's write reserve held: boucle.txt beside the loop | bpmF, write |
+| 649 | `pjRecFinish()` | loop(), locked: the take closed (its length in the WAV's header) | audioRecLost, audioRecStop, audioSampleRate, finish, msgShow, pjLoopInfoWrite, pjMasterPath, pjStemsClose +3 |
+| 686 | `pjRecToggle()` |  | abort, audioRecSource, audioRecStart, djRecording, ldLoad, ldMove, ldScan, millis +6 |
+| 719 | `pjListOpen()` | ---- the panel ---- The panel's 4th choice (2026-12-05, the owner: "une 4ème option de load config, ce serait un accès beaucoup plus simple que le mode dédié... | ldScan |
+| 720 | `pjEnc(int d)` |  | ldMove, pjListOpen |
+| 721 | `pjPushB()` |  | ldLoad, pjListOpen |
+| 727 | `pjFnKey(uint8_t f)` | F1..F4 (0..3) while the panel is open: F4 the list (again: back), the others close it | pjListOpen |
+| 731 | `pjBtnLabel(int i, char* lbl, size_t n)` |  |  |
+| 735 | `pjOpen()` |  |  |
+| 742 | `pjClose()` |  |  |
+| 743 | `pjIsOpen()` |  |  |
+| 744 | `pjButton(int i)` | B1..B3 while the panel is open | abort, audioRecStop, millis, pjLoopLen, pjMasterPath, pjPushB, pjRecToggle, pjSaveConfig +3 |
+| 771 | `pjTick()` | loop() | audioRecTake, drawScreen, free, joyStepY, millis, msgShow, pjEnc, pjRecFinish +2 |
+| 793 | `pjDraw()` | drawScreen(), over the mode | colRect, millis |
+| 863 | `ldScan()` | The projects of /PROJETS (the folders holding a projet.grv, newest first), each its name (2026-12-08, the owner: "un mode de gestion des preset enregistrés, ... | ldReadPreview, psReadName |
+| 909 | `ldLoad()` |  | msgShow, pjApply, pjLoadFile |
+| 920 | `ldRescanAt(int num)` | the list read again, the cursor on that folder (or where it was) | ldScan, min |
+| 927 | `ldDeleteNow()` | the picked folder: its files, then itself (never anything outside it) | ldRescanAt, remove |
+| 947 | `ldNameOpen()` |  | psWordIdx, random |
+| 958 | `ldNameStep(int col, int d)` | a wheel turned (stops at its list's ends) | grvClamp |
+| 963 | `ldNameRandom()` |  | random |
+| 964 | `ldNameSaveNow()` |  | msgShow, psWriteName |
+| 973 | `ldAskLoad()` | The three actions, from any hook (done by ldTick()) |  |
+| 974 | `ldB1()` |  | ldAskLoad |
+| 979 | `ldB2()` |  | ldNameOpen, ldNameRandom |
+| 984 | `ldB3()` |  |  |
+| 989 | `ldPushB()` |  | ldAskLoad |
+| 990 | `ldMove(int d)` |  |  |
+| 992 | `ldEnc(int ea, int eb)` | Encoders (HWV2, main.cpp): naming, A the noun and B the adjective (a fast turn x4); | abs, ldMove, ldNameStep, millis |
+| 1003 | `ldEnter(uint8_t prev)` |  | ldScan |
+| 1005 | `ldButton(uint8_t btn, bool pressed)` | The old buttons (HWV1's B1 / B2 / B4; | ldB1, ldB2, ldB3 |
+| 1009 | `ldModeBtn(int i, char* lbl, size_t n, bool act)` | HWV2's B1..B3 | ldB1, ldB2, ldB3 |
+| 1015 | `ldKey(uint8_t row, uint8_t col, bool pressed)` | the 16 keys: the list's first 16 (the picked key again: loaded) | ldAskLoad |
+| 1023 | `ldPots()` |  |  |
+| 1024 | `ldTick()` |  | joyStepY, ldDeleteNow, ldLoad, ldMove, ldNameSaveNow, ldNameStep, ldReadPreview, msgShow +1 |
+| 1043 | `ldLabels()` |  |  |
+| 1047 | `ldReadPreview()` | the picked project's screen, if any | smpBigAlloc |
+| 1066 | `ldLeds()` |  | crdToIdx |
+| 1076 | `ldDrawNaming()` | two wheels: the noun, the adjective; the picked words in the middle, boxed | colRect |
+| 1120 | `ldDraw(char* buf, size_t bufN)` |  | colBgBegin, colBgRect, colRect, ldDrawNaming |
+| 1184 | `simtProj(int what)` | The test runner's metrics (pjopen, pjcount, pjnum, pjcfg, pjshot, pjrec, pjaudios, pjknob1) | audioFeKnobValue, ldScan, psWordIdx |
+| 1220 | `sdCardLost()` | ---- the card pulled out / put back while running (2026-12-05, the owner: "je veux pouvoir retirer et remettre la carte sd en cours d'utilisation"): loop()'s... | audioDJCloseFiles, audioDJPlayPause, audioRecStop, audioSSCloseFiles, audioStopAllSamples, duoTsLive, finish, lpRecEnd +4 |
+| 1234 | `sdCardBack()` |  | msgShow |
