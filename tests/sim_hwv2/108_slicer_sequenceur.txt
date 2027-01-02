@@ -93,6 +93,6 @@ expect slqn == 8
 encpush B
 wait 100
 expect slqn == 0
-expect slqlen == 16
+expect slqlen == 32
 hwfn 4 press
 wait 400

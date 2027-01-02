@@ -199,8 +199,6 @@ static void pyPatClear() {
     if (!pyMem) return;
     memset(pyMem->st[pyCur], 0, sizeof pyMem->st[pyCur]);
     memset(pyMem->lk[pyCur], (uint8_t)PY_NOLOCK, sizeof pyMem->lk[pyCur]);
-    memset(pyMem->len[pyCur], g_seqInitLen, sizeof pyMem->len[pyCur]);
-    memset(pyMem->rate[pyCur], PY_RATE_DEF, sizeof pyMem->rate[pyCur]);
     memset(pyMem->rot[pyCur], 0, sizeof pyMem->rot[pyCur]);
     pyPage = 0;
     msgShow("PATTERN", "EFFACE");

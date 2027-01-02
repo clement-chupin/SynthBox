@@ -548,6 +548,7 @@ static void dxHitAlt(uint8_t pad, uint8_t alt, float vel, float semi, float decM
     }
 }
 static void dxHitStep(uint8_t pat, uint8_t pad, uint8_t step) {
+    if (frzMuted(FRZ_U_DRUMS) || ::psGated(DX_MODE, 0)) return;   // played from the cache (src/freeze_ui.inc)
     const int8_t* l = dxMem->lk[pat][pad][step];
     dxHitAlt(pad, dxAlt(pat, pad, step), dxLkVal(2, l) / 100.0f * gestSeqVol[0], (float)dxLkVal(0, l), exp2f(dxLkVal(1, l) / 8.0f));
 }
@@ -632,6 +633,37 @@ static void dxSchedule(int32_t n, uint8_t pat, uint8_t st, uint32_t at) {
     int k = dxPend[0].fired ? 0 : dxPend[1].fired ? 1 : ((int32_t)(dxPend[0].at - dxPend[1].at) <= 0 ? 0 : 1);
     if (!dxPend[k].fired) { dxFire(dxPend[k].pat, dxPend[k].step); }   // (never: an offset stays under a step)
     dxPend[k] = {n, pat, st, at, false};
+}
+// The cache (src/freeze_ui.inc): the pattern and its kit into the signature; its loop in steps, 0 no hit, -1 not a loop short enough
+static int dxFrz(uint32_t& h) {
+    if (!dxMem || ::psGated(DX_MODE, 0)) return 0;
+    const bool poly = dxPolyOn();
+    int n = 0, cond = 1;                             // POLY: in 32nds
+    for (int p = 0; p < DX_PADS; p++) {
+        if (dxMem->mute[p]) continue;
+        const int L = dxLenOf((uint8_t)p);
+        bool any = false;
+        for (int s = 0; s < L; s++) if (dxOn(dxCur, (uint8_t)p, (uint8_t)s)) {
+            any = true;
+            static const uint8_t kB[] = {2, 2, 3, 3, 3, 4, 4, 4, 4};   // (A:B: the loop B times as long)
+            const int c = (int)dxCond(dxCur, (uint8_t)p, (uint8_t)s) - DXC_1_2;
+            if (c >= 0 && c < 9) cond = frzLcm(cond, kB[c]);
+        }
+        if (!any) continue;
+        const DxPyRate& r = kDxPyRate[poly ? dxPy->rate[dxCur][p] % DX_PY_RATES : DX_PY_RATE_DEF];
+        n = n ? frzLcm(n, poly ? L * r.num * 2 / r.den : L * 2) : (poly ? L * r.num * 2 / r.den : L * 2);
+        if (n > 1024) return -1;
+    }
+    if (!n) return 0;
+    n = n % 2 ? n : n / 2;                           // (an odd count of 32nds: twice it)
+    if (poly && cond > 1) n = frzLcm(n, 16);         // (POLY: A:B counts bars)
+    h = frzHash(h, dxMem->st[dxCur], sizeof dxMem->st[dxCur]); h = frzHash(h, dxMem->lk[dxCur], sizeof dxMem->lk[dxCur]);
+    h = frzHash(h, &dxMem->len[dxCur], 1); h = frzHash(h, &dxMem->groove[dxCur], 1); h = frzHash(h, &dxMem->drift[dxCur], 1);
+    h = frzHash(h, dxMem->model, offsetof(DxMem, path) - offsetof(DxMem, model)); h = frzHash(h, dxMem->mute, sizeof dxMem->mute);
+    for (int p = 0; p < DX_PADS; p++) if (dxMem->model[p] == DX_M_SMP) { h = frzHash(h, dxMem->path[p], strlen(dxMem->path[p])); h = frzHash(h, &dxLoaded[p], 1); }
+    if (poly) { h = frzHash(h, dxPy->len[dxCur], DX_PADS); h = frzHash(h, dxPy->rate[dxCur], DX_PADS); }
+    h = frzHash(h, &dxOrg, sizeof dxOrg);
+    return n * cond;
 }
 static void dxStepTick() {   // the shared step block (loop()), at each new drum2Step
     if (!dxMem) return;
@@ -724,7 +756,16 @@ static void dxPyClearPat(uint8_t pat) {   // POLY off, every drum 16 steps of 1/
     if (!dxPy) return;
     dxPy->on[pat] = 0; memset(dxPy->len[pat], 16, sizeof dxPy->len[pat]); memset(dxPy->rate[pat], DX_PY_RATE_DEF, sizeof dxPy->rate[pat]);
 }
-static void dxGestClear(uint8_t pat) {
+// A pattern emptied by the user: its steps and their settings only; its length, POLY (each drum's LONGUEUR / BASE) and groove are kept
+// (2026-12-27, the owner: "quand je supprime un pattern, je veux garder les paramètres que j'ai set-up dans le menu F2 > beat"). dxGestClear() below resets all of it: GENE's, which writes a whole pattern.
+static void dxPatEmpty(uint8_t pat) {
+    dxEnsure();
+    if (!dxMem) return;
+    pat %= DX_PATS;
+    memset(dxMem->st[pat], 0, sizeof dxMem->st[pat]);
+    memset(dxMem->lk[pat], (uint8_t)DX_NOLOCK, sizeof dxMem->lk[pat]);
+}
+[[maybe_unused]] static void dxGestClear(uint8_t pat) {
     dxEnsure();
     if (!dxMem) return;
     pat %= DX_PATS;
@@ -760,11 +801,7 @@ static bool dxPatFilled(uint8_t pat) {   // (MASTER's DRUMS track)
 }
 static void dxPatClear() {
     if (!dxMem) return;
-    memset(dxMem->st[dxCur], 0, sizeof dxMem->st[dxCur]);
-    memset(dxMem->lk[dxCur], (uint8_t)DX_NOLOCK, sizeof dxMem->lk[dxCur]);
-    dxMem->len[dxCur] = g_seqInitLen;
-    dxMem->groove[dxCur] = dxMem->drift[dxCur] = 0;
-    dxPyClearPat(dxCur);
+    dxPatEmpty(dxCur);
     dxPage = 0;
     msgShow("PATTERN", "EFFACE");
 }

@@ -1,0 +1,170 @@
+# MODE_TRACKS, "PISTES" (2026-12-31, the owner: "un système de menu carrousel où j'aurai accès à uniquement 4 modes [...] visualiser en
+# amont le mode via un screen du mode [...] différents assemblages de 4 modes que j'entends uniquement entre eux"): src/modes/tracks.inc.
+# Project 1 = DRUMS2 FM1 DX7 SERUM
+bpm 120
+mode JAM
+wait 300
+hwfn 1 press 60
+wait 2500
+measure
+wait 2000
+expect rms > 500
+# on: its 4 modes only. DRUMS2 plays JAM's groove (JAM is not a track, but DRUMS2 is)
+mode PISTES
+wait 500
+expect pston == 1
+expect pstproj == 1
+expect psttrk == 1
+expect playing == 1
+# RACK 2, ONDE 4, DRUMS 5, JAM 7, MPC 8, MPC2 9, SIREN 10, SAMPS 11, SLICER 12 silent
+expect pstgate == 8116
+measure
+wait 2000
+expect rms > 500
+wait 100
+oled check golden/pistes.pbm
+# its mute: silence; back
+hwbtn B3 press 60
+wait 1500
+expect pstmute == 1
+measure
+wait 1500
+expect rms < 30
+hwpad 1 0 press 60
+wait 300
+expect pstmute == 0
+# B turned: the next track; B pushed: in. The menu's gestures (A pushed, F1 held) come back to the carousel, on it, its screen kept
+enc B 1
+wait 300
+expect psttrk == 2
+expect pstlive == 0
+encpush B
+wait 300
+expect mode == FM1
+wait 2500
+screen ppm /dev/null
+wait 50
+encpush A
+wait 300
+expect mode == PISTES
+expect menu == 0
+expect psttrk == 2
+expect pstlive == 1
+# the keys' top row: a track at once; F2 the one in the middle; the clock has gone on
+hwpad 0 3 press 60
+wait 300
+expect mode == SERUM
+hwfn 1 press 900
+wait 300
+expect mode == PISTES
+expect psttrk == 4
+expect playing == 1
+enc B -1
+wait 200
+hwfn 2 press 60
+wait 300
+expect mode == FM2
+encpush A
+wait 200
+# B1: project 2 (JAM ONDE FM1 SIREN) at the bar's end; the keys' two bottom rows: any of the 8
+hwbtn B1 press 60
+wait 50
+expect pstproj == 2
+wait 2200
+expect pstheard == 2
+expect pstgate == 6958
+hwpad 2 2 press 60
+wait 2200
+expect pstproj == 3
+expect pstheard == 3
+expect playing == 1
+measure
+wait 1500
+expect rms < 30
+# B2 CHANGER: this track becomes another mode, one no other track has; B2 again
+hwpad 2 0 press 60
+wait 2200
+enc B 1
+wait 300
+hwbtn B2 press 60
+wait 100
+enc B 1
+wait 100
+expect pstedit == 4
+wait 300
+oled check golden/pistes_changer.pbm
+hwbtn B2 press 60
+wait 200
+expect pstedit == -1
+expect pstkind == 4
+# each project keeps its patterns: DRUMS2 on pattern 2 in project 1 (JY), pattern 4 in project 7, back in 1: 2 again
+hwpad 0 0 press 60
+wait 200
+encpush A
+wait 200
+expect psttrk == 1
+expect pstpat == 1
+joy 0 -1
+wait 100
+joy 0 0
+wait 2200
+expect pstpat == 2
+hwpad 3 2 press 60
+wait 2200
+expect pstproj == 7
+joy 0 -1
+wait 100
+joy 0 0
+wait 300
+joy 0 -1
+wait 100
+joy 0 0
+wait 2200
+expect pstpat == 4
+hwpad 2 0 press 60
+wait 2300
+expect pstproj == 1
+expect pstpat == 2
+expect playing == 1
+# F4 SORTIR: the whole menu; PISTES is a world of its own: its playing stops
+hwfn 4 press 60
+wait 200
+expect pston == 0
+expect menu == 1
+expect playing == 0
+# a mode picked there: PISTES's tracks are not heard, and its menu is the main one
+menu tab 1
+encpush B
+encpush B
+wait 300
+expect mode == FM1
+hwfn 1 press 60
+wait 300
+expect playing == 1
+# heard outside: what was opened outside (JAM, on DRUMS2, before PISTES) and FM1; not DX7, SERUM...
+expect pstgate == 7998
+encpush A
+wait 200
+expect mode == FM1
+expect menu == 1
+encpush A
+wait 200
+expect menu == 0
+# PISTES again from there, its menu, a mode picked: outside again
+mode PISTES
+wait 300
+expect pston == 1
+encpush A
+wait 200
+expect menu == 1
+expect pston == 1
+menu tab 1
+encpush B
+encpush B
+wait 300
+expect mode == FM1
+expect pston == 0
+expect playing == 0
+encpush A
+wait 200
+expect menu == 1

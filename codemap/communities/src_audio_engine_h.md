@@ -1,6 +1,6 @@
 # src/audio_engine.h
 
-src/audio_engine.h, lines 314-752, 1 functions.
+src/audio_engine.h, lines 345-783, 1 functions.
 
 > Core
 
@@ -10,4 +10,4 @@ Called from: [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 314 | `rack_instance(const rack_t *r, int slot)` | The module's number among those of its type (1-based: "FL2"), as GrvEP's RACK screen names them (upstream dropped its rack_instance() for "7 FL" names, 2026-... | audioApplyGranular2Splits, audioCalMeasureGet, audioCalMeasureHarm, audioCalMeasurePeakDb, audioCalMeasureStart, audioCalTone, audioCmdDrops, audioComputeGranular2Slices +243 |
+| 345 | `rack_instance(const rack_t *r, int slot)` | The module's number among those of its type (1-based: "FL2"), as GrvEP's RACK screen names them (upstream dropped its rack_instance() for "7 FL" names, 2026-... | audioApplyGranular2Splits, audioCalMeasureGet, audioCalMeasureHarm, audioCalMeasurePeakDb, audioCalMeasureStart, audioCalTone, audioCmdDrops, audioComputeGranular2Slices +243 |

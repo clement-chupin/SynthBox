@@ -88,7 +88,7 @@ encpush B
 wait 100
 expect clearask == 0
 expect rknotes == 0
-expect rklen == 16
+expect rklen == 32
 # un LFO sur la rangée M : B2 n'y fait rien, K4 = sa cible
 rackadd 2 LF
 wait 300

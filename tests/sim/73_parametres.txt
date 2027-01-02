@@ -177,7 +177,7 @@ wait 100
 joy 0 0
 wait 250
 hwv1only expect menuitem == 6
-hwv2only expect menuitem == 8
+hwv2only expect menuitem == 9
 click
 wait 300
 expect mode == MASTER

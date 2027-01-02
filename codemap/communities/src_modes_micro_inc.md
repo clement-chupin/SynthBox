@@ -1,6 +1,6 @@
 # src/modes/micro.inc
 
-src/modes/micro.inc, lines 44-1363, 83 functions.
+src/modes/micro.inc, lines 44-1362, 83 functions.
 
 > MODE_MICRO — the device's audio input: listen, record, play (2026-11-30, the owner: "un mode micro permettant de lire, d'enregistrer et de jouer les entrées de l'appareil"; then "enregistrer et lire plusieurs samples via les touches [...] les raccourcir, les allonger, un peu comme le mode stone"). HWV2's ES8388 ADC (I2S full duplex, src/audio_out_esp32.cpp; codec_es8388_input()): the 16 keys   16 samples, one per key (the first board's sample keys 0..15, borrowed while in the mode: audioKeysBorrow()), held = it plays on its window (audioPlayKeyWin()); the last key touched is the one the knobs edit F1 / PLAY     ÉCOUTE: the input heard (through the master FX) F2            REC armed: the next key pressed records into it, while held (a tap: until the key or F2 again). An EMPTY key records at once, unarmed (2026-12-05, the owner: "pouvoir directement record sans devoir faire B2 à chaque ...
 
@@ -55,41 +55,41 @@ Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (57), [src/hw
 | 548 | `smqPos()` |  | seqAbsStep, smqLen |
 | 549 | `smqAllOff()` |  | audioStopKey |
 | 552 | `smqPatClear()` |  | msgShow, smqAllOff, smqEnsure |
-| 561 | `smqPatStep(int d)` |  | smqEnsure |
-| 569 | `smqStepPlay()` | From the shared tick, at each new step (SAMPL shown: its keys are borrowed only there). | audioStopKey, micHas, micPlaySlot, millis, seqAbsStep, smqPos |
-| 589 | `smqPoll()` | Every loop() pass: the transport stopped, the pattern's keys end; | seqAbsStep, smqAllOff |
-| 596 | `smqRecToggle()` |  | msgShow, smqEnsure, smqLen |
-| 602 | `smqLenChange(bool twice)` |  | bigPopupShow, seqLenPopup, smqEnsure, smqLen |
-| 615 | `smqSlot(SmqStep& st, uint8_t ev)` |  |  |
-| 621 | `smqRecordPress(int key)` | A key played under REC (the keys' task: memory only). | bpmF, millis, smqLen, smqSlot |
-| 650 | `smqRecordRelease(int key)` |  | bpmF, grvClamp, millis, smqLen |
-| 661 | `smqExit()` | (SAMPL left: its keys go back) | smqAllOff |
-| 662 | `smqCount()` |  | smqLen |
-| 676 | `micOptPush(int i)` | (an action: B pushed only, not a turn) |  |
-| 677 | `micAllBits(uint8_t bit)` | the full keys: 1 all have the bit, 0 none, -1 mixed (or none full) | micHas |
-| 682 | `micOptChange(int d)` |  | grvClamp, micAllBits, micApply, micBrowseOpen, micHas, micMonToggle, micQClear, millis +3 |
-| 714 | `micOptValue(int i, char* o, size_t n)` |  | micAllBits, micHas, micNrStr |
-| 737 | `micView(const MicSlot& m, float* v0, float* v1)` |  | audioKeyLengthMs, audioKeyPlayFrac |
-| 752 | `micEnc(int ea, int eb)` | A: the start, B: the end, a pixel of the view a detent (8 turned fast) | abs, audioKeyLengthMs, grvClamp, micBrMove, micHas, micOptChange, micOptPush, micPlaySlot +2 |
-| 781 | `micPageToggle()` | encoder B's push (the files: the line picked) | micBrowsePick, micOptChange |
-| 787 | `micDelete()` |  | audioUnloadKey, micHas, micMapSave, micTakePath, msgShow, remove |
-| 798 | `micClearAll()` | B3 held, then B3 (2026-12-07, the owner: "retirer tous les samples assignés"): every key emptied, no file removed | audioStopAllSamples, audioUnloadKey, micHas, micMapSave, micQClear, msgShow |
-| 807 | `micModeBtn(int i, char* lbl, size_t n, bool act)` | B1 loop, B2 reverse (the selected key), B3 delete (hwv2ModeBtn()) | micClearAll, micDelete, micHas |
-| 825 | `micBtnHold(int i, bool on)` | B1..B3 held 0.5 s (main.cpp's hwv2QuickTick()): B3 asks to empty every key; B1 / B2 as pressed | micHas, micModeBtn, msgShow |
-| 835 | `micKey(uint8_t row, uint8_t col, bool pressed)` | (the keys' task: no card work here, see s_micReqStart) | audioStopKey, micHas, micPlaySlot, micQAdd, micSlotOf, millis, smqRecordPress, smqRecordRelease |
-| 874 | `micPots()` |  | applyFxPots, grvClamp, micApply, potAcc |
-| 926 | `micLiveSend()` | The selected key's settings to it while it sounds, at most every 30 ms and only once a change waits: its window, pitch and direction live (audioKeyWin(), tri... | audioKeyPitchShift, audioKeyPlayFrac, audioKeyWin, micHas, millis |
-| 941 | `micVolFollow()` | The volume while keys sound (2026-12-07, the owner: "manque de synchronicité entre la lecture du sample et le volume master [...] changer le volume en même t... | audioKeyPlayFrac, audioKeyWin, audioSampleLevel, micApply, micHas, millis |
-| 957 | `micToneStr(char* out, size_t n)` |  |  |
-| 962 | `micPotLive(int i, char* out, size_t n, float* norm)` | K1..K4's values for the catch (potLive()) | micNrStr, micToneStr |
-| 980 | `micTick()` |  | audioInputPeak, grvClamp, micBrMove, micBrowseBack, micBrowseOpen, micBrowsePick, micDrain, micLiveSend +11 |
-| 1047 | `micScope(int y0, int h)` | The screen, no popup (the owner: "pas de pop up si l'information est déjà présente sur l'écran"): the input's meter, the selected key's waveform with its win... | audioInputScope, smpBigAlloc |
-| 1068 | `micDraw(char* buf, size_t bufN)` |  | audioKeyLengthMs, audioKeyLoadStage, audioKeyPlayFrac, audioKeyViewWave, colRect, fKeysDraw, micBrRows, micHas +11 |
-| 1290 | `micLeds()` |  | crdToIdx, micHas, micSlotOf |
-| 1306 | `simtMicro(int k)` | the test runner | audioInputNoise, audioInputNoiseFloor, audioKeyLoadStage, audioKeyLoaded, micFilePath, micHas, recWavBusy, smqCount +1 |
-| 1357 | `simtMicDir(const char* p)` | the runner's micdir PATH |  |
-| 1358 | `simtMicNr(int pct)` | the runner's micnr PCT (the anti-noise) | grvClamp, micApply |
-| 1359 | `simtMicZoom()` |  |  |
-| 1360 | `simtMicPlay()` |  | audioKeyPlayFrac |
-| 1361 | `simtMicArm()` | the runner's micarm (F2 until 2026-12-22) |  |
-| 1362 | `simtMicMon()` | the runner's micmon (F1 until 2026-12-22) | micMonToggle |
+| 560 | `smqPatStep(int d)` |  | smqEnsure |
+| 568 | `smqStepPlay()` | From the shared tick, at each new step (SAMPL shown: its keys are borrowed only there). | audioStopKey, micHas, micPlaySlot, millis, seqAbsStep, smqPos |
+| 588 | `smqPoll()` | Every loop() pass: the transport stopped, the pattern's keys end; | seqAbsStep, smqAllOff |
+| 595 | `smqRecToggle()` |  | msgShow, smqEnsure, smqLen |
+| 601 | `smqLenChange(bool twice)` |  | bigPopupShow, seqLenPopup, smqEnsure, smqLen |
+| 614 | `smqSlot(SmqStep& st, uint8_t ev)` |  |  |
+| 620 | `smqRecordPress(int key)` | A key played under REC (the keys' task: memory only). | bpmF, millis, smqLen, smqSlot |
+| 649 | `smqRecordRelease(int key)` |  | bpmF, grvClamp, millis, smqLen |
+| 660 | `smqExit()` | (SAMPL left: its keys go back) | smqAllOff |
+| 661 | `smqCount()` |  | smqLen |
+| 675 | `micOptPush(int i)` | (an action: B pushed only, not a turn) |  |
+| 676 | `micAllBits(uint8_t bit)` | the full keys: 1 all have the bit, 0 none, -1 mixed (or none full) | micHas |
+| 681 | `micOptChange(int d)` |  | grvClamp, micAllBits, micApply, micBrowseOpen, micHas, micMonToggle, micQClear, millis +3 |
+| 713 | `micOptValue(int i, char* o, size_t n)` |  | micAllBits, micHas, micNrStr |
+| 736 | `micView(const MicSlot& m, float* v0, float* v1)` |  | audioKeyLengthMs, audioKeyPlayFrac |
+| 751 | `micEnc(int ea, int eb)` | A: the start, B: the end, a pixel of the view a detent (8 turned fast) | abs, audioKeyLengthMs, grvClamp, micBrMove, micHas, micOptChange, micOptPush, micPlaySlot +2 |
+| 780 | `micPageToggle()` | encoder B's push (the files: the line picked) | micBrowsePick, micOptChange |
+| 786 | `micDelete()` |  | audioUnloadKey, micHas, micMapSave, micTakePath, msgShow, remove |
+| 797 | `micClearAll()` | B3 held, then B3 (2026-12-07, the owner: "retirer tous les samples assignés"): every key emptied, no file removed | audioStopAllSamples, audioUnloadKey, micHas, micMapSave, micQClear, msgShow |
+| 806 | `micModeBtn(int i, char* lbl, size_t n, bool act)` | B1 loop, B2 reverse (the selected key), B3 delete (hwv2ModeBtn()) | micClearAll, micDelete, micHas |
+| 824 | `micBtnHold(int i, bool on)` | B1..B3 held 0.5 s (main.cpp's hwv2QuickTick()): B3 asks to empty every key; B1 / B2 as pressed | micHas, micModeBtn, msgShow |
+| 834 | `micKey(uint8_t row, uint8_t col, bool pressed)` | (the keys' task: no card work here, see s_micReqStart) | audioStopKey, micHas, micPlaySlot, micQAdd, micSlotOf, millis, smqRecordPress, smqRecordRelease |
+| 873 | `micPots()` |  | applyFxPots, grvClamp, micApply, potAcc |
+| 925 | `micLiveSend()` | The selected key's settings to it while it sounds, at most every 30 ms and only once a change waits: its window, pitch and direction live (audioKeyWin(), tri... | audioKeyPitchShift, audioKeyPlayFrac, audioKeyWin, micHas, millis |
+| 940 | `micVolFollow()` | The volume while keys sound (2026-12-07, the owner: "manque de synchronicité entre la lecture du sample et le volume master [...] changer le volume en même t... | audioKeyPlayFrac, audioKeyWin, audioSampleLevel, micApply, micHas, millis |
+| 956 | `micToneStr(char* out, size_t n)` |  |  |
+| 961 | `micPotLive(int i, char* out, size_t n, float* norm)` | K1..K4's values for the catch (potLive()) | micNrStr, micToneStr |
+| 979 | `micTick()` |  | audioInputPeak, grvClamp, micBrMove, micBrowseBack, micBrowseOpen, micBrowsePick, micDrain, micLiveSend +11 |
+| 1046 | `micScope(int y0, int h)` | The screen, no popup (the owner: "pas de pop up si l'information est déjà présente sur l'écran"): the input's meter, the selected key's waveform with its win... | audioInputScope, smpBigAlloc |
+| 1067 | `micDraw(char* buf, size_t bufN)` |  | audioKeyLengthMs, audioKeyLoadStage, audioKeyPlayFrac, audioKeyViewWave, colRect, fKeysDraw, micBrRows, micHas +11 |
+| 1289 | `micLeds()` |  | crdToIdx, micHas, micSlotOf |
+| 1305 | `simtMicro(int k)` | the test runner | audioInputNoise, audioInputNoiseFloor, audioKeyLoadStage, audioKeyLoaded, micFilePath, micHas, recWavBusy, smqCount +1 |
+| 1356 | `simtMicDir(const char* p)` | the runner's micdir PATH |  |
+| 1357 | `simtMicNr(int pct)` | the runner's micnr PCT (the anti-noise) | grvClamp, micApply |
+| 1358 | `simtMicZoom()` |  |  |
+| 1359 | `simtMicPlay()` |  | audioKeyPlayFrac |
+| 1360 | `simtMicArm()` | the runner's micarm (F2 until 2026-12-22) |  |
+| 1361 | `simtMicMon()` | the runner's micmon (F1 until 2026-12-22) | micMonToggle |

@@ -43,7 +43,7 @@ static int s_arLastNote = -1, s_arPrevPick = -1;
 static bool arpModeOk(AppMode m) {
     if (m == MODE_FELUCA) return !fm1IsKit(fm1Inst) && !fm1Browsing;
     if (m == MODE_RACK) return rackFocusKind() < 0;
-    if (m == MODE_SERUM) return true;
+    if (m == MODE_SERUM || m == MODE_ONDE) return true;
     return false;
 }
 static bool arpOn() { return g_set.arpMode && g_set.arpMode < 7 && arpModeOk(currentMode); }
@@ -56,7 +56,7 @@ static bool arTgtOk() {
     if (!g_set.arpMode || g_set.arpMode >= 7 || s_arTgtMode == MODE_COUNT) return false;
     if (s_arTgtMode == MODE_FELUCA) return !fm1IsKit(fmT[s_arTgtEd].inst);
     if (s_arTgtMode == MODE_RACK) return currentMode != MODE_RACK || rackFocusKind() < 0;
-    if (s_arTgtMode == MODE_SERUM) return true;
+    if (s_arTgtMode == MODE_SERUM || s_arTgtMode == MODE_ONDE) return true;
     return false;
 }
 static bool arIsOpen() { return s_arOpen; }
@@ -114,6 +114,14 @@ static bool arpKey(uint8_t row, uint8_t col, bool pressed) {
                 for (int k = 0; k < RK_POLY; k++) for (int i = 0; i < rn; i++)
                     if (k != r.slot && st.note[k] && st.note[k] == s_arKeyRecNote[row][col][i]) st.len[k] = st.len[r.slot];
             }
+        } else if (currentMode == MODE_ONDE) {
+            const ondeseq::RkRecKey r = ondeseq::rkRecKey[row][col];
+            for (int i = 0; i < rn; i++) ondeseq::rkRecordRelease(row, col);
+            if (r.on && rn > 1 && ondeseq::rkSeq) {
+                ondeseq::RkStep& st = ondeseq::rkSeq->st[ondeseq::rkCur][r.step];
+                for (int k = 0; k < RK_POLY; k++) for (int i = 0; i < rn; i++)
+                    if (k != r.slot && st.note[k] && st.note[k] == s_arKeyRecNote[row][col][i]) st.len[k] = st.len[r.slot];
+            }
         } else if (currentMode == MODE_RACK) {
             const RkRecKey r = rkRecKey[row][col];
             for (int i = 0; i < rn; i++) rkRecordRelease(row, col);   // (step entry: as many releases as presses)
@@ -159,11 +167,12 @@ static bool arpKey(uint8_t row, uint8_t col, bool pressed) {
     // at the cursor while stopped (step entry)
     s_arKeyRecN[row][col] = 0;
     const int oct = 12 * noteMap.getOctave();
-    const bool rec = currentMode == MODE_RACK ? (rkRec && rkSeq) : currentMode == MODE_SERUM ? (serseq::rkRec && serseq::rkSeq) : fm1Rec;
+    const bool rec = currentMode == MODE_RACK ? (rkRec && rkSeq) : currentMode == MODE_SERUM ? (serseq::rkRec && serseq::rkSeq) : currentMode == MODE_ONDE ? (ondeseq::rkRec && ondeseq::rkSeq) : fm1Rec;
     if (rec) for (int i = 0; i < n && i < CH_MAX; i++) {
         const uint8_t nt = (uint8_t)grvClamp((int)v[i] - oct, 1, 127);
         if (currentMode == MODE_RACK) rkRecordPress(row, col, nt, 108);
         else if (currentMode == MODE_SERUM) serseq::rkRecordPress(row, col, nt, 108);
+        else if (currentMode == MODE_ONDE) ondeseq::rkRecordPress(row, col, nt, 108);
         else fm1RecordPress(row, col, nt, 100);
         s_arKeyRecNote[row][col][s_arKeyRecN[row][col]++] = nt;
     }
@@ -174,6 +183,7 @@ static bool arpKey(uint8_t row, uint8_t col, bool pressed) {
 static void arSound(uint8_t note, bool on) {
     if (s_arRunMode == MODE_RACK) { if (on) rkNoteOn(note, 0.85f); else rkNoteOff(note); }
     else if (s_arRunMode == MODE_SERUM) { if (on) seNoteOn(note, 0.85f); else seNoteOff(note); }
+    else if (s_arRunMode == MODE_ONDE) { if (on) odNoteOn(note, 0.85f); else odNoteOff(note); }
     else if (on) { fmNoteOn(s_arRunEd, note, 100); midiNoteOn(note, 100, midiChannel); }
     else { fmNoteOff(s_arRunEd, note); midiNoteOff(note, midiChannel); }
 }
@@ -262,6 +272,18 @@ static void arpTick() {
         if (s_arN || s_arKeys) { std::lock_guard<std::mutex> lk(s_arMtx); s_arN = 0; }
         s_arSeqN = 0;
         return;
+    }
+    {   // F1 = pause: the latched notes whose keys are up go too (a key played while stopped starts it again); so do a track's that
+        // PISTES leaves out (src/modes/tracks.inc)
+        static bool s_was = false;
+        const bool stopped = s_was && !drum2Playing;
+        s_was = drum2Playing;
+        if ((stopped || psGated(s_arTgtMode, s_arTgtEd)) && s_arN) {
+            std::lock_guard<std::mutex> lk(s_arMtx);
+            int k = 0;
+            for (int i = 0; i < s_arN; i++) if (s_arKeyOn[s_arHeld[i].row][s_arHeld[i].col]) s_arHeld[k++] = s_arHeld[i];
+            s_arN = (uint8_t)k;
+        }
     }
     // the pattern's notes whose length ran out (all of them once the clock stops)
     {

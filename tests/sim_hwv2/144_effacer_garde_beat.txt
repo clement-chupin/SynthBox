@@ -1,0 +1,127 @@
+# Clearing a pattern keeps what BEAT (F2 twice) set (2026-12-27, the owner: "quand je supprime un pattern, je veux garder les
+# paramètres que j'ai set-up dans le menu F2 > beat"): the length (PAS), POLY, the groove; the notes alone go.
+mode DRUMS
+wait 300
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+expect bmopen == 1
+enc A 2
+wait 100
+expect bmlen == 32
+# the groove line: SWING 16
+enc B 1
+wait 60
+enc A 1
+wait 60
+expect bmgroove == 1
+encpush A
+wait 400
+expect bmopen == 0
+hwpad 0 0 press 60
+hwpad 0 2 press 60
+wait 200
+expect dxsteps == 2
+encpush B
+wait 200
+expect clearask == 2
+encpush B
+wait 200
+expect clearask == 0
+expect dxsteps == 0
+expect dxlen == 32
+expect bmgroove == 1
+# POLY on (the panel's line 5): kept too
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+enc B -1
+wait 60
+enc B 4
+wait 60
+enc A 1
+wait 100
+encpush A
+wait 400
+expect dxpoly == 1
+hwpad 0 0 press 60
+wait 200
+expect dxsteps == 1
+encpush B
+wait 200
+encpush B
+wait 200
+expect dxsteps == 0
+expect dxpoly == 1
+# FM1, RACK, SERUM, SIREN: the length
+mode FM1
+wait 300
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+enc A 3
+wait 100
+expect bmlen == 64
+encpush A
+wait 400
+hwbtn B3 press 60
+wait 200
+expect clearask == 2
+hwbtn B3 press 60
+wait 200
+expect clearask == 0
+expect fm1len == 64
+mode RACK
+wait 400
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+enc A 1
+wait 100
+expect bmlen == 32
+encpush A
+wait 400
+encpush B
+wait 200
+encpush B
+wait 200
+expect clearask == 0
+expect rklen == 32
+mode SERUM
+wait 400
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+enc A 1
+wait 100
+expect bmlen == 32
+encpush A
+wait 400
+encpush B
+wait 200
+encpush B
+wait 200
+expect clearask == 0
+expect sqlen == 32
+mode SIREN
+wait 400
+hwfn 2 press 60
+wait 80
+hwfn 2 press 60
+wait 100
+enc A 2
+wait 100
+expect bmlen == 32
+encpush A
+wait 400
+encpush B
+wait 200
+encpush B
+wait 200
+expect clearask == 0
+expect sirenlen == 32

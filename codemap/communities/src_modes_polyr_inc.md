@@ -1,6 +1,6 @@
 # src/modes/polyr.inc
 
-src/modes/polyr.inc, lines 65-628, 53 functions.
+src/modes/polyr.inc, lines 65-626, 53 functions.
 
 > MODE_POLYR ("POLY"): DRUMS2 with a length and a time base per drum (2026-12-09, the owner: "un système de drums multi tempo, que le kick soit sur 8 temps, le clap sur 7, un hihat sur 11 [...] un mode dédié, dérivé de DRUMS2, mais avec la possibilité d'avoir un nombre de tempo différents pour chaque éléments"). DRUMS's 16 drums as DRUMS2 had them (0-7 METAL's first eight on the METAL engine's pads 24..31, their own patches; 8-15 DRUMS's), its keys, alterations, steps' own settings, banks (F4), patterns (encoder B), REC. What is new: each drum of a pattern has - its LENGTH, 1..16 steps: it loops on it alone (polymeter: 8 against 7 against 11 meet again after 616 steps); - its BASE, a step's note value: 1/32 1/16 1/8 1/4 1/2, or 1 / 2 / 4 bars a step (the owner simplified the list on 2026-12-09);
 
@@ -37,29 +37,29 @@ Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (13), [src/hw
 | 196 | `pyPatStep(int d)` |  | pyEnsure, pyQueue |
 | 197 | `pyCurPat()` |  |  |
 | 198 | `pyPatClear()` |  | msgShow |
-| 208 | `pyPageNext()` |  | bigPopupShow, pyPages |
-| 214 | `pySndPages()` | B3: RYTHME, then the sound's pages (METAL's five / DRUMS's SON) | pyIsMetal |
-| 215 | `pySndLabel()` |  | pyIsMetal |
-| 216 | `pySndNext()` |  | potPopupShow, pySndLabel, pySndPages |
-| 217 | `pyPick(uint8_t pad)` |  | pyPages, pySndPages |
-| 218 | `pyBankFlip()` |  | bigPopupShow, pyIsMetal, pyPick |
-| 222 | `pyAltPopup(uint8_t a, const char* what)` |  | bigPopupShow |
-| 223 | `pyFirstHeld()` |  | pyLenOf |
-| 238 | `pyFill(uint8_t pad, int target)` | REMPLISSAGE: the drum's hits brought to `target` one at a time, the steps set by hand left where they are. | abs, grvClamp, min, pyEucCount, pyLenOf |
-| 273 | `pyRyFmt(int k, char* o, size_t n, float* norm)` |  | potEnum, pyEucCount, pyLenOf |
-| 282 | `pyRyEdit(int k, int m)` |  | grvClamp, min, pyEucCount, pyFill, pyIdx, pyLenOf, pyOn, pyPages +2 |
-| 302 | `pyLabels()` |  | fxParamName, pyIsMetal |
-| 311 | `pyEnter(uint8_t prev)` |  | pyEnsure, pyPick |
-| 312 | `pyExit(uint8_t next)` |  |  |
-| 313 | `pyButton(uint8_t btn, bool pressed)` | the logical buttons (btnMap kB2Fx): 1 FX, 2 REC, 3 the bank | msgShow, pyBankFlip |
-| 323 | `pyModeBtn(int i, char* lbl, size_t n, bool act)` | HWV2's B1..B3: the steps' page (hidden at 8 steps or less), the drums' 2nd function (the alterations), RYTHME / the sound's pages | hwv2Page, hwv2SetPage, pyPageNext, pyPages, pySndLabel, pySndNext |
-| 336 | `pyKey(uint8_t row, uint8_t col, bool pressed)` |  | bigPopupShow, bpmF, grvClamp, millis, pyAlt, pyAltPopup, pyEnsure, pyFirstHeld +10 |
-| 395 | `pyFmt(int k, char* o, size_t n, float* norm)` |  | mtFmtP, pyIsMetal, pyRyFmt |
-| 406 | `pyLkFmt(int k, const int8_t* l, char* o, size_t n, float* norm)` |  | pyLkVal |
-| 412 | `pyPotLive(int i, char* out, size_t n, float* norm)` |  | pyFirstHeld, pyFmt, pyLkFmt |
-| 423 | `pyPots()` | K1-K4's values are on the screen: no pop-up for them | applyFxPots, grvClamp, mtEditP, potAcc, pyEnsure, pyIsMetal, pyLen, pyLkVal +2 |
-| 465 | `pyTick()` |  | fm1ClearAskOpen, joyUnderHold, pyPatStep |
-| 482 | `pyDraw(char* buf, size_t bufN)` |  | colRect, drawBtnRow, max, millis, min, pyEnsure, pyEucCount, pyFirstHeld +7 |
-| 567 | `pyPadUsed(uint8_t pad)` |  | pyLenOf, pyOn |
-| 571 | `pyLeds()` |  | crdToIdx, millis, pyAlt, pyHasLock, pyLen, pyOn, pyPadUsed |
-| 609 | `simtPoly(int k)` | The runner's metrics: 0 the pattern (1-based), 1 the picked drum (1-based), 2 its steps on, 3 its length, 4 its base (kPyRate's index), 5 its alteration (ALT... | pyEnsure, pyEucCount, pyLen |
+| 206 | `pyPageNext()` |  | bigPopupShow, pyPages |
+| 212 | `pySndPages()` | B3: RYTHME, then the sound's pages (METAL's five / DRUMS's SON) | pyIsMetal |
+| 213 | `pySndLabel()` |  | pyIsMetal |
+| 214 | `pySndNext()` |  | potPopupShow, pySndLabel, pySndPages |
+| 215 | `pyPick(uint8_t pad)` |  | pyPages, pySndPages |
+| 216 | `pyBankFlip()` |  | bigPopupShow, pyIsMetal, pyPick |
+| 220 | `pyAltPopup(uint8_t a, const char* what)` |  | bigPopupShow |
+| 221 | `pyFirstHeld()` |  | pyLenOf |
+| 236 | `pyFill(uint8_t pad, int target)` | REMPLISSAGE: the drum's hits brought to `target` one at a time, the steps set by hand left where they are. | abs, grvClamp, min, pyEucCount, pyLenOf |
+| 271 | `pyRyFmt(int k, char* o, size_t n, float* norm)` |  | potEnum, pyEucCount, pyLenOf |
+| 280 | `pyRyEdit(int k, int m)` |  | grvClamp, min, pyEucCount, pyFill, pyIdx, pyLenOf, pyOn, pyPages +2 |
+| 300 | `pyLabels()` |  | fxParamName, pyIsMetal |
+| 309 | `pyEnter(uint8_t prev)` |  | pyEnsure, pyPick |
+| 310 | `pyExit(uint8_t next)` |  |  |
+| 311 | `pyButton(uint8_t btn, bool pressed)` | the logical buttons (btnMap kB2Fx): 1 FX, 2 REC, 3 the bank | msgShow, pyBankFlip |
+| 321 | `pyModeBtn(int i, char* lbl, size_t n, bool act)` | HWV2's B1..B3: the steps' page (hidden at 8 steps or less), the drums' 2nd function (the alterations), RYTHME / the sound's pages | hwv2Page, hwv2SetPage, pyPageNext, pyPages, pySndLabel, pySndNext |
+| 334 | `pyKey(uint8_t row, uint8_t col, bool pressed)` |  | bigPopupShow, bpmF, grvClamp, millis, pyAlt, pyAltPopup, pyEnsure, pyFirstHeld +10 |
+| 393 | `pyFmt(int k, char* o, size_t n, float* norm)` |  | mtFmtP, pyIsMetal, pyRyFmt |
+| 404 | `pyLkFmt(int k, const int8_t* l, char* o, size_t n, float* norm)` |  | pyLkVal |
+| 410 | `pyPotLive(int i, char* out, size_t n, float* norm)` |  | pyFirstHeld, pyFmt, pyLkFmt |
+| 421 | `pyPots()` | K1-K4's values are on the screen: no pop-up for them | applyFxPots, grvClamp, mtEditP, potAcc, pyEnsure, pyIsMetal, pyLen, pyLkVal +2 |
+| 463 | `pyTick()` |  | fm1ClearAskOpen, joyUnderHold, pyPatStep |
+| 480 | `pyDraw(char* buf, size_t bufN)` |  | colRect, drawBtnRow, max, millis, min, pyEnsure, pyEucCount, pyFirstHeld +7 |
+| 565 | `pyPadUsed(uint8_t pad)` |  | pyLenOf, pyOn |
+| 569 | `pyLeds()` |  | crdToIdx, millis, pyAlt, pyHasLock, pyLen, pyOn, pyPadUsed |
+| 607 | `simtPoly(int k)` | The runner's metrics: 0 the pattern (1-based), 1 the picked drum (1-based), 2 its steps on, 3 its length, 4 its base (kPyRate's index), 5 its alteration (ALT... | pyEnsure, pyEucCount, pyLen |

@@ -165,6 +165,7 @@ static void srStepTick() {
     if (!drum2Playing || seqAbsStep() < srOrg) srOrg = 0;   // (the transport started again)
     const uint8_t st = srPosAt(seqAbsStep());
     srStepPlayed = st;
+    if (frzMuted(FRZ_U_SIREN) || psGated(MODE_SIREN, 0)) return;   // played from the cache
     for (int p = 0; p < SR_PADS; p++) {
         if (!srMem->on[srCur][p][st]) continue;
         srSeqLeft[p] = srMem->pad[p].len ? srMem->pad[p].len : 1;
@@ -189,8 +190,7 @@ static uint8_t srCurPat() { return srCur; }
 static void srPatClear() {
     if (!srMem) return;
     memset(srMem->on[srCur], 0, sizeof srMem->on[srCur]);
-    srMem->plen[srCur] = g_seqInitLen;
-    srSPgFix();
+    srSPgFix();   // (its length kept: dxPatEmpty()'s note, drums2.inc)
     msgShow("PATTERN", "EFFACE");
 }
 

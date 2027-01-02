@@ -1,0 +1,120 @@
+# The tracks' cache (2026-12-27, the owner: "dès qu'on veux quitter le mode et garder le son, mettre en cache le mode gourmand si jamais
+# on veux accéder à un autre modes"): src/freeze.inc (record / play a loop before the master FX), src/freeze_ui.inc (when).
+# frzNAME: 0 live 1 recording 2 ready 3 heard from the cache 4 its engine warming up 5 given back; frzon: the units heard (bits)
+seq16
+govload 100
+mode FM1
+fm1inst 5
+wait 200
+hwbtn B2 press 60
+hwbtn B2 press 60
+wait 200
+hwfn 1 press 60
+wait 5500
+# recorded in its mode already, not heard: the load does not ask (AUTO)
+expect frzfm1 == 2
+expect frzkb > 40
+measure
+wait 2000
+expect rms > 900
+expect rms < 1250
+mode MASTER
+wait 1500
+expect frzfm1 == 2
+expect frzon == 0
+# the load rises: heard from the cache, the same level, no click
+govload 700
+wait 600
+expect frzfm1 == 3
+expect frzon == 1
+measure
+wait 2000
+expect rms > 900
+expect rms < 1250
+expect jump < 900
+# another tempo: the engine at once, then a new loop
+bpm 110
+wait 300
+expect frzfm1 < 3
+expect frzon == 0
+measure
+wait 2000
+expect rms > 850
+wait 5500
+expect frzfm1 == 3
+# its mode again: the engine warms up unheard (nothing lost), then takes over at the bar
+mode FM1
+wait 60
+expect frzfm1 == 4
+measure
+wait 2300
+expect rms > 850
+expect rms < 1300
+expect frzfm1 == 2
+# a key played: the loop is thrown away (recorded without it)
+hwpad 3 0 press 200
+wait 300
+expect frzfm1 == 2
+# a knob: another sound, another loop
+turn 4 0.3 100
+wait 200
+expect frzfm1 != 2
+hwfn 1 press 60
+wait 300
+expect frzkb == 0
+expect frzfm1 == 0
+# DRUMS (METAL's kit), DX7, FM1 together under load: each heard from the cache in turn; the drums' mode takes them back at once
+mode DRUMS
+wait 200
+enc B 1
+wait 200
+hwfn 1 press 60
+mode MASTER
+wait 7000
+expect frzfm1 == 3
+expect frzdrums == 3
+expect frzkb < 460
+measure
+wait 2000
+expect rms > 1000
+expect clip == 0
+mode DRUMS
+wait 200
+expect frzdrums == 2
+expect frzfm1 == 3
+# a step added there: heard, the loop dropped
+hwpad 0 1 press 60
+wait 200
+expect frzdrums < 2
+# NON: nothing recorded, nothing heard from memory
+cachemode 1
+wait 400
+expect frzon == 0
+wait 300
+expect frzkb == 0
+wait 5000
+expect frzfm1 == 0
+# TOUJOURS: without load too
+cachemode 2
+govload 100
+wait 6500
+expect frzfm1 == 3
+measure
+wait 1500
+expect rms > 800
+# the audio's rate (ECO): everything live again, then again from the cache
+rate 16000
+wait 300
+expect frzon == 0
+wait 7500
+expect frzfm1 == 3
+measure
+wait 2000
+expect rms > 500
+rate 44100
+hwfn 1 press 60
+wait 400
+measure
+wait 800
+expect rms < 5
+cachemode 0

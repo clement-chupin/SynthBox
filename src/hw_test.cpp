@@ -176,6 +176,8 @@ void crashTestAbort();   // src/crash_log.inc
 extern U8G2_SH1107_128X128_F_HW_I2C oled;
 
 uint32_t audioSmpRetries();   // audio_engine.cpp: the sample loader's automatic retries
+int simtOnde(int what); void simtOndePreset(int i); int simtJam(int what); int simtTracks(int what);   // ONDE, JAM (2026-12-31)
+uint32_t simtFrz(int what); void simtFrzMode(int m);   // src/freeze_ui.inc: the tracks' cache
 namespace {
 constexpr uint32_t kIdleEndMs = 60000;
 char     g_line[600];   // (sdput's chunks: 256 bytes as hex)
@@ -192,6 +194,7 @@ void reply(const char* fmt, ...) {
     Serial.print("T< "); Serial.print(g_id); Serial.println(b);
 }
 static bool s_rateTouched = false;   // "rate" used: the quality's rate back at the end
+static bool s_cacheTouched = false; static uint32_t s_cacheWas = 0;
 static bool s_monoTouched = false;   // "monoout" used: the owner's CANAUX AUDIO back at the end
 void endSession() {
     for (uint8_t r = 0; r < KBD_ROWS; r++)
@@ -206,6 +209,7 @@ void endSession() {
 #endif
     simtUiKeep(true);   // a navigation the test picked: the owner's back
     if (s_rateTouched) { simtSetRate(0); s_rateTouched = false; }   // the rate of the owner's quality
+    if (s_cacheTouched) { simtFrzMode((int)s_cacheWas); s_cacheTouched = false; }
     if (s_monoTouched) { simtMonoOut(-1, false); s_monoTouched = false; }   // the owner's STEREO / MONO
     simtStopTransport();
     audioTestMute(false);
@@ -530,6 +534,13 @@ bool metric(const char* w, double& v) {
         {"rackpage",   [] { return (double)simtRackPage(); }},
         {"octave",     [] { return (double)simtOctave(); }},
         {"underruns",  [] { return (double)(audioSmpUnderruns() - g_urBase); }},
+        {"frzfm1", [] { return (double)simtFrz(0); }}, {"frzdx7", [] { return (double)simtFrz(1); }}, {"frzrack", [] { return (double)simtFrz(2); }},
+        {"frzserum", [] { return (double)simtFrz(3); }}, {"frzsiren", [] { return (double)simtFrz(4); }}, {"frzdrums", [] { return (double)simtFrz(5); }},
+        {"frzon", [] { return (double)simtFrz(6); }}, {"frzkb", [] { return (double)simtFrz(7); }}, {"frzswaps", [] { return (double)simtFrz(8); }}, {"frzmode", [] { return (double)simtFrz(9); }},
+        {"odvoices", [] { return (double)simtOnde(2); }}, {"odfold", [] { return (double)simtOnde(4); }}, {"odcompass", [] { return (double)simtOnde(6); }}, {"odpresets", [] { return (double)simtOnde(3); }}, {"frzonde", [] { return (double)simtFrz(10); }},
+        {"pston", [] { return (double)simtTracks(0); }}, {"pstproj", [] { return (double)simtTracks(1); }}, {"psttrk", [] { return (double)simtTracks(2); }}, {"pstgate", [] { return (double)simtTracks(4); }}, {"pstlive", [] { return (double)simtTracks(5); }},
+        {"jamhits", [] { return (double)simtJam(5); }}, {"jamlevel", [] { return (double)simtJam(6); }}, {"jampat", [] { return (double)simtJam(4); }},
+        {"loadfast", [] { return (double)audioLoadFast(); }},
         {"smpretries", [] { return (double)audioSmpRetries(); }},   // the loader's automatic retries
         {"smprdus",    [] { uint32_t n, us, mx; audioSmpReadCost(&n, &us, &mx, false); return n > g_rcN ? (double)(us - g_rcUs) / (n - g_rcN) : 0.0; }},   // a card read's average us since measure
         {"smprdmax",   [] { uint32_t n, us, mx; audioSmpReadCost(&n, &us, &mx, false); return (double)mx; }},
@@ -699,6 +710,8 @@ void run(char* line) {
                                     const size_t l = strlen(o); snprintf(o + l, sizeof o - l, " | scan us/5ms: keys %u mux %u sens %u", (unsigned)k, (unsigned)an, (unsigned)se);
 #endif
                                     reply("ok %s", o); return; }   // each core's tasks (%) since the last "cpu"
+    if (!strcmp(c, "ondepreset")) { if (!need(2)) return; simtOndePreset(atoi(a[1])); reply("ok"); return; }   // ONDE: a preset (UI state only)
+    if (!strcmp(c, "cachemode"))  { if (!need(2)) return; if (!s_cacheTouched) s_cacheWas = simtFrz(9); s_cacheTouched = true; simtFrzMode(atoi(a[1])); reply("ok"); return; }   // the tracks' cache: 0 AUTO 1 NON 2 TOUJOURS, not saved; AUTO again at "end"
     if (!strcmp(c, "crashtest"))  { reply("ok"); delay(100); crashTestAbort(); return; }   // aborts on purpose: its report at the next boot, serial only (src/crash_log.inc)
     if (!strcmp(c, "prof"))       { char o[200]; audioProfTake(o, sizeof o); reply("ok %s", o); return; }   // the render's stages, us per 64 frames
     if (!strcmp(c, "fesplit"))    { char o[48]; audioFeSplitTake(o, sizeof o); reply("ok %s", o); return; }   // FM blocks: not asked / audio2 busy / split
@@ -1045,6 +1058,7 @@ void run(char* line) {
     reply("err unknown command %s", c);
 }
 }  // namespace
+bool hwTestSession() { return g_session; }   // (tracks.inc: nothing of the owner's written during a test)
 
 // Each loop() pass: the port's pending characters, one command a line (only the lines starting with "T> ").
 void hwTestPoll() {

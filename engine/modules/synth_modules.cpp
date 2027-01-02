@@ -42,7 +42,13 @@ public:
             case OSC_QUAL: qual_ = v; break;
         }
     }
+    // GrvEP-fusion (2026-12-31): the global Osc (a drone on RACK's row M: rare) runs from the flash, its 7.4 KB of internal RAM given to the
+    // Pads player, which every drum and sample goes through
     SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
+        if constexpr (S == Scope::Global) process_cold(ctx, p); else render_(ctx, p);
+    }
+    __attribute__((noinline)) void process_cold(const ProcessCtx &ctx, const Ports &p) { render_(ctx, p); }
+    inline __attribute__((always_inline)) void render_(const ProcessCtx &ctx, const Ports &p) {
         const int n = ctx.frames;
         const q15 *cv = p.in[0], *mp = p.mod[OSC_PITCH], *mw = p.mod[OSC_PW], *ml = p.mod[OSC_LEVEL];
         // ADR-050: a pitch that only slow sources move (the note and its glide, envelopes, LFOs under 100 Hz) follows a straight line of

@@ -1,0 +1,194 @@
+# A mode entered again keeps its settings (2026-12-31, the owner: "dans le mode piste, quand je re-rentre dans un mode, ça modifie
+# potentiellement ses paramètres, par exemple FM avec K1-4"): FM1 / DX7 loaded their instrument again at each entry, K1-K4 back to its own
+# FM1: K1-K4 set, PISTES and its own knobs, back in: the same
+mode FM1
+wait 300
+knob K1 0
+wait 120
+knob K1 1
+wait 120
+knob K1 0.7
+wait 120
+knob K2 0
+wait 120
+knob K2 1
+wait 120
+knob K2 0.35
+wait 120
+knob K3 0
+wait 120
+knob K3 1
+wait 120
+knob K3 0.6
+wait 120
+knob K4 0
+wait 120
+knob K4 1
+wait 120
+knob K4 0.45
+wait 120
+wait 200
+expect ktgt1 == 700
+expect ktgt2 == 350
+expect ktgt3 == 600
+expect ktgt4 == 450
+mode PISTES
+wait 300
+knob K1 0
+wait 100
+knob K1 1
+wait 100
+knob K1 0.8
+wait 100
+knob K2 0
+wait 100
+knob K2 1
+wait 100
+knob K2 0.8
+wait 100
+knob K3 0
+wait 100
+knob K3 1
+wait 100
+knob K3 0.8
+wait 100
+knob K4 0
+wait 100
+knob K4 1
+wait 100
+knob K4 0.8
+wait 100
+mode FM1
+wait 400
+expect ktgt1 == 700
+expect ktgt2 == 350
+expect ktgt3 == 600
+expect ktgt4 == 450
+# SIREN: K1-K4 set, PISTES and its own knobs, back in: the same
+mode SIREN
+wait 300
+knob K1 0
+wait 120
+knob K1 1
+wait 120
+knob K1 0.7
+wait 120
+knob K2 0
+wait 120
+knob K2 1
+wait 120
+knob K2 0.35
+wait 120
+knob K3 0
+wait 120
+knob K3 1
+wait 120
+knob K3 0.6
+wait 120
+knob K4 0
+wait 120
+knob K4 1
+wait 120
+knob K4 0.45
+wait 120
+wait 200
+expect ktgt1 == 706
+expect ktgt2 == 333
+expect ktgt3 == 200
+expect ktgt4 == 450
+mode PISTES
+wait 300
+knob K1 0
+wait 100
+knob K1 1
+wait 100
+knob K1 0.8
+wait 100
+knob K2 0
+wait 100
+knob K2 1
+wait 100
+knob K2 0.8
+wait 100
+knob K3 0
+wait 100
+knob K3 1
+wait 100
+knob K3 0.8
+wait 100
+knob K4 0
+wait 100
+knob K4 1
+wait 100
+knob K4 0.8
+wait 100
+mode SIREN
+wait 400
+expect ktgt1 == 706
+expect ktgt2 == 333
+expect ktgt3 == 200
+expect ktgt4 == 450
+# ONDE: K1-K4 set, PISTES and its own knobs, back in: the same
+mode ONDE
+wait 300
+knob K1 0
+wait 120
+knob K1 1
+wait 120
+knob K1 0.7
+wait 120
+knob K2 0
+wait 120
+knob K2 1
+wait 120
+knob K2 0.35
+wait 120
+knob K3 0
+wait 120
+knob K3 1
+wait 120
+knob K3 0.6
+wait 120
+knob K4 0
+wait 120
+knob K4 1
+wait 120
+knob K4 0.45
+wait 120
+wait 200
+expect ktgt1 == 700
+expect ktgt2 == 350
+expect ktgt3 == 600
+expect ktgt4 == 500
+mode PISTES
+wait 300
+knob K1 0
+wait 100
+knob K1 1
+wait 100
+knob K1 0.8
+wait 100
+knob K2 0
+wait 100
+knob K2 1
+wait 100
+knob K2 0.8
+wait 100
+knob K3 0
+wait 100
+knob K3 1
+wait 100
+knob K3 0.8
+wait 100
+knob K4 0
+wait 100
+knob K4 1
+wait 100
+knob K4 0.8
+wait 100
+mode ONDE
+wait 400
+expect ktgt1 == 700
+expect ktgt2 == 350
+expect ktgt3 == 600
+expect ktgt4 == 500

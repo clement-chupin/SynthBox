@@ -553,8 +553,7 @@ static void smqPatClear() {
     if (!smqEnsure()) return;
     smqAllOff();
     memset(smqMem->st[smqCur], 0, sizeof smqMem->st[smqCur]);
-    smqMem->len[smqCur] = 16;
-    smqCursor = 0;
+    smqCursor = 0;   // (its length kept)
     char b[24]; snprintf(b, sizeof b, "MOTIF %d EFFACE", smqCur + 1);
     msgShow("SAMPL", b);
 }

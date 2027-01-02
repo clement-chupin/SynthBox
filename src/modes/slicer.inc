@@ -411,8 +411,7 @@ static void slqPatClear() {
     if (!slqEnsure()) return;
     slqAllOff();
     memset(slqMem->st[slqCur], 0, sizeof slqMem->st[slqCur]);
-    slqMem->len[slqCur] = 16;
-    slqCursor = 0;
+    slqCursor = 0;   // (its length kept)
     char b[24]; snprintf(b, sizeof b, "MOTIF %d EFFACE", slqCur + 1);
     msgShow("SLICER", b);
 }
@@ -431,6 +430,7 @@ static void slqStepPlay() {
     slqLastMs = millis();
     for (int i = 0; i < 8; i++) if (slqOnOsc[i] >= 0 && --slqOnLeft[i] == 0) { audioStopGranular2((uint8_t)slqOnOsc[i]); slqOnOsc[i] = -1; }
     slqStep = slqPos();
+    if (psGated(MODE_SLICER, 0)) return;   // PISTES: not one of the project's tracks
     SlqStep& st = slqMem->st[slqCur][slqStep];
     for (int k = 0; k < SLQ_POLY; k++) {
         if (!st.ev[k]) continue;

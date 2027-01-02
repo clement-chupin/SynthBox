@@ -135,6 +135,36 @@ int  audioAcouSounding();
 // SERUM (src/serum_dsp.inc): its notes, its patch (SE_NP values 0..1, src/serum_params.h), the joystick (bend in semitones, wheel 0..1)
 void audioSerumNote(uint8_t note, uint8_t vel, bool on);
 void audioSerumAllOff();
+// ONDE (src/onde_dsp.inc, 2026-12-31): its notes, its patch (OD_NP values 0..1, src/onde_params.h), the joystick (bend, more fold)
+void audioOndeNote(uint8_t note, uint8_t vel, bool on);
+void audioOndeAllOff();
+void audioOndeSetPatch(const float *p);
+void audioOndeSetParam(int i, float v);
+void audioOndeJoy(float bendSemis, float wheel);
+int  audioOndeSounding();
+void audioOndeSetCap(int n);
+int  audioOndeCap();
+int  audioOndeMaxVoices();
+const int8_t *audioOndeScope();   // [2][128]: the newest voice's cycle, x100: folded / out of the filter (null: not yet)
+void audioOndeLive(float out[4]); // fold, offset, warp, width as the voice has them now
+// ---- the tracks' cache (2026-12-27, src/freeze.inc; its policy: src/freeze_ui.inc) ----
+enum { FRZ_U_FM1, FRZ_U_DX7, FRZ_U_RACK, FRZ_U_SERUM, FRZ_U_SIREN, FRZ_U_DRUMS, FRZ_U_ONDE, FRZ_UNITS };
+enum { FRZ_NONE, FRZ_CAPTURING, FRZ_READY, FRZ_PLAYING, FRZ_FAILED, FRZ_BUSY };   // BUSY: a command not taken yet
+enum { FRZF_NONE, FRZF_STEREO, FRZF_CHANGED };                                    // a capture's failure: two sides (again in stereo), the track's gain / other sounds
+bool audioFrzCapture(int unit, uint32_t frames, bool stereo);   // record the unit's next `frames`; false: no memory
+bool audioFrzPlay(int unit);                                     // the loop instead of the engine (12 ms fade)
+bool audioFrzLive(int unit);                                     // the engine again (the loop kept: READY)
+bool audioFrzDrop(int unit);
+bool audioFrzSeek(int unit, uint32_t pos);
+bool audioFrzPos(int unit, uint32_t *pos, uint32_t *us, uint32_t *len);   // its place (frames) at micros() *us
+int  audioFrzState(int unit);
+int  audioFrzFail(int unit);
+bool audioFrzHeard(int unit);
+int  audioFrzKB();
+void audioFrzService();
+bool audioFrzGiveBack();     // memory needed: the loops not heard freed at once (true: try again), the others asked back
+bool audioFrzMemAsked();
+int  audioLoadFast();        // the render's load now, per mille (smoothed over ~50 ms; the runner's govload)
 void audioSerumSetPatch(const float *p);
 void audioSerumSetParam(int i, float v);
 void audioSerumJoy(float bendSemis, float wheel);
@@ -150,6 +180,7 @@ void audioAcouSetCap(int n); int audioAcouCap(); int audioAcouMaxVoices();   // 
 // felucca_host.h for the bank and knob descriptors (read-only there); these post to it (audio thread).
 void audioFeOpen(bool open);                  // the mode is open (rendered) / closed (its voices stop)
 // part: the host's part, 0 = FM1, 1 = FM2 (2026-11-27: two instruments at once, each its own track in MASTER)
+bool audioFeLoadedIs(int inst, bool hold, int part);   // the instrument part `part` was last asked to load
 void audioFeLoad(int inst, bool hold = false, int part = 0);   // instrument 0..127 of the bank (fe_inst_*); hold: OMNI's continuous chords
 void audioFeNoteOn(uint8_t note, float vel, int part = 0);
 void audioFeNoteOff(uint8_t note, int part = 0);

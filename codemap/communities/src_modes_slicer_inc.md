@@ -6,7 +6,7 @@ src/modes/slicer.inc, lines 123-1681, 111 functions.
 
 Calls into: [src/main.cpp](./src_main_cpp.md) (60), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (48), [src/audio_engine.cpp § GRANU: a granular sampler on one buffer in memory (2026-12-08)](./src_audio_engine_cpp_GRANU_a_granular_sampler_on_one_buffer_in_memory_2026_12_08.md) (43), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (26), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (25), [include/grv_color.h](./include_grv_color_h.md) (25), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (21), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (8), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (7), [src/modes/browser.inc](./src_modes_browser_inc.md) (5), [src/smp_import.cpp](./src_smp_import_cpp.md) (5), [src/audio_engine.cpp § RACK (MODE_RACK)](./src_audio_engine_cpp_RACK_MODE_RACK.md) (4)
 
-Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (71), [src/hw_test.cpp](./src_hw_test_cpp.md) (33), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (7), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (4), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (3), [src/project.inc](./src_project_inc.md) (3), [src/main.cpp § SAMPLE BROWSER](./src_main_cpp_SAMPLE_BROWSER.md) (2), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (2), [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (1), [src/scale_menu.inc](./src_scale_menu_inc.md) (1)
+Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (71), [src/hw_test.cpp](./src_hw_test_cpp.md) (33), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (7), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (4), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (3), [src/project.inc](./src_project_inc.md) (3), [src/main.cpp § SAMPLE BROWSER](./src_main_cpp_SAMPLE_BROWSER.md) (2), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (2), [src/main.cpp § LANGUAGE](./src_main_cpp_LANGUAGE.md) (1), [src/scale_menu.inc](./src_scale_menu_inc.md) (1), [src/modes/tracks.inc](./src_modes_tracks_inc.md) (1)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
@@ -42,8 +42,8 @@ Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (71), [src/hw
 | 402 | `slqAllOff()` |  | audioStopGranular2 |
 | 405 | `slqFilled(int p)` |  |  |
 | 410 | `slqPatClear()` |  | msgShow, slqAllOff, slqEnsure |
-| 419 | `slqPatStep(int d)` |  | slqEnsure |
-| 427 | `slqStepPlay()` | From the shared tick, at each new step. | audioStopGranular2, millis, seqAbsStep, slKeyOf, slPlay, slqPos |
+| 418 | `slqPatStep(int d)` |  | slqEnsure |
+| 426 | `slqStepPlay()` | From the shared tick, at each new step. | audioStopGranular2, millis, psGated, seqAbsStep, slKeyOf, slPlay, slqPos |
 | 453 | `slqPoll()` | Every slTick() / loop() pass: the transport stopped, the pattern's slices end; | seqAbsStep, slqAllOff |
 | 460 | `slqRecToggle()` |  | msgShow, slqEnsure, slqLen |
 | 466 | `slqLenChange(bool twice)` |  | bigPopupShow, seqLenPopup, slqEnsure, slqLen |

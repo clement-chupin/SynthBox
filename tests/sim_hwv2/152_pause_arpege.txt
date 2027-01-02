@@ -1,0 +1,108 @@
+# F1 en pause arrete tout (2027-01-01, le proprietaire : "quand je met sur pause, le pattern continue") : l'arpegiateur gardait une touche
+# relachee pendant que la grille FX etait ouverte (le relachement mange par la grille), et jouait seul, l'horloge arretee.
+realtime on
+mode FM1
+wait 300
+fm1inst 9
+bpm 120
+hwfn 4 press
+wait 100
+hwfn 4 press
+wait 100
+expect arpopen == 1
+enc A 4
+encpush A
+wait 100
+expect arpmode == 4
+hwbtn B2 press 60
+wait 200
+hwfn 1 press 60
+wait 600
+hwpad 3 0 down
+wait 300
+expect arpnotes == 1
+# F3 tenu (les FX punch), la touche relachee dessous
+hwfn 3 down
+wait 200
+hwpad 3 0 up
+wait 200
+hwfn 3 up
+wait 300
+hwfn 3 press
+wait 300
+hwfn 1 press 60
+wait 1500
+expect playing == 0
+expect arpnotes == 0
+measure
+wait 1000
+expect peak < 60
+# LATCH : la pause arrete aussi les notes latchees ; une touche a l'arret les relance
+hwfn 4 press
+wait 100
+hwfn 4 press
+wait 100
+enc B 4
+enc A 1
+encpush A
+wait 100
+expect arplatch == 1
+hwfn 1 press 60
+wait 300
+hwpad 3 0 press 100
+wait 400
+expect arpnotes == 1
+hwfn 1 press 60
+wait 1500
+expect playing == 0
+expect arpnotes == 0
+measure
+wait 800
+expect peak < 60
+hwpad 3 0 press 100
+wait 300
+expect arpnotes == 1
+measure
+wait 600
+expect peak > 300
+# sans arpegiateur : une note tenue, relachee sous la grille FX, s'arrete (elle restait accrochee)
+hwfn 4 press
+wait 100
+hwfn 4 press
+wait 100
+expect arpopen == 1
+enc A -4
+encpush A
+wait 100
+expect arpmode == 0
+wait 1500
+mode FM1
+wait 300
+hwpad 3 0 down
+wait 300
+hwfn 3 down
+wait 200
+hwpad 3 0 up
+wait 200
+hwfn 3 up
+wait 3000
+measure
+wait 500
+expect peak < 60
+hwfn 3 press
+wait 300
+mode ONDE
+wait 300
+hwpad 3 0 down
+wait 300
+hwfn 3 down
+wait 200
+hwpad 3 0 up
+wait 200
+hwfn 3 up
+wait 3000
+measure
+wait 500
+expect peak < 60
+hwfn 3 press
+wait 300

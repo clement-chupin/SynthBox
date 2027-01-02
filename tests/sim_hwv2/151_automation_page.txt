@@ -1,0 +1,147 @@
+# L'automation reste sur son parametre (2027-01-01, le proprietaire : "si j'automatise un K1-4 d'une page specifique de parametres, je veux
+# que ce soit le parametre specifique qui soit automatise, et pas le K1-4 (constate dans ONDE)") : src/auto_rec.inc, autoSelAt()
+mode ONDE
+wait 300
+ondepreset 0
+encpushturn B 4
+wait 100
+expect odmod == 4
+# K1 de FILTRE (COUPURE, od 16) enregistre
+knob K1 0.0
+wait 100
+knob K1 1.0
+wait 200
+hwbtn PLAY down
+wait 100
+knob K1 0.9
+wait 400
+knob K1 0.5
+wait 400
+knob K1 0.1
+wait 300
+hwbtn PLAY up
+wait 100
+expect autolanes == 1
+# B2 : ENVELOPPE ; son K1 (ATTAQUE, od 20) ne bouge pas, COUPURE suit la courbe
+hwbtn B2 press 60
+wait 200
+expect odmod == 5
+ondeset 20 0.77
+ondeset 16 0.0
+wait 50
+expect odpar16 > 20
+expect odpar20 == 770
+wait 700
+expect odpar20 == 770
+expect odmod == 5
+# K1 d'ENVELOPPE : une 2e automation, les deux ensemble
+knob K1 0.0
+wait 50
+knob K1 1.0
+wait 200
+hwbtn PLAY down
+wait 100
+knob K1 0.95
+wait 500
+knob K1 0.9
+wait 300
+hwbtn PLAY up
+wait 100
+expect autolanes == 2
+ondeset 20 0
+ondeset 16 0
+wait 300
+expect odpar20 > 850
+expect odpar16 > 20
+# dans un autre mode : toujours les siens ; SERUM la meme chose (cellule 0 enregistree, la 1re valeur de la cellule 1 reste)
+mode SERUM
+wait 300
+serumpreset 0
+wait 100
+ondeset 20 0
+wait 200
+expect odpar20 > 850
+expect odmod == 5
+knob K1 0.0
+wait 50
+knob K1 1.0
+wait 200
+hwbtn PLAY down
+wait 100
+knob K1 0.2
+wait 400
+knob K1 0.9
+wait 300
+hwbtn PLAY up
+wait 100
+expect autolanes == 3
+joy 1 0
+wait 60
+joy 0 0
+wait 200
+expect secell == 1
+# (cellule 1 : ses valeurs ne bougent pas, la cellule 0 suit)
+ondeset 20 0
+wait 300
+hwbtn PLAY press 60
+wait 80
+hwbtn PLAY press 60
+wait 500
+expect autolanes == 2
+# F3 : K1 de la page 1 de REVERB enregistre, la page 2 ouverte ensuite : sa valeur ne bouge pas, celle de la page 1 suit
+mode FM1
+wait 300
+hwfn 3 press
+wait 400
+hwpad 2 0 press
+wait 100
+expect fxsel == 2
+knob K1 0.0
+wait 50
+knob K1 1.0
+wait 200
+hwbtn PLAY down
+wait 100
+knob K1 0.9
+wait 500
+knob K1 0.6
+wait 300
+hwbtn PLAY up
+wait 100
+expect autolanes == 3
+hwbtn B1 press
+wait 50
+expect fxpage == 1
+fxparam REVERB 4 1
+fxparam REVERB 0 0.1
+wait 800
+expect fxvREVERB0 > 500
+expect fxvREVERB4 == 1000
+expect fxpage == 1
+hwfn 3 press
+wait 300
+expect fxvREVERB0 > 500
+# LIGNES : K1 de la page MIX (niveau A) enregistre, puis une case
+mode LIGNES
+wait 300
+hwfn 4 press
+wait 100
+expect lnmix == 1
+knob K1 0.5
+wait 100
+hwbtn PLAY down
+wait 100
+knob K1 0.8
+wait 500
+knob K1 0.9
+wait 300
+hwbtn PLAY up
+wait 100
+expect autolanes == 4
+hwfn 4 press
+wait 100
+expect lnmix == 0
+wait 500
+expect lnvola > 150
+expect lnmix == 0
+expect lnsel == 0

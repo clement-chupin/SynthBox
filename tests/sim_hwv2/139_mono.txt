@@ -168,11 +168,15 @@ wait 300
 fx DRIVE off
 fx TAPE off
 monoout 0
-# la carte de PARAM : la dernière, CANAUX AUDIO ; JX à droite = MONO, à gauche = STÉRÉO, B4 l'usine (STÉRÉO)
+# la carte de PARAM : la dernière, CANAUX AUDIO (l'avant-dernière) ; JX à droite = MONO, à gauche = STÉRÉO, B4 l'usine (STÉRÉO)
 mode PARAM
 wait 300
 joy 0 -1
 wait 3500
+joy 0 0
+wait 200
+joy 0 1
+wait 100
 joy 0 0
 wait 200
 expect parsel == 15

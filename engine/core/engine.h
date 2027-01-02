@@ -147,6 +147,7 @@ private:
     VoiceState voices_[kMaxVoices];
     std::atomic<Plan *> active_{nullptr};
     std::atomic<Plan *> pending_{nullptr};
+    std::atomic<bool> gc_want_{true};                   // GrvEP-fusion: something to free since the last gc() (a load, a swap): gc() runs every block
     std::atomic<uint32_t> swap_seq_{0};                 // odd while the audio thread switches plans (seqlock for gc)
     CommandRing<ENGINE_CMD_RING> cmd_;
     std::atomic<Plan *> retired_{nullptr};              // lock-free stack: pushed by the audio thread, taken whole by gc()

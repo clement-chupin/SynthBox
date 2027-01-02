@@ -1,0 +1,36 @@
+# DRUMS2 in ECO (2026-12-31, the owner: "même en mode qualité audio ECO [...] le son grésille"): its filters blew up at 16 kHz (CL.HAT, OP.HAT,
+# TOM 1, PED.HAT at full scale, 32113): run twice a sample there (src/acoustic_dsp.inc's g_acX2), the kit's levels as at 44.1 kHz
+rate 16000
+mode DRUMS2
+wait 300
+measure
+hwpad 2 2 press 60
+wait 700
+expect peak < 26000
+expect rms > 60
+measure
+hwpad 2 3 press 60
+wait 700
+expect peak < 26000
+expect rms > 60
+measure
+hwpad 3 0 press 60
+wait 700
+expect peak < 26000
+expect rms > 60
+measure
+hwpad 3 1 press 60
+wait 700
+expect peak < 26000
+expect rms > 60
+measure
+hwpad 3 3 press 60
+wait 700
+expect peak < 26000
+expect rms > 60
+hwfn 4 press 60
+wait 200
+measure
+hwpad 2 2 press 60
+wait 700
+expect peak < 12000

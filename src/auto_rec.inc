@@ -14,6 +14,7 @@
 #define AUTO_BINS_BAR 32
 #define AUTO_BINS (AUTO_BINS_BAR * 4)   // (16 beats at most)
 #define AUTO_BINS_BEAT (AUTO_BINS_BAR / 4)
+#define AUTO_SEL 24
 struct AutoCtx {
     AppMode mode; OverlayType ov; uint8_t fx, fm;
     uint8_t dxSel_, dxPage_, dxSnd_; uint64_t dxHeld_, dxHeldEdit_;
@@ -24,7 +25,53 @@ struct AutoCtx {
     // paramètre du module en question"): the module by its id (stable while it exists: inserting / deleting others moves its column), its
     // page, LIER; the cursor's row / column for the FM / STRINGS cell and the "+" cells
     int8_t rkRow_, rkCol_; uint8_t rkPage_, rkId_; bool rkLink_;
+    // every other mode's (2027-01-01, the owner: "si j'automatise un K1-4 d'une page spécifique de paramètres, je veux que ce soit le
+    // paramètre spécifique qui soit automatisé, et pas le K1-4 (constaté dans ONDE)"): autoSelAt()'s bytes; the FX cell's page
+    uint8_t fxPage_, sel_[AUTO_SEL];
 };
+// What picks a knob's parameter in a mode: its module, page, pad... **A mode whose K1-K4 change meaning has its variables here** (and in
+// autoCtxSame()). The i-th one and its size, nullptr past the last.
+static void* autoSelAt(AppMode m, int i, int& n) {
+    n = 1;
+#define AS(k, v) if (i == k) { n = (int)sizeof(v); return (void*)&(v); }
+    switch (m) {
+        case MODE_ONDE:   AS(0, odMod) break;
+        case MODE_SERUM:  AS(0, seCell) AS(1, sePg) break;
+        case MODE_ACOU:   AS(0, dx2::dxSel) AS(1, dx2::dxSnd) AS(2, dx2::dxPage) AS(3, dx2::dxHeld) AS(4, dx2::dxHeldEdit) break;
+        case MODE_MPC:    AS(0, mpSel) AS(1, mpPage) AS(2, mpSnd) AS(3, mpDrSide) if (mpMem) AS(4, mpMem->bank) break;
+        case MODE_MPC2:   AS(0, dx2::mpSel) AS(1, dx2::mpPage) AS(2, dx2::mpSnd) AS(3, dx2::mpDrSide) if (dx2::mpMem) AS(4, dx2::mpMem->bank) break;
+        case MODE_SLICER: AS(0, slAlgo) AS(1, slgPage) AS(2, slSel) break;
+        case MODE_GENE:   AS(0, gePage) break;
+        case MODE_MICRO:  AS(0, s_micPage) AS(1, s_micSel) break;
+        case MODE_GRAIN:  AS(0, grAlt) break;
+        case MODE_LIGNES: AS(0, s_ln.sel) AS(1, s_lnMix) if (i >= 2 && i < 2 + LN_CELLS) return &s_ln.cell[i - 2].page; break;
+        case MODE_RACK:   AS(0, mpSel) AS(1, mpDrSide) break;   // (an MP module's drum)
+        default: break;
+    }
+#undef AS
+    return nullptr;
+}
+static void autoSelGet(AppMode m, uint8_t* b) {
+    memset(b, 0, AUTO_SEL);
+    int n, o = 0;
+    for (int i = 0; void* p = autoSelAt(m, i, n); i++) { if (o + n > AUTO_SEL) return; memcpy(b + o, p, n); o += n; }
+}
+static bool autoSelPut(AppMode m, const uint8_t* b) {   // true: something moved
+    int n, o = 0; bool ch = false;
+    for (int i = 0; void* p = autoSelAt(m, i, n); i++) { if (o + n > AUTO_SEL) break; if (memcmp(p, b + o, n)) { memcpy(p, b + o, n); ch = true; } o += n; }
+    return ch;
+}
+static bool autoSelSame(AppMode m, const uint8_t* a, const uint8_t* b) {
+    switch (m) {
+        case MODE_ACOU:   return !memcmp(a, b, 2) && !memcmp(a + 3, b + 3, sizeof(uint64_t));   // (not the steps' page shown, nor what was edited)
+        case MODE_MPC: case MODE_MPC2:
+            return a[1] == b[1] && (a[1] == 0 || (a[0] == b[0] && a[4] == b[4] && (a[1] != MP_PG_DRUM || (a[2] == b[2] && a[3] == b[3]))));
+        case MODE_SLICER: return a[0] == b[0] && (a[0] == 2 ? a[1] == b[1] : a[0] == 1 || a[2] == b[2]);
+        case MODE_MICRO:  return a[0] == b[0] && (a[0] == 1 || a[1] == b[1]);
+        case MODE_LIGNES: return a[1] == b[1] && (a[1] || (a[0] == b[0] && a[2 + a[0] % LN_CELLS] == b[2 + b[0] % LN_CELLS]));
+        default:          return !memcmp(a, b, AUTO_SEL);
+    }
+}
 struct AutoLane {
     bool used, abs, rec;
     uint8_t k, beats;
@@ -46,6 +93,8 @@ static void autoCtxGet(AutoCtx& c) {
     c.pySel_ = pySel; c.pyPage_ = pyPage; c.pySnd_ = pySnd; c.pyHeld_ = pyHeld; c.pyHeldEdit_ = pyHeldEdit;
     c.srSel_ = srSel; c.srPage_ = srPage;
     c.ss2Sel_ = ss2SelSlot; c.d2Sel_ = drum2SelPad; c.d2Held_ = drum2Held; c.d2HeldEdit_ = drum2HeldEdit;
+    c.fxPage_ = fxSelected < FX_GRID ? g_fxCell[fxSelected].page : 0;
+    autoSelGet(currentMode, c.sel_);
     c.rkRow_ = rackRow; c.rkCol_ = rackCol; c.rkPage_ = rackPage; c.rkLink_ = rackLinking; c.rkId_ = 0;
     if (const rack_t* r = audioRack()) { const int sl = rackSelSlot(r); if (sl != RACK_NONE) c.rkId_ = r->slot[sl].id; }
 }
@@ -69,7 +118,7 @@ static void autoCtxSet(const AutoCtx& c) {
 // The same parameter: the same mode, overlay, FX / track, and what picks it in that mode (a held step: its own p-lock).
 static bool autoCtxSame(const AutoCtx& a, const AutoCtx& b) {
     if (a.mode != b.mode || a.ov != b.ov) return false;
-    if (a.ov == OVERLAY_FX || a.ov == OVERLAY_FX_MOD) return a.fx == b.fx;
+    if (a.ov == OVERLAY_FX || a.ov == OVERLAY_FX_MOD) return a.fx == b.fx && a.fxPage_ == b.fxPage_;
     switch (a.mode) {
         case MODE_DRUMS2:  return a.dxSel_ == b.dxSel_ && a.dxSnd_ == b.dxSnd_ && a.dxHeld_ == b.dxHeld_;
         case MODE_POLYR:   return a.pySel_ == b.pySel_ && a.pySnd_ == b.pySnd_ && a.pyHeld_ == b.pyHeld_;
@@ -79,7 +128,7 @@ static bool autoCtxSame(const AutoCtx& a, const AutoCtx& b) {
         case MODE_FELUCA:  return a.fm == b.fm;
         case MODE_RACK:    return a.rkId_ == b.rkId_ && a.rkPage_ == b.rkPage_ && a.rkLink_ == b.rkLink_ &&
                                   (a.rkId_ || (a.rkRow_ == b.rkRow_ && a.rkCol_ == b.rkCol_));
-        default:           return true;
+        default:           return autoSelSame(a.mode, a.sel_, b.sel_);
     }
 }
 // The knob k's place in its range in the current context, or -1 (the mode shows none: the lane records the turns).
@@ -209,6 +258,17 @@ static void autoApply(const AutoLane& L, float delta, bool steer) {
     if (menuWas || save.mode != L.ctx.mode) cachedJoyX = cachedJoyY = 0;
     g_autoReplay = true;
     menuOpen = false;
+    // the lane's mode's own selection and its FX cell's page, what the user has there given back after (the page's values shown keep their
+    // fraction: an enum turned slowly still steps)
+    uint8_t selWas[AUTO_SEL]; autoSelGet(L.ctx.mode, selWas);
+    float lnWas[4], lnMWas[4]; memcpy(lnWas, s_lnKn, sizeof lnWas); memcpy(lnMWas, s_lnMixKn, sizeof lnMWas);
+    const bool selMoved = autoSelPut(L.ctx.mode, L.ctx.sel_);
+    if (selMoved && L.ctx.mode == MODE_LIGNES) lnLoadKnobs();
+    const bool fxl = L.ctx.ov == OVERLAY_FX && L.ctx.fx < FX_GRID;
+    const uint8_t fxPgWas = fxl ? g_fxCell[L.ctx.fx].page : 0;
+    float fxWas[4] = {};
+    const bool fxMoved = fxl && fxPgWas != L.ctx.fxPage_ && L.ctx.fxPage_ < fxCellPages(L.ctx.fx);
+    if (fxMoved) { memcpy(fxWas, fxList[L.ctx.fx].params, sizeof fxWas); g_fxCell[L.ctx.fx].page = L.ctx.fxPage_; fxCellLoadPage(L.ctx.fx); }
     autoCtxSet(L.ctx);
     if (steer) {   // abs: the way back to the curve, from where the parameter is now
         const float n = autoNorm(L.k);
@@ -222,6 +282,11 @@ static void autoApply(const AutoLane& L, float delta, bool steer) {
         pots[3 + L.k].rawDelta = delta;
         if (s_overlay == OVERLAY_FX_MOD) { /* (FX > LFO's own pots: not automated) */ }
         else modePotsDispatch();
+    }
+    if (fxMoved) { g_fxCell[L.ctx.fx].page = fxPgWas; fxCellLoadPage(L.ctx.fx); memcpy(fxList[L.ctx.fx].params, fxWas, sizeof fxWas); }
+    if (selMoved) {
+        autoSelPut(L.ctx.mode, selWas);
+        if (L.ctx.mode == MODE_LIGNES) { lnLoadKnobs(); memcpy(s_lnKn, lnWas, sizeof lnWas); memcpy(s_lnMixKn, lnMWas, sizeof lnMWas); }
     }
     autoCtxSet(save);
     menuOpen = menuWas;

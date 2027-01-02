@@ -130,7 +130,7 @@ public:
             case SMPR_REGION: region_ = v != 0; break;
         }
     }
-    void process(const ProcessCtx &ctx, const Ports &p) override {
+    SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {
         const int n = ctx.frames;
         if (!bank_ || !ring_) { block_clear(p.out[0], n); return; }
         if (want_start_) {
@@ -703,7 +703,7 @@ public:
             }
         }
     }
-    SC_HOT_X void process(const ProcessCtx &ctx, const Ports &p) override {
+    SC_HOT void process(const ProcessCtx &ctx, const Ports &p) override {   // GrvEP-fusion: in internal RAM again (2026-12-31: ~200 us a block of drums)
         const int n = ctx.frames;
         SEC_BEGIN();
         start_due(ctx.transport, n);

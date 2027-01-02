@@ -461,6 +461,8 @@ peuvent être enregistrés en même temps (8 automations au plus).
 - **Dans DRUMS, le joystick aussi** : PLAY tenu + le joystick (seul) enregistre la hauteur (JX) et la durée (JY) des frappes ; rejouées
   tant que le joystick est au centre (le bouger reprend la main), en fond dans les autres modes aussi.
 - Enregistrer à nouveau le même paramètre remplace son automation.
+- L'automation reste sur **le paramètre enregistré**, pas sur le potard : change de page, de module ou de pad (ONDE, SERUM, MPC, SLICER, la
+  grille FX…), elle continue sur son paramètre et le potard règle celui de la page affichée (depuis le 1/1/2027).
 - **Double-clic sur PLAY** : efface la dernière automation enregistrée (puis la précédente, etc.).
 - Où le mode affiche la valeur du paramètre, l'automation rejoue sa courbe exacte ; ailleurs (FM1…), elle rejoue les tours du potard et
   revient à son point de départ à chaque boucle.

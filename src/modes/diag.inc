@@ -78,7 +78,10 @@ static void diagDraw(char* buf, size_t bufN) {
     oled.drawStr(0,88,buf);
     snprintf(buf,bufN,"CRASH:%s DROP:%u",crashLastLine()[0]?crashLastLine():"none",(unsigned)audioCmdDrops());   // (proposition 13)
     oled.drawStr(0,96,buf);
-    oled.drawStr(0,104,"======================");
+    // the tracks' cache (2026-12-27, src/freeze_ui.inc): each unit's phase (- live, r recording, o ready, C heard from the cache, w), its memory, the load now
+    { char c[FRZ_UNITS + 1]; for (int u = 0; u < FRZ_UNITS; u++) c[u] = "-roCw."[simtFrz(u == FRZ_U_ONDE ? 10 : u) % 6]; c[FRZ_UNITS] = 0;
+      snprintf(buf,bufN,"CACHE:%s %uK NOW:%d%%",c,(unsigned)simtFrz(7),audioLoadFast()/10); }
+    oled.drawStr(0,104,buf);
     static bool blink2=false; static uint32_t lastBlink2=0;
     if(millis()-lastBlink2>500){blink2=!blink2;lastBlink2=millis();}
     snprintf(buf,bufN,"> UP:%lus%s",(unsigned long)(millis()/1000),blink2?" _":"");

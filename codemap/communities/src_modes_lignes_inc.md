@@ -4,7 +4,7 @@ src/modes/lignes.inc, lines 43-560, 48 functions.
 
 Calls into: [ritual/core/rack.c](./ritual_core_rack_c.md) (10), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (10), [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (8), [src/hwv2/color_hwv2.cpp](./src_hwv2_color_hwv2_cpp.md) (8), [include/grv_color.h](./include_grv_color_h.md) (8), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (7), [src/modes/dj.inc](./src_modes_dj_inc.md) (7), [src/main.cpp](./src_main_cpp.md) (5), [src/main.cpp § THEMES](./src_main_cpp_THEMES.md) (4), [src/main.cpp § CONTROL LABELS (simulator/terminal legend)](./src_main_cpp_CONTROL_LABELS_simulator_terminal_legend.md) (4), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (3), [src/hwv2/codec_es8388.cpp](./src_hwv2_codec_es8388_cpp.md) (2)
 
-Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (24), [src/hw_test.cpp](./src_hw_test_cpp.md) (8), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (6), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (3), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (2)
+Called from: [simulator/sim_test.cpp](./simulator_sim_test_cpp.md) (24), [src/hw_test.cpp](./src_hw_test_cpp.md) (8), [src/main.cpp § ENCODER READING](./src_main_cpp_ENCODER_READING.md) (6), [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (3), [src/auto_rec.inc](./src_auto_rec_inc.md) (2), [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (2)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|

@@ -418,10 +418,20 @@ static void mpAdvance(int64_t pos) {
         if (e.t >= len) continue;
         if (mpMod((int64_t)e.t - (mpLastPos + 1), len) >= span) continue;
         if (e.f & MP_EV_SKIP) { e.f &= ~MP_EV_SKIP; continue; }
+        if (frzMuted(FRZ_U_DRUMS) || ::psGated(MP_MODE, 0)) continue;   // played from the cache
         mpHit(e.f & MP_EV_PAD, e.f & MP_EV_REL, 1.0f, (e.f & MP_EV_BANKB) ? 1 : 0);
     }
     if (mpRec && mpLastPos >= 0 && pos / len > mpLastPos / len && mpAdded) { mpTake++; mpAdded = false; }   // a turn: a new take
     mpLastPos = pos;
+}
+static int mpFrz(uint32_t& h) {   // the cache (src/freeze_ui.inc): the loop and its kit into the signature, its steps (0: empty)
+    if (!mpMem || !mpLp().n || (drum2Playing && !mpRun) || ::psGated(MP_MODE, 0)) return 0;
+    h = frzHash(h, &mpLp(), offsetof(MpLoop, ev) + sizeof(MpEv) * mpLp().n); h = frzHash(h, mpMem->snd, sizeof mpMem->snd);
+    h = frzHash(h, &mpMem->level, 1); h = frzHash(h, &mpMem->hatMs, 1); h = frzHash(h, &mpOrg, sizeof mpOrg);
+    if (mpH2) h = frzHash(h, mpH2, sizeof *mpH2);
+    if (mpCyM) h = frzHash(h, mpCyM, sizeof *mpCyM);
+    if (dxMem) h = frzHash(h, dxMem->model, offsetof(DxMem, path) - offsetof(DxMem, model));
+    return mpLp().bars * 16;
 }
 static void mpStartRun() { mpRunHits = 0; mpRun = true; mpOrg = g_seqBars; mpBarSeen = g_seqBars; mpLastPos = -1; }
 static void mpQueue(uint8_t l) {

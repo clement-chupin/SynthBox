@@ -111,6 +111,13 @@ static void dxTick();
 static void dxDraw(char* buf, size_t bufN);
 static void dxLeds();
 }
+static CtrlLabels odLabels(); static CtrlLabels jmLabels();                       // onde.inc, jam.inc (2026-12-31)
+static void odEnter(uint8_t); static void odExit(uint8_t); static void odPlay(); static void odButton(uint8_t, bool); static void odKey(uint8_t, uint8_t, bool);
+static void odPots(); static void odTick(); static void odDraw(char*, size_t);
+static void jmEnter(uint8_t); static void jmExit(uint8_t); static void jmButton(uint8_t, bool); static void jmKey(uint8_t, uint8_t, bool);
+static void jmPots(); static void jmTick(); static void jmDraw(char*, size_t); static void jmLeds();
+static CtrlLabels psLabels(); static void psEnter(uint8_t); static void psExit(uint8_t); static void psButton(uint8_t, bool); static void psKey(uint8_t, uint8_t, bool);   // tracks.inc
+static void psPots(); static void psTick(); static void psDraw(char*, size_t); static void psLeds();
 static CtrlLabels pyLabels();                                                      // polyr.inc
 static void pyEnter(uint8_t prev);
 static void pyExit(uint8_t next);
@@ -301,6 +308,9 @@ static constexpr ModeDesc kModes[] = {
     {MODE_MPC2, "MPC2", MF_SEQ, dx2::mpEnter, dx2::mpExit, nullptr, dx2::mpButton, dx2::mpKey, dx2::mpPots, dx2::mpTick, dx2::mpDraw, dx2::mpLeds, dx2::mpLabels},   // (2026-12-23)
     {MODE_XFER, "WIFI", 0, xfEnter, xfExit, nullptr, xfButton, xfKey, xfPots, xfTick, xfDraw, xfLeds, xfLabels},   // (2026-12-23)
     {MODE_LIGNES, "LIGNES", 0, lnEnter, lnExit, lnPlay, lnButton, lnKey, lnPots, lnTick, lnDraw, lnLeds, lnLabels},   // (2026-12-27)
+    {MODE_ONDE, "ONDE", MF_SEQ, odEnter, odExit, odPlay, odButton, odKey, odPots, odTick, odDraw, nullptr, odLabels},   // (its key LEDs: noteKeyLeds())
+    {MODE_JAM, "JAM", MF_SEQ, jmEnter, jmExit, nullptr, jmButton, jmKey, jmPots, jmTick, jmDraw, jmLeds, jmLabels},
+    {MODE_TRACKS, "PISTES", 0, psEnter, psExit, nullptr, psButton, psKey, psPots, psTick, psDraw, psLeds, psLabels},   // (2026-12-31)
 };
 #undef MODE_ONLY
 static constexpr bool kModesInOrder() {

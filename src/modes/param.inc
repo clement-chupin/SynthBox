@@ -32,13 +32,14 @@ static uint8_t parSel = 0;                       // the card picked: 0 BPM 1 VOL
                                                  // 12 REC CANAUX 13 REC FREQUENCE (HWV2, 2026-12-25: the WAVs recorded, RecWav)
                                                  // 14 CANAUX AUDIO (HWV2, 2026-12-27: the output STEREO / MONO, audioSetMonoOut())
 #ifdef GRVEP_HWV2
-#define PAR_N 15
+                                                 // 15 CACHE PISTES (HWV2, 2026-12-27: the background tracks played from memory, src/freeze_ui.inc)
+#define PAR_N 16
 #else
 #define PAR_N 8
 #endif
-static const char* const kParName[15]  = {"BPM PAR DEFAUT", "VOLUME PAR DEFAUT", "QUALITE AUDIO", "THEME", "LUM ECRAN", "LED TOUCHES",
+static const char* const kParName[16]  = {"BPM PAR DEFAUT", "VOLUME PAR DEFAUT", "QUALITE AUDIO", "THEME", "LUM ECRAN", "LED TOUCHES",
                                           "LED POTARDS", "LANGUE", "SORTIES", "BOOST JACK", "EQ SPK", "EQ JACK", "REC CANAUX", "REC FREQUENCE",
-                                          "CANAUX AUDIO"};
+                                          "CANAUX AUDIO", "CACHE PISTES"};
 static void parRateStr(uint32_t hz, char* o, size_t n) {   // 44100 -> "44.1 kHz", 32000 -> "32 kHz"
     if (hz % 1000) snprintf(o, n, "%u.%u kHz", (unsigned)(hz / 1000), (unsigned)(hz % 1000 / 100)); else snprintf(o, n, "%u kHz", (unsigned)(hz / 1000));
 }
@@ -66,6 +67,7 @@ static void parFmt(int k, char* o, size_t n) {
         case 12: snprintf(o, n, "%s", g_set.recCh ? "STEREO" : "MONO"); break;
         case 13: parRateStr(kRecRates[g_set.recRate % kRecRateN], o, n); break;
         case 14: snprintf(o, n, "%s", g_set.mono ? "MONO" : "STEREO"); break;
+        case 15: snprintf(o, n, "%s", g_set.cache == 1 ? "NON" : g_set.cache == 2 ? "TOUJOURS" : "AUTO"); break;
         default: snprintf(o, n, "%s", kParLang[g_set.lang & 1]); break;
     }
 }
@@ -96,6 +98,7 @@ static void parStep(int d, bool big) {
         case 12: g_set.recCh = (uint8_t)constrain((int)g_set.recCh + d, 0, 1); break;
         case 13: g_set.recRate = (uint8_t)constrain((int)g_set.recRate - d, 0, kRecRateN - 1); break;   // (right: a higher rate)
         case 14: g_set.mono = (uint8_t)constrain((int)g_set.mono + d, 0, 1); audioSetMonoOut(g_set.mono != 0); break;   // (right: MONO, at once)
+        case 15: g_set.cache = (uint8_t)((g_set.cache + (d > 0 ? 1 : 2)) % 3); break;
         default: g_set.lang = (uint8_t)constrain((int)g_set.lang + d, 0, 1); grvSettingsApplyBright(); break;
     }
     (void)big;
@@ -132,6 +135,7 @@ static void parButton(uint8_t btn, bool pressed) {
             case 12: g_set.recCh = kSetFactory.recCh; break;
             case 13: g_set.recRate = kSetFactory.recRate; break;
             case 14: g_set.mono = kSetFactory.mono; audioSetMonoOut(g_set.mono != 0); break;
+            case 15: g_set.cache = kSetFactory.cache; break;
             default: g_set.lang = kSetFactory.lang; grvSettingsApplyBright(); break;
         }
         grvSettingsChanged();
@@ -243,6 +247,11 @@ static void parIcon(int k, int x, int y) {
                 oled.drawBox(x + 13, y + 5, 2, 6); oled.drawTriangle(x + 13, y + 8, x + 10, y + 4, x + 10, y + 12);
                 oled.drawPixel(x + 7, y + 15); oled.drawPixel(x + 9, y + 15);
             }
+            break;
+        }
+        case 15: {   // a loop, and what holds it
+            oled.drawCircle(x + 8, y + 7, 5); oled.drawTriangle(x + 12, y + 1, x + 12, y + 6, x + 15, y + 3);
+            if (g_set.cache != 1) oled.drawBox(x + 6, y + 5, 5, 5);
             break;
         }
         case 13: {   // a wave sampled: as many dots as the rate is high

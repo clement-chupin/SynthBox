@@ -12,6 +12,7 @@
 #define RK_NOTE_ON rkNoteOn
 #define RK_NOTE_OFF rkNoteOff
 #define RK_NAME "RACK"
+#define RK_FRZ FRZ_U_RACK
 #endif
 #ifndef RK_PATS
 #define RK_PATS  4
@@ -45,12 +46,11 @@ static uint8_t rkPos() { const uint32_t a = seqAbsStep(); return (uint8_t)((a >=
 static void rkAllOff() {
     for (int i = 0; i < 16; i++) if (rkOnNote[i]) { RK_NOTE_OFF(rkOnNote[i]); rkOnNote[i] = 0; }
 }
-// The shown pattern emptied (its length back to 16), confirmed by encoder B's popup (fm1ClearAskClose(), fm1ClearSi 12).
+// The shown pattern emptied (its length kept since 2026-12-27: BEAT's settings stay), confirmed by encoder B's popup (fm1ClearAskClose(), fm1ClearSi 12).
 static void rkPatClear() {
     if (!rkEnsure()) return;
     rkAllOff();
     memset(rkSeq->st[rkCur], 0, sizeof rkSeq->st[rkCur]);
-    rkSeq->len[rkCur] = 16;
     rkCursor = 0;
     msgShow("PATTERN", "EFFACE");
 }
@@ -62,6 +62,7 @@ static void rkStepPlay() {
     rkLastMs = millis();
     for (int i = 0; i < 16; i++) if (rkOnNote[i] && --rkOnLeft[i] == 0) { RK_NOTE_OFF(rkOnNote[i]); rkOnNote[i] = 0; }
     rkStep = rkPos();
+    if (frzMuted(RK_FRZ) || ::psGated(RK_MODE, 0)) return;   // played from the cache (src/freeze_ui.inc)
     RkStep& st = rkSeq->st[rkCur][rkStep];
     for (int k = 0; k < RK_POLY; k++) {
         if (!st.note[k]) continue;
@@ -71,6 +72,27 @@ static void rkStepPlay() {
         for (int i = 0; i < 16; i++) if (rkOnNote[i] == nt) { RK_NOTE_OFF(nt); rkOnNote[i] = 0; }
         RK_NOTE_ON(nt, st.vel[k] / 127.0f);
         for (int i = 0; i < 16; i++) if (!rkOnNote[i]) { rkOnNote[i] = nt; rkOnLeft[i] = st.len[k] ? st.len[k] : 1; break; }
+    }
+}
+// The cache (src/freeze_ui.inc): the playing pattern into its signature, its length (0: no note); the notes under way started again
+static int rkFrz(uint32_t& h) {
+    if (!rkSeq) return 0;
+    const int n = rkLen(); bool any = false;
+    for (int s = 0; s < n && !any; s++) for (int k = 0; k < RK_POLY; k++) any |= rkSeq->st[rkCur][s].note[k] != 0;
+    if (!any) return 0;
+    h = frzHash(h, rkSeq->st[rkCur], sizeof(RkStep) * n); h = frzHash(h, &rkOrg, sizeof rkOrg);
+    return n;
+}
+static void rkChase() {
+    if (!rkSeq || !drum2Playing) return;
+    const int n = rkLen(), at = rkPos();
+    for (int b = n - 1; b >= 0; b--) {   // (the oldest first: the glides' order; b 0: this step, already past)
+        const RkStep& st = rkSeq->st[rkCur][(at - b + n) % n];
+        for (int k = 0; k < RK_POLY; k++) if (st.note[k] && st.len[k] > b) {
+            const uint8_t nt = (uint8_t)grvClamp((int)st.note[k] + 12 * noteMap.getOctave(), 1, 127);
+            RK_NOTE_ON(nt, st.vel[k] / 127.0f);
+            for (int i = 0; i < 16; i++) if (!rkOnNote[i]) { rkOnNote[i] = nt; rkOnLeft[i] = (uint8_t)(st.len[k] - b); break; }
+        }
     }
 }
 // Every loop() pass: the transport stopped, the sequence's notes end.
@@ -195,3 +217,4 @@ uint32_t simtRackSeq(int what) {
 #undef RK_NOTE_ON
 #undef RK_NOTE_OFF
 #undef RK_NAME
+#undef RK_FRZ

@@ -122,7 +122,7 @@ static const float kSeMix[SE_ALGOS][4] = {
 // Note: kSeRoute's order is the operators 4 3 2 1 = indexes 3 2 1 0: 4>3 = (3,2), 4>2 = (3,1), 4>1 = (3,0), 3>2 = (2,1), 3>1 = (2,0), 2>1 = (1,0).
 
 // One voice over n samples (n a multiple of kSeSub), into L / R (floats)
-SC_HOT void seVoiceRender(SeVoice &v, float *L, float *R, int n, const float *ctl, int algo) {
+SC_HOT __attribute__((noinline)) void seVoiceRender(SeVoice &v, float *L, float *R, int n, const float *ctl, int algo) {
     const float *P = g_sePatch;
     const float sr = (float)kSampleRate, isr = 1.0f / sr;
     // the block's constants (ctl: the shared values, see serumRender())

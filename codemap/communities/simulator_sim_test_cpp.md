@@ -1,6 +1,6 @@
 # simulator/sim_test.cpp
 
-simulator/sim_test.cpp, lines 23-1808, 7 functions.
+simulator/sim_test.cpp, lines 23-1837, 7 functions.
 
 > Headless test runner: grvep_sim --test script.txt Runs the real firmware code (setup()/loop()) with no window and no sound card, on a virtual clock, and renders the audio itself through audioEngineRenderBlock() — the exact function the audio output (audio_out_miniaudio.c / audio_out_esp32.cpp) calls for every block it plays. Each script line is one command; see tests/sim/README.md. Exit code: 0 = every expect passed, 1 = at least one failed, 2 = script error.
 
@@ -11,9 +11,9 @@ Called from: [src/main.cpp § DRANI STATE](./src_main_cpp_DRANI_STATE.md) (2), [
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
 | 23 | `simMkdir(const char* p, int)` | (Windows: no mode) |  |
-| 25 | `simMkdir(const char* p, int m)` |  | audioAcouCap, audioAcouSounding, audioArenaLargestFree, audioArenaTestHold, audioDualCoreSet, audioDxVoiceCap, audioDxVoicesActive, audioEngineRenderBlock +88 |
-| 269 | `wavHeader(FILE* f, uint32_t frames)` |  |  |
-| 279 | `wavStop()` |  | audioInputBlock, wavHeader |
-| 310 | `filmFrame()` | "film DIR FPS" (2026-12-05, the presentation videos, tools/anim/): every 1/FPS s of virtual time, the screen in its colours (DIR/sNNNNN.ppm) and a line of DI... | colPixelRgb, hwv2ButtonHeld, hwv2EncPushHeld, hwv2EncTotal, hwv2FnHeld, hwv2KnobPos, hwv2PadHeld |
-| 340 | `step()` |  | abs, audioAcouCap, audioAcouSounding, audioArenaLargestFree, audioArenaTestHold, audioDualCoreSet, audioDxVoiceCap, audioDxVoicesActive +108 |
-| 1753 | `simTestMain(const char* path)` |  | audioHeapReport, audioOutEqTestOff, run, setup, wavStop |
+| 25 | `simMkdir(const char* p, int m)` |  | audioAcouCap, audioAcouSounding, audioArenaLargestFree, audioArenaTestHold, audioDualCoreSet, audioDxVoiceCap, audioDxVoicesActive, audioEngineRenderBlock +95 |
+| 271 | `wavHeader(FILE* f, uint32_t frames)` |  |  |
+| 281 | `wavStop()` |  | audioInputBlock, wavHeader |
+| 312 | `filmFrame()` | "film DIR FPS" (2026-12-05, the presentation videos, tools/anim/): every 1/FPS s of virtual time, the screen in its colours (DIR/sNNNNN.ppm) and a line of DI... | colPixelRgb, hwv2ButtonHeld, hwv2EncPushHeld, hwv2EncTotal, hwv2FnHeld, hwv2KnobPos, hwv2PadHeld |
+| 342 | `step()` |  | abs, audioAcouCap, audioAcouSounding, audioArenaLargestFree, audioArenaTestHold, audioDualCoreSet, audioDxVoiceCap, audioDxVoicesActive +115 |
+| 1782 | `simTestMain(const char* path)` |  | audioHeapReport, audioOutEqTestOff, run, setup, wavStop |

@@ -153,6 +153,7 @@ Err Engine::load(const GraphDesc &g, int nvoices) {
     }
 
     Plan *old = pending_.exchange(pl, std::memory_order_acq_rel);
+    gc_want_.store(true, std::memory_order_release);
     free_plan(old);             // a plan that was published but never rendered (its fresh instances stay recorded: gc() or the next load reuse them)
     return Err::Ok;
 }
@@ -167,11 +168,14 @@ void Engine::free_retired() {
 }
 
 bool Engine::gc() {
+    // GrvEP-fusion: GrvEP calls it at every block of the audio thread (~10 us an engine on the board with nothing to free)
+    if (!gc_want_.exchange(false, std::memory_order_acq_rel)) return true;
+    auto later = [this]() { gc_want_.store(true, std::memory_order_release); return false; };
     // The audio thread switches plans between swap_seq_ increments (odd = in progress): read both plans consistently or try later.
     const uint32_t s1 = swap_seq_.load(std::memory_order_acquire);
-    if (s1 & 1u) return false;
+    if (s1 & 1u) return later();
     const Plan *plans[2] = {active_.load(std::memory_order_acquire), pending_.load(std::memory_order_acquire)};
-    if (swap_seq_.load(std::memory_order_acquire) != s1) return false;
+    if (swap_seq_.load(std::memory_order_acquire) != s1) return later();
 
     free_retired();
     bool used[kMaxRecs] = {};
@@ -614,6 +618,7 @@ SC_HOT_X void Engine::render(q15 *l, q15 *r) {
                 prev->next_retired = retired_.load(std::memory_order_relaxed);
                 while (!retired_.compare_exchange_weak(prev->next_retired, prev, std::memory_order_release, std::memory_order_relaxed)) {}
             }
+            gc_want_.store(true, std::memory_order_release);
         }
         swap_seq_.fetch_add(1, std::memory_order_acq_rel);
     }

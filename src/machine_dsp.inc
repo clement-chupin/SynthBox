@@ -214,6 +214,9 @@ inline float macRender(MacVoice &v) {
     // is small next to an oscillator's)
     static const float kMacGain[MACHINE_MODELS] = {2.1f, 1.7f, 1.3f, 0.75f, 0.9f, 1.5f, 0.5f, 1.2f,
                                                    2.1f, 1.2f, 0.9f, 1.3f, 1.2f, 10.0f, 4.5f, 2.3f};
+    // (16 kHz, ECO, 2026-12-31: the noise crowded under 8 kHz made the snare, clap and rim 6 dB louder; the struck ones lose their upper modes)
+    static const float kMacEco[MACHINE_MODELS] = {1.0f, 0.55f, 1.0f, 1.0f, 0.52f, 1.0f, 1.0f, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.9f, 3.0f, 2.8f, 2.4f};
+    if (kSampleRate < 30000) out *= kMacEco[p.model & 15];
     out *= v.amp * v.vel * p.level * 0.01f * kMacGain[p.model & 15];
     if (p.drive > 0.01f) { const float d = 1.0f + 8.0f * p.drive; const float y = out * d; out = y / (1.0f + fabsf(y)) * (1.0f + d * 0.25f) / d * 1.6f; }
     v.last = out;

@@ -1,0 +1,158 @@
+# MODE_JAM (2026-12-31, the owner: GarageBand's drummer, "Loud / Soft and Simple / Complex [...] en utilisant les touches du clavier avec
+# par conséquent 16 patterns différents"): src/modes/jam.inc. The groove goes into an empty pattern of DRUMS2 (B pushed: DRUMS). B1 the next pattern,
+# B2 SAUVER, B3 SUPPR, F1 PLAY, F2 another variation, F3 FX, F4 DRUMS2 / DRUMS on the pattern
+seq16
+mode JAM
+wait 300
+expect jampat == 1
+expect jamstate == 1
+expect jamx == 1
+expect jamy == 2
+hwfn 1 press 60
+wait 300
+expect playing == 1
+# bottom-left: soft and simple; top-right: loud and complex (more hits, louder, another touch)
+hwpad 3 0 press 60
+wait 300
+expect jamx == 0
+expect jamy == 0
+expect jamhits < 60
+expect jamlevel < 40
+wait 2400
+measure
+wait 4800
+expect rms > 200
+expect rms < 1400
+hwpad 0 3 press 60
+wait 300
+expect jamx == 3
+expect jamy == 3
+expect jamhits > 75
+expect jamlevel > 50
+wait 2400
+measure
+wait 4800
+expect rms > 2000
+expect clip == 0
+# encoder B: the style; K1 BREAKS to nothing: the 4th bar as the others
+enc B 4
+wait 200
+expect jamstyle == 4
+knob K1 1
+wait 50
+knob K1 0
+wait 400
+expect jamlast > 8
+# F2: another variation of the same point, still the draft
+hwfn 2 press 60
+wait 500
+expect jampat == 1
+expect jamstate == 1
+oled check golden/jam.pbm
+wait 1500
+# B2 SAUVER: the first empty pattern offered (2-5 are DRUMS2's own), B2 again: saved there, the draft's pattern given back
+hwbtn B2 press 60
+wait 200
+expect jamsave == 6
+oled check golden/jam_sauver.pbm
+hwbtn B2 press 60
+wait 1000
+expect jamsave == 0
+expect jampat == 6
+expect jamstate == 2
+expect jamhits > 30
+expect jamfilled == 62
+# a key: a saved pattern is not touched, the new groove is a draft in the last empty one
+hwpad 2 1 press 60
+wait 300
+expect jampat == 8
+expect jamstate == 1
+# B2 then a key of the top rows: 7, free: saved at once
+hwbtn B2 press 60
+wait 200
+hwpad 1 2 press 60
+wait 1000
+expect jampat == 7
+expect jamstate == 2
+expect jamfilled == 126
+# B2, B3: nothing
+hwbtn B2 press 60
+wait 200
+hwbtn B3 press 60
+wait 200
+expect jamsave == 0
+expect clearask == 0
+# B1: the next pattern (at the bar's end), then 1..6: JAM's own comes back with its point and style
+hwbtn B1 press 60
+wait 200
+expect jampat == 8
+expect jamstate == 0
+hwbtn B1 press 60
+wait 200
+hwbtn B1 press 60
+wait 200
+hwbtn B1 press 60
+wait 200
+hwbtn B1 press 60
+wait 200
+hwbtn B1 press 60
+wait 200
+hwbtn B1 press 60
+wait 200
+expect jampat == 6
+expect jamx == 3
+expect jamy == 3
+wait 2200
+# F4: DRUMS2 on this pattern; edited there it is made by hand: JAM no longer rewrites it. B1 held: back
+hwfn 4 press 60
+wait 300
+expect mode == DRUMS2
+expect d2pat == 6
+hwpad 0 0 press 60
+wait 200
+hwbtn B1 press 800
+wait 400
+expect mode == JAM
+expect jampat == 6
+expect jamstate == 3
+hwpad 3 1 press 60
+wait 300
+expect jampat == 8
+expect jamstate == 1
+# B3 SUPPR, twice: this pattern emptied, and it stays empty
+hwbtn B3 press 60
+wait 200
+expect clearask > 0
+hwbtn B3 press 60
+wait 500
+expect jamhits == 0
+expect jampat == 8
+expect jamstate == 0
+# F2 twice: BEAT (the variation undone)
+hwfn 2 press 60
+wait 100
+hwfn 2 press 60
+wait 200
+expect bmopen == 1
+hwfn 2 press 60
+wait 600
+expect bmopen == 0
+# encoder B pushed: DRUMS plays it instead, DRUMS2 silent
+encpush B
+wait 300
+expect jamkit == 1
+expect jamhits > 20
+wait 2500
+measure
+wait 2000
+expect rms > 200
+# it plays on in another mode, from the cache too
+cachemode 2
+mode FM1
+wait 13000
+expect frzdrums == 3
+measure
+wait 2000
+expect rms > 200
+cachemode 0
+hwfn 1 press 60

@@ -65,13 +65,19 @@ inline float acNoise(uint32_t &s) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; ret
 inline float acRand(uint32_t &s) { return acNoise(s) * 0.5f + 0.5f; }   // 0..1
 inline float acSin(float ph) { return metSinT(ph * kMetTau); }
 inline float acDecayMul(float sec) { return expf(-6.9f / (fmaxf(sec, 0.003f) * (float)kSampleRate)); }   // -60 dB after sec
-inline float acSvfF(float fc) { const float sr = (float)kSampleRate; return fminf(2.0f * sinf(3.14159265f * fminf(fc, sr * 0.22f) / sr), 1.3f); }
+// (2026-12-31, the owner: "même en mode qualité audio ECO [...] le son grésille": at 16 kHz the hats, toms and crash hit full scale) Below
+// 30 kHz the filter runs twice a sample: once a sample its bands sat at 0.22 of the rate, near where this form rings then blows up. And
+// the noise is spread over 8 kHz instead of 22: x0.6 keeps the same amount of it in a band.
+bool g_acX2 = false;                                              // set at each block, acousticRender()
+inline float acSvfF(float fc) { const float sr = (float)kSampleRate * (kSampleRate < 30000 ? 2.0f : 1.0f); return fminf(2.0f * sinf(3.14159265f * fminf(fc, sr * 0.22f) / sr), 1.3f); }
 inline float acSvf(float &L, float &B, float f, float q, float x, int out) {   // 0 LP 1 BP 2 HP
+    if (g_acX2) { L += f * B; B += f * (x - L - q * B); }
     L += f * B;
     const float h = x - L - q * B;
     B += f * h;
     return out == 0 ? L : out == 1 ? B : h;
 }
+inline float acNz(uint32_t &s) { const float n = acNoise(s); return g_acX2 ? n * 0.6f : n; }
 
 // the stereo place of a drum (the drummer's view: the hats on the left, the ride and the floor tom on the right)
 float acPan(int model, float tune) {
@@ -315,13 +321,13 @@ template <int M> __attribute__((always_inline)) inline float acRender(AcVoice &v
     float exc = 0.0f;
     if (v.ex > 0.0005f) {
         v.ex *= v.exMul;
-        exc = acSvf(v.s1L, v.s1B, v.f1, v.q1, acNoise(v.rng) * v.ex * v.click, 1);
+        exc = acSvf(v.s1L, v.s1B, v.f1, v.q1, acNz(v.rng) * v.ex * v.click, 1);
     }
     float out = 0.0f;
     switch (M) {
     case 0: {
         float air = 0.0f;
-        if (v.wire > 0.0005f) { v.wire *= v.wireMul; air = acSvf(v.s2L, v.s2B, v.f2, v.q2, acNoise(v.rng), 0) * v.wire * 0.9f; }
+        if (v.wire > 0.0005f) { v.wire *= v.wireMul; air = acSvf(v.s2L, v.s2B, v.f2, v.q2, acNz(v.rng), 0) * v.wire * 0.9f; }
         out = body * 2.2f + exc * 10.0f + air;
         out = acSoft(out, 0.45f);                                  // the head driven: its harmonics carry it on a small speaker
         break;
@@ -330,7 +336,7 @@ template <int M> __attribute__((always_inline)) inline float acRender(AcVoice &v
         // the wires buzz with the head: noise through their band, its level the head's energy (and their own ring)
         v.wire *= v.wireMul;
         v.energy += (fminf(energy, 1.5f) - v.energy) * 0.02f;
-        const float n = acNoise(v.rng);
+        const float n = acNz(v.rng);
         const float band = acSvf(v.s2L, v.s2B, v.f2, v.q2, n, 1);
         const float hp = acSvf(v.s3L, v.s3B, v.f3, v.q3, band, 2);
         v.lp += (hp - v.lp) * v.lpk;
@@ -345,7 +351,7 @@ template <int M> __attribute__((always_inline)) inline float acRender(AcVoice &v
     case 4: case 5: case 6: case 7: case 8: {
         float m = 0.0f;
         for (int k = 0; k < 6; k++) { v.hph[k] += v.hinc[k]; if (v.hph[k] >= 1.0f) v.hph[k] -= 1.0f; m += v.hph[k] < 0.5f ? 1.0f : -1.0f; }
-        const float n = acNoise(v.rng);
+        const float n = acNz(v.rng);
         const float src = m * (0.17f * (1.0f - 0.5f * v.wireAmt)) + n * (0.45f + 0.6f * v.wireAmt);
         float s;
         if (M == 6) {
@@ -374,16 +380,17 @@ template <int M> __attribute__((always_inline)) inline float acRender(AcVoice &v
         }
         float m = 0.0f;
         for (int k = 0; k < 6; k++) { v.hph[k] += v.hinc[k]; if (v.hph[k] >= 1.0f) v.hph[k] -= 1.0f; m += v.hph[k] < 0.5f ? 1.0f : -1.0f; }
-        out = acSvf(v.s2L, v.s2B, v.f2, v.q2, m * 0.12f * acRand(v.rng) + acNoise(v.rng) * 0.6f, 1) * e * 2.2f;
+        out = acSvf(v.s2L, v.s2B, v.f2, v.q2, m * 0.12f * acRand(v.rng) + acNz(v.rng) * 0.6f, 1) * e * 2.2f;
         v.lp += (out - v.lp) * v.lpk; out = v.lp * 1.3f;
         break;
     }
-    default: out = acSvf(v.s2L, v.s2B, v.f2, v.q2, acNoise(v.rng), 1) * 1.8f; v.lp += (out - v.lp) * v.lpk; out = v.lp * 1.3f; break;
+    default: out = acSvf(v.s2L, v.s2B, v.f2, v.q2, acNz(v.rng), 1) * 1.8f; v.lp += (out - v.lp) * v.lpk; out = v.lp * 1.3f; break;
     }
     if (v.amp < 0.0004f || (v.nm && energy < 0.0004f && v.ex < 0.0004f && M != 1 && v.wire < 0.0004f && (M <= 3 || M == 11))) { v.active = false; return 0.0f; }
     // each model's make-up (the simulator, 2026-12-22: the kick near DRUMS's, the kit balanced as a miked kit); the kick redone the same day: its RMS ~1 dB over DRUMS's
     static const float kAcGain[ACOU_MODELS] = {2.7f, 0.95f, 1.5f, 1.25f, 1.1f, 0.9f, 1.1f, 0.6f, 0.85f, 0.55f, 0.9f, 1.0f};
-    out *= v.amp * v.atk * v.vel * v.level * kAcGain[M];
+    static const float kAcEco[ACOU_MODELS] = {1.0f, 1.1f, 1.0f, 1.0f, 2.0f, 3.2f, 1.2f, 1.15f, 1.5f, 3.6f, 2.2f, 1.0f};   // (16 kHz: what their bands lose above 7 kHz)
+    out *= v.amp * v.atk * v.vel * v.level * kAcGain[M] * (g_acX2 ? kAcEco[M] : 1.0f);
     roomIn += out * v.room;
     return out;
 }
@@ -435,6 +442,7 @@ void acRoomEnsure() {   // the UI thread (audioAcouSetPad()): never the audio's
 }
 
 bool acousticRender(q15 *L, q15 *R, int n) {   // added into L / R
+    g_acX2 = kSampleRate < 30000;
     if (!g_acPads) return false;   // (no pad set yet: no voice, no hit)
     for (;;) {
         AcHit &h = g_acHits[g_acHitR % kAcHitN];

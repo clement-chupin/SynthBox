@@ -1255,7 +1255,10 @@ on a DRUMS / MPC / SIREN module: `arpModeOk()`) opens GAMME's twin (the 1st tap'
 on the keys' task, a mutex; with GAMME's ACCORD the key's chord) instead of sounding; `arpTick()` (loop()) plays it on the shared clock's
 grid while it plays, free from the first key while stopped (the first note at once), each note off after the gate; REC while playing
 writes the arpeggio's notes on the nearest step (`arRec()`, the length from the gate), stopped the keys go to the cursor (step entry).
-**It goes on outside its mode** (2026-12-22, the owner: "je veux que l'arpège reste actif même quand je sors du mode"): its target
+**F1's pause stops it** (2027-01-01, the owner: "quand je met sur pause, le pattern continue"): a key let go under the FX / punch grid lost
+its release (`handleNoteKeyAudio()` returned): the arpeggiator held it for good, a plain note hung. `s_noteDown`: a release whose press reached a
+note mode (FM1 / DX7, RACK, SERUM, ONDE) always gets through; at the pause the latched notes whose keys are up go too, and a target that
+PISTES leaves out. Test `sim_hwv2/152_pause_arpege`. **It goes on outside its mode** (2026-12-22, the owner: "je veux que l'arpège reste actif même quand je sors du mode"): its target
 (`s_arTgtMode` / `s_arTgtEd`, the first arp mode shown, then the one a key was played in: `s_arTakeReq`, the old one's notes off) keeps
 arpeggiating its latched notes and its pattern (`arSeqTake()` by the target, shown or not; the menu too); leaving it drops the keys
 held without LATCH; ARPEGE OFF stops it. Test `sim_hwv2/110_arpege_arriere_plan`. One panel at a time with GAMME / BEAT. Runner / bridge metrics
@@ -1389,6 +1392,10 @@ les potards au global et pas le paramètre du module en question"): `AutoCtx` (s
 on whatever module was selected. It now holds the module's id (`rkId_`: found again at each replay, so inserting / deleting others does
 not move it; deleted: nothing edited), its page, LIER, and the cursor (the FM / STRINGS cell); a replay does not light the screen's K cell.
 Test `sim_hwv2/86_rack_automation_module` (it fails without the fix).
+**The same for every mode** (2027-01-01, the owner: "si j'automatise un K1-4 d'une page spécifique de paramètres, je veux que ce soit le paramètre
+spécifique qui soit automatisé [...] (constaté dans ONDE)"): `autoSelAt()` (auto_rec.inc) lists the variables that pick K1-K4's parameter in each
+mode (ONDE, SERUM, DRUMS2, MPC / MPC2, SLICER, GENE, SAMPL, GRANU, LIGNES) and the lane keeps an FX cell's page too. **A mode whose K1-K4 change
+meaning needs its line there** (and in `autoSelSame()` when some do not count). Test `sim_hwv2/151_automation_page`.
 **More modulation targets** (2026-12-15, the owner: "les modules de RACK ne peuvent pas moduler certains paramètres, comme LFO > Glitch
 density"): FL Res, TR Dpth, EQ Mid, RG Freq, CP Thr were listed as targets and did nothing (no engine cable there); now realised, and added:
 TR Rate, EQ Low / High, PH / FG Rate Dpth Fb, DL Time Fb, RV Dec Size Damp, HD Dec Damp, ER Freq Wdth, GX Dens (rack.c's `info[]` lists, 4
@@ -1436,6 +1443,80 @@ microseconds: to compare two settings, never to read as the board's figures. **N
 runs in an audio worklet, where steady_clock's clock (`performance.now()`) does not exist: the worklet died at its first block and the
 web simulator was silent (caught before the release by a headless Chromium check: `Module._grvAudioBlocks()`, ~690 a second). **Any
 clock or browser call added to the render must stay out of the web build.**
+
+## The tracks' cache (2026-12-27; the optimisation work's plan and figures: `structure/OPTIMISATION.md`)
+
+The owner: "dès qu'on veux quitter le mode et garder le son, mettre en cache le mode gourmand si jamais on veux accéder à un autre
+modes". **`src/freeze.inc`** (audio side, included by audio_engine.cpp before the render): 6 units (`FRZ_U_*`: FM1, DX7, RACK, SERUM, SIREN, the
+drums' bus = DRUMS + DRUMS2 + MPC + MPC2); a unit's blocks are recorded over one loop, after its bus gain and before the master FX, in ADPCM
+(8 bits a sample while it leaves as much memory for the others, else 4) in 8 KB pages of the free PSRAM (88 KB kept) then of the arena (150 KB kept),
+the seam blended over 11 ms; played, the loop is written INTO the unit's own blocks (the engine faded out), so the mix, MASTER's gain / meters
+and REC's tracks need nothing new. **`src/freeze_ui.inc`** (`frzTick()` each loop() pass, `frzStep()` in the step block): `frzInfo()` gives a unit's
+loop (steps, whole bars, 128 at most) and a **signature** of all that makes its sound: a change anywhere drops the loop, no edit has to be reported.
+**A mode's new sound state must go into its signature** (else a stale loop is heard in the background). Stable for a bar -> recorded (in the mode
+too, no key played); in the background, AUTO and the load over 62 % for 60 ms (`audioLoadFast()`) -> heard, one unit every 120 ms, its sequencer asks
+for no note (`frzMuted(u)`, in each sequencer's step), the notes held cut 30 ms later (`frzSilence()`). Its mode entered: the engine warms up unheard,
+the notes under way started again (`fmChase()`, `rkChase()`), until the bar's end or a key (the drums at once). The loop's place is checked at each
+bar against the grid (3 ms: moved, faded). Not cached: the arpeggiator's target, a mode placed in RACK, an IN module, FM1's kits, a loop over 128
+steps, an external MIDI clock. The random parts (50 %, HUMAIN, free LFOs) repeat while cached. Memory asked elsewhere (`audioFrzGiveBack()`:
+audioModeMem(), RACK's graph, an FX cell, GRANU) takes the loops back. PARAM's **CACHE PISTES** AUTO / NON / TOUJOURS (`g_set.cache` 0 / 1 / 2). MASTER
+frames a cached track's pattern; DIAG's CACHE line. Runner / bridge `cachemode N`, metrics `frzfm1..frzdrums`, `frzon`, `frzkb`, `frzswaps`, `frzmode`, bridge
+`loadfast`; test `sim_hwv2/145_cache_pistes`. **Board (2026-12-31)**, FM1 + DRUMS patterns in the background, MASTER: before, render ~1350 us of 1451,
+27..83 dropouts a second; now 0 dropouts, ~770 us once cached. Three tracks + RACK entered 3 s after PLAY still overload until the loops are taken.
+**Placement (same day)**: the mix, the limiter, the cache's code and tables, the Pads / Sampler `process()` (~200 -> 130 us a block) in IRAM; the global-scope
+Osc back in the flash. **A static SC_HOT function called once is inlined into its flash caller: `noinline` on it** (SERUM's voice loop was in the flash for
+that; ONDE's went from 440 to 250 us). loop()'s stack 14336, audio2's 4096 (board: 8.6 / 2.2 KB never used). Internal free after boot 20 -> 23 KB, 16.6 at least
+over a tour of 24 modes.
+Same day: the mix loop adds only the sounding sources (`mixAdd()` / `mixOut()`), `Engine::gc()` returns at once with nothing to free (`gc_want_`,
+GrvEP-fusion), the speaker's EQ computes one side when both are equal; TinyUSB's network / DFU / audio-card drivers out of the link
+(`src/usb_trim.c`; `CONFIG_TINYUSB_AUDIO_ENABLED` off). **The firmware under QEMU** (`env:hwv2-emu` in `emu/emu.ini`, `tools/emu.py`, `emu/README.md`): the real code, tasks and heaps
+without a board; not a clock.
+**Clearing a pattern keeps BEAT's settings** (same day, the owner: "quand je supprime un pattern, je veux garder les paramètres que j'ai set-up
+dans le menu F2 > beat"): its length, POLY, groove stay, in every sequencer and GEST (`dxPatEmpty()`; GENE's `dxGestClear()` still resets all); test
+`sim_hwv2/144_effacer_garde_beat`.
+
+## MODE_ONDE and MODE_JAM (2026-12-31)
+
+**ONDE** (SYNTH tab; `src/modes/onde.inc`, `src/onde_dsp.inc`, `src/onde_params.h`). The owner: "le repliage de wave shape proposé par le mode 303S, j'aimerais
+un mode me permettant de manipuler les formes de ce que je joue sur les touches tout en les visualisant [...] copier le moog grandmother". GrvEP's own code after
+that instrument's signal path: 2 oscillators (triangle > saw > square > pulse, osc 1's phase bent), sync, linear FM, ring, noise, **a folder** (gain + offset into a
+folding curve = one of SERUM's 8 wavetables), a zero-delay 24 dB ladder, a 6 dB high-pass, one ADSR, one modulation oscillator (S&H too), a spring
+reverb (PSRAM). Mono / 4 voices, twice the rate only where harmonics are made; ~130 us a voice on the board. Bus MIX_SYNTH (MASTER's track "ONDE"), governor,
+cache unit FRZ_U_ONDE. 36 values in 9 modules (K1-K4); the joystick's X the module, its Y the preset (16); a key held: JX bends, JY up folds more; B3 MUTER (random moves; **held**, 2027-01-02, the owner: a compass: the joystick up 10 %,
+right 30, down 60, left 100, a push = `odMutateBy()`, each value that far towards a random one; `odBtnHold()`, metric `odcompass`, test `153_onde_boussole`),
+F4 held ORIGINE. **Since 2027-01-01** (the owner: "utiliser l'encodeur pour le choix de pattern, affin de libéré B1 et B2, pour accéder à des presets et
+changer de page"): encoder B the pattern (pushed SUPPRIMER PAT, turned while pushed the module), B1 the presets' list (`odList`: B turned / the joystick,
+heard at once; B1 or B pushed OK, B3 or A pushed gives the former sound back), B2 the next module; F1-F4 drawn on y 144 over the slim strip
+(`g_stripF`, `hwv2FRow()`; SERUM has none yet). Metrics `odlist`, `odpat`. Screen: the wave computed with the voice's own values now
+(`odWaveAt()`, cyan) and a real cycle out of the filter (`audioOndeScope()`, yellow). Its sequencer = rack_seq.inc a third time (namespace `ondeseq`). Runner
+`ondepreset N`, `ondeset P V`, metrics `od*`, `frzonde`; test `sim_hwv2/146_onde`.
+**JAM** (SEQNC tab; `src/modes/jam.inc`). The owner: GarageBand's drummer, "Loud / Soft and Simple / Complex [...] en utilisant les touches du clavier avec
+par conséquent 16 patterns". The 4 x 4: left to right simple .. complex, bottom to top soft .. loud (the touch too: rim, open hats, ride, crash). 8 styles
+(encoder B, `kJmStyle[]`: a line of 16 characters a part, the column each hit comes in at), K1 BREAKS K2 CHARLEY K3 SWING K4 VARIATION. **The buttons** (same
+day, the owner: "B1, B2, B3 [...] manipuler, sauvegarder et supprimer les patterns. Et les fonctions F1, F2, F3, F4 pour play, variation, fx, et drums
+modification"): B1 the next of the kit's 8 patterns, B2 SAUVER (`jmSaveTo`'s picker: B1 / B / joystick / the two top rows of keys, B2 or B pushed OK, B3
+cancels), B3 SUPPR (the common popup, `fm1ClearSi` 10 / 15), F2 a variation (twice: BEAT, `jmVaryUndo()`), F4 DRUMS2 / DRUMS on the pattern (GEST's drill,
+`gestDrillBack` = MODE_JAM); encoder B pushed the other kit. **JAM only rewrites an empty pattern or its own draft**: `JmRec` keeps a checksum of what it
+wrote and its settings (they come back with the pattern); saved, made by hand or edited in DRUMS, a pattern is left alone and the next groove goes to
+another one (`jmDraftSlot()`). Metrics `jam*` (`jamstate` 0 empty 1 draft 2 saved 3 by hand, `jamsave`, `jamfilled`); test `sim_hwv2/147_jam`.
+
+## MODE_TRACKS ("PISTES") — 4 modes = the 4 tracks of a project (2026-12-31, `src/modes/tracks.inc`)
+
+The owner: "un système de menu carrousel où j'aurai accès à uniquement 4 modes différents [...] visualiser en amont le mode via un screen du mode [...]
+différents assemblages de 4 modes que j'entends uniquement entre eux [...] plusieurs templates de projets musicaux". SEQNC tab's last item (HWV2). 8 projects
+of 4 modes (`PsMem ps`, NVS "grvep"/"tracks" and `kPj[]`), each remembering its tracks' patterns and its BPM. While on (`g_psOn`: from the entry to F4
+SORTIR): `psGated(mode, ed)` is asked by every sequencer beside `frzMuted()` (**a new background sequencer needs that line**, and its `*Frz()` / `frzGated()`):
+only the project's modes, the mode shown, JAM's kit and a rack's mode modules ask for notes; the menu's gestures of any other mode come back to the carousel
+(`psMenuCatch()`), from the carousel they open the menu. Encoder B / JX the track, B pushed / F2 in, keys: row 1 in, row 2 mute, rows 3-4 the project,
+K1-K4 the levels (MASTER's), JY the pattern, B1 next project (at the bar), B2 CHANGER, B3 MUTE. The screens: 4 x 8 KB of PSRAM (4 bits a pixel), captured by
+the display task (`psCapture()`, every 1.2 s in a track's mode), before that `src/mode_shots.inc` (**`python3 tools/mode_shots.py` after a mode's screen
+changes**; a mode added to `kPsKind[]` too, append only), drawn at 3/4 in MEDIA's photo buffer (`psCompose()`). **A world of its own** (same day, the owner:
+"je veux que PISTE soit isolé [...] si je rentre dans un mode, je n'entende pas le mode piste, et si je ressors, je ressors dans le menu principal"): a mode
+picked in the menu or F4 leaves PISTES (`psLeave()`: the transport stops, outside's BPM and pattern numbers come back); outside, once PISTES was used, only the
+modes opened from the menu are heard (`psMain`, `psMenuPicked()`). The patterns' notes and the sounds themselves are shared. **A mode entered again keeps its
+settings** (test `149_reglages_au_retour`): FM1 / DX7 loaded their instrument at each entry, K1-K4 back to its own (`audioFeLoadedIs()`); a K turn left over
+from the mode before is dropped in `switchMode()`. A button that opens a mode must do it from the
+tick (`psAsk`): `handleButton()` sends the release to the mode then current. Metrics `pst*`; test `sim_hwv2/148_pistes`.
 
 ## The shared clock catches up (2026-12-23)
 
@@ -1960,6 +2041,11 @@ Limits: Braids' percussions, DUST / TWIN ring longer at 16 kHz; anything above 8
 32 kHz's (rerun `tools/rack_cost/`). Sim: the 131 FM1 instruments (`tests/sim/30_fm1` at 16 kHz: 659 checks), the FX stability, the
 74 OSC waves compared.
 
+**DRUMS2 blew up in ECO** (2026-12-31, the owner: "même en mode qualité audio ECO [...] le son grésille"): `acoustic_dsp.inc`'s Chamberlin filters, clamped at 0.22
+of the rate with a wide damping, rang to full scale at 16 kHz (CL.HAT, OP.HAT, TOM 1, PED.HAT at 32113). Under 30 kHz they run twice a sample (`g_acX2`), the
+noise x0.6 (the same amount spread over 8 kHz instead of 22), a make-up per model (`kAcEco[]`; MACHINE's `kMacEco[]`). **After a DSP change compare each sound's
+peak at 16 and 44.1 kHz** (`rate`, `measure`). Test `sim_hwv2/150_drums2_eco`.
+
 ## CPU: the two cores, the silent renders, FM1's voices (2026-12-07)
 
 The owner: "certains instruments de FM1 crash quand on joue plusieurs notes en même temps", "regarde l'utilisation cpu [...] utiliser
@@ -2127,7 +2213,7 @@ spaces as `|`), `sdbench PATH` (a card read's cost: 16 x 4 KB into internal RAM 
 16 KB reads, raw sectors), `heap`, `heapblk`, `heapmin`, `psram`, `psramblk`, `psrammin`, `load`, `stacks` (the tasks' high water), `mixinfo` (the mixer's
 saved gains: **a bus muted in the owner's MASTER is silent on the board**, RACK's is, 2026-11-24 — an `rms` of 0 there is not a bug). Both: `aleaset PAD PATH`
 (a fixed file on an ALEA pad, a reproducible kit), `smpreads` (the streams' card reads since `measure`), `keyled R C
-white|color`. The `[SMP]` line also gives a read's average / worst time and the files reopened. The sim-only verbs (`sdgen`, `wav`,
+white|color`. The `[SMP]` line also gives a read's average / worst time and the files reopened. **The board's levels depend on its VOLUME knob as it sits** (2026-12-31: the same script gave 10080 then 2100 RMS, the owner had turned it): a script comparing levels starts with `knob VOL 0.7`. The sim-only verbs (`sdgen`, `wav`,
 `realtime`...) are skipped: the owner's card is never written. Opening the port may reboot the board (the script waits
 for its answer). The rule below still holds for anything heard: the bridge's runs are silent.
 

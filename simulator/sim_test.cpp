@@ -39,6 +39,8 @@ void audioHeapReport();
 uint32_t audioSmpUnderruns();
 uint32_t audioSmpConversions();
 uint32_t audioSmpRetries();
+int simtOnde(int what); void simtOndePreset(int i); void simtOndeSet(int p, float v); int simtJam(int what); int simtTracks(int what); namespace ondeseq { uint32_t simtRackSeq(int what); }   // ONDE, JAM (2026-12-31)
+uint32_t simtFrz(int what); void simtFrzMode(int m);   // src/freeze_ui.inc
 int audioFeVoiceCap(int part);
 int audioDxVoicesActive(); int audioDxVoiceCap();   // the DX7 engine (audio_engine.cpp)
 int audioMetalSounding(); int metalCap();
@@ -601,6 +603,9 @@ bool run(const Line& L) {
     }
     if (c == "fxlfo") { if (!need(2)) return false; if (!simtFxLfo(a[1].c_str())) { printf("  !!   l.%d: unknown FX %s\n", L.no, a[1].c_str()); return false; } return true; }
     if (c == "seq16")   { simtSeq16(); return true; }     // the 16-step sequencers at 16 steps (the old default)   // DRUMS's patterns at 16 steps (the old default)
+    if (c == "ondepreset") { if (!need(2)) return false; simtOndePreset(atoi(a[1].c_str())); return true; }
+    if (c == "ondeset") { if (!need(3)) return false; simtOndeSet(atoi(a[1].c_str()), (float)atof(a[2].c_str())); return true; }   // ondeset P V: value P (src/onde_params.h) 0..1
+    if (c == "cachemode") { if (!need(2)) return false; simtFrzMode(atoi(a[1].c_str())); return true; }   // cachemode 0 AUTO | 1 NON | 2 TOUJOURS (PARAM's CACHE PISTES)
     if (c == "govload") { if (!need(2)) return false; audioFeGovernTestLoad(atoi(a[1].c_str())); return true; }   // the FM voice governor sees this load (per mille; -1: measured)
     if (c == "dualcore") { if (!need(2)) return false; audioDualCoreSet(atoi(a[1].c_str()) != 0); return true; }   // the second core's jobs allowed (the simulator runs them at once)
     if (c == "fm1inst") {      // FM1: instrument N (1-based, as the screen numbers them)
@@ -1107,6 +1112,30 @@ bool run(const Line& L) {
         else if (what == "fine")   v = g_win.count ? 100.0 * g_win.fine / g_win.count : 0.0;   // % of samples below 8 bits
         else if (what == "underruns") v = (double)(audioSmpUnderruns() - g_urBase);
         else if (what == "smpconvs") v = (double)audioSmpConversions();   // the conversions started since the boot
+        else if (what.compare(0, 3, "pst") == 0) {   // PISTES: pston pstproj psttrk pstkind pstgate pstlive pstedit pstheard pstmute pstpat
+            static const char* const kP[10] = {"on", "proj", "trk", "kind", "gate", "live", "edit", "heard", "mute", "pat"};
+            for (int i = 0; i < 10; i++) if (what.substr(3) == kP[i]) v = simtTracks(i);
+        }
+        else if (what.compare(0, 3, "jam") == 0) {   // JAM: jamstyle jamx jamy jamkit jampat jamhits jamlevel jamlast
+            static const char* const kJ[11] = {"style", "x", "y", "kit", "pat", "hits", "level", "last", "state", "save", "filled"};
+            for (int i = 0; i < 11; i++) if (what.substr(3) == kJ[i]) v = simtJam(i);
+        }
+        else if (what == "odpreset") v = simtOnde(0);        // ONDE: the preset, the module, its voices, the presets, the fold now, odparN (x 1000)
+        else if (what == "odmod")    v = simtOnde(1);
+        else if (what == "odlist")   v = simtOnde(5);
+        else if (what == "odcompass") v = simtOnde(6);       // B3 held: 1 + the mutations made (0: closed)
+        else if (what == "odpat")    v = ondeseq::simtRackSeq(0);
+        else if (what == "odvoices") v = simtOnde(2);
+        else if (what == "odpresets") v = simtOnde(3);
+        else if (what == "odfold")   v = simtOnde(4);
+        else if (what.compare(0, 5, "odpar") == 0) v = simtOnde(100 + atoi(what.c_str() + 5));
+        else if (what == "odseqlen") v = ondeseq::simtRackSeq(1);
+        else if (what == "odseqnotes") v = ondeseq::simtRackSeq(2);
+        else if (what == "frzonde") v = simtFrz(10);
+        else if (what.compare(0, 3, "frz") == 0) {   // the tracks' cache: frzfm1.. (FRP_*: 0 live 1 recording 2 ready 3 heard 4 warming 5 given back), frzon, frzkb, frzswaps, frzmode
+            static const char* const kF[10] = {"fm1", "dx7", "rack", "serum", "siren", "drums", "on", "kb", "swaps", "mode"};
+            for (int i = 0; i < 10; i++) if (what.substr(3) == kF[i]) v = simtFrz(i);
+        }
         else if (what == "smpretries") v = (double)audioSmpRetries();      // the loader's automatic retries since the boot
         else if (what == "smpreads")  v = (double)(audioSmpReads() - g_rdBase);   // the streams' card reads since measure
         else if (what == "overlay") v = simtOverlay();
@@ -1728,7 +1757,7 @@ bool run(const Line& L) {
         else if (what == "octave")  v = simtOctave();
 #endif
         else { printf("  !!   l.%d: unknown expect '%s'\n", L.no, what.c_str()); return false; }
-        if (what != "overlay" && what != "menu" && what != "clearask" && what != "sdpathlen" && what.compare(0, 5, "stone") != 0 && what.compare(0, 2, "dj") != 0 && what != "winstart" && what != "winlen" && what != "keysloaded" && what != "keysempty" && what != "bpm" && what != "playing" && what != "steps" && what != "drumpat" && what != "alealoaded" && what != "aleamaxms" && what != "aleahist" && what != "aleadirs" && what != "aleadup" && what != "aleastreams" && what != "aleawhole" && what != "aleasteps" && what.compare(0, 8, "alealock") != 0 && what.compare(0, 4, "drum") != 0 && what != "tribepat" && what.compare(0, 5, "tribe") != 0 && what.compare(0, 3, "fm1") != 0 && what.compare(0, 5, "fecap") != 0 && what.compare(0, 5, "scale") != 0 && what.compare(0, 5, "chord") != 0 && what.compare(0, 3, "arp") != 0 && what != "strum" && what.compare(0, 7, "padnote") != 0 && what.compare(0, 5, "siren") != 0 && what.compare(0, 5, "metal") != 0 && what.compare(0, 3, "mac") != 0 && what.compare(0, 3, "mod") != 0 && what.compare(0, 4, "gene") != 0 && what.compare(0, 4, "loop") != 0 && what.compare(0, 3, "duo") != 0 && what.compare(0, 2, "ln") != 0 && what.compare(0, 5, "noise") != 0 && what != "fxlfoparam" && what != "fxsel" && what != "fxpage" && what.compare(0, 3, "fxv") != 0 && what != "dlytyp" && what != "seqlen" && what.compare(0, 4, "auto") != 0 && what.compare(0, 3, "par") != 0 && what.compare(0, 4, "menu") != 0 && what.compare(0, 5, "theme") != 0 && what.compare(0, 2, "pj") != 0 && what.compare(0, 5, "punch") != 0 && what != "filttype" && what != "tribelast" && what != "tribesteps" && what != "tribemot" && what != "probesec" && what.compare(0, 3, "wav") != 0 && what != "recch" && what != "recrate" && what.compare(0, 4, "rack") != 0 && what.compare(0, 2, "rk") != 0 && what != "mmc" && what.compare(0, 3, "pot") != 0 && what != "held" && what != "resets" && what.compare(0, 3, "smq") != 0 && what != "page" && what.compare(0, 3, "mic") != 0 && what.compare(0, 6, "caught") != 0 && what.compare(0, 4, "ktgt") != 0 && what != "filtcut" && what != "filttyp" && what != "revlvl" && what != "dlylvl" && what != "gvol" && what != "octave" && what.compare(0, 6, "expsel") != 0 && what.compare(0, 2, "xf") != 0 && g_win.count == 0) { report(false, L.no, what + ": empty measure window (wait after measure)"); return true; }
+        if (what != "overlay" && what.compare(0, 3, "frz") != 0 && what.compare(0, 3, "jam") != 0 && what.compare(0, 2, "od") != 0 && what != "menu" && what != "clearask" && what != "sdpathlen" && what.compare(0, 5, "stone") != 0 && what.compare(0, 2, "dj") != 0 && what != "winstart" && what != "winlen" && what != "keysloaded" && what != "keysempty" && what != "bpm" && what != "playing" && what != "steps" && what != "drumpat" && what != "alealoaded" && what != "aleamaxms" && what != "aleahist" && what != "aleadirs" && what != "aleadup" && what != "aleastreams" && what != "aleawhole" && what != "aleasteps" && what.compare(0, 8, "alealock") != 0 && what.compare(0, 4, "drum") != 0 && what != "tribepat" && what.compare(0, 5, "tribe") != 0 && what.compare(0, 3, "fm1") != 0 && what.compare(0, 5, "fecap") != 0 && what.compare(0, 5, "scale") != 0 && what.compare(0, 5, "chord") != 0 && what.compare(0, 3, "arp") != 0 && what != "strum" && what.compare(0, 7, "padnote") != 0 && what.compare(0, 5, "siren") != 0 && what.compare(0, 5, "metal") != 0 && what.compare(0, 3, "mac") != 0 && what.compare(0, 3, "mod") != 0 && what.compare(0, 4, "gene") != 0 && what.compare(0, 4, "loop") != 0 && what.compare(0, 3, "duo") != 0 && what.compare(0, 2, "ln") != 0 && what.compare(0, 5, "noise") != 0 && what != "fxlfoparam" && what != "fxsel" && what != "fxpage" && what.compare(0, 3, "fxv") != 0 && what != "dlytyp" && what != "seqlen" && what.compare(0, 4, "auto") != 0 && what.compare(0, 3, "par") != 0 && what.compare(0, 4, "menu") != 0 && what.compare(0, 5, "theme") != 0 && what.compare(0, 2, "pj") != 0 && what.compare(0, 5, "punch") != 0 && what != "filttype" && what != "tribelast" && what != "tribesteps" && what != "tribemot" && what != "probesec" && what.compare(0, 3, "wav") != 0 && what != "recch" && what != "recrate" && what.compare(0, 4, "rack") != 0 && what.compare(0, 2, "rk") != 0 && what != "mmc" && what.compare(0, 3, "pot") != 0 && what != "held" && what != "resets" && what.compare(0, 3, "smq") != 0 && what != "page" && what.compare(0, 3, "mic") != 0 && what.compare(0, 6, "caught") != 0 && what.compare(0, 4, "ktgt") != 0 && what != "filtcut" && what != "filttyp" && what != "revlvl" && what != "dlylvl" && what != "gvol" && what != "octave" && what.compare(0, 6, "expsel") != 0 && what.compare(0, 2, "xf") != 0 && g_win.count == 0) { report(false, L.no, what + ": empty measure window (wait after measure)"); return true; }
         snprintf(buf, sizeof(buf), "%s %s %s  (is %.9g)", what.c_str(), op.c_str(), a[3].c_str(), v);
         report(compare(v, op, ref), L.no, buf);
         return true;

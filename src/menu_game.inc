@@ -177,6 +177,23 @@ static void gmGlyph(MenuItem it, int cx, int cy, unsigned long t) {
             oled.drawLine(cx + 1, cy - 3 - up, cx + 5, cy - 6 - up);
             break;
         }
+        case MENU_ONDE: {                                                                 // a wave folding over itself
+            const float f = 1.0f + 1.5f * (1.0f + sinf(t * 0.002f));
+            int py = cy;
+            for (int x = -6; x <= 6; x++) { const int y = cy - (int)lroundf(sinf(sinf(x * 0.524f) * f) * 4.5f); oled.drawLine(cx + (x > -6 ? x - 1 : x), x > -6 ? py : y, cx + x, y); py = y; }
+            break;
+        }
+        case MENU_TRACKS: {                                                               // a card between two others
+            oled.drawFrame(cx - 3, cy - 5, 7, 11); oled.drawVLine(cx - 6, cy - 3, 7); oled.drawVLine(cx + 6, cy - 3, 7);
+            oled.drawBox(cx - 1, cy - 1 + ((int)(t / 300) & 1), 3, 2);
+            break;
+        }
+        case MENU_JAM: {                                                                  // the two axes, a point wandering
+            oled.drawFrame(cx - 5, cy - 5, 11, 11);
+            for (int i = -3; i <= 3; i += 3) { oled.drawPixel(cx + i, cy); oled.drawPixel(cx, cy + i); }
+            oled.drawBox(cx - 1 + (int)lroundf(3 * sinf(t * 0.0013f)), cy - 1 + (int)lroundf(3 * cosf(t * 0.0017f)), 3, 3);
+            break;
+        }
         case MENU_SERUM: {                                                                // two operators, one modulating the other (a wave)
             oled.drawCircle(cx - 3, cy - 2, 2); oled.drawCircle(cx + 3, cy - 2, 2);
             oled.drawLine(cx - 1, cy - 2, cx + 1, cy - 2);

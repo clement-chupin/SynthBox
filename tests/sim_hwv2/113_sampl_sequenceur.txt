@@ -81,7 +81,7 @@ wait 50
 encpush B
 wait 50
 expect smqn == 0
-expect smqlen == 16
+expect smqlen == 32
 # ECOUTE (9) et REC ENTREE (10) dans F4
 enc B -3
 wait 50

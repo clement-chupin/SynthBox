@@ -29,7 +29,7 @@ enum { BL_METRO = 7, BL_OCT = 8, BL_TAP = 9 };   // (bmLineId(): the metronome's
 static bool noteLedMode() {
     if (menuOpen || s_overlay != OVERLAY_NONE) return false;
     if (currentMode == MODE_FELUCA) return !fm1IsKit(fm1Inst);
-    return currentMode == MODE_RACK || currentMode == MODE_SERUM;
+    return currentMode == MODE_RACK || currentMode == MODE_SERUM || currentMode == MODE_ONDE;
 }
 static const char* const kNoteLedName[4] = {"VERT", "BLEU", "ROUGE", "ARC-EN-CIEL"};
 static CRGB noteLedColour(uint8_t note, bool act) {
@@ -58,6 +58,13 @@ static void noteKeyLeds() {
             for (int s = 0; s < L; s++) for (int k = 0; k < RK_POLY; k++)
                 if (serseq::rkSeq->st[serseq::rkCur][s].note[k]) { const int n = serseq::rkSeq->st[serseq::rkCur][s].note[k] + oct; if (n > 0 && n < 128) next[n] = true; }
             if (drum2Playing) for (int i = 0; i < 16; i++) if (serseq::rkOnNote[i]) on[serseq::rkOnNote[i] & 127] = true;
+        }
+    } else if (currentMode == MODE_ONDE) {   // (RACK's sequencer in namespace serseq)
+        if (ondeseq::rkSeq) {
+            const int L = ondeseq::rkLen(), oct = 12 * noteMap.getOctave();
+            for (int s = 0; s < L; s++) for (int k = 0; k < RK_POLY; k++)
+                if (ondeseq::rkSeq->st[ondeseq::rkCur][s].note[k]) { const int n = ondeseq::rkSeq->st[ondeseq::rkCur][s].note[k] + oct; if (n > 0 && n < 128) next[n] = true; }
+            if (drum2Playing) for (int i = 0; i < 16; i++) if (ondeseq::rkOnNote[i]) on[ondeseq::rkOnNote[i] & 127] = true;
         }
     } else if (rkSeq) {
         const int L = rkLen(), oct = 12 * noteMap.getOctave();
@@ -188,7 +195,7 @@ static int bmLenGet() {
 static int bmLenMax() {
     switch (currentMode) {
         case MODE_FELUCA: return FM1_STEPS;
-        case MODE_RACK: case MODE_SERUM: return 128;
+        case MODE_RACK: case MODE_SERUM: case MODE_ONDE: return 128;
         case MODE_DRUMS2: case MODE_ACOU: return 64;
         case MODE_SLICER: return 64;
         case MODE_SIREN: return 64;
@@ -370,6 +377,7 @@ static void bmDraw() {   // drawScreen(), over the mode
 // F2's double tap (handleButton(), HWV2): the first tap's job undone before the panel opens. A toggle (REC) is done again; GEST's F2
 // cycles three play modes (twice more).
 static void bmF2Undo(uint8_t lb) {
+    if (currentMode == MODE_JAM) { jmVaryUndo(); return; }   // (its variation: the one before)
     const int n = currentMode == MODE_GEST ? 2 : 1;
     for (int i = 0; i < n; i++) { handleButtonLogical(lb, true); handleButtonLogical(lb, false); }
 }

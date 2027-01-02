@@ -42,7 +42,7 @@ PSRAM_TABLE(s_pjStemW, RecWav[MIX_COUNT]);   // the loop's tracks (mono, at PARA
 //
 static int      s_pjStemKept = -1;
 static int16_t* s_pjStemBuf = nullptr;         // [512 frames][tracks] + a track's 512 (PSRAM, while one loop records)
-static const char* const kPjStemName[MIX_COUNT] = { "SYNTH", "DRUMS", "SAMPLES", "SERUM", "FM1", "DX7", "RACK", "SIREN" };
+static const char* const kPjStemName[MIX_COUNT] = { "ONDE", "DRUMS", "SAMPLES", "SERUM", "FM1", "DX7", "RACK", "SIREN" };
 static volatile bool s_pjShotWant = false, s_pjShotReady = false;
 static uint8_t* s_pjShot = nullptr;            // 128 x 160 palette indexes, 4 bits each (10 KB, taken for one screenshot, freed after)
 static char     s_pjMsg[24] = "";
@@ -136,6 +136,11 @@ static const PjVar kPj[] = {
     {"seCur", [](bool) -> void* { return (void*)&serseq::rkCur; }, (uint32_t)sizeof(serseq::rkCur)},
     PJM("sePatch", if (ld) seEnsureInit(); return (void*)sePatch;, sizeof(sePatch)),
     PJV(sePreset),
+    PJM("odSeq", if (ld) ondeseq::rkEnsure(); return ondeseq::rkSeq;, sizeof(ondeseq::RkSeq)),   // ONDE's patterns, its sound; JAM's point (2026-12-31)
+    {"odCur", [](bool) -> void* { return (void*)&ondeseq::rkCur; }, (uint32_t)sizeof(ondeseq::rkCur)},
+    PJM("odPatch", if (ld) odEnsure(); return (void*)odPatch;, sizeof(odPatch)),
+    PJV(odPreset),
+    PJV(jmStyle), PJV(jmX), PJV(jmY), PJV(jmKit), PJV(jmFill), PJV(jmHat), PJV(jmSwing), PJV(jmVar), PJV(jmSeed), PJM("jmRecs", return jmRecs.r;, sizeof(JmRecs)), PJV(ps),
 };
 #undef PJV
 #undef PJM
@@ -313,6 +318,15 @@ static void pjApply() {
     if (sePreset < 0 || sePreset >= SE_NPRESETS) sePreset = 0;
     for (float& v : sePatch) if (!(v >= 0.0f && v <= 1.0f)) v = 0.5f;
     seSend();
+    ondeseq::rkAllOff();   // ONDE's: the same
+    if (ondeseq::rkCur >= RK_PATS) ondeseq::rkCur = 0;
+    if (ondeseq::rkSeq) for (int p = 0; p < RK_PATS; p++) { uint8_t& l = ondeseq::rkSeq->len[p]; if (l < 16 || l > RK_STEPS || (l & (l - 1))) l = 16; }
+    ondeseq::rkQueued = -1; ondeseq::rkRec = false; ondeseq::rkCursor = 0; ondeseq::rkStepHeld = 0; ondeseq::rkStepAt = 255; ondeseq::rkOrg = seqAbsStep();
+    memset(ondeseq::rkRecKey, 0, sizeof ondeseq::rkRecKey);
+    odEnsure();   // (a project without ONDE: its first preset)
+    if (odPreset < 0 || odPreset >= OD_NPRESETS) odPreset = 0;
+    for (float& v : odPatch) if (!(v >= 0.0f && v <= 1.0f)) v = 0.5f;
+    odSend();
     slqAllOff();   // SLICER's patterns: lengths checked, from the start
     if (slqCur >= SLQ_PATS) slqCur = 0;
     smqAllOff();
