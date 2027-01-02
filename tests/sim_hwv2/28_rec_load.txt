@@ -62,11 +62,17 @@ hwbtn B1 press
 wait 200
 expect pjrec == 0
 expect pjaudio > 90
-# B3 : l'écran (le panneau se ferme, l'image suivante est écrite)
-hwbtn B3 press
+# l'écran est enregistré avec la config (2027-01-02 ; B3 = NOUVEAU), le panneau reste ouvert
+expect pjopen == 1
+expect pjsounds == 1
+hwbtn B2 press
 wait 400
-expect pjopen == 0
+expect pjcfg == 1
 expect pjshot == 1
+expect pjnum == 1
+expect pjopen == 1
+hwpad 0 0 press
+wait 100
 # une touche ferme le panneau sans jouer
 hwbtn B1 down
 hwbtn B3 down

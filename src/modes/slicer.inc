@@ -159,7 +159,6 @@ PSRAM_TABLE(slRecW, RecWav);   // (PSRAM: ~420 bytes each)
 //                    // the take's WAV (PARAM's format) and its live .smp (2026-12-25)
 static uint32_t slRecN = 0, slRecMs = 0;
 static int32_t  slRecPk = 0;
-static int      slRecNext = -1;
 static float    slRecPeak = 0.0f;
 #define kSlRecMax (60u * (uint32_t)audioSampleRate())   // (the run-time rate)
 
@@ -217,7 +216,11 @@ static void slBrowseOpen() {
     char d[96] = "/";                             // DJ's list, in the loaded file's folder, on that file
     const char* sl = strrchr(slFile, '/');
     if (sl && sl > slFile) { const size_t n = (size_t)(sl - slFile) < sizeof d - 1 ? (size_t)(sl - slFile) : sizeof d - 1; memcpy(d, slFile, n); d[n] = 0; }
-    if (!s_djBrN || (slFile[0] && strcmp(d, s_djPath))) {
+    static uint32_t seen = 0; char pd[40];
+    const bool prj = prjBrowseSeed(seen, pd, sizeof pd);   // (a project opened since: its folder, where its sounds are)
+    if (prj && (!sl || strncmp(slFile, pd, strlen(pd)))) djBrowseFirst(pd);
+    else if (!s_djBrN || !strncmp(s_djPath, "/PROJETS/", 9) || (slFile[0] && strcmp(d, s_djPath))) {   // (a project's folder grows: read again)
+        if (!slFile[0] && s_djBrN) snprintf(d, sizeof d, "%s", s_djPath);
         djBrowse(d);
         if (sl) for (int i = 0; i < s_djBrN; i++) if (!strcmp(s_djBr[i], sl + 1)) { s_djBrCur = i; djBrowseMove(0); break; }
     }
@@ -241,7 +244,6 @@ static void slBrowseMove(int d) {                 // the list; above its first e
     slBrFit();
 }
 // ---- the input recorded instead of a file ----
-static void slRecPath(int n, char* o, size_t z) { snprintf(o, z, "/REC/SLICE%03d.wav", n + 1); }
 static void slRecDrain() {
     if (!slRecW.active()) return;
     int16_t* const buf = g_ioScratch;   // (512 frames: 1024 samples in stereo)
@@ -258,10 +260,7 @@ static void slRecStart() {
     if (!sdReady) { msgShow("SLICER", "PAS DE CARTE SD"); return; }
     slStopAll();
     slBrowsing = false;
-    SD.mkdir("/REC");
-    char p[28];
-    if (slRecNext < 0) slRecNext = recHighest("SLICE");
-    slRecPath(slRecNext, p, sizeof p);
+    char p[48]; recNewPath("SLICE", p, sizeof p);   // (the open project's folder, else /REC)
     if (!recWavOpen(slRecW, p, true)) { slRecW.abort(); msgShow("SLICER", "ECRITURE IMPOSSIBLE"); return; }
     micApply();                                   // MICRO's input settings (its monitor is off outside MICRO)
     audioRecSource(0);
@@ -276,18 +275,17 @@ static void slRecStop() {
     slRecDrain(); slRecDrain();
     slRec = false;
     audioInputSetGate(0.0f, 1.0f);
-    char p[28]; slRecPath(slRecNext, p, sizeof p);
+    char p[48]; snprintf(p, sizeof p, "%s", slRecW.path());
     if (slRecN < (audioSampleRate() / 10)) { slRecW.abort(); msgShow("SLICER", "TROP COURT"); return; }   // (under 0.1 s)
     int32_t pk = 0;
     if (!slRecW.finish(&pk)) {   // a write lost: thrown away, not loaded broken
         Serial.printf("[SLICER] %s: %lu writes failed or wrong when read back, take removed\n", p, (unsigned long)slRecW.errors());
-        slRecW.remove(); slRecNext++;
+        slRecW.remove();
         msgShow("CARTE", "ECRITURE PERDUE: REESSAYER");
         return;
     }
     Serial.printf("[SLICER] %lu samples recorded, peak %ld\n", (unsigned long)slRecN, (long)pk);
-    slRecNext++;
-    slLoad(p, p + 5);
+    slLoad(p, recBase(p));
     slBoost = pk > 0 ? grvClamp(29205.0f / (float)pk, 1.0f, 64.0f) : 1.0f;   // -1 dBFS at playback
     slBoostSet = true;
 }
@@ -1195,12 +1193,14 @@ static void slJoy() {
     }
 }
 static void slBtnHold(int i, bool on) { slHelp = on ? (int8_t)i : (int8_t)-1; }   // B1..B3 held: what it does (main.cpp's hwv2QuickTick())
-// boucle.txt beside a REC loop (project.inc's pjLoopInfoWrite(): "PAS 16 BPM 120.00 MS 2000"): its steps, when the file is that loop
+// BOUCLEnnn.txt (its tracks' too: BOUCLEnnn_DRUMS.wav), or an older folder's boucle.txt, beside a REC loop (project.inc's pjLoopInfoWrite(): "PAS 16 BPM 120.00 MS 2000"): its steps, when the file is that loop
 // (its length within 2 %: a free take recorded in the folder afterwards is not)
 static uint16_t slGridOf(const char* path, uint32_t lenMs) {
     if (strncmp(path, "/PROJETS/", 9) || !lenMs) return 0;
     const char* sl = strrchr(path, '/');
-    char p[112]; snprintf(p, sizeof p, "%.*s/boucle.txt", (int)(sl - path), path);
+    char p[112];
+    if (!strncmp(sl + 1, "BOUCLE", 6)) snprintf(p, sizeof p, "%.*s/%.9s.txt", (int)(sl - path), path, sl + 1);
+    else snprintf(p, sizeof p, "%.*s/boucle.txt", (int)(sl - path), path);
     File f = SD.open(p, FILE_READ);
     if (!f) return 0;
     char t[64];
@@ -1244,7 +1244,7 @@ static void slTick() {
             slLenMs = audioGranular2SampleLenMs(SL_IDX);
             if (!slBoostSet) {   // a REC take at the level it was heard; an input's take of /REC at -1 dBFS (the others are normalised)
                 const int32_t pk = audioGranular2Peak(SL_IDX);
-                slBoost = !strncmp(slFile, "/PROJETS/", 9) ? audioRecReplayBoost()
+                slBoost = recIsOutTake(slFile) ? audioRecReplayBoost()
                         : smpIsTake(slFile) && pk > 0 ? grvClamp(29205.0f / (float)pk, 1.0f, 64.0f) : 1.0f;
             }
             slGrid = slGridOf(slFile, slLenMs);

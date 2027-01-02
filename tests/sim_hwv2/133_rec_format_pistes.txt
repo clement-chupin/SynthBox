@@ -30,7 +30,7 @@ wait 2300
 expect pjrec == 0
 expect pjrecn == 44100
 expect pjstemskept == 2
-wavread /PROJETS/P001/master.wav
+wavread /PROJETS/P001/BOUCLE001.wav
 expect wavok == 1
 expect wavch == 2
 expect wavrate == 32000
@@ -38,14 +38,14 @@ expect wavframes >= 31990
 expect wavframes <= 32010
 expect wavrmsl > 300
 expect wavrmsr > 300
-wavread /PROJETS/P001/piste_FM1.wav
+wavread /PROJETS/P001/BOUCLE001_FM1.wav
 expect wavok == 1
 expect wavch == 1
 expect wavrate == 32000
 expect wavframes >= 31990
 expect wavframes <= 32010
 expect wavrmsl > 100
-wavread /PROJETS/P001/piste_DRUMS.wav
+wavread /PROJETS/P001/BOUCLE001_DRUMS.wav
 expect wavok == 1
 expect wavch == 1
 expect wavrate == 32000

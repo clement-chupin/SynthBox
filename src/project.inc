@@ -3,19 +3,26 @@
 // l'écran actuel" + "un mode LOAD qui vient charger une config, et qui nous place dans le dernier mode sélectionné"; picked: B1 + B3
 // together open REC, a config is the whole project).
 //
-// REC (HWV2: B1 + B3 pressed together, hwv2QuickTick()): a panel over the mode, B1 the AUDIO (the output, mono 16-bit 44.1 kHz, as DJ's
-// "mix to the card": started, stopped by B1 again from the panel), B2 the CONFIG, B3 the SCREEN (the next frame without the panel, a
-// 24-bit BMP). A key, an F key or encoder A's push closes it. Everything a panel saves goes in one folder, /PROJETS/Pnnn/ (projet.grv,
-// ecran.bmp, audio.wav), made at its first save.
+// THE OPEN PROJECT (2027-01-02, the owner: "un gestionnaire de projet un peu mieux [...] quand j'enregistre une config, ça me crée un
+// dossier spécifique à cette config, ou si j'enregistre des samples, ces samples vont dans ce dossier [...] réutilisant ces samples pour
+// d'autres modes [...] quand on enregistre une config, on enregistre aussi un screenshot"): one folder, /PROJETS/Pnnn/, stays open (g_prjNum,
+// main.cpp) from its first save or its load until NOUVEAU or another load. In it: projet.grv (the config; projet.bak the one before),
+// ecran.bmp, nom.txt, infos.txt (for a computer: the name, the mode, the tempo, the sounds used from elsewhere), and every recording made
+// since, whatever the mode (recNewPath(): MIC, IN, LOOP, SLICE, GRAIN, MIX; the panel's PRISE and BOUCLE with its tracks). The sounds a
+// config uses that were recorded elsewhere (/REC, another project) are copied in at its save (pjCopyTick()).
+//
+// REC (HWV2: B1 + B3 pressed together, hwv2QuickTick()): a panel over the mode, B1 the AUDIO (the output: started, stopped by B1 again
+// from the panel; twice: one loop), B2 the CONFIG with the SCREEN (the next frame without the panel, a 24-bit BMP), B3 NOUVEAU (the
+// project closed: the next save makes another folder). A key, an F key or encoder A's push closes it.
 // The project file: "GRVPROJ1", then entries [name length u8][name][size u32][bytes], each a variable of the table below (kPj[]): a
 // load reads the entries it knows whose size has not changed and skips the others (a later firmware reads an older file, a struct
 // that grew is left at its value). After the load, the engines are told (FX chain, mixer, FM instruments and knobs, METAL / MACHINE /
 // SIREN pads, the sequencers' live patterns, ALEA / SAMPS / SAMPL's files) and the saved mode is entered.
-// Not saved: what lives on the card (MICRO's /REC/MICKEYS.TXT already is), DJ's files and windows (SLICER's are, 2026-12-10), DR2 /
+// Not saved: DJ's files and windows (SLICER's are, 2026-12-10, LOOP's too, 2027-01-02), DR2 /
 // I303's own state, the settings (PARAM: flash).
 
 #define PJ_DIR "/PROJETS"
-static int      s_pjNum = -1;                  // the panel's folder (-1: none made yet this time)
+#define s_pjNum g_prjNum                       // the open project's folder (-1: none)
 static bool     s_pjOpen = false;
 static bool     s_pjCfgDone = false, s_pjShotDone = false;
 static volatile bool s_pjRec = false;          // the audio being recorded
@@ -44,9 +51,10 @@ static int      s_pjStemKept = -1;
 static int16_t* s_pjStemBuf = nullptr;         // [512 frames][tracks] + a track's 512 (PSRAM, while one loop records)
 static const char* const kPjStemName[MIX_COUNT] = { "ONDE", "DRUMS", "SAMPLES", "SERUM", "FM1", "DX7", "RACK", "SIREN" };
 static volatile bool s_pjShotWant = false, s_pjShotReady = false;
+static bool     s_pjShotAsk = false;            // the next frame drawn is without the panel, then captured (pjDraw())
 static uint8_t* s_pjShot = nullptr;            // 128 x 160 palette indexes, 4 bits each (10 KB, taken for one screenshot, freed after)
 static char     s_pjMsg[24] = "";
-static char     s_pjName[16] = "";              // the panel's folder's name (drawn at its config's first save)
+static char     s_pjName[16] = "";              // the open project's name (drawn when its folder is made)
 
 // ---- MODE_LOAD's list (also the REC panel's 4th choice) ----
 #define LD_MAX 64
@@ -54,7 +62,7 @@ PSRAM_TABLE(s_ldNum, int16_t[LD_MAX]);
 #define s_ldNum PSRAM_TAB(s_ldNum)
 PSRAM_TABLE(s_ldMode, char[LD_MAX][12]);
 #define s_ldMode PSRAM_TAB(s_ldMode)
-PSRAM_TABLE(s_ldHas, uint8_t[LD_MAX]);          // bit 0 the screen, bit 1 the audio
+PSRAM_TABLE(s_ldHas, uint8_t[LD_MAX]);          // bit 0 the screen
 #define s_ldHas PSRAM_TAB(s_ldHas)
 PSRAM_TABLE(s_ldName, char[LD_MAX][16]);       // its name (nom.txt: "LOUP ROUGE"; empty: none)
 #define s_ldName PSRAM_TAB(s_ldName)
@@ -75,6 +83,9 @@ static char    pjModeName[12];
 PSRAM_TABLE(pjSlicer, SlSaved);   // SLICER's file and settings (2026-12-10; 0.9 KB: PSRAM)
 #define pjSlicer PSRAM_TAB(pjSlicer)
 static bool    s_pjSlGot = false;
+PSRAM_TABLE(pjLoop, LpSaved);     // LOOP's layers and window (2027-01-02)
+#define pjLoop PSRAM_TAB(pjLoop)
+static bool    s_pjLpGot = false;
 static bool    s_pjFxGot = false;   // the project holds F3's cells (2026-12-23)
 struct PjVar { const char* name; void* (*ptr)(bool load); uint32_t size; };
 #define PJV(x)          {#x, [](bool) -> void* { return (void*)&(x); }, (uint32_t)sizeof(x)}
@@ -113,6 +124,7 @@ static const PjVar kPj[] = {
     PJM("mp2Hat2", if (ld) dx2::mpH2Ensure(); return dx2::mpH2;, sizeof(MpHat2)),
     PJV(pyCur),
     PJM("slicer", if (ld) s_pjSlGot = true; return (void*)&pjSlicer;, sizeof(SlSaved)),   // SLICER (2026-12-10)
+    PJM("loop", if (ld) s_pjLpGot = true; return (void*)&pjLoop;, sizeof(LpSaved)),   // LOOP (2027-01-02)
     PJV(slgPage), PJV(slgFocus), PJV(slgBars), PJV(slgFSize), PJV(slgFDens), PJV(slgFPitch), PJV(slgFFade),   // SLICER > GRANU's pages (2026-12-26)
     PJV(grFile), PJV(grPos), PJV(grSize), PJV(grDens), PJV(grPitch), PJV(grSpray), PJV(grSpread), PJV(grDetune), PJV(grShape), PJV(grRev), PJV(grSpeed),   // GRANU (2026-12-08)
     // the FX (their settings and the chain's order), the LFOs on them (FX > LFO, MOD), the mixer, the automation lanes, RACK
@@ -153,6 +165,7 @@ static void pjGather() {   // the values kept elsewhere into the table's variabl
     for (int t = 0; t < FM_TRACKS; t++) for (int k = 0; k < 4; k++) pjFeKnob[t][k] = audioFeKnobValue(k, t);
     for (int r = 0; r < KBD_NOTE_ROWS; r++) for (int c = 0; c < KBD_COLS; c++) snprintf(pjSmpPath[r][c], sizeof pjSmpPath[r][c], "%s", sampleMap[r][c].c_str());
     slPjGather(pjSlicer);
+    lpPjGather(pjLoop);
     pjMode = (uint8_t)currentMode;
     snprintf(pjModeName, sizeof pjModeName, "%s", currentMode == MODE_FELUCA ? (fmEd ? "FM2" : "FM1") : kModes[currentMode].name);
 }
@@ -200,19 +213,134 @@ static int pjNextNum() {
     for (int k = 1; k < 1000; k++) { snprintf(p, sizeof p, PJ_DIR "/P%03d", k); if (!SD.exists(p)) return k; }
     return -1;
 }
-static bool pjFolder(char* out, size_t n) {   // the panel's folder, made at its first save
+// The open project changed (-1: none): the recorders' folder, its name, whether it holds sounds
+static int prjSounds(int num) {   // the WAV / MP3 files of a project's folder
+    char p[32]; snprintf(p, sizeof p, PJ_DIR "/P%03d", num);
+    int k = 0;
+    File dir = SD.open(p); bool isDir = false;
+    for (String full = dir && dir.isDirectory() ? dir.getNextFileName(&isDir) : String(); full.length(); full = dir.getNextFileName(&isDir))
+        if (!isDir && recBase(full.c_str())[0] != '.' && isAudioFile(recBase(full.c_str()))) k++;
+    if (dir) dir.close();
+    return k;
+}
+static void prjSet(int num) {
+    g_prjNum = num; g_prjGen++;
+    g_prjSounds = num >= 0 && prjSounds(num) > 0;
+    s_pjName[0] = 0;
+    if (num >= 0) psReadName(num, s_pjName, sizeof s_pjName);
+}
+static bool pjFolder(char* out, size_t n) {   // the open project's folder, made (with its name) when there is none
     if (!sdReady) { s_pjErr = "PAS DE CARTE SD"; return false; }
     if (!SD.exists(PJ_DIR) && !SD.mkdir(PJ_DIR)) { s_pjErr = "CARTE: ECRITURE REFUSEE"; Serial.printf("[PROJ] mkdir %s failed\n", PJ_DIR); return false; }
-    if (s_pjNum < 0) {
-        char p[32];
-        s_pjNum = pjNextNum();
-        if (s_pjNum < 0) { s_pjErr = "999 PROJETS: PLEIN"; return false; }
+    char p[32];
+    if (s_pjNum >= 0) {   // (its folder gone, another card: a new one)
         snprintf(p, sizeof p, PJ_DIR "/P%03d", s_pjNum);
+        if (!SD.exists(p)) prjSet(-1);
+    }
+    if (s_pjNum < 0) {
+        const int k = pjNextNum();
+        if (k < 0) { s_pjErr = "999 PROJETS: PLEIN"; return false; }
+        snprintf(p, sizeof p, PJ_DIR "/P%03d", k);
         // (a card whose FAT is damaged reads its files but cannot give a new one room: the owner's, 2026-12-04)
-        if (!SD.mkdir(p)) { Serial.printf("[PROJ] mkdir %s failed (the card refuses to write)\n", p); s_pjNum = -1; s_pjErr = "CARTE: ECRITURE REFUSEE"; return false; }
+        if (!SD.mkdir(p)) { Serial.printf("[PROJ] mkdir %s failed (the card refuses to write)\n", p); s_pjErr = "CARTE: ECRITURE REFUSEE"; return false; }
+        char nm[16]; psRandomName(nm, sizeof nm); psWriteName(k, nm);   // (renamed in LOAD)
+        prjSet(k);
+        snprintf(s_pjName, sizeof s_pjName, "%s", nm);
     }
     snprintf(out, n, PJ_DIR "/P%03d", s_pjNum);
     return true;
+}
+
+// ---- the sounds a config uses ----
+// Every path a mode holds, as it holds it (fn(path, its room)): SAMPL's keys, LOOP's layers, SLICER, GRANU, SAMPS's pads, DRUMS / DRUMS2's
+// SAMPLE drums. A mode that keeps a file in projects goes here.
+template <class F> static void pjRefs(F fn) {
+    if (s_micPath) for (int k = 0; k < MIC_SLOTS; k++) if (s_micSlot[k].take == MIC_FILE) fn(s_micPath[k], sizeof s_micPath[k]);
+    for (int i = 0; i < lpN; i++) fn(lpFile[i], sizeof lpFile[i]);
+    fn(slFile, sizeof slFile);
+    fn(grFile, sizeof grFile);
+    for (int i = 0; i < SS2_SLOTS; i++) fn(ss2Path[i], sizeof ss2Path[i]);
+    if (dxMem) for (int i = 0; i < DX_PADS; i++) fn(dxMem->path[i], sizeof dxMem->path[i]);
+    if (dx2::dxMem) for (int i = 0; i < DX_PADS; i++) fn(dx2::dxMem->path[i], sizeof dx2::dxMem->path[i]);
+}
+// The copies of a save: the recordings it uses from /REC or another project, into its folder. projet.grv is written at once with the
+// paths they will have; the copies go on in the background (pjCopyTick(), 8 KB a loop() pass, none while something records), each with its
+// .smp cache (no conversion at its next load), and the modes' paths follow when a file is whole. One that fails: the config is written
+// again with what is really there. A config whose copy was cut (power off) finds the file under /REC at its load (pjFindMoved()).
+static int s_cpN = 0, s_cpCur = 0, s_cpOk = 0;
+struct PjCopy { char src[96], dst[64]; uint8_t st; };   // st: 0 to copy, 1 whole (the paths to follow), 2 failed, 3 done
+#define PJ_COPIES 64
+static PjCopy*  s_cp = nullptr;                    // (10 KB of PSRAM, from a save to its last copy)
+static void pjCopyFree() { s_cpN = 0; free(s_cp); s_cp = nullptr; }
+static bool     s_cpOn = false, s_cpSmp = false;   // copying; the cache of the current one
+static uint32_t s_cpSize = 0, s_cpAt = 0;
+static File     s_cpIn, s_cpOut;
+static bool pjCopying() { return s_cpOn; }
+static uint32_t pjFileSize(const char* p) { File f = SD.open(p, FILE_READ); if (!f) return 0; const uint32_t n = (uint32_t)f.size(); f.close(); return n; }
+static void pjCopyPlan(const char* dir) {
+    s_cpN = s_cpCur = s_cpOk = 0;
+    if (!s_cp) s_cp = (PjCopy*)smpBigAlloc(sizeof(PjCopy) * PJ_COPIES);
+    if (!s_cp) { Serial.println("[PROJ] no memory for the copies"); return; }
+    const size_t dl = strlen(dir);
+    pjRefs([&](char* path, size_t) {
+        if (strncmp(path, "/REC/", 5) && strncmp(path, "/PROJETS/", 9)) return;      // (the card's library stays where it is)
+        if (!strncmp(path, dir, dl) && path[dl] == '/') return;                       // (here already)
+        for (int i = 0; i < s_cpN; i++) if (!strcmp(s_cp[i].src, path)) return;
+        if (s_cpN >= PJ_COPIES || strlen(path) >= sizeof s_cp[0].src || recWavBusy(path) || !SD.exists(path)) return;
+        PjCopy& c = s_cp[s_cpN];
+        snprintf(c.src, sizeof c.src, "%s", path);
+        const char* b = recBase(path); const char* dot = strrchr(b, '.');
+        const int bl = dot ? (int)(dot - b) : (int)strlen(b);
+        const uint32_t size = pjFileSize(path);
+        for (int k = 1; k < 100; k++) {   // its name, else NAME_2, _3: another sound has it
+            if (k == 1) snprintf(c.dst, sizeof c.dst, "%s/%.40s", dir, b);
+            else snprintf(c.dst, sizeof c.dst, "%s/%.*s_%d%.5s", dir, std::min(bl, 32), b, k, dot ? dot : "");
+            bool taken = false;
+            for (int i = 0; i < s_cpN; i++) taken |= !strcmp(s_cp[i].dst, c.dst);
+            if (taken) continue;
+            c.st = 0;
+            if (!SD.exists(c.dst)) break;
+            if (size && pjFileSize(c.dst) == size) { c.st = 1; break; }               // (copied by an earlier save)
+        }
+        s_cpN++;
+    });
+}
+static void pjCopySwap(bool toDst, int only = -1) {   // the modes' paths: the source <-> the copy
+    pjRefs([&](char* path, size_t n) {
+        for (int i = 0; i < s_cpN; i++) {
+            if (only >= 0 && i != only) continue;
+            const char* from = toDst ? s_cp[i].src : s_cp[i].dst; const char* to = toDst ? s_cp[i].dst : s_cp[i].src;
+            if (strcmp(path, from)) continue;
+            if (path == slFile && !strcmp(slgFile, slFile)) snprintf(slgFile, sizeof slgFile, "%s", to);   // (GRANU's buffer: the same sound)
+            snprintf(path, n, "%s", to);
+            return;
+        }
+    });
+}
+static void pjFindMoved() {   // after a load: a sound missing from its project's folder, still in /REC
+    pjRefs([&](char* path, size_t n) {
+        if (strncmp(path, "/PROJETS/", 9) || SD.exists(path)) return;
+        char p[64]; snprintf(p, sizeof p, "/REC/%.48s", recBase(path));
+        if (SD.exists(p)) { Serial.printf("[PROJ] %s missing: %s\n", path, p); snprintf(path, n, "%s", p); }
+    });
+}
+// infos.txt: what the folder is, read on a computer
+static void pjWriteInfos(const char* dir) {
+    char p[48]; snprintf(p, sizeof p, "%s/infos.txt", dir);
+    File f = SD.open(p, FILE_WRITE);
+    if (!f) return;
+    f.setBufferSize(512);
+    char l[160];
+    auto put = [&] { f.write((const uint8_t*)l, strlen(l)); };
+    snprintf(l, sizeof l, "PROJET P%03d  %s\r\nMODE %s\r\nBPM %.1f\r\n", s_pjNum, s_pjName, pjModeName, (double)bpmF()); put();
+    bool head = false;
+    const size_t dl = strlen(dir);
+    pjRefs([&](char* path, size_t) {
+        if (!path[0] || !strncmp(path, dir, dl)) return;
+        if (!head) { head = true; snprintf(l, sizeof l, "\r\nSONS UTILISES HORS DU DOSSIER\r\n"); put(); }
+        snprintf(l, sizeof l, "%s\r\n", path); put();
+    });
+    f.close();
 }
 
 // One write of projet.grv; its bytes' checksum (FNV-1a) and size, to compare with a read back
@@ -252,11 +380,23 @@ static bool pjCheckConfig(const char* p, uint32_t sum, uint32_t size) {
     return n == size && h == sum;
 }
 
-static bool pjSaveConfig() {
-    char dir[32], p[48];
+static bool pjSaveConfig(bool again = false) {   // again: after a copy that failed, with the paths as they are
+    char dir[32], p[48], bak[48];
     if (!pjFolder(dir, sizeof dir)) return false;
-    pjGather();
     snprintf(p, sizeof p, "%s/projet.grv", dir);
+    snprintf(bak, sizeof bak, "%s/projet.bak", dir);
+    if (!again) {
+        // SAMPL's takes of /REC by their number -> by their path, as a file (B3 then takes them off the key, the WAV stays)
+        micMapLoad();
+        if (s_micPath) for (int k = 0; k < MIC_SLOTS; k++) if (s_micSlot[k].take >= 0) {
+            micTakePath(s_micSlot[k].take, s_micPath[k], sizeof s_micPath[k]);
+            s_micSlot[k].take = MIC_FILE;
+        }
+        pjCopyPlan(dir);
+        SD.remove(bak); if (SD.exists(p)) SD.rename(p, bak);   // (the config before: kept)
+        pjCopySwap(true);
+    }
+    pjGather();
     // written, then read back whole and written again if it differs (2026-12-10): with the internal RAM short (SAMPL's 16 takes
     // loaded), a sector of the card's writes could be lost without an error (FatFs's buffers are in the PSRAM: each write needs a
     // small DMA block of internal RAM); the file then began with zeros and its LOAD said "FICHIER ABIME"
@@ -268,16 +408,80 @@ static bool pjSaveConfig() {
         ok = pjCheckConfig(p, sum, size);
         Serial.printf("[PROJ] %s %s (try %d, %u bytes)\n", p, ok ? "saved" : "read back differs", t + 1, (unsigned)size);
     }
-    if (!ok) { s_pjErr = "CARTE: ECRITURE PERDUE"; return false; }
-    // a name drawn at the first save (renamed in LOAD: the presets' manager)
-    char nm[16]; psReadName(s_pjNum, nm, sizeof nm);
-    if (!nm[0]) { psRandomName(nm, sizeof nm); psWriteName(s_pjNum, nm); }
-    snprintf(s_pjName, sizeof s_pjName, "%s", nm);
+    if (ok) pjWriteInfos(dir);
+    if (!again) pjCopySwap(false);
+    if (!ok) {
+        s_pjErr = "CARTE: ECRITURE PERDUE";
+        if (!again) { pjCopyFree(); if (SD.exists(bak)) { SD.remove(p); SD.rename(bak, p); } }
+        return false;
+    }
+    if (!s_pjName[0]) { psRandomName(s_pjName, sizeof s_pjName); psWriteName(s_pjNum, s_pjName); }   // (an older folder without one)
+    if (!again && s_cpN) { s_cpOn = true; s_cpCur = 0; s_cpSmp = false; }
+    else if (!again) pjCopyFree();
     return true;
+}
+static void pjCopyPart(char* o, size_t n) { snprintf(o, n, PJ_DIR "/P%03d/copie.tmp", s_pjNum); }
+static void pjCopyAbort() {   // the card gone
+    if (!s_cpOn) return;
+    s_cpIn.close(); s_cpOut.close();
+    s_cpOn = false; pjCopyFree();
+}
+static void pjCopyTick() {   // loop(), the write reserve held: a step of the copies
+    if (!s_cpOn || recAnyOpen() || s_pjRec) return;
+    char tmp[48], a[96], b[64];
+    pjCopyPart(tmp, sizeof tmp);
+    if (s_cpCur >= s_cpN) {   // the end
+        s_cpOn = false;
+        int bad = 0;
+        for (int i = 0; i < s_cpN; i++) bad += s_cp[i].st == 2;
+        if (s_cpOk) { g_prjSounds = true; g_prjGen++; s_micDirty = true; }
+        if (bad) { pjSaveConfig(true); snprintf(s_pjMsg, sizeof s_pjMsg, "%d SONS NON COPIES", bad); }
+        else snprintf(s_pjMsg, sizeof s_pjMsg, "%d SONS COPIES", s_cpOk);
+        msgShow("PROJET", s_pjMsg);
+        Serial.printf("[PROJ] copies: %d done, %d failed\n", s_cpOk, bad);
+        pjCopyFree();
+        return;
+    }
+    PjCopy& c = s_cp[s_cpCur];
+    auto next = [&](uint8_t st) {
+        c.st = st;
+        if (st == 1) { pjCopySwap(true, s_cpCur); s_cpOk++; }
+        s_cpSmp = false; s_cpCur++;
+    };
+    if (c.st == 1) { next(1); return; }
+    if (s_cpSmp) { smpCachePath(c.src, a, sizeof a); smpCachePath(c.dst, b, sizeof b); }
+    else { snprintf(a, sizeof a, "%s", c.src); snprintf(b, sizeof b, "%s", c.dst); }
+    if (!s_cpIn) {
+        if (s_cpSmp) SD.remove(b);
+        if (s_cpSmp && !SD.exists(a)) { next(1); return; }
+        s_cpIn = SD.open(a, FILE_READ);
+        if (s_cpIn) { s_cpIn.setBufferSize(512); s_cpSize = (uint32_t)s_cpIn.size(); s_cpAt = 0; s_cpOut = SD.open(tmp, FILE_WRITE); }
+        if (!s_cpIn || !s_cpOut) { s_cpIn.close(); s_cpOut.close(); next(s_cpSmp ? 1 : 2); return; }
+        s_cpOut.setBufferSize(512);
+    }
+    bool ok = true;
+    for (int i = 0; i < 4 && ok && s_cpAt < s_cpSize; i++) {
+        const size_t n = std::min<uint32_t>(2048, s_cpSize - s_cpAt);
+        ok = s_cpIn.read((uint8_t*)g_ioScratch, n) == (int)n && s_cpOut.write((const uint8_t*)g_ioScratch, n) == n;
+        s_cpAt += (uint32_t)n;
+    }
+    if (ok && s_cpAt < s_cpSize) return;
+    s_cpIn.close(); s_cpOut.close();
+    if (ok) ok = pjFileSize(tmp) == s_cpSize && SD.rename(tmp, b);
+    if (!ok) { SD.remove(tmp); Serial.printf("[PROJ] copy %s -> %s FAILED\n", a, b); }
+    if (s_cpSmp) next(1);                       // (without its cache: converted at its next load)
+    else if (ok) s_cpSmp = true;
+    else next(2);
 }
 
 // The engines told what the variables now say, then the saved mode entered.
 static void pjApply() {
+    if (s_pjLpGot) lpPjApply(pjLoop);
+    pjFindMoved();
+    if (s_pjSlGot && !strncmp(pjSlicer.file, "/PROJETS/", 9) && !SD.exists(pjSlicer.file)) {
+        char p[64]; snprintf(p, sizeof p, "/REC/%.48s", recBase(pjSlicer.file));
+        if (SD.exists(p)) snprintf(pjSlicer.file, sizeof pjSlicer.file, "%s", p);
+    }
     // the FX: off, then the saved ones on in their order
     if (s_pjFxGot) {   // the cells' modules and values, those saved on, in the saved order; the built-in ones as they are
         for (int c = 0; c < FX_GRID; c++) {
@@ -408,7 +612,7 @@ static int pjLoadFile(const char* path) {
     }
     memset(pjSmpPath, 0, sizeof pjSmpPath);
     pjMode = MODE_FELUCA; pjModeName[0] = 0;
-    s_pjMicGot = false; s_pjSlGot = false;
+    s_pjMicGot = false; s_pjSlGot = false; s_pjLpGot = false;
     int known = 0, skipped = 0;
     for (;;) {
         uint8_t l; char nm[40]; uint32_t sz;
@@ -498,7 +702,7 @@ static std::atomic<int>  s_pjStemOn{0};           // the tracks recording (set a
 static int16_t* s_pjIoBuf = nullptr;              // the task's 512 frames, 2 channels at most (PSRAM)
 static void pjStemPath(int bus, char* p, size_t n) {
     const char* sl = strrchr(s_pjRecPath, '/');
-    snprintf(p, n, "%.*s/piste_%s.wav", sl ? (int)(sl - s_pjRecPath) : 0, s_pjRecPath, kPjStemName[bus]);
+    snprintf(p, n, "%.*s/BOUCLE%03d_%s.wav", sl ? (int)(sl - s_pjRecPath) : 0, s_pjRecPath, s_pjRecNum, kPjStemName[bus]);
 }
 static void pjStemsPrepare() {   // the task: a file per bus (those left out at the loop's start are removed at its end)
     s_pjStemPrepReq = false;
@@ -645,13 +849,13 @@ static void pjLoopStep() {
 // loop may replace), so the sample loader waits instead of reading half a file (audio_engine.cpp's scanSources()); g_takeFrom /
 // g_takeDone tell a mode holding audio.wav that it became master.wav; a loop writes boucle.txt beside it ("PAS 16 BPM 120.00 MS 2000"):
 // SLICER cuts such a file on its steps.
-static void pjMasterPath(char* o, size_t n) {   // the folder's master.wav
+static void pjMasterPath(char* o, size_t n) {   // what the take is called once it is a loop
     const char* sl = strrchr(s_pjRecPath, '/');
-    snprintf(o, n, "%.*s/master.wav", sl ? (int)(sl - s_pjRecPath) : 0, s_pjRecPath);
+    snprintf(o, n, "%.*s/BOUCLE%03d.wav", sl ? (int)(sl - s_pjRecPath) : 0, s_pjRecPath, s_pjRecNum);
 }
 static void pjLoopInfoWrite(uint32_t frames, uint32_t rate) {   // loop(), the card's write reserve held: boucle.txt beside the loop
     char p[64]; const char* sl = strrchr(s_pjRecPath, '/');
-    snprintf(p, sizeof p, "%.*s/boucle.txt", sl ? (int)(sl - s_pjRecPath) : 0, s_pjRecPath);
+    snprintf(p, sizeof p, "%.*s/BOUCLE%03d.txt", sl ? (int)(sl - s_pjRecPath) : 0, s_pjRecPath, s_pjRecNum);
     char t[48];
     const int n = snprintf(t, sizeof t, "PAS %d BPM %.2f MS %lu\n", s_pjLoopLen, (double)bpmF(),
                            (unsigned long)(rate ? (uint64_t)frames * 1000u / rate : 0));
@@ -668,17 +872,17 @@ static void pjRecFinish() {   // loop(), locked: the take closed (its length in 
     const int loop = s_pjLoop;
     const bool wavOk = s_pjRecW.finish();
     if (!wavOk) { Serial.printf("[PROJ] %s: %lu writes failed or wrong when read back, removed\n", s_pjRecPath, (unsigned long)s_pjRecW.errors()); s_pjRecW.remove(); }
-    char fin[64]; snprintf(fin, sizeof fin, "%s", s_pjRecPath);   // (where the take ends: audio.wav, or master.wav beside its tracks)
+    char fin[64]; snprintf(fin, sizeof fin, "%s", s_pjRecPath);   // (where the take ends: PRISEnnn, a loop BOUCLEnnn)
     bool renamed = false;
     if (s_pjStemOn || s_pjStemReady || s_pjStemPrepReq) {
         pjStemsClose(loop == 2 && s_pjRecN >= s_pjLoopN);
-        if (s_pjStemKept >= 2 && wavOk) {   // the master beside its tracks
-            char p[64]; pjMasterPath(p, sizeof p);
-            SD.remove(p);
-            if (!SD.rename(s_pjRecPath, p)) Serial.printf("[PROJ] %s: not renamed\n", p);
-            else { smpCacheRename(s_pjRecPath, p); snprintf(fin, sizeof fin, "%s", p); renamed = true; }   // (its live .smp with it)
-            Serial.printf("[PROJ] loop: master + %d tracks, %lu lost\n", s_pjStemKept, (unsigned long)audioRecLost());
-        }
+        if (s_pjStemKept >= 2) Serial.printf("[PROJ] loop: master + %d tracks, %lu lost\n", s_pjStemKept, (unsigned long)audioRecLost());
+    }
+    if (loop == 2 && wavOk) {   // PRISEnnn -> BOUCLEnnn, its tracks beside it
+        char p[64]; pjMasterPath(p, sizeof p);
+        SD.remove(p);
+        if (!SD.rename(s_pjRecPath, p)) Serial.printf("[PROJ] %s: not renamed\n", p);
+        else { smpCacheRename(s_pjRecPath, p); snprintf(fin, sizeof fin, "%s", p); renamed = true; }   // (its live .smp with it)
     }
     if (loop == 2 && wavOk) pjLoopInfoWrite(s_pjRecW.frames(), s_pjRecW.rate());
     if (loop == 2 && s_pjStemKept >= 2) { snprintf(s_pjMsg, sizeof s_pjMsg, "MASTER + %d PISTES", s_pjStemKept); msgShow("BOUCLE ENREGISTREE", s_pjMsg); }
@@ -710,7 +914,10 @@ static void pjRecToggle() {
     if (!pjWriterStart()) { snprintf(s_pjMsg, sizeof s_pjMsg, "PLUS DE MEMOIRE"); return; }
     char dir[32], p[48];
     if (!pjFolder(dir, sizeof dir)) { snprintf(s_pjMsg, sizeof s_pjMsg, "%s", s_pjErr); return; }
-    snprintf(p, sizeof p, "%s/audio.wav", dir);
+    // (PRISE and BOUCLE share their numbers; the card's folder read at each take: a loop renames its file)
+    s_pjRecNum = std::max(recHighest("PRISE"), recHighest("BOUCLE")) + 1;
+    snprintf(p, sizeof p, "%s/PRISE%03d.wav", dir, s_pjRecNum);
+    g_prjSounds = true;
     PjLock l_;
     snprintf(s_pjRecPath, sizeof s_pjRecPath, "%s", p);
     s_pjLoop = 0; s_pjDoneReq = false;
@@ -718,7 +925,7 @@ static void pjRecToggle() {
     if (!recWavOpen(s_pjRecW, p, true)) { s_pjRecW.abort(); recPathReserve(1, nullptr); snprintf(s_pjMsg, sizeof s_pjMsg, "CARTE: ECRITURE REFUSEE"); return; }
     audioRecSource(1);
     if (!audioRecStart(s_pjRecW.channels())) { s_pjRecW.abort(); recPathReserve(1, nullptr); snprintf(s_pjMsg, sizeof s_pjMsg, "PLUS DE MEMOIRE"); return; }
-    s_pjRecN = 0; s_pjRecMs = millis(); s_pjRecNum = s_pjNum;
+    s_pjRecN = 0; s_pjRecMs = millis();
     s_pjRec = true;
     snprintf(g_takeRec, sizeof g_takeRec, "%s", p);
     snprintf(s_pjMsg, sizeof s_pjMsg, "AUDIO EN COURS");
@@ -745,14 +952,13 @@ static void pjFnKey(uint8_t f) {   // F1..F4 (0..3) while the panel is open: F4 
 }
 static void pjBtnLabel(int i, char* lbl, size_t n) {
     if (s_pjList) snprintf(lbl, n, "%s", i == 0 ? "CHARGER" : i == 2 ? "RETOUR" : "-");
-    else snprintf(lbl, n, "%s", i == 0 ? "AUDIO" : i == 1 ? "CONFIG" : "ECRAN");
+    else snprintf(lbl, n, "%s", i == 0 ? "AUDIO" : i == 1 ? "CONFIG" : "NOUVEAU");
 }
 static void pjOpen() {
     s_pjList = false;
     s_pjOpen = true;
     s_pjCfgDone = s_pjShotDone = false;
     s_pjMsg[0] = 0;
-    if (!s_pjRec) s_pjNum = -1;   // (a new folder, except while its audio still records)
 }
 static void pjClose() { s_pjOpen = false; s_pjList = false; }
 static bool pjIsOpen() { return s_pjOpen; }
@@ -776,11 +982,22 @@ static void pjButton(int i) {   // B1..B3 while the panel is open
             snprintf(s_pjMsg, sizeof s_pjMsg, "BOUCLE: ATTENTE 0/%d", s_pjLoopLen);   // (the step block starts it: pjLoopStep())
         } else pjRecToggle();
     }
-    else if (i == 1) { s_pjErr = "CARTE: ECRITURE REFUSEE"; s_pjCfgDone = pjSaveConfig(); snprintf(s_pjMsg, sizeof s_pjMsg, "%s", s_pjCfgDone ? "CONFIG OK" : s_pjErr); }
-    else {   // the next frame, without the panel (its 10 KB taken now, given back once written)
-        if (!s_pjShot) s_pjShot = (uint8_t*)smpBigAlloc(128 * 160 / 2);
-        if (!s_pjShot) { snprintf(s_pjMsg, sizeof s_pjMsg, "%s", "ECRAN: MEMOIRE PLEINE"); Serial.println("[PROJ] screenshot: no 10 KB free"); return; }
-        s_pjOpen = false; s_pjShotWant = true;
+    else if (pjCopying()) snprintf(s_pjMsg, sizeof s_pjMsg, "COPIE EN COURS...");
+    else if (i == 1) {
+        s_pjErr = "CARTE: ECRITURE REFUSEE";
+        s_pjCfgDone = pjSaveConfig();
+        snprintf(s_pjMsg, sizeof s_pjMsg, "%s", s_pjCfgDone ? "CONFIG OK" : s_pjErr);
+        // its screen: the next frame, without the panel (its 10 KB taken now, given back once written)
+        if (s_pjCfgDone) {
+            if (!s_pjShot) s_pjShot = (uint8_t*)smpBigAlloc(128 * 160 / 2);
+            if (s_pjShot) s_pjShotAsk = true;
+            else { snprintf(s_pjMsg, sizeof s_pjMsg, "OK, SANS L'ECRAN"); Serial.println("[PROJ] screenshot: no 10 KB free"); }
+        }
+    }
+    else {   // the project closed: the next config / take makes another folder (what plays stays as it is)
+        prjSet(-1);
+        s_pjCfgDone = false;
+        snprintf(s_pjMsg, sizeof s_pjMsg, "B2: NOUVEAU DOSSIER");
     }
 }
 static void pjTick() {   // loop()
@@ -793,19 +1010,22 @@ static void pjTick() {   // loop()
     if (s_pjDoneReq) { PjLock l_; if (s_pjRec) pjRecFinish(); else s_pjDoneReq = false; }
     static uint32_t s_joyNext = 0;   // the panel open: the joystick's Y = encoder B turned (the projects' list)
     if (s_pjOpen) { if (const int d = joyStepY(s_joyNext)) pjEnc(d); } else s_joyNext = 0;
+    pjCopyTick();
     static uint32_t s_shotAskMs = 0;
-    if (s_pjShotWant && !s_shotAskMs) { s_shotAskMs = millis(); drawScreen(true); }   // (a frame now: the display task captures it)
-    if (!s_pjShotWant) s_shotAskMs = 0;
-    else if (millis() - s_shotAskMs > 1000) { s_pjShotWant = false; s_shotAskMs = 0; free(s_pjShot); s_pjShot = nullptr; msgShow("ECRAN: ECHEC", "PAS D'IMAGE"); }
+    const bool shot = s_pjShotAsk || s_pjShotWant;
+    if (shot && !s_shotAskMs) { s_shotAskMs = millis(); drawScreen(true); }   // (a frame now: pjDraw() leaves the panel out of it, the display task captures it)
+    if (!shot) s_shotAskMs = 0;
+    else if ((int32_t)(millis() - s_shotAskMs) > 1000) { s_pjShotAsk = s_pjShotWant = false; s_shotAskMs = 0; free(s_pjShot); s_pjShot = nullptr; snprintf(s_pjMsg, sizeof s_pjMsg, "OK, SANS L'ECRAN"); }
     if (s_pjShotReady) {
         s_pjShotReady = false;
         s_pjShotDone = pjWriteShot();
         free(s_pjShot); s_pjShot = nullptr;
-        char b[24]; snprintf(b, sizeof b, "P%03d/ECRAN.BMP", s_pjNum);
-        msgShow(s_pjShotDone ? "ECRAN ENREGISTRE" : "ECRAN: ECHEC", s_pjShotDone ? b : "ECRITURE REFUSEE");
+        if (!s_pjShotDone) snprintf(s_pjMsg, sizeof s_pjMsg, "OK, SANS L'ECRAN");
     }
 }
 static void pjDraw() {   // drawScreen(), over the mode
+    // a config's screen: this frame as the mode draws it (drawScreen() holds the display: the frame before it has been sent)
+    if (s_pjShotAsk) { s_pjShotAsk = false; s_pjShotWant = true; return; }
     if (s_pjRec && !s_pjOpen) {   // recording: a red tag in the corner
         char b[16]; const uint32_t s = (millis() - s_pjRecMs) / 1000;
         if (s_pjLoop == 1) snprintf(b, sizeof b, "REC 0/%d", s_pjLoopLen);
@@ -834,7 +1054,7 @@ static void pjDraw() {   // drawScreen(), over the mode
         for (int k = 0; k < rows && top + k < s_ldN; k++) {
             const int i = top + k, ly = y + 23 + k * 9;
             if (s_ldName[i][0]) snprintf(b, sizeof b, "P%03d %s", s_ldNum[i], s_ldName[i]);
-            else snprintf(b, sizeof b, "P%03d %s%s", s_ldNum[i], s_ldMode[i], s_ldHas[i] & 2 ? " +AUDIO" : "");
+            else snprintf(b, sizeof b, "P%03d %s", s_ldNum[i], s_ldMode[i]);
             if (i == s_ldCur) { oled.drawBox(x + 2, ly - 7, w - 4, 9); oled.setDrawColor(0); }
             oled.drawStr(x + 5, ly, b);
             oled.setDrawColor(1);
@@ -847,25 +1067,30 @@ static void pjDraw() {   // drawScreen(), over the mode
     oled.drawFrame(x, y, w, h);
     oled.drawBox(x, y, w, 12);
     oled.setFont(u8g2_font_6x10_tf);
-    oled.setDrawColor(0); oled.drawStr(x + 4, y + 10, "ENREGISTRER"); oled.setDrawColor(1);
-    oled.setFont(u8g2_font_5x7_tf);
     char b[32];
-    if (s_pjRec && s_pjLoop == 1) snprintf(b, sizeof b, "B1 BOUCLE: ATTENTE 0/%d", s_pjLoopLen);
+    if (s_pjNum >= 0) snprintf(b, sizeof b, "PROJET P%03d", s_pjNum); else snprintf(b, sizeof b, "SANS PROJET");
+    oled.setDrawColor(0); oled.drawStr(x + 4, y + 10, b); oled.setDrawColor(1);
+    oled.setFont(u8g2_font_5x7_tf);
+    oled.drawStr(x + 4, y + 21, s_pjNum >= 0 ? s_pjName : "B2 EN CREE UN");
+    if (s_pjRec && s_pjLoop == 1) snprintf(b, sizeof b, "B1 BOUCLE: 0/%d...", s_pjLoopLen);
     else if (s_pjRec && s_pjLoop == 2) snprintf(b, sizeof b, "B1 BOUCLE %lu/%d", (unsigned long)(s_pjLoopN ? (uint64_t)s_pjRecN * s_pjLoopLen / s_pjLoopN + 1 : 0), s_pjLoopLen);
     else if (s_pjRec) { const uint32_t s = (millis() - s_pjRecMs) / 1000; snprintf(b, sizeof b, "B1 AUDIO: STOP %lu:%02lu", (unsigned long)(s / 60), (unsigned long)(s % 60)); }
-    else snprintf(b, sizeof b, "B1 AUDIO  (X2: BOUCLE)");
-    oled.drawStr(x + 4, y + 24, b);
-    snprintf(b, sizeof b, "B2 CONFIG%s", s_pjCfgDone ? "  OK" : "");
-    oled.drawStr(x + 4, y + 36, b);
-    if (s_pjCfgDone && s_pjName[0]) oled.drawStr(x + 14, y + 44, s_pjName);
-    oled.drawStr(x + 4, y + 54, "B3 ECRAN");
-    if (s_pjNum >= 0) { snprintf(b, sizeof b, "DOSSIER P%03d", s_pjNum); oled.drawStr(x + 4, y + 66, b); }
-    if (s_pjMsg[0]) oled.drawStr(x + 4, y + 76, s_pjMsg);
-    oled.drawStr(x + 4, y + 86, "B / F4: CHARGER");
+    else snprintf(b, sizeof b, "B1 AUDIO (X2 BOUCLE)");
+    oled.drawStr(x + 4, y + 34, b);
+    oled.drawStr(x + 4, y + 45, s_pjCfgDone ? "B2 CONFIG  OK" : "B2 CONFIG + ECRAN");
+    oled.drawStr(x + 4, y + 56, "B3 NOUVEAU PROJET");
+    oled.drawStr(x + 4, y + 67, "B / F4: CHARGER");
+    if (pjCopying()) {   // the sounds coming into the folder
+        snprintf(b, sizeof b, "COPIE SONS %d/%d", std::min(s_cpCur + 1, s_cpN), s_cpN); oled.drawStr(x + 4, y + 79, b);
+        oled.drawFrame(x + 4, y + 83, w - 8, 5);
+        oled.drawBox(x + 5, y + 84, (int)((uint64_t)(w - 10) * (s_cpSize ? s_cpAt : 0) / (s_cpSize ? s_cpSize : 1)), 3);
+    } else if (s_pjMsg[0]) oled.drawStr(x + 4, y + 83, s_pjMsg);
     colRect(x, y, w, h, GC_WHITE);
-    colRect(x, y, w, 16, GC_RED);
-    colRect(x, y + 16, w, 8, s_pjRec ? GC_RED : GC_WHITE);
-    colRect(x, y + 32, w, 14, s_pjCfgDone ? GC_GREEN : GC_WHITE);
+    colRect(x, y, w, 12, GC_RED);
+    colRect(x + 1, y + 13, w - 2, 9, s_pjNum >= 0 ? GC_YELLOW : GC_GREY);
+    colRect(x + 1, y + 27, w - 2, 8, s_pjRec ? GC_RED : GC_WHITE);
+    colRect(x + 1, y + 38, w - 2, 8, s_pjCfgDone ? GC_GREEN : GC_WHITE);
+    colRect(x + 1, y + 60, w - 2, 8, GC_CYAN);
 }
 
 // ==================== MODE_LOAD: the presets' manager ====================
@@ -900,8 +1125,6 @@ static void ldScan() {
         s_ldNum[s_ldN] = (int16_t)k;
         snprintf(s_ldMode[s_ldN], sizeof s_ldMode[0], "%s", mode);
         snprintf(p, sizeof p, PJ_DIR "/%s/ecran.bmp", nm); s_ldHas[s_ldN] = SD.exists(p) ? 1 : 0;
-        snprintf(p, sizeof p, PJ_DIR "/%s/audio.wav", nm); if (SD.exists(p)) s_ldHas[s_ldN] |= 2;
-        snprintf(p, sizeof p, PJ_DIR "/%s/master.wav", nm); if (SD.exists(p)) s_ldHas[s_ldN] |= 2;   // (a loop with its tracks)
         psReadName(k, s_ldName[s_ldN], sizeof s_ldName[0]);
         s_ldN++;
     }
@@ -923,9 +1146,11 @@ static int      s_ldLastReq = 0;                // (the test runner: the last re
 
 static void ldLoad() {
     if (s_ldCur >= s_ldN) { msgShow("LOAD", "AUCUN PROJET"); return; }
+    if (pjCopying()) { msgShow("LOAD", "COPIE EN COURS..."); return; }
     char p[48]; snprintf(p, sizeof p, PJ_DIR "/P%03d/projet.grv", s_ldNum[s_ldCur]);
     const int r = pjLoadFile(p);
     if (r < 0) { msgShow("LOAD", r == -1 ? "LECTURE IMPOSSIBLE" : "FICHIER ABIME"); return; }
+    prjSet(s_ldNum[s_ldCur]);   // (the open project: what is recorded now goes in its folder)
     pjApply();
     char b[24];
     if (s_ldName[s_ldCur][0]) snprintf(b, sizeof b, "%s", s_ldName[s_ldCur]);
@@ -938,22 +1163,30 @@ static void ldRescanAt(int num) {   // the list read again, the cursor on that f
     s_ldCur = s_ldN ? std::min(was, s_ldN - 1) : 0;
     for (int i = 0; i < s_ldN; i++) if (s_ldNum[i] == num) { s_ldCur = i; break; }
 }
-PSRAM_TABLE(s_ldDelNames, char[16][48]);   // (2026-12-22: PSRAM, the internal heap was ~10 KB)
+PSRAM_TABLE(s_ldDelNames, char[16][96]);   // (2026-12-22: PSRAM, the internal heap was ~10 KB)
 static bool ldDeleteNow() {   // the picked folder: its files, then itself (never anything outside it)
-    if (s_ldCur >= s_ldN) return false;
+    if (s_ldCur >= s_ldN || pjCopying()) return false;
     const int num = s_ldNum[s_ldCur];
     char dirp[32]; snprintf(dirp, sizeof dirp, PJ_DIR "/P%03d", num);
-    File dir = SD.open(dirp);
-    bool ok = dir && dir.isDirectory(), isDir = false;
-    auto& names = PSRAM_TAB(s_ldDelNames);   // (a project holds 4 files: listed first, removed after the listing is closed)
-    int n = 0;
-    if (ok) for (String full = dir.getNextFileName(&isDir); full.length() && n < 16; full = dir.getNextFileName(&isDir)) {
-        const char* nm = strrchr(full.c_str(), '/'); nm = nm ? nm + 1 : full.c_str();
-        if (isDir) { ok = false; continue; }   // (a folder inside: not ours, the preset's folder kept)
-        snprintf(names[n++], sizeof names[0], "%s/%s", dirp, nm);
+    if (num == g_prjNum) { if (s_pjRec || recAnyOpen()) return false; prjSet(-1); }   // (the open one: closed)
+    auto& names = PSRAM_TAB(s_ldDelNames);   // (16 at a time: listed first, removed after the listing is closed)
+    bool ok = true;
+    for (int pass = 0; pass < 64 && ok; pass++) {
+        File dir = SD.open(dirp);
+        bool isDir = false;
+        ok = dir && dir.isDirectory();
+        int n = 0;
+        if (ok) for (String full = dir.getNextFileName(&isDir); full.length() && n < 16; full = dir.getNextFileName(&isDir)) {
+            if (isDir) { ok = false; continue; }   // (a folder inside: not ours, the preset's folder kept)
+            snprintf(names[n++], sizeof names[0], "%s/%s", dirp, recBase(full.c_str()));
+        }
+        if (dir) dir.close();
+        if (!n) break;
+        for (int i = 0; i < n; i++) {
+            if (isAudioFile(names[i])) { char c[64]; smpCachePath(names[i], c, sizeof c); SD.remove(c); }   // (its .smp cache)
+            if (!SD.remove(names[i])) ok = false;
+        }
     }
-    if (dir) dir.close();
-    for (int i = 0; i < n; i++) if (!SD.remove(names[i])) ok = false;
     if (ok) ok = SD.rmdir(dirp);
     Serial.printf("[PROJ] %s %s\n", dirp, ok ? "removed" : "REMOVAL FAILED");
     ldRescanAt(-1);
@@ -980,7 +1213,7 @@ static void ldNameSaveNow() {
     if (s_ldCur >= s_ldN) { s_ldView = 0; return; }
     char nm[16]; snprintf(nm, sizeof nm, "%s %s", kPsNoun[s_rnW[0]], kPsAdj[s_rnW[1]]);
     const int num = s_ldNum[s_ldCur];
-    if (psWriteName(num, nm)) { snprintf(s_ldName[s_ldCur], sizeof s_ldName[0], "%s", nm); msgShow("NOM", nm); }
+    if (psWriteName(num, nm)) { snprintf(s_ldName[s_ldCur], sizeof s_ldName[0], "%s", nm); msgShow("NOM", nm); if (num == g_prjNum) snprintf(s_pjName, sizeof s_pjName, "%s", nm); }
     else msgShow("NOM", "ECRITURE REFUSEE");
     s_ldView = 0;
 }
@@ -1050,7 +1283,7 @@ static void ldTick() {
     if (r) {
         s_ldReq = 0; s_ldLastReq = r;
         if (r == 1) ldLoad();
-        else if (r == 2) { const bool ok = ldDeleteNow(); msgShow(ok ? "PRESET SUPPRIME" : "SUPPRESSION", ok ? "" : "REFUSEE"); }
+        else if (r == 2) { const bool ok = ldDeleteNow(); msgShow(ok ? "PROJET SUPPRIME" : "SUPPRESSION", ok ? "" : "REFUSEE"); }
         else if (r == 3) ldNameSaveNow();
     }
     ldReadPreview();
@@ -1059,9 +1292,11 @@ static CtrlLabels ldLabels() {
     if (s_ldView == 1) return {"-", "-", "-", "-", "-", "OK", "HASARD", "-", "ANNULER"};
     return {"-", "-", "-", "-", "-", "CHARGER", "NOMMER", "-", s_ldDelAsk ? "OUI" : "SUPPR"};
 }
-static void ldReadPreview() {   // the picked project's screen, if any
+static int s_ldSounds = 0;                       // the picked one's sounds
+static void ldReadPreview() {   // the picked project's sounds and its screen, if any
     if (s_ldPrev == s_ldCur) return;
     s_ldPrev = s_ldCur; s_ldPrevOk = false;
+    s_ldSounds = s_ldCur < s_ldN ? prjSounds(s_ldNum[s_ldCur]) : 0;
     if (s_ldCur >= s_ldN || !(s_ldHas[s_ldCur] & 1)) return;
     if (!s_ldPrevImg) s_ldPrevImg = (uint16_t*)smpBigAlloc(128 * 160 * 2);
     if (!s_ldPrevImg) return;
@@ -1136,14 +1371,14 @@ static void ldDraw(char* buf, size_t bufN) {
     (void)buf; (void)bufN;
     if (s_ldView == 1) { ldDrawNaming(); return; }
     oled.setFont(u8g2_font_6x10_tf);
-    oled.drawStr(2, 9, "PRESETS");
+    oled.drawStr(2, 9, "PROJETS");
     oled.setFont(u8g2_font_5x7_tf);
     char b[32];
     if (s_ldN) { snprintf(b, sizeof b, "%d", s_ldN); oled.drawStr(126 - oled.getStrWidth(b), 8, b); }
     oled.drawHLine(0, 11, 128);
     colRect(0, 0, 128, 11, GC_CYAN);
     if (!sdReady) { oled.drawStr(4, 40, "PAS DE CARTE SD"); return; }
-    if (!s_ldN) { oled.drawStr(4, 40, "AUCUN PRESET"); oled.drawStr(4, 52, "B1 + B3: ENREGISTRER"); return; }
+    if (!s_ldN) { oled.drawStr(4, 40, "AUCUN PROJET"); oled.drawStr(4, 52, "B1 + B3: ENREGISTRER"); return; }
     // the list on the left: 10 lines around the cursor, each its name (or its folder and mode when it has none)
     const int rows = 10, top = s_ldCur < rows / 2 ? 0 : s_ldCur - rows / 2 + 1 > s_ldN - rows ? (s_ldN - rows > 0 ? s_ldN - rows : 0) : s_ldCur - rows / 2 + 1;
     for (int k = 0; k < rows && top + k < s_ldN; k++) {
@@ -1177,7 +1412,7 @@ static void ldDraw(char* buf, size_t bufN) {
     snprintf(b, sizeof b, "P%03d", s_ldNum[s_ldCur]); oled.drawStr(px, 79, b);
     oled.drawStr(px, 88, s_ldMode[s_ldCur]);
     colRect(px - 3, 72, 48, 18, GC_WHITE);
-    if (s_ldHas[s_ldCur] & 2) { oled.drawStr(px, 97, "+ AUDIO"); colRect(px - 3, 90, 48, 8, GC_RED); }
+    if (s_ldSounds) { snprintf(b, sizeof b, "%d SONS", s_ldSounds); oled.drawStr(px, 97, b); colRect(px - 3, 90, 48, 8, GC_RED); }
     if (s_ldDelAsk) {   // the removal asked: B3 again
         const int x = 10, y = 40, w = 108, h = 44;
         oled.setDrawColor(0); oled.drawBox(x, y, w, h); oled.setDrawColor(1);
@@ -1189,7 +1424,8 @@ static void ldDraw(char* buf, size_t bufN) {
         if (s_ldName[s_ldCur][0]) snprintf(b, sizeof b, "P%03d %s", s_ldNum[s_ldCur], s_ldName[s_ldCur]);
         else snprintf(b, sizeof b, "P%03d %s", s_ldNum[s_ldCur], s_ldMode[s_ldCur]);
         oled.drawStr(x + 4, y + 24, b);
-        oled.drawStr(x + 4, y + 36, "B3: OUI  AUTRE: NON");
+        if (s_ldSounds) { snprintf(b, sizeof b, "B3: OUI, ET %d SONS", s_ldSounds); oled.drawStr(x + 4, y + 36, b); }
+        else oled.drawStr(x + 4, y + 36, "B3: OUI  AUTRE: NON");
         colRect(x, y, w, h, GC_WHITE);
         colRect(x, y, w, 16, GC_RED);
     }
@@ -1225,6 +1461,13 @@ long simtProj(int what) {
         case 19: return (long)s_pjLoopN;                                           // ... a loop's length in samples
         case 20: return s_pjStemOn;                                                 // the loop's tracks recording
         case 21: return s_pjStemKept;                                              // ... kept at its end (-1: none tried)
+        case 22: return pjCopying() ? s_cpN - s_cpCur : 0;                         // the sounds still to copy
+        case 23: return g_prjNum >= 0 ? prjSounds(g_prjNum) : -1;                  // the open project's sounds
+        case 24: {                                                                 // the sounds the modes hold outside the open project (/REC, others)
+            int k = 0; char d[24]; recDir(d, sizeof d);
+            pjRefs([&](char* path, size_t) { if ((!strncmp(path, "/REC/", 5) || !strncmp(path, "/PROJETS/", 9)) && strncmp(path, d, strlen(d))) k++; });
+            return k;
+        }
         default: return -1;
     }
 }
@@ -1239,7 +1482,8 @@ static void sdCardLost() {
     lpRecEnd(false);
     if (s_djRec) { audioRecStop(); s_djRec = false; s_djRecW.finish(); }
     duoTsLive(0); duoTsLive(1);
-    s_pjShotWant = false;
+    s_pjShotAsk = s_pjShotWant = false;
+    pjCopyAbort();
     audioDJPlayPause(false);
     audioStopAllSamples();
     audioSSCloseFiles();

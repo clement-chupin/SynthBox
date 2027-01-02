@@ -1,6 +1,6 @@
 # src/main.cpp § DRANI STATE
 
-src/main.cpp, lines 4265-4735, 15 functions.
+src/main.cpp, lines 4293-4763, 15 functions.
 
 > Folder of .bvid images: first = base layer, next 8 = per-drum overlays.
 
@@ -10,18 +10,18 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (82), [src/modes/sli
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 4265 | `msgShow(const char* label, const char* text)` | A short message (a pattern picked, a bank loaded...), drawn as its own small box at the top of the screen: the pot popup is the P4-P7 view, and a message sen... | millis |
-| 4276 | `bigPopupShow(const char* top, const char* val, const char* sub)` | A big centered popup (the owner, 2026-11-20: in DRUMS "on ne comprend pas très bien quelle altération est sélectionnée"): a small line on top (the pad), the ... | millis |
-| 4291 | `rsCancel()` | F4 held 1 s = "the factory sounds ?", F4 again = done (2026-12-26, the owner: "Dans SIREN, et dans les autres modes où c'est nécessaire, un appuie sur F4 per... |  |
-| 4311 | `potPopupReset()` | Re-baselines the "which pot just moved" snapshot and blanks the 4 slot values — called once per mode switch so a just-entered mode never shows a stale value ... | millis |
-| 4320 | `potPopupFrameTick()` | Called once, at the very top of loop() (before readPots() refreshes pots[] for this iteration) — see the comment above for why this must be a once-per-iterat... | ctrlLabelsFor |
-| 4340 | `btnMap(AppMode m)` | ---- One button scheme for every mode (the owner, 2026-11-18; |  |
-| 4366 | `joyUnderHold(int b)` | The joystick under a held button: true while physical button b is held, and marks the hold as used. | abs, fm1CursorMove, fm1PatSelect, millis, msgShow |
-| 4403 | `potPopupShow(const char* label, const char* valueStr)` |  | ctrlLabelsFor, millis |
-| 4457 | `secStr(float sec, char* out, size_t n)` | A time for the long-sample readouts: ms precision under 10 s, tenths above. |  |
-| 4476 | `sampleWinPosPerTurn(float w, float lenSec, float d)` | P6's travel per turn (a fraction of the file) for window w, from its speed smoothed over ~50 ms (one 10 ms tick of a slow turn must not read as a fast one). |  |
-| 4484 | `sampleWinEdit(float& st, float& en, float lenSec, float jx)` |  | potPopupShow, sampleWinPosPerTurn, secStr, step |
-| 4533 | `sampleWinView(float st, float en, float lenSec, float& v0, float& v1)` | The view a long-sample screen draws around the window: the whole file while the window is a large part of it, else three windows' worth centred on it (at lea... |  |
-| 4539 | `stoneEnc(int ea, int eb)` | HWV2's encoders in STONE (stoneList above) | abs, audioStoneApplyWindow, audioStoneLengthMs, millis, potPopupShow, sampleWinView, secStr |
-| 4569 | `drawSampleWin(const uint8_t* wave, float v0, float v1, float st, float ...)` | The waveform of [v0, v1] in the box (y0..y0+h), the window frame on it, and when zoomed a strip under it showing where the view sits in the whole file (3 px ... |  |
-| 4587 | `sampleLoadText(SampleLoadState st, float sec, uint8_t err, const char* w...)` | A long sample's load as text: "Chargement... |  |
+| 4293 | `msgShow(const char* label, const char* text)` | A short message (a pattern picked, a bank loaded...), drawn as its own small box at the top of the screen: the pot popup is the P4-P7 view, and a message sen... | millis |
+| 4304 | `bigPopupShow(const char* top, const char* val, const char* sub)` | A big centered popup (the owner, 2026-11-20: in DRUMS "on ne comprend pas très bien quelle altération est sélectionnée"): a small line on top (the pad), the ... | millis |
+| 4319 | `rsCancel()` | F4 held 1 s = "the factory sounds ?", F4 again = done (2026-12-26, the owner: "Dans SIREN, et dans les autres modes où c'est nécessaire, un appuie sur F4 per... |  |
+| 4339 | `potPopupReset()` | Re-baselines the "which pot just moved" snapshot and blanks the 4 slot values — called once per mode switch so a just-entered mode never shows a stale value ... | millis |
+| 4348 | `potPopupFrameTick()` | Called once, at the very top of loop() (before readPots() refreshes pots[] for this iteration) — see the comment above for why this must be a once-per-iterat... | ctrlLabelsFor |
+| 4368 | `btnMap(AppMode m)` | ---- One button scheme for every mode (the owner, 2026-11-18; |  |
+| 4394 | `joyUnderHold(int b)` | The joystick under a held button: true while physical button b is held, and marks the hold as used. | abs, fm1CursorMove, fm1PatSelect, millis, msgShow |
+| 4431 | `potPopupShow(const char* label, const char* valueStr)` |  | ctrlLabelsFor, millis |
+| 4485 | `secStr(float sec, char* out, size_t n)` | A time for the long-sample readouts: ms precision under 10 s, tenths above. |  |
+| 4504 | `sampleWinPosPerTurn(float w, float lenSec, float d)` | P6's travel per turn (a fraction of the file) for window w, from its speed smoothed over ~50 ms (one 10 ms tick of a slow turn must not read as a fast one). |  |
+| 4512 | `sampleWinEdit(float& st, float& en, float lenSec, float jx)` |  | potPopupShow, sampleWinPosPerTurn, secStr, step |
+| 4561 | `sampleWinView(float st, float en, float lenSec, float& v0, float& v1)` | The view a long-sample screen draws around the window: the whole file while the window is a large part of it, else three windows' worth centred on it (at lea... |  |
+| 4567 | `stoneEnc(int ea, int eb)` | HWV2's encoders in STONE (stoneList above) | abs, audioStoneApplyWindow, audioStoneLengthMs, millis, potPopupShow, sampleWinView, secStr |
+| 4597 | `drawSampleWin(const uint8_t* wave, float v0, float v1, float st, float ...)` | The waveform of [v0, v1] in the box (y0..y0+h), the window frame on it, and when zoomed a strip under it showing where the view sits in the whole file (3 px ... |  |
+| 4615 | `sampleLoadText(SampleLoadState st, float sec, uint8_t err, const char* w...)` | A long sample's load as text: "Chargement... |  |

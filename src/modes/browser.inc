@@ -33,6 +33,10 @@ static void djBrowse(const char* path) {
             const bool b = s_djBrDir[j]; s_djBrDir[j] = s_djBrDir[j - 1]; s_djBrDir[j - 1] = b;
         }
 }
+static void djBrowseFirst(const char* path) {     // a folder, the cursor on its first sound
+    djBrowse(path);
+    for (int i = 0; i < s_djBrN; i++) if (!s_djBrDir[i]) { s_djBrCur = i; if (i >= 12) s_djBrTop = i - 11; break; }
+}
 static void djBrowseUp() {
     char p[96]; snprintf(p, sizeof p, "%s", s_djPath);
     size_t n = strlen(p);

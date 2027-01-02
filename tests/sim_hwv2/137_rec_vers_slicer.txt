@@ -2,7 +2,7 @@
 # de ce record dans le SLICER. Je veux un système robuste et optimisé, qui permet une expérience utilisateur libre et creative ») :
 # la boucle commence sur la première frame de son pas (ses coups sur la grille) ; la prise écrit son .smp pendant l'enregistrement
 # (aucune conversion) ; une prise choisie pendant qu'elle s'enregistre attend, se charge entière à la fin et suit son renommage en
-# master.wav (SLICER et SAMPL) ; le navigateur de SLICER la propose en premier ; SLICER coupe une boucle sur ses pas (boucle.txt) et la
+# BOUCLE001.wav (SLICER et SAMPL) ; le navigateur de SLICER la propose en premier ; SLICER coupe une boucle sur ses pas (BOUCLE001.txt) et la
 # rejoue au niveau entendu ; une prise réécrite dans le même dossier est relue.
 bpm 120
 mode DRUMS
@@ -60,13 +60,16 @@ micdir /PROJETS/P001
 wait 300
 hwpad 0 0 press
 wait 100
+# (le dossier : BOUCLE001_DRUMS.wav, BOUCLE001_FM1.wav, d'autres pistes ouvertes, puis PRISE001.wav, le dernier)
+enc B 20
+wait 100
 encpush B
 wait 300
 expect micisfile == 1
 expect micbusy == 1
 expect micready == 0
 expect pjrec == 1
-# la boucle se termine (2 s après son 0/16) : master.wav + ses pistes, la touche suit la prise renommée, chargée sans conversion
+# la boucle se termine (2 s après son 0/16) : BOUCLE001.wav + ses pistes, la touche suit la prise renommée, chargée sans conversion
 wait 4500
 expect pjrec == 0
 expect pjstemskept == 2
@@ -75,7 +78,7 @@ expect mictakedone == 1
 expect micbusy == 0
 expect micready == 1
 expect smpconvs == 0
-# SLICER : la prise suivie dans master.wav, entière (2 s), coupée sur ses pas (125 ms), au niveau entendu (le gain de SAMPL)
+# SLICER : la prise suivie dans BOUCLE001.wav, entière (2 s), coupée sur ses pas (125 ms), au niveau entendu (le gain de SAMPL)
 mode SLICER
 wait 500
 expect slstate == 3
@@ -116,7 +119,8 @@ encpush B
 wait 200
 expect slbrowse == 0
 expect sltakedone == 1
-# une prise libre qui réécrit audio.wav dans un dossier déjà chargé : SLICER attend puis relit la nouvelle
+# une prise libre (PRISE002, le même projet) choisie pendant qu'elle s'enregistre : SLICER attend sa fin ; la suivante (PRISE003) ne la remplace plus
+# (2027-01-02)
 hwfn 1 press
 wait 300
 hwbtn B1 down
@@ -129,7 +133,7 @@ expect pjopen == 1
 hwbtn B1 press
 wait 1500
 expect pjrec == 1
-slicer /PROJETS/P002/audio.wav
+slicer /PROJETS/P001/PRISE002.wav
 wait 300
 expect slstate == 1
 hwbtn B1 press
@@ -143,11 +147,11 @@ expect slboost == 340
 hwbtn B1 press
 wait 2500
 expect pjrec == 1
-expect slstate == 1
+expect slstate == 3
 hwbtn B1 press
 wait 1000
 expect pjrec == 0
 expect slstate == 3
-expect sllen >= 2450
-expect sllen <= 2750
+expect sllen <= 2050
 expect smpconvs == 0
+expect pjsounds == 5

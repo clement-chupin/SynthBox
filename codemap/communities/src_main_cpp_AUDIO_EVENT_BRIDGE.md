@@ -1,6 +1,6 @@
 # src/main.cpp § AUDIO EVENT BRIDGE
 
-src/main.cpp, lines 15427-15446, 2 functions.
+src/main.cpp, lines 15455-15474, 2 functions.
 
 > kbdEventBridge runs on Core 0 (kbdPollTask, priority 8). It only enqueues the event and wakes the LED task — no AMY calls here. AMY calls happen in audioHandlerTask (Core 1, priority 22) to avoid racing with AMY render (Core 0, priority 23) which preempts Core-0 tasks mid-write. Physics-triggered notes (EXP2 bounces etc.) use s_noteDirectQueue so the main loop never blocks on amy_queue_lock while AMY render holds it.
 
@@ -10,5 +10,5 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (4), [src/main.cpp �
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 15427 | `audioPostNote(uint8_t note, float vel)` | Non-blocking: post a note-on/off from physics (main loop, Core 1). | xQueueSend |
-| 15433 | `kbdEventBridge(uint8_t row, uint8_t col, bool pressed)` |  | xQueueSend, xSemaphoreGive, xTaskNotifyGive |
+| 15455 | `audioPostNote(uint8_t note, float vel)` | Non-blocking: post a note-on/off from physics (main loop, Core 1). | xQueueSend |
+| 15461 | `kbdEventBridge(uint8_t row, uint8_t col, bool pressed)` |  | xQueueSend, xSemaphoreGive, xTaskNotifyGive |

@@ -3201,6 +3201,34 @@ static bool recWavOpen(RecWav& w, const char* p, bool live, bool mono = false) {
 static char     g_takeFrom[64] = "", g_takeDone[64] = "";
 static char     g_takeRec[64] = "";         // the take recording now ("": none)
 static uint32_t g_takeGen = 0;
+// The open project (2027-01-02, the owner: "quand j'enregistre une config, ça me crée un dossier spécifique à cette config, ou si
+// j'enregistre des samples, ces samples vont dans ce dossier"): /PROJETS/Pnnn, set by REC's B2 / its first take and by a project loaded
+// (src/project.inc's prjSet()); -1: none. Every recorder takes its file from recNewPath(): the project's folder, /REC without one.
+static int      g_prjNum = -1;
+static uint32_t g_prjGen = 0;              // +1 at each change of project, and when files came into its folder by a copy
+static bool     g_prjSounds = false;       // its folder holds audio (the browsers open there)
+static void recDir(char* o, size_t n) { if (g_prjNum >= 0) snprintf(o, n, "/PROJETS/P%03d", g_prjNum); else snprintf(o, n, "/REC"); }
+static bool recNewPath(const char* prefix, char* o, size_t n);   // "<folder>/<PREFIX>nnn.wav", after the highest there
+static int  recNextNum(const char* prefix);
+static const char* recBase(const char* p) { const char* s = strrchr(p, '/'); return s ? s + 1 : p; }
+// A take of the OUTPUT (REC's PRISE / BOUCLE, a track, the older audio.wav / master.wav): replayed at the level it was heard; the modes' own
+// takes (MIC, IN...), in a project's folder too, as in /REC.
+static bool recIsOutTake(const char* p) {
+    if (!p || strncmp(p, "/PROJETS/", 9)) return false;
+    const char* b = recBase(p);
+    for (const char* k : {"MIC", "IN", "LOOP", "SLICE", "GRAIN", "MIX"}) { const size_t l = strlen(k); if (!strncmp(b, k, l) && isdigit((unsigned char)b[l])) return false; }
+    return true;
+}
+// The browsers' first folder after a change of project: its own when it holds sounds (true once per change and per browser: `seen`)
+static bool prjBrowseSeed(uint32_t& seen, char* o, size_t n, bool slash = false) {
+    const uint32_t g = g_prjGen * 2 + (g_prjSounds ? 1 : 0);
+    if (seen == g) return false;
+    seen = g;
+    if (g_prjNum < 0 || !g_prjSounds) return false;
+    recDir(o, n);
+    if (slash) strncat(o, "/", n - strlen(o) - 1);
+    return true;
+}
 // GAMME, the keyboard's scale (src/scale_menu.inc, included at the end)
 static bool scaleNoteMode(AppMode m);
 bool slPitchOn();   // src/modes/slicer.inc: PITCH PLAY (the keys in fourths, the GAMME)
@@ -8574,7 +8602,7 @@ static void dispatchMenuItem(MenuItem item) {
         case MENU_DRUM2:     switchMode(MODE_DRUM2);       break;
         case MENU_SYSEQ:     switchMode(MODE_SYSEQ);       break;
         case MENU_303S:      switchMode(MODE_303S);         break;
-        case MENU_SS2:       switchMode(MODE_SS2); if(sdReady) sdListDir("/"); break;
+        case MENU_SS2:       switchMode(MODE_SS2); if (sdReady) { static uint32_t seen = 0; char d[40]; sdListDir(prjBrowseSeed(seen, d, sizeof d, true) ? d : "/"); } break;
         case MENU_ANIM:      switchMode(MODE_ANIM);  break;
         case MENU_VID:       switchMode(MODE_VID);   break;
         case MENU_LANIM:     switchMode(MODE_LANIM); break;
@@ -20438,16 +20466,37 @@ static int16_t g_ioScratch[1024];
 static int recHighest(const char* prefix) {
     int hi = 0;
     const size_t pl = strlen(prefix);
-    File dir = SD.open("/REC"); bool isDir = false;
+    char d[24]; recDir(d, sizeof d);
+    File dir = SD.open(d); bool isDir = false;
     for (String full = dir && dir.isDirectory() ? dir.getNextFileName(&isDir) : String(); full.length(); full = dir.getNextFileName(&isDir)) {
         if (isDir) continue;
-        const char* nm = strrchr(full.c_str(), '/'); nm = nm ? nm + 1 : full.c_str();
+        const char* nm = recBase(full.c_str());
         if (strncasecmp(nm, prefix, pl) || !isdigit((unsigned char)nm[pl])) continue;
         const int n = atoi(nm + pl);
         if (n > hi) hi = n;
     }
     if (dir) dir.close();
     return hi;
+}
+// The next number of a prefix in the recorders' folder, the folder read once (again after a change of project)
+static struct { const char* pfx; uint32_t gen; int next; } s_recNum[8] = {};
+static int* recNumOf(const char* prefix) {
+    for (auto& e : s_recNum) {
+        if (e.pfx && strcmp(e.pfx, prefix)) continue;
+        if (!e.pfx || e.gen != g_prjGen) { e.pfx = prefix; e.gen = g_prjGen; e.next = recHighest(prefix) + 1; }
+        return &e.next;
+    }
+    return nullptr;
+}
+static int recNextNum(const char* prefix) { const int* n = recNumOf(prefix); return n ? *n : 1; }
+static bool recNewPath(const char* prefix, char* o, size_t n) {
+    char d[24]; recDir(d, sizeof d);
+    if (g_prjNum < 0 || !SD.exists(d)) SD.mkdir(d);
+    int* k = recNumOf(prefix);
+    if (!k) return false;
+    snprintf(o, n, "%s/%s%03d.wav", d, prefix, (*k)++);
+    if (g_prjNum >= 0) g_prjSounds = true;
+    return true;
 }
 #include "modes/browser.inc"   // (the file browser: MICRO, DJ, SLICER)
 #include "modes/micro.inc"

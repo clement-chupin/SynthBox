@@ -22,8 +22,10 @@
 
 // ==================== LOOP STATE ====================
 #define LP_LAYERS 4
-struct LpLayer { int16_t take = -1; float recRatio = 1.0f, boost = 1.0f; uint32_t frames = 0; bool mute = false; };
+struct LpLayer { float recRatio = 1.0f, boost = 1.0f; uint32_t frames = 0; bool mute = false; };
 static LpLayer  lpL[LP_LAYERS];
+PSRAM_TABLE(lpFile, char[LP_LAYERS][64]);         // each layer's take (the open project's folder, else /REC)
+#define lpFile PSRAM_TAB(lpFile)
 static int      lpN = 0;                          // layers (0: empty; 1: the take alone)
 static bool     lpOn[LP_LAYERS] = {};             // a layer started this turn
 static float    lpF0 = 0.0f, lpF1 = 1.0f;         // the take's window (fractions)
@@ -33,7 +35,7 @@ static bool     lpMon = true, lpRev = false, lpPlaying = false, lpStartPending =
 static uint8_t  lpHold = 0;                       // row 4 held: 1 the loop cut, 2 the input cut, 4 half speed, 8 reversed
 enum { LPR_IDLE, LPR_TAKE, LPR_ARMED, LPR_DUB };
 static uint8_t  lpRecState = LPR_IDLE;
-static int      lpRecLayer = 0, lpNext = -1;
+static int      lpRecLayer = 0;
 PSRAM_TABLE(lpW, RecWav);   // (PSRAM: ~420 bytes each)
 #define lpW PSRAM_TAB(lpW)
 //                       // the take's WAV (PARAM's format) and its live .smp (2026-12-25)
@@ -44,7 +46,6 @@ static float    lpPeak = 0.0f;                    // the input's meter
 static uint32_t lpRecMs = 0;
 #define kLpMaxFrames (60u * (uint32_t)audioSampleRate())   // (the run-time rate)
 
-static void lpPath(int n, char* out, size_t sz) { snprintf(out, sz, "/REC/LOOP%03d.wav", n + 1); }
 static float lpRatio() { return exp2f(lpSemis / 12.0f) * ((lpHold & 4) ? 0.5f : 1.0f); }   // the speed (x)
 static bool  lpRevNow() { return lpRev != ((lpHold & 8) != 0); }
 static uint32_t lpPeriod() {                      // a turn, in output samples
@@ -93,10 +94,7 @@ static void lpUpdate() {                            // speed, direction, levels,
 // ---- recording ----
 static void lpRecBegin(uint8_t state, uint32_t target) {
     if (!sdReady) { msgShow("LOOP", "PAS DE CARTE SD"); return; }
-    SD.mkdir("/REC");
-    char p[24];
-    if (lpNext < 0) lpNext = recHighest("LOOP");
-    lpPath(lpNext, p, sizeof p);
+    char p[48]; recNewPath("LOOP", p, sizeof p);
     if (!recWavOpen(lpW, p, true)) { lpW.abort(); msgShow("LOOP", "ECRITURE IMPOSSIBLE"); lpRecState = LPR_IDLE; return; }
     audioRecSource(lpSrc == 2 ? 1 : 0);
     if (!audioRecStart(lpW.channels())) { lpW.abort(); msgShow("LOOP", "PLUS DE MEMOIRE"); lpRecState = LPR_IDLE; return; }
@@ -113,18 +111,18 @@ static void lpRecEnd(bool keep) {
     int32_t pk = 0;
     if (!lpW.finish(&pk)) {   // a write lost (the card, the internal RAM): the take thrown away, not played broken
         Serial.printf("[LOOP] %s: %lu writes failed or wrong when read back, take removed\n", lpW.path(), (unsigned long)lpW.errors());
-        lpW.remove(); lpNext++;
+        lpW.remove();
         msgShow("CARTE", "ECRITURE PERDUE: REESSAYER");
         return;
     }
-    const int take = lpNext++, i = lpRecLayer;
+    const int i = lpRecLayer;
     LpLayer& L = lpL[i];
     L = LpLayer{};
-    L.take = (int16_t)take; L.frames = lpSamples;
+    L.frames = lpSamples;
     L.boost = pk > 0 ? constrain(29205.0f / (float)pk, 1.0f, 16.0f) : 1.0f;   // (-1 dBFS at playback, x16 at most: the noise of a quiet take)
     L.recRatio = was == LPR_DUB ? lpRatio() : 1.0f;
-    char p[24]; lpPath(take, p, sizeof p);
-    audioLoadKey(p, (uint8_t)i);
+    snprintf(lpFile[i], sizeof lpFile[i], "%s", lpW.path());
+    audioLoadKey(lpFile[i], (uint8_t)i);
     lpN = i + 1;
     Serial.printf("[LOOP] layer %d: %lu samples, peak %ld\n", i + 1, (unsigned long)lpSamples, (long)pk);
     if (was == LPR_TAKE) { lpF0 = 0.0f; lpF1 = 1.0f; lpStartPending = true; }   // it loops at once (lpTick(): as soon as it is loaded)
@@ -190,7 +188,7 @@ static void lpEnter(uint8_t prev) {
     (void)prev;
     audioKeysBorrow();
     audioClearAllKeys();
-    for (int i = 0; i < lpN; i++) { char p[24]; lpPath(lpL[i].take, p, sizeof p); audioLoadKey(p, (uint8_t)i); }
+    for (int i = 0; i < lpN; i++) audioLoadKey(lpFile[i], (uint8_t)i);
     lpPlaying = false; lpStartPending = false; lpPos = -1.0f;
     lpApplyInput();
 }
@@ -203,6 +201,23 @@ static void lpExit(uint8_t next) {
     audioInputSetMonitor(0.0f);
     audioStopAllSamples();
     audioKeysReturn();
+}
+// In projects (2027-01-02): the loop, its layers and their files. A file gone: that layer and those after it left out.
+struct LpSaved { LpLayer l[LP_LAYERS]; char file[LP_LAYERS][64]; int32_t n; float f0, f1, semis, level, monLvl; uint8_t gain, src, mon, rev; };
+static void lpPjGather(LpSaved& o) {
+    memset((void*)&o, 0, sizeof o);
+    for (int i = 0; i < LP_LAYERS; i++) { o.l[i] = lpL[i]; if (i < lpN) snprintf(o.file[i], sizeof o.file[i], "%s", lpFile[i]); }
+    o.n = lpN; o.f0 = lpF0; o.f1 = lpF1; o.semis = lpSemis; o.level = lpLevel; o.monLvl = lpMonLvl; o.gain = lpGain; o.src = lpSrc; o.mon = lpMon; o.rev = lpRev;
+}
+static void lpPjApply(const LpSaved& o) {
+    if (currentMode == MODE_LOOP) { if (lpRecState != LPR_IDLE) lpRecEnd(false); lpRecState = LPR_IDLE; lpStop(); audioClearAllKeys(); }
+    lpN = 0;
+    for (int i = 0; i < LP_LAYERS; i++) {
+        lpL[i] = o.l[i]; snprintf(lpFile[i], sizeof lpFile[i], "%.63s", o.file[i]);
+        if (i == lpN && i < o.n && lpFile[i][0] && lpL[i].frames && SD.exists(lpFile[i])) lpN++;
+    }
+    lpF0 = grvClamp(o.f0, 0.0f, 0.99f); lpF1 = grvClamp(o.f1, lpF0 + 0.001f, 1.0f); lpSemis = grvClamp(o.semis, -12.0f, 12.0f);
+    lpLevel = grvClamp(o.level, 0.0f, 1.0f); lpMonLvl = grvClamp(o.monLvl, 0.0f, 1.0f); lpGain = std::min<uint8_t>(o.gain, 60); lpSrc = o.src % 3; lpMon = o.mon; lpRev = o.rev;
 }
 static void lpPlay() { lpEraseAsk = false; if (lpPlaying || lpStartPending) lpStop(); else lpStart(0.0f); }
 static void lpButton(uint8_t btn, bool pressed) {   // the logical buttons (MICRO's map): 1 REC, 3 the source (2 is the FX)

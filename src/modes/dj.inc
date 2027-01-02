@@ -50,7 +50,6 @@ PSRAM_TABLE(s_djRecW, RecWav);   // (PSRAM: ~420 bytes each)
 #define s_djRecW PSRAM_TAB(s_djRecW)
 //   // the mix's WAV (PARAM's format, 2026-12-25)
 static uint32_t s_djRecN = 0, s_djRecMs = 0;
-static int     s_djRecNext = -1;
 
 static void djApply(int d) {   // the deck's level (its volume x the crossfader, full at the centre) and filter, at once
     const int8_t xfHold = (s_djCut & 4) ? 0 : (s_djCut & 8) ? 1 : -1;
@@ -116,16 +115,12 @@ static void djRecToggle() {
         djRecDrain();
         s_djRec = false;
         if (!s_djRecW.finish()) { s_djRecW.remove(); msgShow("CARTE", "ECRITURE PERDUE"); return; }
-        char b[24]; snprintf(b, sizeof b, "MIX%03d %lus", s_djRecNext, (unsigned long)(s_djRecN / audioSampleRate()));
+        char b[24]; snprintf(b, sizeof b, "%.6s %lus", recBase(s_djRecW.path()), (unsigned long)(s_djRecN / audioSampleRate()));
         msgShow("ENREGISTRE", b);
         return;
     }
     if (!sdReady) { msgShow("REC", "PAS DE CARTE SD"); return; }
-    SD.mkdir("/REC");
-    char p[32];
-    if (s_djRecNext < 0) s_djRecNext = recHighest("MIX") + 1;
-    else s_djRecNext++;
-    snprintf(p, sizeof p, "/REC/MIX%03d.wav", s_djRecNext);
+    char p[48]; recNewPath("MIX", p, sizeof p);   // (the open project's folder, else /REC)
     if (!recWavOpen(s_djRecW, p, false)) { s_djRecW.abort(); msgShow("REC", "ECRITURE IMPOSSIBLE"); return; }
     audioRecSource(1);
     if (!audioRecStart(s_djRecW.channels())) { s_djRecW.abort(); msgShow("REC", "PLUS DE MEMOIRE"); return; }
@@ -240,7 +235,10 @@ static void djExit(uint8_t next) { (void)next; s_djCut = 0; djApplyAll(); }   //
 static void djPlay() { djPlayToggle(s_djSel); }   // F1 / PLAY
 static void djButton(uint8_t btn, bool pressed) { // (F2 is the FX: fxTriggerBtn())
     if (!pressed) return;
-    if (btn == 2) { s_djBrowse = !s_djBrowse; if (s_djBrowse && !s_djBrN) djBrowse(s_djDir[s_djSel]); }   // F3: the files
+    if (btn == 2) { s_djBrowse = !s_djBrowse; if (s_djBrowse) {
+        static uint32_t seen = 0; char pd[40];
+        if (prjBrowseSeed(seen, pd, sizeof pd)) djBrowseFirst(pd);   // (a project opened since: its folder)
+        else if (!s_djBrN) djBrowse(s_djDir[s_djSel]); } }   // F3: the files
     if (btn == 3) djRecToggle();                  // F4
 }
 static bool djModeBtn(int i, char* lbl, size_t n, bool act) {   // HWV2's B1..B3: the picked deck's playing

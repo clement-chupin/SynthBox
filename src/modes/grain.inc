@@ -71,7 +71,11 @@ static void grBrowseOpen() {
     char d[96] = "/";
     const char* sl = strrchr(grFile, '/');
     if (sl && sl > grFile) { const size_t n = (size_t)(sl - grFile) < sizeof d - 1 ? (size_t)(sl - grFile) : sizeof d - 1; memcpy(d, grFile, n); d[n] = 0; }
-    if (!s_djBrN || (grFile[0] && strcmp(d, s_djPath))) {
+    static uint32_t seen = 0; char pd[40];
+    const bool prj = prjBrowseSeed(seen, pd, sizeof pd);   // (a project opened since: its folder)
+    if (prj && (!sl || strncmp(grFile, pd, strlen(pd)))) djBrowseFirst(pd);
+    else if (!s_djBrN || !strncmp(s_djPath, "/PROJETS/", 9) || (grFile[0] && strcmp(d, s_djPath))) {
+        if (!grFile[0] && s_djBrN) snprintf(d, sizeof d, "%s", s_djPath);
         djBrowse(d);
         if (sl) for (int i = 0; i < s_djBrN; i++) if (!strcmp(s_djBr[i], sl + 1)) { s_djBrCur = i; djBrowseMove(0); break; }
     }
@@ -95,9 +99,7 @@ static void grRecToggle() {
 static void grSaveStart() {
     if (grSaving) return;
     if (!sdReady || audioGrainLen() < 1000) { msgShow("SAUVER", sdReady ? "BUFFER VIDE" : "PAS DE CARTE SD"); return; }
-    SD.mkdir("/REC");
-    char p[28]; const int n = recHighest("GRAIN");
-    snprintf(p, sizeof p, "/REC/GRAIN%03d.wav", n + 1);
+    char p[48]; recNewPath("GRAIN", p, sizeof p);
     grSaveF = SD.open(p, FILE_WRITE);
     if (!grSaveF) { msgShow("SAUVER", "ECRITURE IMPOSSIBLE"); return; }
     grSaveF.setBufferSize(512);  // (a 512-byte stdio buffer: the default 4 KB of internal RAM left the card's writes none, 2026-12-25)
@@ -109,7 +111,7 @@ static void grSaveStart() {
         for (int i = 0; i < 4; i++) { h[4 + i] = (uint8_t)(riff >> (8 * i)); h[24 + i] = (uint8_t)(rate >> (8 * i)); h[28 + i] = (uint8_t)(br >> (8 * i)); h[40 + i] = (uint8_t)(bytes >> (8 * i)); }
         grSaveF.write(h, sizeof h);
     }
-    msgShow("SAUVER", p + 5);
+    msgShow("SAUVER", recBase(p));
 }
 static void grSaveTick() {
     if (!grSaving) return;

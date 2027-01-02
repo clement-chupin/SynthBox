@@ -27,6 +27,9 @@ wait 50
 hwbtn B1 up
 hwbtn B3 up
 wait 150
+hwbtn B3 press
+wait 100
+expect pjnum == -1
 hwbtn B2 press
 wait 100
 expect pjnum == 2
@@ -124,6 +127,8 @@ wait 50
 hwbtn B1 up
 hwbtn B3 up
 wait 150
+hwbtn B3 press
+wait 100
 hwbtn B2 press
 wait 100
 expect pjnum == 2

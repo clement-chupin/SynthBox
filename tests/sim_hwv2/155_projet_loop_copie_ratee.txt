@@ -1,0 +1,58 @@
+# Le projet ouvert (2027-01-02), suite : LOOP (ses couches et sa fenêtre) est dans les projets ; une copie que la carte refuse : la config
+# est réécrite avec le chemin d'origine, rien n'est perdu.
+realtime on
+mode LOOP
+wait 300
+micin 330 0.2
+hwfn 2 press
+wait 5000
+hwfn 2 press
+wait 800
+expect looplayers == 1
+expect pjnum == -1
+# la copie du .wav échoue (ses écritures) : le son reste celui de /REC, la config est bonne
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+hwbtn B2 press 20
+writefail 4
+wait 2500
+writefail 0
+expect pjcfg == 1
+expect pjcopy == 0
+expect pjoutside == 1
+# B2 encore : copiée cette fois
+hwbtn B2 press
+wait 2000
+expect pjcfg == 1
+expect pjnum == 1
+expect pjoutside == 0
+expect pjsounds == 1
+wavread /PROJETS/P001/LOOP001.wav
+expect wavok == 1
+hwpad 0 0 press
+wait 100
+# tout effacé, puis le projet rendu : la boucle rejoue
+hwbtn B3 press
+wait 200
+hwbtn B3 press
+wait 300
+expect looplayers == 0
+mode LOAD
+wait 300
+encpush B
+wait 1500
+expect mode == LOOP
+expect looplayers == 1
+expect looplen > 0
+micin 0 0
+hwfn 1 press
+wait 600
+measure
+wait 400
+expect rms > 50
+expect hz > 320
+expect hz < 340

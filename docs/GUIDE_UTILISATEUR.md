@@ -415,39 +415,50 @@ Dans n'importe quel mode, **appuie sur B1 et B3 en même temps** : le panneau EN
 | Bouton | Ce qu'il enregistre |
 |---|---|
 | B1 AUDIO | Ce que tu entends en sortie, en WAV. L'enregistrement continue quand tu refermes le panneau (un « REC 0:12 » rouge en haut à droite) ; pour l'arrêter : B1 + B3, puis B1. |
-| B2 CONFIG | Tout le projet : le mode où tu es, les instruments choisis et leurs potards (FM1 / FM2), tous les patterns de tous les séquenceurs, les réglages des pads (DRUMS, POLY, SIREN, SAMPS, 303), les FX allumés et leurs réglages, les LFO des FX, le mixeur, les automations, le RACK, le tempo. |
-| B3 ECRAN | Une capture de l'écran (le panneau se ferme, l'écran est photographié juste après). |
+| B2 CONFIG | Tout le projet, **avec une capture de l'écran** (`ecran.bmp`, pour s'y retrouver sur l'ordinateur) : le mode où tu es, les instruments choisis et leurs potards, tous les patterns de tous les séquenceurs, les réglages des pads, les touches de SAMPL, les fichiers de SLICER, GRANU et LOOP, les FX allumés et leurs réglages, les LFO, le mixeur, les automations, le RACK, le tempo. |
+| B3 NOUVEAU | Ferme le projet ouvert : la prochaine CONFIG (ou la prochaine prise) fait un nouveau dossier. Ce qui est chargé et ce qui joue ne change pas. |
+| B (encodeur) ou F4 | La liste des projets, pour en charger un. |
 
-Une touche, un bouton F ou l'encodeur A poussé referme le panneau sans rien faire d'autre. Tout ce que tu enregistres depuis un même
-panneau va dans un même dossier de la carte : `/PROJETS/P001`, `P002`... (`projet.grv`, `ecran.bmp`, `audio.wav`, `nom.txt`).
-À la première CONFIG, le preset reçoit **un nom de deux mots tiré au sort** (par exemple « TIGRE SOLAIRE »), affiché dans le panneau.
+Une touche, F1, F2, F3 ou l'encodeur A poussé referme le panneau sans rien faire d'autre.
+
+**Un projet = un dossier** (depuis le 2/1/2027). La première CONFIG (ou la première prise du panneau) crée `/PROJETS/P001`, `P002`... avec
+**un nom de deux mots tiré au sort** (par exemple « TIGRE SOLAIRE »), affiché en haut du panneau. Ce projet **reste ouvert** : B2 le met à
+jour (la config d'avant est gardée dans `projet.bak`), et **tout ce que tu enregistres ensuite va dans son dossier**, quel que soit le mode :
+les prises de SAMPL (`MIC001.wav`), de SLICER (`SLICE001.wav`), de LOOP, de GRANU, l'entrée enregistrée depuis un navigateur (`IN001.wav`), les
+mix de DJ, DUO et LIGNES (`MIX001.wav`), les prises et les boucles du panneau (`PRISE001.wav`, `BOUCLE002.wav`). Sans projet ouvert (à
+l'allumage par exemple), elles vont dans `/REC` comme avant. Charger un projet l'ouvre.
+
+- **Les sons enregistrés avant la CONFIG** suivent : ceux que le projet utilise (dans `/REC` ou dans un autre projet) sont **copiés** dans le
+  dossier (« COPIE SONS 2/5 » ; tu peux continuer à jouer). Les originaux restent. Les sons de ta bibliothèque ne sont pas copiés ;
+  `infos.txt` en donne la liste.
+- **Réutiliser les sons** : les navigateurs de SAMPL, SLICER, GRANU, DJ et SAMPS s'ouvrent d'abord sur le dossier du projet.
 
 **Une seule boucle : B1 deux fois** (vite) dans le panneau. Au lieu d'une prise libre, le synthé enregistre **exactement une boucle** du
 motif du mode (8, 16, 32 ou 64 pas) : en lecture, il attend le début du motif (« REC 0/16 ») puis enregistre jusqu'à « 16/16 » et
-s'arrête seul ; à l'arrêt, la boucle part avec PLAY. Si plusieurs pistes jouent (par exemple FM1 + DRUMS), tu obtiens `master.wav` et un
-fichier par piste (`piste_FM1.wav`, `piste_DRUMS.wav`...).
+s'arrête seul ; à l'arrêt, la boucle part avec PLAY. Si plusieurs pistes jouent (par exemple FM1 + DRUMS), tu obtiens `BOUCLE001.wav` et un
+fichier par piste (`BOUCLE001_FM1.wav`, `BOUCLE001_DRUMS.wav`...). Chaque prise a son numéro : aucune n'en remplace une autre.
 
 **Réutiliser la prise dans SLICER ou SAMPL** (depuis le 27/12/2026) : le navigateur de SLICER propose **la dernière prise en premier**
 (une ligne jaune sous ENREGISTRER L'ENTREE, « EN COURS » tant qu'elle s'enregistre). Tu peux la choisir **pendant** l'enregistrement :
 SLICER (ou la touche de SAMPL) affiche « PRISE EN COURS... CHARGE A LA FIN DE LA PRISE » et la charge entière dès qu'elle est finie,
-sans conversion ; si la boucle devient `master.wav`, il suit le nouveau nom. Une boucle est coupée **sur ses pas** (« GRILLE » en
+sans conversion ; une boucle change de nom à la fin (`PRISE` devient `BOUCLE`), il la suit. Une boucle est coupée **sur ses pas** (« GRILLE » en
 haut, des repères sous la forme d'onde) : chaque tranche commence pile sur un pas du motif. La prise est rejouée au volume où tu l'as
-entendue. Une nouvelle prise libre dans le même dossier remplace l'ancienne : SLICER la relit.
+entendue.
 
 **PLAY joue le premier pas tout de suite** (depuis le 27/12/2026) : avant, le premier temps d'un motif (le premier kick, le premier
 clic du métronome) n'était entendu qu'au tour suivant, et une boucle armée à l'arrêt commençait par un silence.
 
 **LOAD**, le gestionnaire de presets (onglet AUTRE, juste après PARAM), liste tes presets par leur nom, le plus récent en haut, avec
-la capture d'écran du preset choisi à droite, son dossier, son mode (« + AUDIO » s'il a un enregistrement). L'encodeur B, le joystick
+la capture d'écran du preset choisi à droite, son dossier, son mode et son nombre de sons. L'encodeur B, le joystick
 (haut / bas) ou les touches choisissent.
 
 | Bouton | Ce qu'il fait |
 |---|---|
 | B1 CHARGER (ou B poussé, ou la même touche une 2e fois) | Tout revient comme au moment de l'enregistrement et tu te retrouves dans le mode où tu étais. |
 | B2 NOMMER | Renomme le preset en choisissant **deux mots** : un nom (encodeur A) et un adjectif (encodeur B), parmi 134 de chaque, dans l'ordre alphabétique (tourne vite pour avancer 4 par 4). Le joystick marche aussi : gauche / droite choisit la roue, haut / bas le mot. **B1 OK** (ou B poussé) garde le nom, **B2 HASARD** en tire deux au sort, **B3 ANNULER** revient sans rien changer. |
-| B3 SUPPR | Demande « SUPPRIMER ? » : **B3 encore** efface le dossier du preset sur la carte (sa config, sa capture, son audio) ; n'importe quoi d'autre annule. |
+| B3 SUPPR | Demande « SUPPRIMER ? » : **B3 encore** efface le dossier du preset sur la carte (sa config, sa capture **et tous ses sons**, leur nombre est affiché) ; n'importe quoi d'autre annule. |
 
-Pas encore enregistré : les fichiers et fenêtres de DJ, STONE, SLICER et LOOP, et les modes DR2 et I303.
+Pas encore enregistré : les fichiers de DJ, et les modes DR2 et I303.
 
 ## L'automation : PLAY tenu + un potard (depuis le 3/12/2026)
 

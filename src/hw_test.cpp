@@ -238,6 +238,9 @@ bool metric(const char* w, double& v) {
         {"pjloopn",    [] { return (double)simtProj(19); }},
         {"pjstems",    [] { return (double)simtProj(20); }},
         {"pjstemskept", [] { return (double)simtProj(21); }},
+        {"pjcopy",     [] { return (double)simtProj(22); }},
+        {"pjsounds",   [] { return (double)simtProj(23); }},
+        {"pjoutside",  [] { return (double)simtProj(24); }},
         {"pjknob1",    [] { return (double)simtProj(7); }},
 #ifdef GRVEP_HWV2
         {"battmv",     [] { return (double)hwv2BattMv() * (11.065 / 3.3); }},   // the battery, mV (as main.cpp's battery gauge: the divider's 11.065 V at 3.3 V)

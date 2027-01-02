@@ -1,7 +1,7 @@
 # 124 — REC une boucle : un .wav master et un .wav par piste jouée (2026-12-24, le propriétaire : « pour le mode d'enregistrement X2 de
 # B1, si jamais il y a plusieurs pistes, je veux qu'il y ai un .wav master, et un .wav par pistes jouées ») : les pistes de MASTER entendues
-# pendant l'attente sont enregistrées à côté du master (piste_DRUMS.wav, piste_FM1.wav), le master devient master.wav (= DRUMS + FM1 à
-# l'échantillon près, vérifié à part) ; une seule piste : audio.wav seul, comme avant.
+# pendant l'attente sont enregistrées à côté du master (BOUCLE001_DRUMS.wav, BOUCLE001_FM1.wav), le master est BOUCLE001.wav (= DRUMS + FM1 à
+# l'échantillon près, vérifié à part) ; une seule piste : BOUCLE001.wav seul.
 bpm 120
 mode FM1
 wait 300

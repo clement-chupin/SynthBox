@@ -1,6 +1,6 @@
 # src/main.cpp § SEQUENCER TRANSPORT
 
-src/main.cpp, lines 9290-10302, 9 functions.
+src/main.cpp, lines 9318-10330, 9 functions.
 
 > The current mode's play / stop: B1 (short press) and the computer's MIDI Start / Stop share it. -1: this mode has no transport.
 
@@ -10,12 +10,12 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (7), [src/main.cpp �
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 9290 | `seqIsPlaying()` | The current mode's play / stop: B1 (short press) and the computer's MIDI Start / Stop share it. | midiClockOutRestart |
-| 9303 | `seqTransportToggle(bool local)` | `local`: B1 (GrvEP is the master: tell the computer, MIDI Start / Stop), not the computer's own Start / Stop. | audioT303NoteOff, audioT303PitchBend, extClockActive, midiClockOutRestart, midiRealtime, millis, seqIsPlaying, synsNoteOff |
-| 9413 | `seqSetPlaying(bool play)` |  | seqIsPlaying, seqTransportToggle |
-| 9427 | `smpKeyRC(int i, int& r, int& c)` |  |  |
-| 9433 | `amPath(int fi)` |  |  |
-| 9436 | `smpAutomap()` |  | amPath, audioClearAllKeys, audioLoadKey, isAudioFile, smpKeyRC |
-| 9467 | `smpAutoRefill()` |  | amPath, audioKeyError, audioKeyLoaded, audioLoadKey, flEnc, flModeBtn, grvSdStatus, handleButtonLogical +20 |
-| 9513 | `handleButton(uint8_t rawBtn, bool pressed)` |  | arClose, arIsOpen, arOpen, arpModeOk, bmClose, bmF2Undo, bmIsOpen, bmMode +11 |
-| 9599 | `handleButtonLogical(uint8_t btn, bool pressed)` |  | androidPickFolder, audioAllNotesOff, audioApplyGranular2Splits, audioClearAllKeys, audioDJIsLoaded, audioDJIsPlaying, audioDJPlayPause, audioDJSetReverse +73 |
+| 9318 | `seqIsPlaying()` | The current mode's play / stop: B1 (short press) and the computer's MIDI Start / Stop share it. | midiClockOutRestart |
+| 9331 | `seqTransportToggle(bool local)` | `local`: B1 (GrvEP is the master: tell the computer, MIDI Start / Stop), not the computer's own Start / Stop. | audioT303NoteOff, audioT303PitchBend, extClockActive, midiClockOutRestart, midiRealtime, millis, seqIsPlaying, synsNoteOff |
+| 9441 | `seqSetPlaying(bool play)` |  | seqIsPlaying, seqTransportToggle |
+| 9455 | `smpKeyRC(int i, int& r, int& c)` |  |  |
+| 9461 | `amPath(int fi)` |  |  |
+| 9464 | `smpAutomap()` |  | amPath, audioClearAllKeys, audioLoadKey, isAudioFile, smpKeyRC |
+| 9495 | `smpAutoRefill()` |  | amPath, audioKeyError, audioKeyLoaded, audioLoadKey, flEnc, flModeBtn, grvSdStatus, handleButtonLogical +20 |
+| 9541 | `handleButton(uint8_t rawBtn, bool pressed)` |  | arClose, arIsOpen, arOpen, arpModeOk, bmClose, bmF2Undo, bmIsOpen, bmMode +11 |
+| 9627 | `handleButtonLogical(uint8_t btn, bool pressed)` |  | androidPickFolder, audioAllNotesOff, audioApplyGranular2Splits, audioClearAllKeys, audioDJIsLoaded, audioDJIsPlaying, audioDJPlayPause, audioDJSetReverse +73 |

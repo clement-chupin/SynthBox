@@ -1,6 +1,6 @@
 # src/main.cpp § NOTE KEY AUDIO HANDLER
 
-src/main.cpp, lines 15447-16419, 9 functions.
+src/main.cpp, lines 15475-16447, 9 functions.
 
 > ── MIDI + audio wrappers ───────────────────────────────────────────────────── Replace direct audioNoteOn/Off / audioT303NoteOn/Off / audioDrum2Hit calls with these so all playing modes emit USB MIDI alongside audio output.
 
@@ -10,12 +10,12 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (12), [src/main.cpp 
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 15447 | `playNoteOn(uint8_t n, float v)` | ── MIDI + audio wrappers ───────────────────────────────────────────────────── Replace direct audioNoteOn/Off / audioT303NoteOn/Off / audioDrum2Hit calls wit... | audioNoteOn, midiNoteOn |
-| 15451 | `playNoteOff(uint8_t n)` |  | audioNoteOff, midiNoteOff |
-| 15455 | `playBassOn(uint8_t n, float v)` |  | audioT303NoteOn, midiNoteOn |
-| 15459 | `playBassOff(uint8_t n)` |  | audioT303NoteOff, midiNoteOff |
-| 15463 | `playDrum(uint8_t pi, float v, uint8_t pitch, float dec)` |  | audioDrum2Hit, midiDrum |
-| 15474 | `drum2PlayMod(uint8_t pi, uint8_t mod, float vel, uint8_t pitch, float ...)` | DRUMS: one hit with its step alteration (0 NRM, 1 50%, 2 RND, 3 DBL), for the sequencer's step and the row-1 key that arms the alteration (it plays what it a... | millis, playDrum, random |
-| 15497 | `drum2AltPopup(uint8_t pad, uint8_t mod)` |  | bigPopupShow |
-| 15516 | `notePreviewSafeDuringFxOverlay()` | Called from audioHandlerTask (Core 1, priority 22). |  |
-| 15530 | `handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)` |  | applyFxSys, arpKey, audioApplyGranular2Splits, audioClockMs, audioDJIsLoaded, audioDJSeek, audioKeyLengthMs, audioKeyLoaded +87 |
+| 15475 | `playNoteOn(uint8_t n, float v)` | ── MIDI + audio wrappers ───────────────────────────────────────────────────── Replace direct audioNoteOn/Off / audioT303NoteOn/Off / audioDrum2Hit calls wit... | audioNoteOn, midiNoteOn |
+| 15479 | `playNoteOff(uint8_t n)` |  | audioNoteOff, midiNoteOff |
+| 15483 | `playBassOn(uint8_t n, float v)` |  | audioT303NoteOn, midiNoteOn |
+| 15487 | `playBassOff(uint8_t n)` |  | audioT303NoteOff, midiNoteOff |
+| 15491 | `playDrum(uint8_t pi, float v, uint8_t pitch, float dec)` |  | audioDrum2Hit, midiDrum |
+| 15502 | `drum2PlayMod(uint8_t pi, uint8_t mod, float vel, uint8_t pitch, float ...)` | DRUMS: one hit with its step alteration (0 NRM, 1 50%, 2 RND, 3 DBL), for the sequencer's step and the row-1 key that arms the alteration (it plays what it a... | millis, playDrum, random |
+| 15525 | `drum2AltPopup(uint8_t pad, uint8_t mod)` |  | bigPopupShow |
+| 15544 | `notePreviewSafeDuringFxOverlay()` | Called from audioHandlerTask (Core 1, priority 22). |  |
+| 15558 | `handleNoteKeyAudio(uint8_t row, uint8_t col, bool pressed)` |  | applyFxSys, arpKey, audioApplyGranular2Splits, audioClockMs, audioDJIsLoaded, audioDJSeek, audioKeyLengthMs, audioKeyLoaded +87 |

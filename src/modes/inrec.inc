@@ -12,13 +12,12 @@ PSRAM_TABLE(s_irW, RecWav);   // (PSRAM: ~420 bytes each)
 //   // the take's WAV (PARAM's format) and its live .smp (2026-12-25)
 static uint32_t      s_irN = 0, s_irMs = 0;
 static int32_t       s_irPk = 0;
-static int           s_irNext = -1;
+static int           s_irNext = 0;                              // takes made
 static float         s_irLvl = 0.0f;
 static AppMode       s_irMode = MODE_COUNT;
 static uint8_t       s_irDeck = 0;                               // DJ: the deck the take goes into
 #define kIrMax ((uint32_t)audioSampleRate() * 60u)   // (the run-time rate)                 // 60 s
 
-static void irPath(int n, char* o, size_t z) { snprintf(o, z, "/REC/IN%03d.wav", n + 1); }
 bool irActive() { return s_irOn; }
 void irStopReq() { if (s_irOn) s_irStopReq = true; }
 bool irClickPulse() { const bool p = s_irPulse; s_irPulse = false; return p; }
@@ -43,10 +42,7 @@ static void irDrain() {
 bool irStart(uint8_t deck) {
     if (s_irOn) return false;
     if (!sdReady) { msgShow("ENTREE", "PAS DE CARTE SD"); return false; }
-    SD.mkdir("/REC");
-    char p[28];
-    if (s_irNext < 0) s_irNext = recHighest("IN");
-    irPath(s_irNext, p, sizeof p);
+    char p[48]; recNewPath("IN", p, sizeof p);    // (the open project's folder, else /REC)
     if (!recWavOpen(s_irW, p, true)) { s_irW.abort(); msgShow("ENTREE", "ECRITURE IMPOSSIBLE"); return false; }
     micApply();                                   // MICRO's input settings (its monitor is off outside MICRO)
     audioRecSource(0);
@@ -58,15 +54,17 @@ bool irStart(uint8_t deck) {
     return true;
 }
 static void irDeliver(const char* path) {   // the take into the mode that asked for it, through its browser
-    const char* name = strrchr(path, '/'); name = name ? name + 1 : path;
+    const char* name = recBase(path);
+    char d[48]; snprintf(d, sizeof d, "%.*s", (int)(name - path) - 1, path);   // its folder
     if (currentMode != s_irMode) return;      // (the mode was left: the file stays on the card)
     if (currentMode == MODE_DJ) {
-        djBrowse("/REC");
+        djBrowse(d);
         for (int i = 0; i < s_djBrN; i++) if (!strcmp(s_djBr[i], name)) { s_djBrCur = i; djBrowseMove(0); break; }
         djLoad(s_irDeck);
         return;
     }
-    sdListDir("/REC/");                       // (with its "/": SAMPS joins the path and the name as they are)
+    strncat(d, "/", sizeof d - strlen(d) - 1);
+    sdListDir(d);                             // (with its "/": SAMPS joins the path and the name as they are)
     for (int i = 0; i < sdFileCount; i++) if (sdFiles[i] == name) { sdCursor = i; break; }
     sdScroll = sdCursor > 3 ? sdCursor - 3 : 0;
     if (currentMode == MODE_STONE) stoneRebuildAudioIdx();
@@ -78,7 +76,7 @@ static void irStop() {
     irDrain(); irDrain();
     s_irOn = false; s_irStopReq = false;
     audioInputSetGate(0.0f, 1.0f);
-    char p[28]; irPath(s_irNext, p, sizeof p);
+    char p[48]; snprintf(p, sizeof p, "%s", s_irW.path());
     if (s_irN < (audioSampleRate() / 10)) { s_irW.abort(); msgShow("ENTREE", "TROP COURT"); return; }   // (under 0.1 s)
     int32_t pk = 0;
     if (!s_irW.finish(&pk)) {   // a write lost: thrown away, not loaded broken
@@ -118,7 +116,7 @@ void irDraw() {   // over the mode's screen while it records
 int simtInRec(int k) { return k == 0 ? (int)s_irOn : k == 1 ? (int)(s_irN / 441u) : s_irNext; }   // runner: on, length (1/100 s), takes
 // runner: the current mode's file is a take of RECORD INPUT (/REC/INnnn.wav)
 int simtIrLoaded() {
-    auto is = [](const char* p) { return p && !strncmp(p, "/REC/IN", 7); };
+    auto is = [](const char* p) { return p && !strncmp(recBase(p), "IN", 2); };
     switch (currentMode) {
         case MODE_STONE: return is(stoneLoadedPath.c_str());
         case MODE_BREAK: return is(breakLoadedPath.c_str());

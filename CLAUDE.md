@@ -1482,8 +1482,8 @@ un mode me permettant de manipuler les formes de ce que je joue sur les touches 
 that instrument's signal path: 2 oscillators (triangle > saw > square > pulse, osc 1's phase bent), sync, linear FM, ring, noise, **a folder** (gain + offset into a
 folding curve = one of SERUM's 8 wavetables), a zero-delay 24 dB ladder, a 6 dB high-pass, one ADSR, one modulation oscillator (S&H too), a spring
 reverb (PSRAM). Mono / 4 voices, twice the rate only where harmonics are made; ~130 us a voice on the board. Bus MIX_SYNTH (MASTER's track "ONDE"), governor,
-cache unit FRZ_U_ONDE. 36 values in 9 modules (K1-K4); the joystick's X the module, its Y the preset (16); a key held: JX bends, JY up folds more; B3 MUTER (random moves; **held**, 2027-01-02, the owner: a compass: the joystick up 10 %,
-right 30, down 60, left 100, a push = `odMutateBy()`, each value that far towards a random one; `odBtnHold()`, metric `odcompass`, test `153_onde_boussole`),
+cache unit FRZ_U_ONDE. 36 values in 9 modules (K1-K4); the joystick's X the module, its Y the preset (16); a key held: JX bends, JY up folds more; B3 MUTER (random moves; **held**, 2027-01-02, the owner: a compass: the joystick up NORMALISE
+(`odNormalize()`: a third of the way to a classic sound), right 30, down 60, left 100, a push = `odMutateBy()`, each value that far towards a random one; `odBtnHold()`, metric `odcompass`, test `153_onde_boussole`),
 F4 held ORIGINE. **Since 2027-01-01** (the owner: "utiliser l'encodeur pour le choix de pattern, affin de libéré B1 et B2, pour accéder à des presets et
 changer de page"): encoder B the pattern (pushed SUPPRIMER PAT, turned while pushed the module), B1 the presets' list (`odList`: B turned / the joystick,
 heard at once; B1 or B pushed OK, B3 or A pushed gives the former sound back), B2 the next module; F1-F4 drawn on y 144 over the slim strip
@@ -1580,6 +1580,20 @@ removed), `sdfat`, `sdfatscan`, `sdstable FATOFF N`, `sdstatus`, `sdremount KHZ 
 returns flipped bits without a CRC error in part of its FAT (2026-12-04)**: its FAT gets corrupted, writes fail (FR_INT_ERR / EIO).
 
 ## REC and MODE_LOAD — projects on the card (2026-12-04, `src/project.inc`)
+**The open project (2027-01-02**, the owner: "quand j'enregistre une config, ça me crée un dossier spécifique à cette config, ou si
+j'enregistre des samples, ces samples vont dans ce dossier [...] supprimer l'enregistrement de screenshot via B3 [...] quand on enregistre une
+config, on enregistre aussi un screenshot"; this replaces what is said below of a folder per panel, B3 = ECRAN, audio.wav / master.wav /
+piste_*.wav / boucle.txt): `g_prjNum` (main.cpp, beside `g_takeGen`; `prjSet()`), opened by B2's first save, the panel's first take or a load,
+closed by **B3 NOUVEAU**; nothing at boot. **Every recorder takes its file from `recNewPath(prefix, ...)`**: the open project's folder, else
+`/REC`; never build a "/REC/..." path for a new take (read it back with the RecWav's `path()`). The panel's takes: PRISEnnn.wav, a loop
+renamed BOUCLEnnn.wav + BOUCLEnnn_DRUMS.wav... + BOUCLEnnn.txt (its steps; the old names still read). B2 = projet.grv (the one before kept:
+projet.bak) + infos.txt + ecran.bmp (`s_pjShotAsk`: `pjDraw()` leaves the panel out of one frame). **The recordings a config uses from
+elsewhere (/REC, another project) are copied in**: `pjRefs()` lists every path the modes hold (**a mode that keeps a file in projects goes
+there**), projet.grv is written with the paths to come, `pjCopyTick()` copies 8 KB a loop() pass (WAV then its .smp cache, none while
+something records), a failed one = the config written again; `pjFindMoved()` at a load finds in /REC what a cut copy left. Library files stay
+in place. `recIsOutTake()`: an output take (replay boost) vs a mode's take in a project. Browsers open on the project once per change
+(`prjBrowseSeed()`). LOOP is in projects (`LpSaved`); DJ is not. LOAD's SUPPR removes the sounds too. Metrics `pjcopy`, `pjsounds`,
+`pjoutside`; tests `sim_hwv2/154_projet_dossier`, `155_projet_loop_copie_ratee`.
 **One loop** (2026-12-23, the owner: "si je double clic sur B1 [...] un enregistrement d'une seule boucle sur les 8, 16, 32 ou 64 step [...]
 attendre le début de la prochaine 0/x pour enregistrer jusqu'à x/x"; the panel opens with B1 + B3, not B1 + B2): B1 tapped twice within
 400 ms in the panel drops the free take the first tap started and arms a loop (`s_pjLoop` 1): L = the shown mode's pattern (`pjLoopLen()`:

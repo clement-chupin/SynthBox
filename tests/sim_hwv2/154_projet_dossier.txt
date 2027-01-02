@@ -1,0 +1,126 @@
+# LE PROJET OUVERT (le propriétaire, 2027-01-02 : « quand j'enregistre une config, ça me crée un dossier spécifique à cette config, ou si
+# j'enregistre des samples, ces samples vont dans ce dossier [...] réutilisant ces samples pour d'autres modes [...] quand on enregistre une
+# config, on enregistre aussi un screenshot ») : src/project.inc. Deux prises de SAMPL avant tout projet (/REC), B2 : le dossier, l'écran, les
+# deux prises copiées dedans ; une prise de plus, une de SLICER : dans le dossier ; B3 NOUVEAU ; tout rendu par LOAD.
+realtime on
+mode MICRO
+micnr 0
+wait 300
+micin 440 0.25
+micarmtog
+hwpad 0 0 press 600
+wait 700
+micin 880 0.25
+hwpad 0 1 press 600
+wait 700
+micarmtog
+wait 500
+expect mictakes == 2
+expect pjnum == -1
+wavread /REC/MIC002.wav
+expect wavok == 1
+# B2 : P001, la config et l'écran ; les deux prises y sont copiées, les touches les suivent ; /REC les garde
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+expect pjopen == 1
+screen ppm /tmp/claude_projet_sans.ppm
+hwbtn B2 press
+wait 2500
+expect pjcfg == 1
+expect pjshot == 1
+expect pjnum == 1
+expect pjopen == 1
+expect pjcopy == 0
+expect pjsounds == 2
+expect pjoutside == 0
+screen ppm /tmp/claude_projet_ok.ppm
+hwpad 3 3 press
+wait 100
+expect pjopen == 0
+wavread /PROJETS/P001/MIC002.wav
+expect wavok == 1
+expect wavhzl > 860
+expect wavhzl < 900
+wavread /REC/MIC001.wav
+expect wavok == 1
+# une prise de plus : dans le projet, numérotée après les siennes
+expect micnext == 3
+micin 220 0.25
+micarmtog
+hwpad 0 2 press 600
+wait 700
+micarmtog
+wait 500
+expect mictakes == 3
+expect pjsounds == 3
+expect pjoutside == 0
+wavread /PROJETS/P001/MIC003.wav
+expect wavok == 1
+micin 0 0
+# dans SLICER, le navigateur s'ouvre sur le dossier du projet, sur son 1er son : chargé, sans conversion
+mode SLICER
+wait 300
+expect slbrowse == 1
+encpush B
+wait 1500
+expect slbrowse == 0
+expect slstate == 3
+expect pjoutside == 0
+expect smpconvs == 0
+# enregistrée de nouveau : le même dossier, rien à copier
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+hwbtn B2 press
+wait 1000
+expect pjnum == 1
+expect pjcopy == 0
+expect pjsounds == 3
+# NOUVEAU : le projet fermé (rien ne change à ce qui est chargé), B2 : P002, les sons utilisés copiés depuis P001
+hwbtn B3 press
+wait 100
+expect pjnum == -1
+expect pjoutside >= 4
+hwbtn B2 press
+wait 3000
+expect pjnum == 2
+expect pjcopy == 0
+expect pjsounds == 3
+expect pjoutside == 0
+hwpad 0 0 press
+wait 100
+# LOAD : P002 supprimé avec ses sons, puis P001 chargé : SLICER, les touches de SAMPL jouent
+mode LOAD
+wait 300
+expect ldnum == 2
+screen ppm /tmp/claude_projet_load.ppm
+hwbtn B3 press
+wait 100
+hwbtn B3 press
+wait 500
+expect pjcount == 1
+expect pjnum == -1
+encpush B
+wait 1500
+expect mode == SLICER
+expect pjnum == 1
+expect slstate == 3
+mode MICRO
+wait 1000
+expect mictakes == 3
+expect micplayable == 3
+hwpad 0 1 down
+wait 200
+measure
+wait 300
+expect rms > 100
+expect hz > 860
+expect hz < 900
+hwpad 0 1 up

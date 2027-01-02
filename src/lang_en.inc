@@ -1,6 +1,18 @@
 // The UI's French -> English dictionary (MODE_PARAM's LANGUE: EN), generated sorted (byte order) for grvTr()'s binary search; the
 // phrases are matched first, longest first. Uppercase; grvTr() keeps each word's own case style.
 static const char* const kTrPhrases[][2] = {
+    {"B2: NOUVEAU DOSSIER", "B2: NEW FOLDER"},   // (the open project, 2027-01-02)
+    {"SONS NON COPIES", "SOUNDS NOT COPIED"},
+    {"OK, SANS L'ECRAN", "OK, NO SCREENSHOT"},
+    {"CONFIG + ECRAN", "CONFIG + SCREEN"},
+    {"COPIE EN COURS", "COPYING"},
+    {"PROJET SUPPRIME", "PROJECT DELETED"},
+    {"NOUVEAU PROJET", "NEW PROJECT"},
+    {"B2 EN CREE UN", "B2 MAKES ONE"},
+    {"SANS PROJET", "NO PROJECT"},
+    {"NORMALISE", "NORMALIZE"},
+    {"SONS COPIES", "SOUNDS COPIED"},
+    {"COPIE SONS", "COPYING"},
     {"8 MOTIFS PLEINS", "8 PATTERNS FULL"},   // (JAM, PISTES, 2026-12-31)
     {"RIEN A SAUVER", "NOTHING TO SAVE"},
     {"A LA MESURE", "AT THE BAR"},
@@ -403,6 +415,7 @@ static const char* const kTrWords[][2] = {
     {"NIVEAUX", "LEVELS"},
     {"NOIR/BLANC", "BLACK/WHITE"},
     {"NON", "NO"},
+    {"NOUVEAU", "NEW"},
     {"NUAGE", "CLOUD"},
     {"OBTENIR", "GET"},
     {"OCCUPE", "BUSY"},

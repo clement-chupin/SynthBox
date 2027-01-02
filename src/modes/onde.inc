@@ -6,8 +6,8 @@
 // The joystick: no key held JX = the module (9 of 4 values: K1-K4), JY = the preset; a key held JX bends (+-2 semitones), JY up folds more,
 // kept until the stick is back at the centre. HWV2 (2027-01-01, the owner: "utiliser l'encodeur pour le choix de pattern, afin de libérer B1 et B2,
 // pour accéder à des presets et changer de page de paramètres"): encoder B turned the pattern, pushed SUPPRIMER PAT, turned while pushed the
-// module; B1 the presets' list (B turned / the joystick: heard at once; B1 or B pushed OK, B3 cancels), B2 the next module, B3 MUTER: some values moved a little at random; B3 held (2027-01-02): a compass, the joystick's direction = how hard (HAUT 10, DROITE 30, BAS 60,
-// GAUCHE 100 %), a push = a mutation. F4 held: ORIGINE, the preset again. F1 PLAY F2 REC F3 FX F4 the octave; GAMME, BEAT,
+// module; B1 the presets' list (B turned / the joystick: heard at once; B1 or B pushed OK, B3 cancels), B2 the next module, B3 MUTER: some values moved a little at random; B3 held (2027-01-02): a compass, the joystick's direction = how hard (HAUT NORMALISE, DROITE 30,
+// BAS 60, GAUCHE 100 %), a push = a mutation. F4 held: ORIGINE, the preset again. F1 PLAY F2 REC F3 FX F4 the octave; GAMME, BEAT,
 // ARPEGE; the sequencer is RACK's (rack_seq.inc in namespace ondeseq).
 #include "../onde_params.h"
 struct OdPv { uint8_t p; float v; };
@@ -113,7 +113,9 @@ static void odMutate() {   // MUTER: a third of the values moved by up to +-15 %
 
 // B3 held: the compass (2027-01-02, the owner: "un popup en mode boussole pour que selon la direction du joystick, ça mute avec un degré
 // d'intensité (10%, 30%, 60%, 100%)"): each push of the stick away from the centre is one mutation at that direction's degree
-static const uint8_t kOdDeg[4] = {10, 30, 60, 100};   // up, right, down, left
+// Up, since the same day (the owner: "supprimer l'option 10%, afin d'avoir une option "normalize", qui rapproche le son actuel d'un son plus
+// classique. On obtient des sons intéressants, mais un peu dégénérés"): odNormalize().
+static const uint8_t kOdDeg[4] = {0, 30, 60, 100};   // up (0: normalise), right, down, left
 static bool    odCompass = false, odJoyWait = false;  // open; the stick must come back to the centre before it acts again
 static int8_t  odCompDir = -1;                        // the direction mutated last (lit)
 static uint8_t odMuts = 0;                            // mutations since it opened
@@ -132,6 +134,24 @@ static void odMutateBy(int pct) {   // every value moved pct % of the way to a r
     }
     odSend();
 }
+// A third of the way towards a plain subtractive sound, from what the sound is: its wave to the nearest of triangle / saw / square, its
+// interval to the nearest unison / fifth / octave; the folder, FM, ring, noise and modulations fading, the filter and the envelope to usual
+// places; octave, voices, level, the mix of the two waves and the lists kept. Three or four pushes: a classic sound.
+static void odNormalize() {
+    static const struct { uint8_t p; float v; } kT[] = {
+        {OD_WARP, .5f}, {OD_PW, 0}, {OD_DET, .53f}, {OD_FM, 0}, {OD_RING, 0}, {OD_NOISE, 0}, {OD_FOLD, 0}, {OD_BIAS, .5f}, {OD_E2FOLD, .5f},
+        {OD_CUT, .62f}, {OD_RESO, .2f}, {OD_E2CUT, .62f}, {OD_HPF, 0}, {OD_A, .05f}, {OD_D, .5f}, {OD_S, .6f}, {OD_R, .35f},
+        {OD_M2PIT, 0}, {OD_M2CUT, 0}, {OD_M2FOLD, 0}, {OD_M2PW, 0}, {OD_M2WARP, 0}, {OD_GLIDE, 0}, {OD_SPRING, .15f}};
+    auto to = [](int p, float v) { odPatch[p] += (v - odPatch[p]) * 0.35f; if (fabsf(odPatch[p] - v) < 0.02f) odPatch[p] = v; };
+    for (const auto& t : kT) to(t.p, t.v);
+    for (int p : {(int)OD_SHAPE, (int)OD_SHAPE2}) to(p, roundf(odPatch[p] * 2.0f) * 0.5f);
+    const int st = odEnumOf(odPatch[OD_INT], OD_INTS) - 24;
+    int best = 0;
+    for (int c : {-24, -12, -5, 0, 7, 12, 19, 24}) if (abs(c - st) < abs(best - st)) best = c;
+    odPatch[OD_INT] = odEnumNorm(best + 24, OD_INTS);
+    odPatch[OD_SYNC] = odEnumNorm(0, 2);
+    odSend();
+}
 static void odBtnHold(int i, bool on) {
     if (i != 2) return;
     if (on) { odCompDir = -1; odMuts = 0; }
@@ -143,7 +163,7 @@ static void odCompassTick(float jx, float jy) {
     if (std::max(ax, ay) < 0.6f) return;
     odCompDir = ax > ay ? (jx > 0 ? 1 : 3) : (jy < 0 ? 0 : 2);
     odJoyWait = true; odMuts++;
-    odMutateBy(kOdDeg[odCompDir]);
+    if (kOdDeg[odCompDir]) odMutateBy(kOdDeg[odCompDir]); else odNormalize();
 }
 
 static CtrlLabels odLabels() {
@@ -292,18 +312,19 @@ static void odCompassDraw(char* buf, size_t bufN) {   // under the scope: the wa
     oled.drawStr(8, 70, "MUTATION");
     colRect(4, 62, 60, 9, GC_PINK);
     if (odMuts) { snprintf(buf, bufN, "x%d", odMuts); oled.drawStr(120 - oled.getStrWidth(buf), 70, buf); }
-    static const uint8_t col[4] = {GC_GREEN, GC_YELLOW, GC_ORANGE, GC_RED};
+    static const uint8_t col[4] = {GC_CYAN, GC_YELLOW, GC_ORANGE, GC_RED};
     static const int8_t dx[4] = {0, 38, 0, -38}, dy[4] = {-26, 0, 26, 0};
     const int cx = 64, cy = 103;
     oled.drawCircle(cx, cy, 9);
     oled.drawDisc(cx + (int)lroundf(grvClamp(cachedJoyX / 64.0f, -1.0f, 1.0f) * 5.0f), cy + (int)lroundf(grvClamp(cachedJoyY / 64.0f, -1.0f, 1.0f) * 5.0f), 3);
     for (int i = 0; i < 4; i++) {
         const int x = cx + dx[i], y = cy + dy[i];
-        snprintf(buf, bufN, "%d%%", kOdDeg[i]);
-        if (i == odCompDir) { oled.drawRBox(x - 14, y - 6, 28, 12, 2); oled.setDrawColor(0); } else oled.drawRFrame(x - 14, y - 6, 28, 12, 2);
+        const int hw = i ? 14 : 26;
+        if (i) snprintf(buf, bufN, "%d%%", kOdDeg[i]); else snprintf(buf, bufN, "NORMALISE");
+        if (i == odCompDir) { oled.drawRBox(x - hw, y - 6, hw * 2, 12, 2); oled.setDrawColor(0); } else oled.drawRFrame(x - hw, y - 6, hw * 2, 12, 2);
         oled.drawStr(x - oled.getStrWidth(buf) / 2, y + 4, buf);
         oled.setDrawColor(1);
-        colRect(x - 14, y - 6, 28, 12, col[i]);
+        colRect(x - hw, y - 6, hw * 2, 12, col[i]);
     }
 }
 #endif

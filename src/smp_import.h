@@ -138,6 +138,7 @@ private:
 // Every RecWav open is listed here, and a path can be reserved (REC's loop: the master.wav it will replace); the sample loader leaves such a
 // file alone until it is closed, then loads it again (audio_engine.cpp's scanSources()). From any task.
 bool recWavBusy(const char* path);
+bool recAnyOpen();                                // a WAV is being recorded
 void recPathReserve(int slot, const char* path);   // slot 0..1; nullptr / "" frees it
 // A WAV's cache renamed with it (REC's audio.wav -> master.wav: its live .smp found under the new name)
 bool smpCacheRename(const char* fromSrc, const char* toSrc);

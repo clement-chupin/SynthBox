@@ -1473,6 +1473,9 @@ bool run(const Line& L) {
         else if (what == "pjloopn") v = simtProj(19);
         else if (what == "pjstems") v = simtProj(20);   // the loop's tracks recording
         else if (what == "pjstemskept") v = simtProj(21);   // ... kept at its end
+        else if (what == "pjcopy") v = simtProj(22);    // a config's sounds still to copy into its folder
+        else if (what == "pjsounds") v = simtProj(23);  // the open project's sounds (-1: none open)
+        else if (what == "pjoutside") v = simtProj(24); // the recordings the modes hold outside it
         else if (what == "pjknob1") v = simtProj(7);    // FM1's K1 (the instrument's own value)
         else if (what == "ldview") v = simtProj(8);     // LOAD (the presets): 1 naming
         else if (what == "lddelask") v = simtProj(9);   // ... SUPPRIMER asked

@@ -1,5 +1,5 @@
 # ONDE (2027-01-02, the owner: "si je maintient B3 pour la mutation [...] un popup en mode boussole pour que selon la direction du joystick, ça
-# mute avec un degré d'intensité (10%, 30%, 60%, 100%)"): up 10, right 30, down 60, left 100 (src/modes/onde.inc, odBtnHold())
+# mute avec un degré d'intensité (10%, 30%, 60%, 100%)"): up NORMALISE (10 until then), right 30, down 60, left 100 (src/modes/onde.inc, odBtnHold())
 mode ONDE
 wait 300
 ondepreset 0
@@ -16,28 +16,44 @@ wait 200
 expect odcompass == 0
 expect odpar16 == 800
 expect odpar22 == 300
-# up: 10 % at most on a value; held over, one mutation only; the level (35) is kept
+# up: NORMALISE (the owner, the same day: "rapproche le son actuel d'un son plus classique"): one push, a third of the way; the level (35) kept
+ondepreset 11
 hwbtn B3 down
 wait 500
 joy 0 1
 wait 1500
 expect odcompass == 2
-expect odpar16 >= 755
-expect odpar16 <= 820
-expect odpar22 >= 270
-expect odpar22 <= 370
+expect odpar12 == 260
+expect odpar26 == 0
 expect odpar35 == 750
+# more pushes: the folder and its modulation gone, the filter and the envelope at usual places
+joy 0 0
+wait 60
+joy 0 1
+wait 60
+joy 0 0
+wait 60
+joy 0 1
+wait 60
+joy 0 0
+wait 60
+joy 0 1
+wait 60
+expect odpar12 < 80
+expect odpar28 < 110
+expect odpar20 < 160
+expect odcompass == 5
 # back to the centre, then the three other directions
 joy 0 0
 wait 100
 joy 1 0
 wait 100
-expect odcompass == 3
+expect odcompass == 6
 joy 0 0
 wait 100
 joy 0 -1
 wait 100
-expect odcompass == 4
+expect odcompass == 7
 joy 0 0
 wait 100
 # left, a key held: heard, not a bend, no clip; the stick still pushed at B3's release moves neither the module nor the preset
@@ -45,7 +61,7 @@ hwpad 2 1 down
 wait 200
 joy -1 0
 wait 200
-expect odcompass == 5
+expect odcompass == 8
 measure
 wait 1000
 expect rms > 20
@@ -55,7 +71,7 @@ hwbtn B3 up
 wait 1000
 expect odcompass == 0
 expect odmod == 0
-expect odpreset == 0
+expect odpreset == 11
 expect odpar35 == 750
 joy 0 0
 wait 100
@@ -68,6 +84,9 @@ expect odmod == 1
 hwbtn B3 press 60
 wait 100
 expect odcompass == 0
+ondepreset 0
+hwbtn B3 press 60
+wait 100
 # F4 held then F4: the preset's own sound
 hwfn 4 down
 wait 1200

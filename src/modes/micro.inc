@@ -46,7 +46,7 @@ static void micNrStr(char* o, size_t n) { if (s_micNr < 0.01f) snprintf(o, n, "O
 static const uint16_t kMicToneHz[] = {800, 1200, 1600, 2000, 2500, 3200, 4000, 5000, 6500, 8000, 11000, 0};
 static constexpr uint8_t kMicToneN = sizeof kMicToneHz / sizeof kMicToneHz[0];
 static uint8_t  s_micTone = 6;                                 // 4 kHz
-static int      s_micTakes = 0, s_micNext = 0;                // takes recorded since boot, the next file's number
+static int      s_micTakes = 0;                               // takes recorded since boot
 PSRAM_TABLE(s_micW, RecWav);   // (PSRAM: ~420 bytes each)
 #define s_micW PSRAM_TAB(s_micW)
 //                                        // the take: its WAV (PARAM's format) and its live .smp
@@ -164,7 +164,6 @@ static void micMapLoad() {   // once: the keys' map, the next take's number
     memset(s_micPath, 0, MIC_SLOTS * 96);
     s_micMapLoaded = true;
     char p[24];
-    s_micNext = recHighest("MIC");   // (the number after the highest: a gap is never reused)
     File f = SD.open("/REC/MICKEYS.TXT", FILE_READ);
     if (!f) return;
     char l[160];
@@ -210,8 +209,7 @@ static void micSlotName(int k, char* o, size_t n) {
 static void micRecStart(int slot) {
     if (!sdReady) { msgShow("MICRO", "PAS DE CARTE SD"); return; }
     micMapLoad();
-    SD.mkdir("/REC");
-    char p[24]; micTakePath(s_micNext, p, sizeof p);
+    char p[48]; recNewPath("MIC", p, sizeof p);   // (the open project's folder, else /REC)
     // RecWav (2026-12-25, the owner: "certains enregistrement / chargement ne marche pas, [...] soit une erreur de chargement, soit le
     // sample chargé en étant bug (un son strident). Pourtant, par moment, tout fonctionne"): 512-byte stdio buffers (the WAV and its live
     // .smp each had the default 4 KB of internal RAM, the card's writes were then lost without an error), every write checked, the take
@@ -313,10 +311,11 @@ static void micLoadDraw(int k) {
         oled.setFont(u8g2_font_4x6_tf); oled.drawStr(4, 43, l2); oled.setFont(u8g2_font_5x7_tf);
     }
 }
-static void micTakeReady(uint8_t slot, int16_t take, float boost) {
+static void micTakeReady(uint8_t slot, const char* path, float boost) {   // (a /REC take by its number, a project's by its path)
     MicSlot& m = s_micSlot[slot];
     m = MicSlot{};
-    m.take = take;
+    if (strncmp(path, "/REC/MIC", 8)) { m.take = MIC_FILE; snprintf(s_micPath[slot], 96, "%s", path); }
+    else { m.take = (int16_t)(atoi(path + 8) - 1); s_micPath[slot][0] = 0; }
     m.boost = boost;
     micLoadSlot(slot);
     micMapSave();
@@ -336,17 +335,16 @@ static void micRecStop() {
         Serial.printf("[MICRO] %s: %lu writes failed or wrong when read back, take removed (internal free %u)\n", p,
                       (unsigned long)s_micW.errors(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
         s_micW.remove();
-        s_micNext++; s_micBadTakes++;
+        s_micBadTakes++;
         msgShow("CARTE", "ECRITURE PERDUE: REESSAYER");
         s_micRetryAt = 0;
         return;
     }
     s_micTakes++;
-    const int16_t take = (int16_t)s_micNext++;
     // played as heard (2026-12-07, the owner: "que ce soit le même volume" as the monitor): no boost any more (it raised each take to
     // -1 dBFS, 2026-11-30); K1 (the gain) sets both. A take recorded before keeps the boost saved in MICKEYS.TXT.
     const float boost = 1.0f;
-    micTakeReady(s_micRecSlot, take, boost);
+    micTakeReady(s_micRecSlot, p, boost);
     s_micRetryAt = 0;   // (the keys that failed during the take: asked again at once)
 }
 
@@ -366,6 +364,7 @@ static void micBrowseOpen(int k) {
     micMapLoad();
     s_micBrKey = (uint8_t)k; s_micSel = (uint8_t)k;
     s_micBrowse = true; s_micDelAsk = false;
+    { static uint32_t seen = 0; prjBrowseSeed(seen, s_micDir, sizeof s_micDir); }   // (a project opened: its folder first)
     djBrowse(s_micDir);
     // on the key's own file if it has one, else the first file
     const char* own = s_micSlot[k].take == MIC_FILE ? strrchr(micFilePath(k), '/') : nullptr;
@@ -382,7 +381,7 @@ static void micSetFile(int k, const char* path) {   // a card's file on key k (i
     m.take = MIC_FILE;
     // a REC take (/PROJETS/...): played at the level it was heard (2026-12-24: SAMPL's keys play at 0.6 x the volume, the output's
     // gain on top, the take holding both already: "beaucoup plus faible que l'audio original")
-    if (!strncmp(path, "/PROJETS/", 9)) m.boost = audioRecReplayBoost();
+    if (recIsOutTake(path)) m.boost = audioRecReplayBoost();
     snprintf(s_micPath[k], 96, "%s", path);
     micLoadSlot(k);
     s_micDirty = true;
@@ -1070,7 +1069,7 @@ static void micDraw(char* buf, size_t bufN) {
         // enregistré qui est joué"), ">" while it sounds; recording: the take being written
         char nm[24] = "VIDE";
         const int k = s_micRec ? s_micRecSlot : s_micSel;
-        if (s_micRec) { char p[24]; micTakePath(s_micNext, p, sizeof p); snprintf(nm, sizeof nm, "%s", p + 5); char* d = strrchr(nm, '.'); if (d) *d = 0; }
+        if (s_micRec) { snprintf(nm, sizeof nm, "%s", recBase(s_micW.path())); char* d = strrchr(nm, '.'); if (d) *d = 0; }
         else micSlotName(k, nm, sizeof nm);
         const bool playing = !s_micRec && audioKeyPlayFrac((uint8_t)k) >= 0.0f;
         if (s_micBrowse) snprintf(buf, bufN, "FICHIERS > TOUCHE %d", s_micBrKey + 1);
@@ -1328,7 +1327,7 @@ int simtMicro(int k) {
         case 29: return s_micSlot[s_micSel].take == MIC_FILE;
         case 30: return s_micOpt;
         case 31: return s_micOptCur;
-        case 33: return s_micNext + 1;                   // the next take's number (MICnnn: after the highest on the card)
+        case 33: return recNextNum("MIC");                   // the next take's number (MICnnn: after the highest on the card)
         case 47: return (int)s_micBadTakes;                // takes thrown away (a write failed or read back wrong)
         case 34: return (int)s_micRetries;                 // loads asked again (a key whose load failed)
         case 36: { int m = 0; for (int i = 0; i < MIC_SLOTS; i++) if (micHas(i)) m |= 1 << i; return m; }   // the keys holding a sound (bit k)

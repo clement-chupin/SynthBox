@@ -1,12 +1,12 @@
 # src/smp_import.cpp
 
-src/smp_import.cpp, lines 38-790, 40 functions.
+src/smp_import.cpp, lines 38-791, 41 functions.
 
 > On-board WAV/MP3 -> .smp conversion — see smp_import.h.
 
 Calls into: [engine/sampler/smp_format.h](./engine_sampler_smp_format_h.md) (28), [simulator/sim_mp3dec.cpp](./simulator_sim_mp3dec_cpp.md) (12), [engine/core/heap.cpp](./engine_core_heap_cpp.md) (11), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (10), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (1)
 
-Called from: [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (20), [src/project.inc](./src_project_inc.md) (14), [simulator/hal/SD.h](./simulator_hal_SD_h.md) (14), [include/img_fit.h](./include_img_fit_h.md) (10), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (7), [src/modes/micro.inc](./src_modes_micro_inc.md) (6), [engine/core/module.h](./engine_core_module_h.md) (6), [src/modes/slicer.inc](./src_modes_slicer_inc.md) (5), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (5), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (4), [src/crash_log.inc](./src_crash_log_inc.md) (3), [src/modes/photo.inc](./src_modes_photo_inc.md) (3)
+Called from: [src/project.inc](./src_project_inc.md) (21), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (20), [simulator/hal/SD.h](./simulator_hal_SD_h.md) (14), [include/img_fit.h](./include_img_fit_h.md) (10), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (7), [src/modes/micro.inc](./src_modes_micro_inc.md) (6), [engine/core/module.h](./engine_core_module_h.md) (6), [src/modes/slicer.inc](./src_modes_slicer_inc.md) (5), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (5), [src/audio_engine.cpp](./src_audio_engine_cpp.md) (4), [src/crash_log.inc](./src_crash_log_inc.md) (3), [src/modes/photo.inc](./src_modes_photo_inc.md) (3)
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
@@ -40,13 +40,14 @@ Called from: [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src
 | 616 | `SmpLiveWriter::abort()` |  | asFile, free, remove |
 | 623 | `recWavHeader(uint8_t* h, uint8_t ch, uint32_t rate, uint32_t frames)` |  | put32 |
 | 633 | `recOpenSet(const RecWav* w, bool on)` | ---- the WAVs being written (recWavBusy()) ---- | load |
-| 641 | `recWavBusy(const char* path)` |  | load |
-| 647 | `recPathReserve(int slot, const char* path)` |  |  |
-| 654 | `smpCacheRename(const char* fromSrc, const char* toSrc)` | (toSrc's old cache always removed: a loop of the same length has the | remove, smpCachePath |
-| 663 | `RecWav::begin(const char* path, uint8_t inCh, uint32_t inRate, uint8_t ...)` |  | abort, recOpenSet, recWavHeader, smpBigAlloc, write |
-| 697 | `RecWav::flushBuf()` |  | asFile, write |
-| 711 | `RecWav::emit(const float* v)` |  | flushBuf |
-| 723 | `RecWav::write(const int16_t* in, int frames)` |  | emit |
-| 757 | `RecWav::finish(int32_t* peak)` |  | abort, asFile, flushBuf, recOpenSet, recWavHeader, write |
-| 784 | `RecWav::abort()` |  | asFile, recOpenSet, remove |
-| 789 | `RecWav::remove()` |  | abort |
+| 641 | `recAnyOpen()` |  | load |
+| 642 | `recWavBusy(const char* path)` |  | load |
+| 648 | `recPathReserve(int slot, const char* path)` |  |  |
+| 655 | `smpCacheRename(const char* fromSrc, const char* toSrc)` | (toSrc's old cache always removed: a loop of the same length has the | remove, smpCachePath |
+| 664 | `RecWav::begin(const char* path, uint8_t inCh, uint32_t inRate, uint8_t ...)` |  | abort, recOpenSet, recWavHeader, smpBigAlloc, write |
+| 698 | `RecWav::flushBuf()` |  | asFile, write |
+| 712 | `RecWav::emit(const float* v)` |  | flushBuf |
+| 724 | `RecWav::write(const int16_t* in, int frames)` |  | emit |
+| 758 | `RecWav::finish(int32_t* peak)` |  | abort, asFile, flushBuf, recOpenSet, recWavHeader, write |
+| 785 | `RecWav::abort()` |  | asFile, recOpenSet, remove |
+| 790 | `RecWav::remove()` |  | abort |

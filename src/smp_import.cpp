@@ -638,6 +638,7 @@ static void recOpenSet(const RecWav* w, bool on) {
     }
     if (on) for (auto& e : s_recOpen) { const RecWav* z = nullptr; if (e.compare_exchange_strong(z, w)) return; }
 }
+bool recAnyOpen() { for (auto& e : s_recOpen) if (e.load()) return true; return false; }
 bool recWavBusy(const char* path) {
     if (!path || !path[0]) return false;
     for (auto& e : s_recOpen) { const RecWav* w = e.load(); if (w && !strcmp(w->path(), path)) return true; }   // (listed until its live .smp is done)
