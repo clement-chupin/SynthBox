@@ -26,6 +26,7 @@ template<typename T, typename L, typename H> static inline T grvClamp(T x, L lo,
 #include "config.h"
 #include "audio_engine.h"
 #include "felucca_host.h"  // MODE_FELUCA: the bank, knob ranges
+#include "rtc_ram.h"
 #include "sd_reserve.h"   // SdWriteGuard: a 4 KB internal reserve handed to the card's writes
 #include "smp_import.h"   // smpBigAlloc(): PSRAM for transient big buffers (rackLoadPreset)
 #include "core/ui_internal.h"   // MODE_RACK: the friend's module pictures (ritual/core/ui_graphs.c)
@@ -9525,6 +9526,7 @@ static void pjOpen();
 static void pjClose();
 static bool pjIsOpen();
 static void pjButton(int i);
+static void pjLoopMark();
 static void pjLoopStep();   // REC's one loop: the pattern's step 1 (src/project.inc)
 static void pjDraw();
 static void pjTick();
@@ -16752,6 +16754,9 @@ void setup() {
 #endif
     Serial.begin(115200);
     Serial.println("=== GrvEP-FUSION (SevenistSynth_RitualMachine engine) ===");
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+    rtcRamTake();        // the 8 KB the SD card's DMA cannot reach, before any file is opened (include/rtc_ram.h)
+#endif
     psramTablesInit();   // before anything uses a PSRAM_TABLE (the PSRAM is in the heap since initArduino())
     menuLayDefault();    // the factory tabs (a theme may replace them: grvThemeApply())
     fmTracksInit();
@@ -16838,6 +16843,13 @@ void setup() {
     s_ledSem  = xSemaphoreCreateBinary();
     s_oledDone = xSemaphoreCreateBinary();
     xSemaphoreGive(s_oledDone); // pre-give: first drawScreen can start immediately
+#if defined(ESP_PLATFORM) && !defined(SIMULATOR)
+    rtcRamStackFree();
+    const bool hdlrRtc = xTaskCreatePinnedToCoreWithCaps(audioHandlerTask, "audioHdlr", kRtcStack, nullptr, 22, &s_audioHandlerHandle, 0, MALLOC_CAP_RTCRAM) == pdPASS;
+    rtcRamFill();
+    Serial.printf("[BOOT] RTC RAM: the keys' stack %s, %u bytes held, %u free (the card's DMA cannot reach it)\n", hdlrRtc ? "in it" : "NOT in it", (unsigned)s_rtcHeld, (unsigned)rtcRamFree());
+    if (!hdlrRtc)
+#endif
     bootTaskCheck(xTaskCreatePinnedToCore(audioHandlerTask, "audioHdlr", 5120, nullptr, 22, &s_audioHandlerHandle, 0), "audioHdlr");   // (8192 until 2026-12-04: 2.4 KB used at most, keys in 15 modes; the internal RAM is short)
 #if defined(ESP_PLATFORM) && !defined(SIMULATOR)
     // its stack in PSRAM (2026-12-18: the internal heap was ~11 KB after boot, where card writes and fopen() fail): it never writes the
@@ -18394,13 +18406,20 @@ void loop() {
         float swing = fmaxf(jx, 0.0f) * 0.34f;
         // this 16th's length: BEAT's groove (src/beat_menu.inc), the joystick's swing on the odd 16ths as before
         float factor  = bmStepFactor(drum2Step, swing);
-        unsigned long waitMs = (unsigned long)fmaxf(10.0f, 60000.0f / bpmF() / 4.0f * factor);
+        // the milliseconds' fraction carried to the next 16th (2027-01-02, the owner: a recorded loop "ne correspond pas exactement"): cut off
+        // at every step, 16 steps at 130 BPM lasted 1840 ms instead of 1846: the clock ran fast, a loop's length did not match it
+        static float s_clkFrac = 0.0f;
+        if (clkFresh || extClockActive()) s_clkFrac = 0.0f;
+        const float waitF = fmaxf(10.0f, 60000.0f / bpmF() / 4.0f * factor) + s_clkFrac;
+        unsigned long waitMs = (unsigned long)waitF;
         if (!extClockActive()) waitMs += g_clkHoldMs;   // (TAP BPM's phase: this step later, the grid with it)
         g_nextStepAt = extClockActive() ? 0 : drum2LastStepMs + waitMs;   // (the screen's frame waits for it: below)
         static uint32_t drum2Seen16 = 0;
         if (clkFresh) { drum2Seen16 = g_ext16; drum2LastStepMs = millis(); drum2Step = 0; g_nextStepAt = drum2LastStepMs + waitMs; }
         if(clkFresh || seqStepDue(drum2LastStepMs, waitMs, drum2Seen16)){
             g_clkHoldMs = 0;
+            if (!clkFresh && !extClockActive()) s_clkFrac = waitF - (float)(unsigned long)waitF;
+            pjLoopMark();         // REC's one loop: where the recording is before this step's notes (src/project.inc)
             if (clkFresh) bmNewBar();
             else {
                 drum2Step = (drum2Step + 1) % DR2_STEPS;

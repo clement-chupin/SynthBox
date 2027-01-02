@@ -1,6 +1,6 @@
 # src/freeze_ui.inc
 
-src/freeze_ui.inc, lines 18-244, 16 functions.
+src/freeze_ui.inc, lines 18-246, 16 functions.
 
 Calls into: [src/freeze.inc](./src_freeze_inc.md) (13), [src/modes/rack_seq.inc](./src_modes_rack_seq_inc.md) (9), [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (5), [src/main.cpp § RACK STATE (MODE_RACK)](./src_main_cpp_RACK_STATE_MODE_RACK.md) (5), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (4), [src/audio_engine.cpp § RACK (MODE_RACK)](./src_audio_engine_cpp_RACK_MODE_RACK.md) (3), [src/main.cpp § SS2 STATE](./src_main_cpp_SS2_STATE.md) (3), [src/modes/tracks.inc](./src_modes_tracks_inc.md) (2), [src/audio_engine.cpp § DX7 (FM2's sound since 2026-12-11)](./src_audio_engine_cpp_DX7_FM2_s_sound_since_2026_12_11.md) (2), [src/modes/siren.inc](./src_modes_siren_inc.md) (2), [src/modes/drums2.inc § DRUMS: the sequencer](./src_modes_drums2_inc_DRUMS_the_sequencer.md) (2), [src/modes/mpc.inc](./src_modes_mpc_inc.md) (2)
 
@@ -19,8 +19,8 @@ Called from: [src/modes/drums2.inc § DRUMS: the sequencer](./src_modes_drums2_i
 | 105 | `frzSilence(int u)` | the notes its sequencer holds end, its engine cut (faded out already) | audioFeAllOff, audioOndeAllOff, audioRackAllNotesOff, audioSerumAllOff, fmPatternRelease, rkAllOff, srPadOff |
 | 115 | `frzUnmute(int u)` | its sequencer plays again from this step, the notes under way caught up | fmChase, frzGated, rkChase |
 | 123 | `frzLeave(int u, bool drop)` | heard -> the engine, at once | audioFrzLive, frzUnmute |
-| 130 | `frzStep(bool fresh)` | The shared clock's step (loop(), before the tracks play it). | audioFrzPos, audioFrzSeek, audioSampleRate, frzLeave, micros, millis |
-| 157 | `frzTick()` | every loop() pass | audioFrzCapture, audioFrzDrop, audioFrzFail, audioFrzHeard, audioFrzLive, audioFrzMemAsked, audioFrzPlay, audioFrzService +10 |
-| 232 | `frzHeard(int u)` |  |  |
-| 234 | `simtFrz(int what)` | The runner's / the bridge's: 0..5 a unit's phase (FRP_*), 10 ONDE's, 6 the units heard from the cache (bits), 7 the cache's KB, 8 loops taken so far | audioFrzKB, frzHeard |
-| 243 | `simtFrzMode(int m)` |  | grvClamp |
+| 130 | `frzStep(bool fresh)` | The shared clock's step (loop(), before the tracks play it). | audioFrzPos, audioFrzSeek, audioSampleRate, bpmF, frzLeave, micros, millis |
+| 159 | `frzTick()` | every loop() pass | audioFrzCapture, audioFrzDrop, audioFrzFail, audioFrzHeard, audioFrzLive, audioFrzMemAsked, audioFrzPlay, audioFrzService +10 |
+| 234 | `frzHeard(int u)` |  |  |
+| 236 | `simtFrz(int what)` | The runner's / the bridge's: 0..5 a unit's phase (FRP_*), 10 ONDE's, 6 the units heard from the cache (bits), 7 the cache's KB, 8 loops taken so far | audioFrzKB, frzHeard |
+| 245 | `simtFrzMode(int m)` |  | grvClamp |

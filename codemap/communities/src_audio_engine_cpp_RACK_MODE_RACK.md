@@ -1,6 +1,6 @@
 # src/audio_engine.cpp § RACK (MODE_RACK)
 
-src/audio_engine.cpp, lines 3706-4146, 27 functions.
+src/audio_engine.cpp, lines 3719-4159, 27 functions.
 
 > The RitualMachine's module rack (ritual/, proposition 18): rack_t is pure data that main.cpp edits with ritual/core/rack.h; rack_graph_build() compiles it into a GraphDesc for a fifth Engine instance, played from the keyboard. Same rebuild rules as the friend's engine_synth.cpp: a changed structure or voice count reloads the graph (Engine::load swaps it at the next block), otherwise only the moved values are posted (set_param / set_edge_depth / set_blob). Created on the first entry into the mode, never before (its heap and graphs are all PSRAM). No sample bank: the rack's sampler module (SM) is not offered in MODE_RACK.
 
@@ -10,30 +10,30 @@ Called from: [src/main.cpp § LOOP](./src_main_cpp_LOOP.md) (36), [src/main.cpp 
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 3706 | `audioRackRoute()` | The GrvEP modes placed in the rack (2026-12-19, src/grv_mode_in.h): the buses taken out of the master mix into the rack's graph (bit 0 FM1, 1 DX7, 2 DRUMS, 3... | load |
-| 3716 | `rackSameStructure(const GraphDesc &a, const GraphDesc &b)` |  |  |
-| 3727 | `rackSendConv(const RackGraph &r, int k)` |  | conv_blobs, conv_builtin_ir, set_blob |
-| 3736 | `rackSendVoiceMode()` |  | set_voice_mode, synth_config_glide_ms, synth_config_is_mono |
-| 3744 | `rackLoad()` | Lock held. Loads g_rk->cur. | audioFrzGiveBack, err_name, largest_free, load, rackSendConv, rackSendVoiceMode, rack_clear, set_blob +1 |
-| 3792 | `rackUpdateInPlace()` | Lock held. Posts what moved since the last graph; | rackSameStructure, rackSendConv, rackSendVoiceMode, set_blob, set_edge_depth, set_param, synth_config_voices |
-| 3814 | `rackInit()` |  | alloc, arenaEngine, init, load, rackLoad, rack_clear, rack_insert, registerGrvDrive +15 |
-| 3865 | `audioRackEnter()` |  | load |
-| 3869 | `audioHeapReport()` | Each engine heap's payload in use, its high water and its size: what the engine-management work sizes the shared memory from (structure/ENGINE_PLAN.md). |  |
-| 3877 | `audioRackExit()` |  | audioRackAllNotesOff |
-| 3879 | `audioRack()` |  |  |
-| 3880 | `audioRackParams()` |  |  |
-| 3883 | `rackF1Sync()` | RACK's F1 (FM1 as a shared source, 2026-12-11): the first F1 module's instrument and knobs sent to the host's part 1 when they move. | audioFeAllOff, audioFeKnob, audioFeLoad, fe_inst_count, fe_inst_engine, fe_knob_range |
-| 3905 | `audioRackApply()` |  | rackF1Sync, rackLoad, rackUpdateInPlace, rack_is_mode_module |
-| 3931 | `audioRackTakeFull()` |  |  |
-| 3934 | `audioArenaLargestFree()` | Test runner only: holds `bytes` of the arena (0 = gives them back), as other loaded instruments would. | largest_free |
-| 3935 | `audioArenaTestHold(size_t bytes)` |  | alloc, free |
-| 3944 | `audioRackTick()` |  | gc, rackLoad |
-| 3954 | `audioRackNoteOn(uint8_t note, float vel)` |  | audioFeNoteOn, load, note_on |
-| 3966 | `audioRackNoteOff(uint8_t note)` |  | audioFeNoteOff, load, millis, note_off |
-| 3975 | `audioRackAllNotesOff()` |  | all_notes_off, audioFeAllOff, millis |
-| 3988 | `audio_osc_preview(int model, float timbre, float morph, float harm, int per...)` | The friend's engine_synth_osc_preview(), for his ui_graphs.c's draw_mi_preview() (ritual/core/audio.h): `n` samples of a Mutable Instruments model at a pitch... | mi_model_percussive, mi_render_preview |
-| 3999 | `audioRackGraphStats(int *nodes, int *edges)` | The loaded rack graph's size (the test runner's "racknodes" / "rackedges"). | granAudioService |
-| 4008 | `audioClockMs()` |  | load |
-| 4012 | `t303DcBlock(q15 *L, q15 *R)` | The 303's DC blocker (~10 Hz high-pass): its pulse is not centred (a 93 % pulse averages 0.86 of full scale), so a narrow one (SQR's P2 at full, NAP, SQ2's P... |  |
-| 4031 | `mixPeakKeep(int bus, int32_t pk)` |  | load |
-| 4037 | `mixBusScale(q15 *L, q15 *R, int bus, bool scale = true)` |  | load, mixPeakKeep |
+| 3719 | `audioRackRoute()` | The GrvEP modes placed in the rack (2026-12-19, src/grv_mode_in.h): the buses taken out of the master mix into the rack's graph (bit 0 FM1, 1 DX7, 2 DRUMS, 3... | load |
+| 3729 | `rackSameStructure(const GraphDesc &a, const GraphDesc &b)` |  |  |
+| 3740 | `rackSendConv(const RackGraph &r, int k)` |  | conv_blobs, conv_builtin_ir, set_blob |
+| 3749 | `rackSendVoiceMode()` |  | set_voice_mode, synth_config_glide_ms, synth_config_is_mono |
+| 3757 | `rackLoad()` | Lock held. Loads g_rk->cur. | audioFrzGiveBack, err_name, largest_free, load, rackSendConv, rackSendVoiceMode, rack_clear, set_blob +1 |
+| 3805 | `rackUpdateInPlace()` | Lock held. Posts what moved since the last graph; | rackSameStructure, rackSendConv, rackSendVoiceMode, set_blob, set_edge_depth, set_param, synth_config_voices |
+| 3827 | `rackInit()` |  | alloc, arenaEngine, init, load, rackLoad, rack_clear, rack_insert, registerGrvDrive +15 |
+| 3878 | `audioRackEnter()` |  | load |
+| 3882 | `audioHeapReport()` | Each engine heap's payload in use, its high water and its size: what the engine-management work sizes the shared memory from (structure/ENGINE_PLAN.md). |  |
+| 3890 | `audioRackExit()` |  | audioRackAllNotesOff |
+| 3892 | `audioRack()` |  |  |
+| 3893 | `audioRackParams()` |  |  |
+| 3896 | `rackF1Sync()` | RACK's F1 (FM1 as a shared source, 2026-12-11): the first F1 module's instrument and knobs sent to the host's part 1 when they move. | audioFeAllOff, audioFeKnob, audioFeLoad, fe_inst_count, fe_inst_engine, fe_knob_range |
+| 3918 | `audioRackApply()` |  | rackF1Sync, rackLoad, rackUpdateInPlace, rack_is_mode_module |
+| 3944 | `audioRackTakeFull()` |  |  |
+| 3947 | `audioArenaLargestFree()` | Test runner only: holds `bytes` of the arena (0 = gives them back), as other loaded instruments would. | largest_free |
+| 3948 | `audioArenaTestHold(size_t bytes)` |  | alloc, free |
+| 3957 | `audioRackTick()` |  | gc, rackLoad |
+| 3967 | `audioRackNoteOn(uint8_t note, float vel)` |  | audioFeNoteOn, load, note_on |
+| 3979 | `audioRackNoteOff(uint8_t note)` |  | audioFeNoteOff, load, millis, note_off |
+| 3988 | `audioRackAllNotesOff()` |  | all_notes_off, audioFeAllOff, millis |
+| 4001 | `audio_osc_preview(int model, float timbre, float morph, float harm, int per...)` | The friend's engine_synth_osc_preview(), for his ui_graphs.c's draw_mi_preview() (ritual/core/audio.h): `n` samples of a Mutable Instruments model at a pitch... | mi_model_percussive, mi_render_preview |
+| 4012 | `audioRackGraphStats(int *nodes, int *edges)` | The loaded rack graph's size (the test runner's "racknodes" / "rackedges"). | granAudioService |
+| 4021 | `audioClockMs()` |  | load |
+| 4025 | `t303DcBlock(q15 *L, q15 *R)` | The 303's DC blocker (~10 Hz high-pass): its pulse is not centred (a 93 % pulse averages 0.86 of full scale), so a narrow one (SQR's P2 at full, NAP, SQ2's P... |  |
+| 4044 | `mixPeakKeep(int bus, int32_t pk)` |  | load |
+| 4050 | `mixBusScale(q15 *L, q15 *R, int bus, bool scale = true)` |  | load, mixPeakKeep |

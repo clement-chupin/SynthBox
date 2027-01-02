@@ -39,6 +39,7 @@ public:
     // The pads' loop details, read at the next start: the region loop's start (frames, -1 = the trim start) and a crossfade of `xfade`
     // frames at the end of a forward loop (equal-power; Pre: the fade-in material is the frames before the loop start, Post: the loop's
     // first frames, the wrap then lands after them). Capped at half the loop, and for Pre at the frames that exist before the loop start.
+    void set_soft(bool s) { soft_ = s; }   // GrvEP-fusion: PadBlob::soft, read at the next start
     void set_loop_extra(int32_t lstart, int32_t xfade, bool post) { lstart_ = lstart; xfade_ = xfade; xpost_ = post; }
     bool playing() const { return active_ || want_start_; }
     uint32_t position() const { return static_cast<uint32_t>(pos_ >> 32); }
@@ -423,7 +424,7 @@ private:
         cache_lo_ = cache_hi_ = 0;
         cache_ptr_ = nullptr;
         held_ = 0;
-        xf_ = 32767;
+        xf_ = soft_ ? 0 : 32767;                                                     // GrvEP-fusion: soft_, in from silence (64 samples)
         jn_ = jwait_ = 0; jpend_ = false;                                            // GrvEP-fusion: no jump crossfade
         swait_ = kStartWait;                                                         // GrvEP-fusion: the start waits for its data
         underrun_ = false;
@@ -477,6 +478,9 @@ private:
     }
 
     bool fetch(int64_t f, q15 &out) {
+        // GrvEP-fusion: past the end of a file that loops whole with no crossfade, the interpolator reads the loop's start
+        if (f >= static_cast<int64_t>(frames_) && lxf_ == 0 && dir_ > 0 && loop_.mode == SMP_LOOP_FWD && loop_.end == frames_ && loop_.active())
+            f -= static_cast<int64_t>(loop_.end) - loop_.start;
         if (f < 0 || f >= static_cast<int64_t>(frames_)) { out = 0; return true; }
         if (f >= cache_lo_ && f < cache_hi_) { out = cache_ptr_[f - cache_lo_]; return true; }
         for (int h = 0; h < sl_->n_heads; h++) {
@@ -530,6 +534,7 @@ private:
     int32_t swait_ = 0;
     bool jpend_ = false;
     bool xpost_ = false;
+    bool soft_ = false;                          // GrvEP-fusion: PadBlob::soft
     q15 gain_ = kUnity, gain_eff_ = kUnity;
     bool reverse_ = false, hermite_ = true, track_ = true, region_ = false;
 };
@@ -894,6 +899,7 @@ private:
         v->smp->set_param(SMPR_SAMPLE, b.slot);
         v->smp->set_param(SMPR_FSTART, at_loop ? b.lstart : b.start);          // a grid launch may start at the loop start
         v->smp->set_loop_extra(b.loop == 1 ? b.lstart : -1, b.xfade, b.xpost != 0);
+        v->smp->set_soft(b.soft != 0);                                                                  // GrvEP-fusion
         v->smp->set_param(SMPR_FEND, b.end);
         v->smp->set_param(SMPR_LOOP, b.loop == 2 ? -1 : 0);                     // the file's loop points, or none (then maybe the region)
         v->smp->set_param(SMPR_REGION, b.loop == 1 ? 1 : 0);

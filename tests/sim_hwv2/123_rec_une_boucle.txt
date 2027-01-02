@@ -1,7 +1,7 @@
 # 123 — REC : une seule boucle (2026-12-23, le propriétaire : « si je double clic sur B1 pour lancer un enregistrement audio, je veux que ça
 # lance un enregistrement, mais d'une seule boucle sur les 8, 16, 32 ou 64 step. on devra donc attendre le début de la prochaine 0/x pour
-# enregistrer jusqu'à x/x ») : dans le panneau REC (B1 + B3), B1 deux fois = la prise attend le pas 1 du pattern du mode (ou le départ du
-# transport), enregistre exactement sa longueur (L pas au tempo) et s'arrête seule.
+# enregistrer jusqu'à x/x ») : dans le panneau REC (B1 + B3), B1 deux fois = la prise attend le pas 1 du pattern du mode (armée à l'arrêt :
+# celui du 2e tour), enregistre exactement sa longueur (L pas au tempo) et s'arrête seule.
 bpm 120
 mode FM1
 wait 300
@@ -31,6 +31,9 @@ expect pjopen == 0
 hwfn 1 press
 wait 100
 expect playing == 1
+# (armée à l'arrêt : le 1er tour s'entend, le 2e s'enregistre, avec ce qui sonne encore du précédent : 2027-01-02)
+expect pjloop == 1
+wait 1000
 expect pjloop == 2
 expect pjloopn == 44100
 wait 600

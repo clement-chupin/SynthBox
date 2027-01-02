@@ -74,6 +74,9 @@ struct PadBlob {
     // GrvEP-fusion addition: the voice's output x 2^boost (0..6) after its level: a quiet take raised at playback, not in its file
     // (MODE_MICRO / MODE_LOOP's takes are playable the moment they stop recording, 2026-12-01).
     uint8_t boost = 0;
+    // GrvEP-fusion addition: 1 = the start fades in over 64 samples: a recorded loop, whose first sample follows its last one (REC's
+    // BOUCLEnnn: no fade in the file, or its wrap would be heard), started from silence without a click.
+    uint8_t soft = 0;
 };
 // A push from the pads' sequencer (engine/core/sequencer.h PadSeqEvent, by set_blob: its size tells it from a PadBlob): the pad starts
 // at once whatever its grid setting says, at (level + 1) / 16 of its level; a Toggle pad starts too (it is not switched off by the

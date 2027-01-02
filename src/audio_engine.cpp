@@ -1047,7 +1047,8 @@ public:
         reqQ_ = xQueueCreate(kMaxQueue, sizeof(IoRead));
         doneQ_ = xQueueCreate(kMaxQueue, sizeof(IoDone));
         if (!reqQ_ || !doneQ_) return false;
-        async_ = xTaskCreatePinnedToCore(readerMain, "sdRead", 6144, this, kReaderPrio, nullptr, tskNO_AFFINITY) == pdPASS;
+        // (its stack in PSRAM, 2027-01-02: 6 KB of the internal RAM back, as "pjRec" / "photo", which read the card too)
+        async_ = xTaskCreatePinnedToCoreWithCaps(readerMain, "sdRead", 6144, this, kReaderPrio, nullptr, tskNO_AFFINITY, MALLOC_CAP_SPIRAM) == pdPASS;
 #endif
         return async_;
     }
@@ -1089,6 +1090,7 @@ public:
         return true;
     }
     int pending() const override { return async_ ? inflight_ : qn_; }
+    std::atomic<int> failReads{0}, failSkip{0};   // tests: the next N reads fail (a card error)
     std::atomic<uint32_t> readUs{0}, readN{0}, readMaxUs{0}, opens{0};
     std::atomic<uint32_t> totUs{0}, totN{0}, totMaxUs{0};   // the same, never reset (the board bridge's smprdus / smprdmax)
 
@@ -1101,6 +1103,16 @@ private:
 #if SD_FD_READS
             const int fd = g_sdFdReads ? fdOf(r.file) : -1;
             if (!g_sdFdReads) { File *f = file(r.file); if (f && f->seek(r.offset)) ok = (f->read((uint8_t *)r.dst, r.bytes) == (int)r.bytes); }
+            else if (fd >= 0 && !bounce_ && lseek(fd, (off_t)r.offset, SEEK_SET) == (off_t)r.offset) {
+                // no 4 KB of internal RAM left for the buffer (2027-01-02: every read failed until a restart): a sector at a time, slower
+                uint8_t sec[512];
+                ok = true;
+                for (uint32_t done = 0; ok && done < r.bytes; done += sizeof sec) {
+                    const uint32_t n = r.bytes - done < sizeof sec ? r.bytes - done : (uint32_t)sizeof sec;
+                    ok = ::read(fd, sec, n) == (ssize_t)n;
+                    if (ok) memcpy((uint8_t *)r.dst + done, sec, n);
+                }
+            }
             else if (fd >= 0 && bounce_ && lseek(fd, (off_t)r.offset, SEEK_SET) == (off_t)r.offset) {
                 ok = true;
                 for (uint32_t done = 0; ok && done < r.bytes; ) {
@@ -1115,6 +1127,7 @@ private:
             if (f && f->seek(r.offset)) ok = (f->read((uint8_t *)r.dst, r.bytes) == (int)r.bytes);
 #endif
         }
+        if (failReads.load(std::memory_order_relaxed) > 0) { if (failSkip > 0) failSkip.fetch_sub(1); else { failReads.fetch_sub(1); ok = false; } }
         const uint32_t dt = micros() - t0;   // the [SMP] line's read time (wall time on the reader's core)
         readUs.fetch_add(dt, std::memory_order_relaxed); readN.fetch_add(1, std::memory_order_relaxed);
         totUs.fetch_add(dt, std::memory_order_relaxed); totN.fetch_add(1, std::memory_order_relaxed);
@@ -5151,6 +5164,16 @@ int audioRecTakeStems(int16_t *out, int16_t *stems, int max) {   // loop(): as a
     g_recTail.store(t, std::memory_order_release);
     return n;
 }
+uint32_t audioRecHead() { return g_recHead.load(std::memory_order_acquire); }   // the frames recorded so far (wraps)
+// loop(), the consumer: the frames before `to` dropped (never back, never past the head); the ring's next frame. REC's loop keeps the
+// last ones while it waits for its 0/L (project.inc).
+uint32_t audioRecDropTo(uint32_t to) {
+    const uint32_t h = g_recHead.load(std::memory_order_acquire), t = g_recTail.load(std::memory_order_relaxed);
+    if ((int32_t)(to - h) > 0) to = h;
+    if ((int32_t)(to - t) <= 0) return t;
+    g_recTail.store(to, std::memory_order_release);
+    return to;
+}
 int audioRecTake(int16_t *out, int max) { return audioRecTakeStems(out, nullptr, max); }   // loop(): the samples recorded since the last call (max at most)
 
 // ---- The second core (2026-12-07, the owner: "utiliser correctement l'entièreté du esp32 s3") ----
@@ -8201,11 +8224,19 @@ void stoneWindowFrames(const SmpSource &s, int32_t &st, int32_t &en) {
     if (en > frames) en = frames;
 }
 
+// A loop recorded by REC (BOUCLEnnn.wav, its tracks BOUCLEnnn_DRUMS.wav...; src/project.inc)
+bool smpIsLoopTake(const char *path) {
+    const char *b = strrchr(path, '/');
+    return !strncmp(b ? b + 1 : path, "BOUCLE", 6);
+}
 // The loop crossfade of a window loop [st, en) played forward (rev: backwards), in the source's frames: 10 ms, at most a quarter of the
 // loop. Its fade-in material comes from outside the loop (Pre) when the file has it there, else from the loop's own edge (Post).
 // Without it the wrap jumped from the window's end to its start: a click every turn (STONE's LOOP, GRANU's LOP, the owner 2026-11-18).
 void smpLoopXfade(const SmpSource &s, int32_t st, int32_t en, bool rev, PadBlob &b) {
     int32_t lo = st < en ? st : en, hi = st < en ? en : st;
+    // REC's loop looped whole (2027-01-02, the owner: "si on le loop, on entend le changement"): its end runs into its start in the file
+    // (project.inc's seam), and the Post fade below started the loop 10 ms in: every turn 10 ms short, out of time.
+    if (smpIsLoopTake(s.path) && lo == 0 && hi >= (int32_t)s.frames - 1) return;
     int32_t x = (int32_t)(s.rate ? s.rate : 48000) / 100;
     if (x > (hi - lo) / 4) x = (hi - lo) / 4;
     if (x < 1) return;
@@ -8229,6 +8260,7 @@ void stoneSendBlob(int v, const SmpSource &s, uint8_t note, bool live) {
     b.slot = s.slot;
     b.start = st; b.end = en;
     b.loop = want.loop; b.lstart = st;
+    b.soft = st == 0 && smpIsLoopTake(s.path) ? 1 : 0;
     if (b.loop) smpLoopXfade(s, st, en, false, b);
     b.tune = want.tune;
     b.tail = kStoneRelease;
@@ -8430,6 +8462,7 @@ void granExec(const GranCmd &c) {
     b.start = st; b.end = en;
     b.loop = loop; b.lstart = st;
     b.reverse = c.reverse ? 1 : 0;
+    b.soft = st == 0 && smpIsLoopTake(src->path) ? 1 : 0;
     if (loop) smpLoopXfade(*src, st, en > 1 ? en : (c.reverse ? 0 : frames), c.reverse, b);
     b.tune = ((int32_t)c.note - 69) * 256;
     b.tail = kGranRelease;
@@ -8945,6 +8978,7 @@ void audioKeyWin(uint8_t k, float vel, float f0, float f1, float from, bool loop
     b.start = st; b.end = en;
     b.loop = loop ? 1 : 0; b.lstart = st;
     b.reverse = rev ? 1 : 0;
+    b.soft = st == 0 && smpIsLoopTake(s->path) ? 1 : 0;
     b.live_window = !trig && liveWindow ? 1 : 0;      // (MICRO's knobs on a sounding key: its window moves, the key goes on)
     if (loop) smpLoopXfade(*s, st, en, rev, b);
     if (from >= 0.0f) {                               // (LOOP: from inside the window; the loop still wraps to its start)
@@ -9035,6 +9069,7 @@ float audioBusPeak(int bus) {
 bool audioKeyLoaded(uint8_t keyIdx) { return keyIdx < SAMPLE_KEY_TOTAL && srcReady(g_keySrc1[keyIdx]); }
 
 void audioTestLoadFail(int n) { g_testLoadFail = n; }
+void audioTestReadFail(int n, int skip) { g_sdStorage.failSkip = skip; g_sdStorage.failReads = n; }
 bool audioKeySourced(uint8_t keyIdx) { return keyIdx < SAMPLE_KEY_TOTAL && g_keySrc1[keyIdx] != 0; }
 
 // Where a key's load is (2026-12-24, the owner: "dans SAMPL, certains reste bloqué en LOADING..., je veux un affichage de chargement en

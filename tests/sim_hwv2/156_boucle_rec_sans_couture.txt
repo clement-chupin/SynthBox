@@ -1,0 +1,74 @@
+# 156 — REC une boucle (B1 X2) : elle se rejoue en boucle sans qu'on entende le raccord (2027-01-02, le propriétaire : « le record
+# correspondant à 8/8 step ne correspond pas exactement, ce qui fait que si on le loop, on entend le changement ») : l'horloge garde la
+# fraction de milliseconde de chaque pas (16 pas à 130 BPM = 1846 ms, pas 1840), la fin de la prise se fond dans ce qui précédait son
+# début (pas de trou à zéro aux bords), et une touche qui la boucle tourne sur sa longueur entière (elle perdait 10 ms par tour).
+realtime on
+bpm 130
+# l'horloge : 256 pas à 130 BPM = 29538 ms (les pas tronqués à la milliseconde : 29440 ms, un pas d'avance au bout de 29450)
+mode DRUMS
+wait 300
+enc B 1
+wait 200
+hwfn 1 press
+wait 29450
+expect playing == 1
+expect steps == 255
+wait 100
+expect steps == 256
+# FM1 par-dessus : des notes qui tiennent d'un tour à l'autre
+mode FM1
+wait 300
+hwbtn B2 press
+wait 2500
+hwbtn B1 down
+hwbtn B3 down
+wait 50
+hwbtn B1 up
+hwbtn B3 up
+wait 150
+hwbtn B1 press
+wait 100
+hwbtn B1 press
+wait 100
+expect pjloop >= 1
+wait 4200
+expect pjrec == 0
+# 8 pas = 923.08 ms = 40708 échantillons
+expect fm1len == 8
+expect pjrecn == 40708
+expect pjstemskept == 2
+hwfn 1 press
+wait 100
+hwfn 1 press
+wait 500
+expect playing == 0
+wavread /PROJETS/P001/BOUCLE001.wav
+expect wavok == 1
+expect wavframes == 40708
+expect wavseam < 1000
+expect wavedge > 1000
+expect wavseam < 1500
+wavread /PROJETS/P001/BOUCLE001_FM1.wav
+expect wavframes == 40708
+expect wavseam < 1000
+expect wavedge > 1000
+# dans SAMPL, en boucle : 5 tours = 4615 ms, la tête de lecture au même endroit qu'au départ (10 ms perdues par tour : 5 % plus loin)
+mode MICRO
+micdir /PROJETS/P001
+wait 300
+hwpad 0 0 press
+wait 100
+encpush B
+wait 1500
+expect micready == 1
+hwbtn B1 press
+wait 100
+expect micmode == 2
+hwpad 0 0 down
+wait 300
+expect micplay >= 330
+expect micplay <= 360
+wait 4615
+expect micplay >= 330
+expect micplay <= 360
+hwpad 0 0 up

@@ -1,6 +1,6 @@
 # src/main.cpp § GRANULAR2 STATE
 
-src/main.cpp, lines 1974-2063, 7 functions.
+src/main.cpp, lines 1975-2064, 7 functions.
 
 Calls into: [src/audio_engine.cpp § SLICER: the transients (2026-12-04)](./src_audio_engine_cpp_SLICER_the_transients_2026_12_04.md) (7), [simulator/hal/Arduino.h](./simulator_hal_Arduino_h.md) (4), [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inputs (2026-12-01, MODE_DUO)](./src_audio_engine_cpp_DUO_a_two_channel_DJ_mixer_of_the_two_inputs_2026_12_01_MOD.md) (4), [src/main.cpp § AUDIO EVENT BRIDGE](./src_main_cpp_AUDIO_EVENT_BRIDGE.md) (1)
 
@@ -8,10 +8,10 @@ Called from: [src/main.cpp § NOTE KEY AUDIO HANDLER](./src_main_cpp_NOTE_KEY_AU
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 1974 | `gran2NumSamples()` |  |  |
-| 1975 | `gran2NumSlices()` |  |  |
-| 1977 | `gran2SeqStartHead()` |  | audioGranular2SampleLenMs, audioPlayGranular2, millis |
-| 1997 | `gran2SqlStartHead()` |  | audioGranular2SampleLenMs, audioPlayGranular2, millis |
-| 2015 | `sampleSqlStartHead()` |  | audioKeyLengthMs, audioKeyLoaded, audioPlayKey, millis |
-| 2029 | `expComputeNote(float joyY)` | EXP: compute quantized MIDI note from joyY and active modifiers | abs |
-| 2052 | `expApplyFx()` | EXP: apply FX state (call after expFxMask changes) | audioPostNote, audioSetChorus, audioSetDelay, audioSetReverb, audioSetWavefold |
+| 1975 | `gran2NumSamples()` |  |  |
+| 1976 | `gran2NumSlices()` |  |  |
+| 1978 | `gran2SeqStartHead()` |  | audioGranular2SampleLenMs, audioPlayGranular2, millis |
+| 1998 | `gran2SqlStartHead()` |  | audioGranular2SampleLenMs, audioPlayGranular2, millis |
+| 2016 | `sampleSqlStartHead()` |  | audioKeyLengthMs, audioKeyLoaded, audioPlayKey, millis |
+| 2030 | `expComputeNote(float joyY)` | EXP: compute quantized MIDI note from joyY and active modifiers | abs |
+| 2053 | `expApplyFx()` | EXP: apply FX state (call after expFxMask changes) | audioPostNote, audioSetChorus, audioSetDelay, audioSetReverb, audioSetWavefold |

@@ -230,6 +230,7 @@ uint32_t simtPhoto(int k);
 void simtMediaDir(const char* path);
 extern float g_testBattV;   // main.cpp: the tests' battery (V; 0 the real reading)
 extern "C" const char* fe_inst_name(int i);   // felucca_host.c (an FM1 bank instrument's name; "" past the bank)
+void audioTestReadFail(int n, int skip);
 void audioTestLoadFail(int n);   // (audio_engine.cpp: the next N sample loads fail)
 #ifdef GRVEP_HWV2
 extern int g_simPgaDb;   // (src/hwv2/codec_es8388.cpp: the simulated PGA)
@@ -258,6 +259,7 @@ static double g_probeSec = -1.0;   // sdprobe's last length (s), the metric prob
 // wavread PATH (2026-12-25): a WAV of the card read back: wavch, wavrate, wavframes, wavbits, wavhzl / wavhzr (each side's pitch from its
 // zero crossings over the middle half), wavrmsl / wavrmsr, wavok (its header right for its size)
 static double g_wrCh = 0, g_wrRate = 0, g_wrFrames = 0, g_wrBits = 0, g_wrHz[2] = {}, g_wrRms[2] = {}, g_wrOk = 0;
+static double g_wrSeam = 0, g_wrStep = 0, g_wrEdge = 0;
 double   g_simLoad = 0.0;     // the render's cost on this PC, a share of the block (the `load` metric)
 double   g_renderNs = 0;      // real time spent rendering + running loop()
 bool     g_realtime = false;  // "realtime on": pace rendering to the wall clock (SD streaming tests)
@@ -844,6 +846,16 @@ bool run(const Line& L) {
             g_wrHz[c] = s1 > s0 ? zc * g_wrRate / (double)(s1 - s0) : 0;
         }
         if (ch == 1) { g_wrHz[1] = g_wrHz[0]; g_wrRms[1] = g_wrRms[0]; }
+        // looped whole: the step at the wrap, the file's largest step elsewhere, the level over the 2 ms around the wrap (a hole there)
+        g_wrSeam = g_wrStep = g_wrEdge = 0;
+        if (n > 1000) {
+            auto at = [&](uint32_t i) { return (double)(int16_t)g16(44 + (size_t)(i % n) * ch * 2); };
+            g_wrSeam = fabs(at(0) - at(n - 1));
+            for (uint32_t i = 1; i < n; i++) g_wrStep = fmax(g_wrStep, fabs(at(i) - at(i - 1)));
+            double e = 0; const uint32_t w = (uint32_t)g_wrRate / 1000;
+            for (uint32_t i = n - w; i < n + w; i++) e += at(i) * at(i);
+            g_wrEdge = sqrt(e / (2 * w));
+        }
         printf("  ..   l.%d: %s: %d ch %d Hz %d bits, %d frames, L %.1f Hz rms %.0f, R %.1f Hz rms %.0f%s\n", L.no, a[1].c_str(), (int)g_wrCh,
                (int)g_wrRate, (int)g_wrBits, (int)g_wrFrames, g_wrHz[0], g_wrRms[0], g_wrHz[1], g_wrRms[1], g_wrOk ? "" : " (header wrong)");
         return true;
@@ -980,6 +992,7 @@ bool run(const Line& L) {
     if (c == "micin")   { if (!need(3)) return false; g_micHz = atof(a[1].c_str()); g_micAmp = atof(a[2].c_str()); g_micUsed = true; return true; }   // micin FREQ AMP (0: off)
     if (c == "stall")   { if (!need(2)) return false; g_stallBlocks = lround(atof(a[1].c_str()) * kSampleRate / 1000.0 / kFrames); return true; }
     if (c == "wait")    { if (!need(2)) return false; waitMs(atof(a[1].c_str())); return true; }
+    if (c == "readfail") { if (!need(2)) return false; audioTestReadFail(atoi(a[1].c_str()), a.size() > 2 ? atoi(a[2].c_str()) : 0); return true; }   // readfail N [SKIP]: N of the sampler's card reads fail, after SKIP good ones
     if (c == "loadfail") { if (!need(2)) return false; audioTestLoadFail(atoi(a[1].c_str())); return true; }   // loadfail N: the next N sample loads fail
     if (c == "monoout") { if (!need(2)) return false; simtMonoOut(atoi(a[1].c_str()) ? 1 : 0, true); return true; }   // monoout 0|1: PARAM's CANAUX AUDIO
     if (c == "recfmt") { if (!need(3)) return false; simtRecFmt(atoi(a[1].c_str()), atoi(a[2].c_str())); return true; }   // recfmt 1|2 HZ: PARAM's REC CANAUX / FREQUENCE
@@ -1489,6 +1502,7 @@ bool run(const Line& L) {
         else if (what == "probesec")   v = g_probeSec;
         else if (what == "wavch")      v = g_wrCh;
         else if (what == "wavrate")    v = g_wrRate;
+        else if (what == "wavseam") v = g_wrSeam; else if (what == "wavstep") v = g_wrStep; else if (what == "wavedge") v = g_wrEdge;
         else if (what == "wavframes")  v = g_wrFrames;
         else if (what == "wavbits")    v = g_wrBits;
         else if (what == "wavok")      v = g_wrOk;

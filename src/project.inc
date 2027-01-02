@@ -700,13 +700,19 @@ static std::atomic<bool> s_pjStemPrepReq{false};  // loop(): one loop armed, ope
 static std::atomic<bool> s_pjStemReady{false};    // the task: they are open
 static std::atomic<int>  s_pjStemOn{0};           // the tracks recording (set at the loop's start)
 static int16_t* s_pjIoBuf = nullptr;              // the task's 512 frames, 2 channels at most (PSRAM)
+// A loop's seam (2027-01-02, the owner: "si on le loop, on entend le changement"): the take started and ended on a 2 ms fade to silence,
+// a hole at every turn. The last 10 ms now cross into the 10 ms heard just BEFORE the take's first frame (kept in the ring while it waits),
+// so the end runs into the start; the file's start is whole (a key starting it fades it in: PadBlob::soft).
+static constexpr uint32_t kPjSeamMax = 480;
+static uint32_t s_pjSeam = 0;                     // this loop's seam in frames (10 ms)
+static uint32_t s_pjPreN = 0;                     // its frames already taken out of the ring (the task)
 static void pjStemPath(int bus, char* p, size_t n) {
     const char* sl = strrchr(s_pjRecPath, '/');
     snprintf(p, n, "%.*s/BOUCLE%03d_%s.wav", sl ? (int)(sl - s_pjRecPath) : 0, s_pjRecPath, s_pjRecNum, kPjStemName[bus]);
 }
 static void pjStemsPrepare() {   // the task: a file per bus (those left out at the loop's start are removed at its end)
     s_pjStemPrepReq = false;
-    if (!s_pjStemBuf) s_pjStemBuf = (int16_t*)smpBigAlloc((size_t)512 * (MIX_COUNT + 1) * 2);
+    if (!s_pjStemBuf) s_pjStemBuf = (int16_t*)smpBigAlloc((size_t)(512 * (MIX_COUNT + 1) + kPjSeamMax * MIX_COUNT) * 2);   // (+ the seam's)
     if (!s_pjStemBuf) return;
     SdWriteGuard g_;
     // only the buses heard lately (all of them when none yet: the transport starts with the loop), each with a 512-byte stdio buffer
@@ -753,10 +759,13 @@ static void pjStemsStart() {   // loop(), the loop's start: the buses heard whil
     s_pjStemOn = n;
 }
 static constexpr uint32_t kPjFade = 96;   // ~2 ms
-static int16_t pjFade(int16_t x, uint32_t pos) {   // the sample at pos of the take, faded in (and out at a loop's end)
-    uint32_t d = pos;
-    if (s_pjLoop == 2 && s_pjLoopN > pos) { const uint32_t e = s_pjLoopN - 1 - pos; if (e < d) d = e; }
-    return d >= kPjFade ? x : (int16_t)((int32_t)x * (int32_t)d / (int32_t)kPjFade);
+static int16_t pjFade(int16_t x, uint32_t pos) {   // the sample at pos of a free take, faded in
+    return pos >= kPjFade ? x : (int16_t)((int32_t)x * (int32_t)pos / (int32_t)kPjFade);
+}
+static int16_t pjSeam(int16_t x, const int16_t* pre, int ch, int c, uint32_t pos) {   // the sample at pos of a loop: its last s_pjSeam frames into pre
+    if (pos + s_pjSeam < s_pjLoopN || pos >= s_pjLoopN) return x;
+    const int32_t k = (int32_t)(pos + s_pjSeam - s_pjLoopN), d = (int32_t)s_pjSeam;   // 0 .. d - 1
+    return (int16_t)(((int32_t)x * (d - 1 - k) + (int32_t)pre[k * ch + c] * (k + 1)) / d);
 }
 static void pjWriterStep() {   // the task's pass (locked): the ring's frames to the card
     if (s_pjStemPrepReq && !s_pjStemReady) pjStemsPrepare();
@@ -766,21 +775,33 @@ static void pjWriterStep() {   // the task's pass (locked): the ring's frames to
     SdWriteGuard g_;
     int16_t* const buf = s_pjIoBuf;
     for (int k = 0; k < 16; k++) {
+        int16_t* const pre = s_pjIoBuf + 512 * 2;                          // the 10 ms before the loop: the master's, the tracks'
+        int16_t* const preSt = s_pjStemBuf ? s_pjStemBuf + (size_t)512 * (MIX_COUNT + 1) : nullptr;
+        if (s_pjLoop == 2 && s_pjPreN < s_pjSeam) {
+            const int want = (int)(s_pjSeam - s_pjPreN), c = audioRecChannels();
+            const int got = on ? audioRecTakeStems(pre + (size_t)s_pjPreN * c, preSt + (size_t)s_pjPreN * on, want)
+                               : audioRecTake(pre + (size_t)s_pjPreN * c, want);
+            if (got <= 0) break;
+            s_pjPreN += (uint32_t)got;
+            continue;
+        }
         int n = on ? audioRecTakeStems(buf, s_pjStemBuf, 512) : audioRecTake(buf, 512);
         if (n <= 0) break;
         if (s_pjLoop == 2 && s_pjRecN + (uint32_t)n > s_pjLoopN) n = (int)(s_pjLoopN - s_pjRecN);
-        // a 2 ms fade at the take's start, and at a loop's end (2026-12-24, the owner: "un petit claquement au début": the take starts on
+        // a free take: a 2 ms fade at its start (2026-12-24, the owner: "un petit claquement au début": the take starts on
         // what already sounded, 3890 at its first sample)
-        const bool edge = s_pjRecN < kPjFade || (s_pjLoop == 2 && s_pjRecN + (uint32_t)n + kPjFade > s_pjLoopN);
+        const bool edge = s_pjLoop != 2 && s_pjRecN < kPjFade;
+        const bool seam = s_pjLoop == 2 && s_pjSeam && s_pjRecN + (uint32_t)n + s_pjSeam > s_pjLoopN;
         const int ch = audioRecChannels();
         if (edge) for (int f = 0; f < n * ch; f++) buf[f] = pjFade(buf[f], s_pjRecN + (uint32_t)(f / ch));
+        if (seam) for (int f = 0; f < n; f++) for (int c = 0; c < ch; c++) buf[f * ch + c] = pjSeam(buf[f * ch + c], pre, ch, c, s_pjRecN + (uint32_t)f);
         if (on) {   // each track's samples out of the frames
             int16_t* const one = s_pjStemBuf + (size_t)512 * MIX_COUNT;
             for (int i = 0; i < on; i++) {
                 const int bus = audioRecStemBus(i);
                 if (bus < 0 || !s_pjStemW[bus].active()) continue;
                 for (int f = 0; f < n; f++) one[f] = s_pjStemBuf[(size_t)f * on + i];
-                if (edge) for (int f = 0; f < n; f++) one[f] = pjFade(one[f], s_pjRecN + (uint32_t)f);
+                if (seam) for (int f = 0; f < n; f++) one[f] = pjSeam(one[f], preSt, on, i, s_pjRecN + (uint32_t)f);
                 s_pjStemW[bus].write(one, n);
             }
         }
@@ -798,7 +819,7 @@ static void pjRecTask(void*) {
 }
 #endif
 static bool pjWriterStart() {   // the task and its buffer, at the first take
-    if (!s_pjIoBuf) s_pjIoBuf = (int16_t*)smpBigAlloc(512 * 2 * 2);   // (512 frames, stereo)
+    if (!s_pjIoBuf) s_pjIoBuf = (int16_t*)smpBigAlloc((512 + kPjSeamMax) * 2 * 2);   // (512 frames, stereo; the seam's)
     if (!s_pjIoBuf) return false;
 #if defined(ESP_PLATFORM) && !defined(SIMULATOR)
     if (!s_pjMtx) {
@@ -824,9 +845,28 @@ static int pjLoopPos() {   // where the pattern is, 0..L-1
     if (currentMode == MODE_FELUCA) return fmPos(fmEd) % s_pjLoopLen;
     return (int)(((uint32_t)g_seqBars * 16u + drum2Step) % (uint32_t)s_pjLoopLen);
 }
-static void pjLoopBegin() {   // loop() (the step block), no card: 0/L, what the ring holds is from before it, dropped; the loop from now
-    pjStemsStart();                                   // (first: the frames kept after the drain below all have their tracks)
-    while (audioRecTake(g_ioScratch, 512) > 0) {}
+// Where the loop starts (2027-01-02): on the GRID, not where loop() happened to run the step: a 0/L run 10 ms late, the next one on time,
+// put the next turn's first hit at the loop's end (a double attack at the wrap). pjLoopMark(), before the step's notes, notes the
+// recording's place and the step's lateness; 2 ms more (the millisecond, a block), so a step's hit never falls before the cut.
+static uint32_t s_pjMarkHead = 0, s_pjMarkLate = 0;
+static bool s_pjPre = false;                          // the step before 0/L passed: the tracks are in the ring
+static constexpr uint32_t kPjLateMax = 30;            // ms
+static uint32_t pjLoopKeep() { return audioSampleRate() * (kPjLateMax + 14) / 1000; }   // the frames the ring keeps while it waits
+static void pjLoopMark() {
+    if (!s_pjRec || s_pjLoop != 1) return;
+    s_pjMarkHead = audioRecHead();
+    const uint32_t late = millis() - drum2LastStepMs;
+    s_pjMarkLate = late < kPjLateMax ? late : kPjLateMax;
+}
+static void pjLoopBegin() {   // loop() (the step block), no card: 0/L, the ring's older frames dropped; the loop from now
+    const uint32_t sr = audioSampleRate(), start = s_pjMarkHead - (s_pjMarkLate * sr / 1000 + sr / 500);
+    s_pjSeam = sr / 100 < kPjSeamMax ? sr / 100 : kPjSeamMax;
+    const uint32_t at = audioRecDropTo(start - s_pjSeam);
+    if ((int32_t)(at - (start - s_pjSeam)) > 0) {     // (the ring did not hold that much: a shorter seam)
+        const int32_t left = (int32_t)(start - at);
+        s_pjSeam = left > 0 ? (uint32_t)left : 0;
+    }
+    s_pjPreN = 0; s_pjPre = false;
     audioRecStemPeakReset();                          // (a track heard only before 0/L is not kept)
     s_pjRecN = 0; s_pjRecMs = millis();
     s_pjLoopN = (uint32_t)lroundf((float)s_pjLoopLen * 15.0f / bpmF() * (float)audioSampleRate());
@@ -837,11 +877,13 @@ static void pjLoopBegin() {   // loop() (the step block), no card: 0/L, what the
 // (only here, 2026-12-27: a loop started by B1's second tap or by pjTick() when the pattern was "at its step 1" began wherever in that
 // step the tap fell, 17 ms after the downbeat in the simulator: the bar's first hit cut, the next one's attack at the loop's end, every
 // slice of it off the grid. Here the step's notes are queued and nothing of them rendered yet: the loop starts on their first frame.)
-static bool s_pjSeenStop = true;   // pjTick(): the transport stopped since the last step (its first step is the loop's 0/L)
 static void pjLoopStep() {
-    const bool first = s_pjSeenStop;
-    s_pjSeenStop = false;
-    if (s_pjRec && s_pjLoop == 1 && (first || pjLoopPos() == 0)) pjLoopBegin();
+    if (!s_pjRec || s_pjLoop != 1) { s_pjPre = false; return; }
+    const int pos = pjLoopPos();
+    // (armed while stopped: the pattern's first turn is heard, the second recorded: the first one starts from silence, without the
+    //  echoes and the notes still ringing that the next turn brings, and a loop of it was heard changing at each turn)
+    if (pos == s_pjLoopLen - 1) { pjStemsStart(); s_pjPre = true; }   // (a step ahead: the tracks' 10 ms before 0/L too)
+    else if (pos == 0 && s_pjPre) pjLoopBegin();
 }
 // The take for SLICER / SAMPL at once (2026-12-27, the owner: "ça bug un peu quand je fais FM1 et/ou DRUMS > record via B1 > utiliser
 // de ce record dans le SLICER. Je veux un système robuste et optimisé"): the master take writes its .smp while it records (RecWav's live
@@ -1002,8 +1044,8 @@ static void pjButton(int i) {   // B1..B3 while the panel is open
 }
 static void pjTick() {   // loop()
     SdWriteGuard g_;
-    if (!drum2Playing) s_pjSeenStop = true;   // (one loop waiting: the transport's first step will be its 0/L, pjLoopStep())
-    if (s_pjRec && s_pjLoop == 1) while (audioRecTake(g_ioScratch, 512) > 0) {}   // (waiting for 0/L: dropped, no card)
+    if (!drum2Playing) s_pjPre = false;
+    if (s_pjRec && s_pjLoop == 1) audioRecDropTo(audioRecHead() - pjLoopKeep());   // (waiting for 0/L: dropped but the last ones, no card)
 #if !(defined(ESP_PLATFORM) && !defined(SIMULATOR))
     { PjLock l_; pjWriterStep(); }   // (the board: the task "pjRec")
 #endif

@@ -1,6 +1,6 @@
 # src/audio_engine.cpp
 
-src/audio_engine.cpp, lines 175-3147, 95 functions.
+src/audio_engine.cpp, lines 175-3160, 95 functions.
 
 > audio_engine.cpp — GrvEP-fusion facade over SevenistSynth_RitualMachine's graph-based engine (engine/core/engine.h), replacing the old AMY-backed implementation. Engine roles today: the main graph (SYNTH and friends), T303, "mod" (wavetable modes), one shared Pads instance (drums + SD sample streaming). Functions still empty are listed by tools/amy_report.py and scheduled in structure/MIGRATION_PLAN.md (goal: remove AMY). Do not add new engine slots/instances ad hoc outside that plan — each one has a real RAM/CPU cost.
 
@@ -33,75 +33,75 @@ Called from: [src/audio_engine.cpp § DUO: a two-channel DJ mixer of the two inp
 | 856 | `buildBlipGraph(GraphDesc &g, const Registry &reg)` | Blip (2026-11-25, the FX drums are 4): a pulse chirping UP two octaves to its note in ~40 ms, short. |  |
 | 887 | `buildRiseGraph(GraphDesc &g, const Registry &reg)` | Rise: noise swelling through a resonant low-pass that opens ~5 octaves (260 Hz -> 8 kHz) in ~200 ms (a riser), then its bright hiss held (loop). |  |
 | 927 | `scratchGraph()` | The graph being built (a GraphDesc is ~6KB). | arenaEngine, heap_caps_malloc, init, load, micros, pending, register_synth_modules, smpBigAlloc +3 |
-| 1218 | `buildPadsGraph(GraphDesc &g, const Registry &reg)` |  |  |
-| 1248 | `cookDrumSample(std::vector<uint8_t> &out, bool (*build)(GraphDesc &, con...)` | half: stored at 22.05 kHz (pairs averaged; | free, gc, heap_caps_free, heap_caps_malloc, note_on, render, shutdown, smp_build |
-| 1326 | `sr44(int32_t f44)` | A frame count at 44.1 kHz in this image's frames (ECO's image runs at 32 kHz, src/eco_image.cpp) |  |
-| 1330 | `srPole(float p44)` | A one-pole's pole / coefficient given at 44.1 kHz, the same time constant at this image's rate |  |
-| 1331 | `srK(float k44)` |  | srPole |
-| 1370 | `drumFnv(const uint8_t *p, size_t n)` |  |  |
-| 1375 | `drumKeepCopy(const std::vector<uint8_t> &f)` | the fallback: the file in PSRAM, kept | heap_caps_malloc |
-| 1386 | `cookAndLoadDrumSamples()` |  | clear, cookDrumSample, drumFnv, drumKeepCopy, esp_partition_erase_range, esp_partition_find_first, esp_partition_read, esp_partition_write +2 |
-| 1460 | `initPadsEngine()` |  | buildPadsGraph, err_name, heap_caps_get_free_size, heap_caps_get_largest_free_block, heap_caps_malloc, init, load, registerGrvModules +1 |
-| 1541 | `padsSetBlob(const void *data, size_t bytes)` | The commands a full queue dropped (2026-12-17, proposition 13: the Pads' posts and FM's queue): DIAG shows them, the bridge's "cmddrops"; | set_blob |
-| 1547 | `padsSetParam(int idx, int32_t v)` |  | set_param |
-| 1559 | `triggerPad(int pad, float vel)` | pad: 0..15 — 0..7 is DRUM2's own convention (KK1/SN1/HHC/CLP/BNG/OHH/CHH/RDE), 8..15 is DRUMS2/3's (BD/SD/LT/HT/RS/CP/CH/OH) — see setupPadBlobs()'s own tabl... | padsSetBlob |
-| 1618 | `sendDrumBlob(int padBlobIdx, int32_t tuneOffsetSemis, float decayMs, f...)` | The pad's blob for one hit: tune offset by (midiPitch - the pad's neutral pitch) and the decay above. | padsSetBlob |
-| 1646 | `triggerPadTuned(int padBlobIdx, float vel, int32_t tuneOffsetSemis, float...)` |  | sendDrumBlob, triggerPad |
-| 1653 | `setupPadBlobs()` |  | get, sendDrumBlob |
-| 1709 | `fxModulesInit()` |  | alloc, registerGrvDrive, registerGrvMasterFx, register_fx2_modules, register_fx_modules, register_strings_modules, register_synth_modules |
-| 1787 | `fxSinApprox(float ph)` | sin(2 pi ph), ph 0..1: a parabola pair, ~0.1 % off |  |
-| 1793 | `fxTanhR(float x)` | tanh's rational approximation (exact slope at 0) |  |
-| 1798 | `fxFloor(float x)` | The FX's per-sample helpers without a division or a libm call (the board's FX benchmark, GRVEP_FX_BENCH, 2026-11-17: a float division and floorf() a sample w... |  |
-| 1799 | `fxSin01(float x)` | fxSinApprox() for x already in 0..1 |  |
-| 1841 | `fxTanhT(float x)` |  |  |
-| 1872 | `drvClamp(float x, float m)` |  |  |
-| 1874 | `driveShape(uint8_t type, int ch, float x, float pre, float invPk)` | One sample of channel ch through the type's voicing; | drvClamp, fxFloor, fxTanhT |
-| 1964 | `fxOrderStage(uint8_t fx)` | An order entry: 0..16 the built-in FX above (the punch, R1-R3's macros, EXP), 32 + c F3's cell c (2026-12-23). |  |
-| 1991 | `libFxOn(int k)` |  | load |
-| 1992 | `fxStageOn(uint8_t st)` |  | libFxOn |
-| 2018 | `fxOrderPublish(const uint8_t *fxIdx, uint8_t count)` |  | load |
-| 2043 | `filtChunk(q15 *l, q15 *r, int n)` |  | svf_out_f, svf_tick_f |
-| 2076 | `applyMasterFx(int16_t *stereo, int frames)` |  | abs, driveShape, filtChunk, fxFloor, fxOrderStage, fxSin01, fxSinApprox, fxStageOn +5 |
-| 2398 | `applyOutputGate(int16_t *stereo, int frames)` | The master volume at OFF silences the output itself (2026-11-30, the owner: "si je règle le volume du master sur off, le synthé continue à faire du son"): th... | load |
-| 2413 | `applyMasterLimiter(int16_t *stereo, int frames)` |  | svf_out_f |
-| 2473 | `punchReadInterp(float pos, int ch)` |  |  |
-| 2482 | `punchApplyReq(const PunchReq& q)` | The audio task's side of a request (applyPunch(), at a block's start). |  |
-| 2512 | `applyPunchCrush(int16_t *stereo, int frames)` |  |  |
-| 2534 | `applyPunchLoop(int16_t *stereo, int frames)` |  | load, punchApplyReq, punchReadInterp |
-| 2590 | `applyPunch(int16_t *stereo, int frames)` | The crusher after the looper (2026-11-26, the owner: "je n'arrive pas à activer Loop 1/8 en même temps que bitcrush"): before it, a held loop replaced the cr... | applyPunchCrush, applyPunchLoop, filtChunk |
-| 2604 | `setSvfCutoffRes(SvfCoefF *coef, float cutoffHz, float resonance)` |  |  |
-| 2618 | `audioSetFxOrder(const uint8_t *fxIdx, uint8_t count)` |  | fxOrderPublish, usbAudioCardTick |
-| 2638 | `audioTestMute(bool on)` |  |  |
-| 2639 | `audioTestMuted()` |  | load |
-| 2640 | `audioTestMeasure()` |  |  |
-| 2641 | `audioTestStatsGet(AudioTestStats* out)` |  | taskENTER_CRITICAL, taskEXIT_CRITICAL |
-| 2646 | `audioTestTap(int16_t *stereo, int frames)` |  | load, taskENTER_CRITICAL, taskEXIT_CRITICAL |
-| 2685 | `prNow()` |  |  |
-| 2691 | `prNow()` | (the simulators, 2026-12-27: nanoseconds x 0.24, as the board's 240 MHz cycles; |  |
-| 2695 | `prNow()` |  |  |
-| 2700 | `audioProfTake(char *o, int n)` | "in 12 main 80 ..." in us per call of 64 frames (the budget 1451) |  |
-| 2706 | `audioOutRender(int16_t *stereo, int frames)` |  | audioEngineRenderBlock, audioTestTap, load, prNow, usbAudioCardTick |
-| 2725 | `audioLoad()` | The output's once-a-second statistics (the ESP32 one measures; | load |
-| 2731 | `reportPost(int i, const char *fmt, ...)` | The report's lines are written here, on the audio task, and printed by loop() (audioReportFlush()): a Serial.printf on the audio task blocked it ~15 ms at 11... | load |
-| 2736 | `audioReportFlush()` |  | load |
-| 2741 | `audioSideLoad()` |  | load, sideStart |
-| 2743 | `audioOutReport(const audio_out_stats_t *s)` |  | audioFeVoiceCap, audioSideLoadTake, load, reportPost |
-| 2772 | `audioOutStart()` |  | audio_out_set_report, audio_out_start, sideStart |
-| 2785 | `audioFxBenchRun(int blocks, uint32_t *avgUs, uint32_t *worstUs)` | The FX benchmark (build flag GRVEP_FX_BENCH, main.cpp's fxBenchRun()): applyMasterFx() timed alone on a synthetic signal (a three-saw chord at about -12 dBFS... | applyMasterFx, micros, vTaskDelay |
-| 2805 | `audioFxBenchStartOutput()` |  | audioOutStart |
-| 2810 | `psramMark(const char *stage)` | The PSRAM left after a stage of the start (and the largest block, what a big heap can still get): the memory map the engine-management work starts from (the ... | feHostInit, heap_caps_get_free_size, heap_caps_get_largest_free_block, rackInit |
-| 2823 | `audioBootError()` |  | audioMetalSounding, audioRateCoeffs, dxEngineInit, metalAlloc, metalCap, metalMaxVoices, metalSetCap, metalSetHalfRate +4 |
-| 2835 | `audioInit()` |  | arenaEngine, arenaInit, audioOutStart, audioRateCoeffs, bootErr, buildMainGraph, cookAndLoadDrumSamples, dxEngineInit +17 |
-| 2921 | `oscxShapeVoiceCap(SynthShape s)` |  |  |
-| 2927 | `audioAllNotesOff()` |  | all_notes_off |
-| 2932 | `audioNoteOn(uint8_t note, float velocity)` |  | note_off, note_on, oscxShapeVoiceCap |
-| 2952 | `audioNoteOff(uint8_t note)` |  | note_off |
-| 2963 | `audioSetEnvelope(const EnvParams &env)` |  | set_param |
-| 2972 | `audioSetT303Volume(float vol)` |  | set_param, t303Volume |
-| 2977 | `audioSetMonoOut(bool on)` | (PARAM's CANAUX AUDIO: MONO, above applyMasterFx()) |  |
-| 2978 | `audioMonoOut()` |  | load |
-| 2979 | `audioSetVolume(float vol)` |  | set_param, t303Volume |
-| 3029 | `audioSetShape(SynthShape shape)` |  | set_param |
-| 3060 | `audioGetShapeDefaults(SynthShape shape, float *cutoffHz, float *resonance, floa...)` | Inverse of this file's own hzToPitchUnits()/resoQ conventions, and the two hardcoded OSCX_TIMBRE literals audioSetShape() uses for SAW_FM/SUPERSAW above (200... |  |
-| 3079 | `audioSetPitchBend(float ratio)` |  | set_param |
-| 3099 | `polyBlep(float t, float dt)` |  |  |
+| 1231 | `buildPadsGraph(GraphDesc &g, const Registry &reg)` |  |  |
+| 1261 | `cookDrumSample(std::vector<uint8_t> &out, bool (*build)(GraphDesc &, con...)` | half: stored at 22.05 kHz (pairs averaged; | free, gc, heap_caps_free, heap_caps_malloc, note_on, render, shutdown, smp_build |
+| 1339 | `sr44(int32_t f44)` | A frame count at 44.1 kHz in this image's frames (ECO's image runs at 32 kHz, src/eco_image.cpp) |  |
+| 1343 | `srPole(float p44)` | A one-pole's pole / coefficient given at 44.1 kHz, the same time constant at this image's rate |  |
+| 1344 | `srK(float k44)` |  | srPole |
+| 1383 | `drumFnv(const uint8_t *p, size_t n)` |  |  |
+| 1388 | `drumKeepCopy(const std::vector<uint8_t> &f)` | the fallback: the file in PSRAM, kept | heap_caps_malloc |
+| 1399 | `cookAndLoadDrumSamples()` |  | clear, cookDrumSample, drumFnv, drumKeepCopy, esp_partition_erase_range, esp_partition_find_first, esp_partition_read, esp_partition_write +2 |
+| 1473 | `initPadsEngine()` |  | buildPadsGraph, err_name, heap_caps_get_free_size, heap_caps_get_largest_free_block, heap_caps_malloc, init, load, registerGrvModules +1 |
+| 1554 | `padsSetBlob(const void *data, size_t bytes)` | The commands a full queue dropped (2026-12-17, proposition 13: the Pads' posts and FM's queue): DIAG shows them, the bridge's "cmddrops"; | set_blob |
+| 1560 | `padsSetParam(int idx, int32_t v)` |  | set_param |
+| 1572 | `triggerPad(int pad, float vel)` | pad: 0..15 — 0..7 is DRUM2's own convention (KK1/SN1/HHC/CLP/BNG/OHH/CHH/RDE), 8..15 is DRUMS2/3's (BD/SD/LT/HT/RS/CP/CH/OH) — see setupPadBlobs()'s own tabl... | padsSetBlob |
+| 1631 | `sendDrumBlob(int padBlobIdx, int32_t tuneOffsetSemis, float decayMs, f...)` | The pad's blob for one hit: tune offset by (midiPitch - the pad's neutral pitch) and the decay above. | padsSetBlob |
+| 1659 | `triggerPadTuned(int padBlobIdx, float vel, int32_t tuneOffsetSemis, float...)` |  | sendDrumBlob, triggerPad |
+| 1666 | `setupPadBlobs()` |  | get, sendDrumBlob |
+| 1722 | `fxModulesInit()` |  | alloc, registerGrvDrive, registerGrvMasterFx, register_fx2_modules, register_fx_modules, register_strings_modules, register_synth_modules |
+| 1800 | `fxSinApprox(float ph)` | sin(2 pi ph), ph 0..1: a parabola pair, ~0.1 % off |  |
+| 1806 | `fxTanhR(float x)` | tanh's rational approximation (exact slope at 0) |  |
+| 1811 | `fxFloor(float x)` | The FX's per-sample helpers without a division or a libm call (the board's FX benchmark, GRVEP_FX_BENCH, 2026-11-17: a float division and floorf() a sample w... |  |
+| 1812 | `fxSin01(float x)` | fxSinApprox() for x already in 0..1 |  |
+| 1854 | `fxTanhT(float x)` |  |  |
+| 1885 | `drvClamp(float x, float m)` |  |  |
+| 1887 | `driveShape(uint8_t type, int ch, float x, float pre, float invPk)` | One sample of channel ch through the type's voicing; | drvClamp, fxFloor, fxTanhT |
+| 1977 | `fxOrderStage(uint8_t fx)` | An order entry: 0..16 the built-in FX above (the punch, R1-R3's macros, EXP), 32 + c F3's cell c (2026-12-23). |  |
+| 2004 | `libFxOn(int k)` |  | load |
+| 2005 | `fxStageOn(uint8_t st)` |  | libFxOn |
+| 2031 | `fxOrderPublish(const uint8_t *fxIdx, uint8_t count)` |  | load |
+| 2056 | `filtChunk(q15 *l, q15 *r, int n)` |  | svf_out_f, svf_tick_f |
+| 2089 | `applyMasterFx(int16_t *stereo, int frames)` |  | abs, driveShape, filtChunk, fxFloor, fxOrderStage, fxSin01, fxSinApprox, fxStageOn +5 |
+| 2411 | `applyOutputGate(int16_t *stereo, int frames)` | The master volume at OFF silences the output itself (2026-11-30, the owner: "si je règle le volume du master sur off, le synthé continue à faire du son"): th... | load |
+| 2426 | `applyMasterLimiter(int16_t *stereo, int frames)` |  | svf_out_f |
+| 2486 | `punchReadInterp(float pos, int ch)` |  |  |
+| 2495 | `punchApplyReq(const PunchReq& q)` | The audio task's side of a request (applyPunch(), at a block's start). |  |
+| 2525 | `applyPunchCrush(int16_t *stereo, int frames)` |  |  |
+| 2547 | `applyPunchLoop(int16_t *stereo, int frames)` |  | load, punchApplyReq, punchReadInterp |
+| 2603 | `applyPunch(int16_t *stereo, int frames)` | The crusher after the looper (2026-11-26, the owner: "je n'arrive pas à activer Loop 1/8 en même temps que bitcrush"): before it, a held loop replaced the cr... | applyPunchCrush, applyPunchLoop, filtChunk |
+| 2617 | `setSvfCutoffRes(SvfCoefF *coef, float cutoffHz, float resonance)` |  |  |
+| 2631 | `audioSetFxOrder(const uint8_t *fxIdx, uint8_t count)` |  | fxOrderPublish, usbAudioCardTick |
+| 2651 | `audioTestMute(bool on)` |  |  |
+| 2652 | `audioTestMuted()` |  | load |
+| 2653 | `audioTestMeasure()` |  |  |
+| 2654 | `audioTestStatsGet(AudioTestStats* out)` |  | taskENTER_CRITICAL, taskEXIT_CRITICAL |
+| 2659 | `audioTestTap(int16_t *stereo, int frames)` |  | load, taskENTER_CRITICAL, taskEXIT_CRITICAL |
+| 2698 | `prNow()` |  |  |
+| 2704 | `prNow()` | (the simulators, 2026-12-27: nanoseconds x 0.24, as the board's 240 MHz cycles; |  |
+| 2708 | `prNow()` |  |  |
+| 2713 | `audioProfTake(char *o, int n)` | "in 12 main 80 ..." in us per call of 64 frames (the budget 1451) |  |
+| 2719 | `audioOutRender(int16_t *stereo, int frames)` |  | audioEngineRenderBlock, audioTestTap, load, prNow, usbAudioCardTick |
+| 2738 | `audioLoad()` | The output's once-a-second statistics (the ESP32 one measures; | load |
+| 2744 | `reportPost(int i, const char *fmt, ...)` | The report's lines are written here, on the audio task, and printed by loop() (audioReportFlush()): a Serial.printf on the audio task blocked it ~15 ms at 11... | load |
+| 2749 | `audioReportFlush()` |  | load |
+| 2754 | `audioSideLoad()` |  | load, sideStart |
+| 2756 | `audioOutReport(const audio_out_stats_t *s)` |  | audioFeVoiceCap, audioSideLoadTake, load, reportPost |
+| 2785 | `audioOutStart()` |  | audio_out_set_report, audio_out_start, sideStart |
+| 2798 | `audioFxBenchRun(int blocks, uint32_t *avgUs, uint32_t *worstUs)` | The FX benchmark (build flag GRVEP_FX_BENCH, main.cpp's fxBenchRun()): applyMasterFx() timed alone on a synthetic signal (a three-saw chord at about -12 dBFS... | applyMasterFx, micros, vTaskDelay |
+| 2818 | `audioFxBenchStartOutput()` |  | audioOutStart |
+| 2823 | `psramMark(const char *stage)` | The PSRAM left after a stage of the start (and the largest block, what a big heap can still get): the memory map the engine-management work starts from (the ... | feHostInit, heap_caps_get_free_size, heap_caps_get_largest_free_block, rackInit |
+| 2836 | `audioBootError()` |  | audioMetalSounding, audioRateCoeffs, dxEngineInit, metalAlloc, metalCap, metalMaxVoices, metalSetCap, metalSetHalfRate +4 |
+| 2848 | `audioInit()` |  | arenaEngine, arenaInit, audioOutStart, audioRateCoeffs, bootErr, buildMainGraph, cookAndLoadDrumSamples, dxEngineInit +17 |
+| 2934 | `oscxShapeVoiceCap(SynthShape s)` |  |  |
+| 2940 | `audioAllNotesOff()` |  | all_notes_off |
+| 2945 | `audioNoteOn(uint8_t note, float velocity)` |  | note_off, note_on, oscxShapeVoiceCap |
+| 2965 | `audioNoteOff(uint8_t note)` |  | note_off |
+| 2976 | `audioSetEnvelope(const EnvParams &env)` |  | set_param |
+| 2985 | `audioSetT303Volume(float vol)` |  | set_param, t303Volume |
+| 2990 | `audioSetMonoOut(bool on)` | (PARAM's CANAUX AUDIO: MONO, above applyMasterFx()) |  |
+| 2991 | `audioMonoOut()` |  | load |
+| 2992 | `audioSetVolume(float vol)` |  | set_param, t303Volume |
+| 3042 | `audioSetShape(SynthShape shape)` |  | set_param |
+| 3073 | `audioGetShapeDefaults(SynthShape shape, float *cutoffHz, float *resonance, floa...)` | Inverse of this file's own hzToPitchUnits()/resoQ conventions, and the two hardcoded OSCX_TIMBRE literals audioSetShape() uses for SAW_FM/SUPERSAW above (200... |  |
+| 3092 | `audioSetPitchBend(float ratio)` |  | set_param |
+| 3112 | `polyBlep(float t, float dt)` |  |  |

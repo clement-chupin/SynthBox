@@ -87,13 +87,13 @@ expect sllen >= 1990
 expect sllen <= 2010
 expect slgrid == 16
 expect slcut1 == 0
-expect slcut2 == 250
+expect slcut2 == 125
 expect slcut3 == 500
 expect slcut4 == 750
 expect slcut5 == 1000
 expect slcut6 == 1125
-expect slcut7 == 1500
-expect slcut8 == 1750
+expect slcut7 == 1250
+expect slcut8 == 1500
 expect slcut9 == 2000
 expect slboost == 340
 expect smpconvs == 0

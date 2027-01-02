@@ -1,6 +1,6 @@
 # src/main.cpp § BOOT CHECKS (proposition 06)
 
-src/main.cpp, lines 93-106, 2 functions.
+src/main.cpp, lines 94-107, 2 functions.
 
 > A task that could not be created (no internal RAM for its stack) used to freeze the screen with no other sign. Each creation is checked; the first failure, or audioInit()'s (audioBootError()), goes to the serial port, a popup at boot and the DIAG page.
 
@@ -10,5 +10,5 @@ Called from: [src/main.cpp § SETUP](./src_main_cpp_SETUP.md) (8), [src/modes/di
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 93 | `bootTaskCheck(BaseType_t r, const char* name)` | A task that could not be created (no internal RAM for its stack) used to freeze the screen with no other sign. | heap_caps_get_free_size |
-| 98 | `bootError()` |  | audioBootError |
+| 94 | `bootTaskCheck(BaseType_t r, const char* name)` | A task that could not be created (no internal RAM for its stack) used to freeze the screen with no other sign. | heap_caps_get_free_size |
+| 99 | `bootError()` |  | audioBootError |

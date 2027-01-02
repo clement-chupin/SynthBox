@@ -1,0 +1,23 @@
+# 157 — une lecture de la carte ratée ne bloque plus un son jusqu'au redémarrage (2027-01-02, le propriétaire : « des fois, dans SAMPLE,
+# je n'arrive pas à charger des samples, mais si je reset le synthé, le sample peut être chargé ») : la lecture du début d'un fichier
+# échouée (l'en-tête lu, puis le début raté), sa place restait prise pour toujours, ni relue ni libérée. Elle est relue seule.
+sdbeat smp/a.wav 4 120
+sleep 2000
+realtime on
+mode MICRO
+micdir /smp
+wait 200
+readfail 1 1
+hwpad 0 0 press
+wait 50
+expect micbrowse == 1
+encpush B
+wait 7000
+expect micisfile == 1
+expect micretries >= 1
+expect micready == 1
+measure
+hwpad 0 0 down
+wait 300
+expect rms > 500
+hwpad 0 0 up

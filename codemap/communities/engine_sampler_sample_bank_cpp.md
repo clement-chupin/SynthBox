@@ -1,6 +1,6 @@
 # engine/sampler/sample_bank.cpp
 
-engine/sampler/sample_bank.cpp, lines 49-683, 27 functions (vendored: keep changes minimal and marked).
+engine/sampler/sample_bank.cpp, lines 49-686, 27 functions (vendored: keep changes minimal and marked).
 
 Calls into: [engine/sampler/smp_format.h](./engine_sampler_smp_format_h.md) (2)
 
@@ -25,13 +25,13 @@ Called from: [src/felucca_host.c](./src_felucca_host_c.md) (1), [src/grv_input_i
 | 289 | `SampleBank::remove_stream(Stream *s)` |  |  |
 | 296 | `SampleBank::finish_slot_heads(SampleSlot &s)` |  | free |
 | 301 | `SampleBank::complete(const IoDone &d)` |  | alloc, finish_slot_heads, free, largest_free, scan_feed, scan_finish, smp_parse_header |
-| 407 | `SampleBank::issue_admin(uint64_t now_us)` |  | alloc_job |
-| 448 | `SampleBank::desired_blocks(const StreamSnap &sn, int64_t blk[], int64_t until[])` | The blocks a stream will need, in path order, with the time (in output samples) until each is needed. |  |
-| 487 | `SampleBank::issue_streams(uint64_t now_us)` |  | alloc_job, desired_blocks |
-| 559 | `SampleBank::zero_near(int id, uint32_t frame, int dir)` |  |  |
-| 579 | `SampleBank::scan(int id)` |  |  |
-| 585 | `SampleBank::onsets(int id, Onset *out, int max)` |  |  |
-| 597 | `SampleBank::scan_feed(const q15 *data, uint32_t frames)` | The detection function: the rise of the log energy from one 256-frame window to the next. |  |
-| 621 | `SampleBank::scan_finish()` |  | alloc |
-| 639 | `SampleBank::issue_scan(uint64_t now_us)` | One step of the scan when the streams leave room: blocks held in memory (heads) at once, the others read from the card. | alloc, alloc_job, scan_feed, scan_finish |
-| 674 | `SampleBank::pump(uint64_t now_us)` |  | complete, issue_admin, issue_scan, issue_streams |
+| 410 | `SampleBank::issue_admin(uint64_t now_us)` |  | alloc_job |
+| 451 | `SampleBank::desired_blocks(const StreamSnap &sn, int64_t blk[], int64_t until[])` | The blocks a stream will need, in path order, with the time (in output samples) until each is needed. |  |
+| 490 | `SampleBank::issue_streams(uint64_t now_us)` |  | alloc_job, desired_blocks |
+| 562 | `SampleBank::zero_near(int id, uint32_t frame, int dir)` |  |  |
+| 582 | `SampleBank::scan(int id)` |  |  |
+| 588 | `SampleBank::onsets(int id, Onset *out, int max)` |  |  |
+| 600 | `SampleBank::scan_feed(const q15 *data, uint32_t frames)` | The detection function: the rise of the log energy from one 256-frame window to the next. |  |
+| 624 | `SampleBank::scan_finish()` |  | alloc |
+| 642 | `SampleBank::issue_scan(uint64_t now_us)` | One step of the scan when the streams leave room: blocks held in memory (heads) at once, the others read from the card. | alloc, alloc_job, scan_feed, scan_finish |
+| 677 | `SampleBank::pump(uint64_t now_us)` |  | complete, issue_admin, issue_scan, issue_streams |

@@ -1,6 +1,6 @@
 # src/main.cpp § GLOBAL / LOCAL VOLUME
 
-src/main.cpp, lines 7623-7814, 9 functions.
+src/main.cpp, lines 7624-7815, 9 functions.
 
 > P1's target for the current context (see gVolGlobal). P1 is an endless encoder: its turn (rawDelta) moves the current target from wherever that target is, so switching context never jumps and nothing has to be caught (the owner did not want the soft pickup, 2026-11-02). GRVEP_POT_PICKUP=1 brings the pickup back for absolute pots with end stops: the pot then only takes over a target once it reaches the stored value.
 
@@ -10,12 +10,12 @@ Called from: [src/main.cpp § DISPLAY](./src_main_cpp_DISPLAY.md) (6), [src/main
 
 | Line | Function | Description | Calls (in the repo) |
 |---|---|---|---|
-| 7623 | `gestFilled(uint8_t si, uint8_t p)` | Row 0 (sequencer 0) is DRUMS's own bank (src/modes/drums2.inc, dxGest*()), the others GEST's (g_patFilled[], gestActPat[]). | dxPatFilled |
-| 7624 | `gestActive(uint8_t si)` |  | dxCurPat |
-| 7626 | `gestRowOfSi(uint8_t si)` |  |  |
-| 7627 | `gestCols()` | the patterns the grid shows: 4 on HWV2's 4 x 4 (the owner: "une grille 4*4 uniquement"), the first board's 8 |  |
-| 7639 | `gestDrillSeq()` | the sequencer (gestSeqVol[]'s index) of the mode drilled into from GEST, else -1 | fmSi |
-| 7645 | `volTarget()` |  | gestDrillSeq, mixGainApply |
-| 7659 | `modeBus(AppMode m)` | P1 in a mode that has its own track in the mixer (MODE_MASTER, audio_engine.h's MixBus) sets that track's gain, the same one as MASTER's line (mixGainStep(),... |  |
-| 7675 | `volPotTick()` |  | audioSetOutputOpen, audioSetSampleVolume, audioSetT303Volume, audioSetVolume, gestDrillSeq, hwv2DrawBanner, millis, mixBusBanner +3 |
-| 7734 | `drawVolPopup()` |  | gestDrillSeq, hwv2DrawBanner, millis, mixBusBanner, modeBus, volTarget |
+| 7624 | `gestFilled(uint8_t si, uint8_t p)` | Row 0 (sequencer 0) is DRUMS's own bank (src/modes/drums2.inc, dxGest*()), the others GEST's (g_patFilled[], gestActPat[]). | dxPatFilled |
+| 7625 | `gestActive(uint8_t si)` |  | dxCurPat |
+| 7627 | `gestRowOfSi(uint8_t si)` |  |  |
+| 7628 | `gestCols()` | the patterns the grid shows: 4 on HWV2's 4 x 4 (the owner: "une grille 4*4 uniquement"), the first board's 8 |  |
+| 7640 | `gestDrillSeq()` | the sequencer (gestSeqVol[]'s index) of the mode drilled into from GEST, else -1 | fmSi |
+| 7646 | `volTarget()` |  | gestDrillSeq, mixGainApply |
+| 7660 | `modeBus(AppMode m)` | P1 in a mode that has its own track in the mixer (MODE_MASTER, audio_engine.h's MixBus) sets that track's gain, the same one as MASTER's line (mixGainStep(),... |  |
+| 7676 | `volPotTick()` |  | audioSetOutputOpen, audioSetSampleVolume, audioSetT303Volume, audioSetVolume, gestDrillSeq, hwv2DrawBanner, millis, mixBusBanner +3 |
+| 7735 | `drawVolPopup()` |  | gestDrillSeq, hwv2DrawBanner, millis, mixBusBanner, modeBus, volTarget |

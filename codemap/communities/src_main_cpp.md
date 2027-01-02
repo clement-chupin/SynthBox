@@ -1,6 +1,6 @@
 # src/main.cpp
 
-src/main.cpp, lines 9-64, 1 functions.
+src/main.cpp, lines 9-65, 1 functions.
 
 > A clamp that evaluates its value once: on the board Arduino's constrain() is a macro that evaluates it up to three times, and a value with a side effect (a pot's stepped(), which consumes its accumulator) then moved two or three steps, past the clamp (NOISE's K2: a palette past the table, a division by zero; METAL / MACHINE's model, MOD's shape: an index past their table).
 

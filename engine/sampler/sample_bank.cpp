@@ -364,7 +364,10 @@ void SampleBank::complete(const IoDone &d) {
     case J_HEAD: {
         SampleSlot &s = slot_[j.slot];
         if (s.state != SLOT_HEADS) break;
-        if (!d.ok) { s.state = SLOT_FAILED; break; }
+        // GrvEP-fusion (2027-01-02): nothing counted any more once a read failed (the heads left are never asked, those in flight are
+        // jobs, which can_unload() looks at): `pending` stayed above 0, can_unload() refused for good, so one failed card read left the
+        // file neither loadable again nor freed until a restart.
+        if (!d.ok) { s.pending = 0; s.state = SLOT_FAILED; break; }
         if (--s.pending == 0) finish_slot_heads(s);
         break;
     }

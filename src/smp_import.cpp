@@ -100,6 +100,7 @@ bool smpCacheValid(const char* src, const char* cache, uint8_t* wave, uint32_t* 
     if (blockPeakCount) *blockPeakCount = 0;
     File f = SD.open(cache, FILE_READ);
     if (!f) return false;
+    f.setBufferSize(512);   // (not the default 4 KB of internal RAM while the source is opened too: 400 bytes were left, 2027-01-02)
     uint8_t* hdr = static_cast<uint8_t*>(smpBigAlloc(kSmpBlockBytes));
     if (!hdr) { f.close(); return false; }
     const bool read = f.read(hdr, kSmpBlockBytes) == static_cast<int>(kSmpBlockBytes);
@@ -158,6 +159,7 @@ bool SmpImporter::begin(const char* src, const char* cache, bool normalize) {
 
     srcFile_ = new (std::nothrow) File(SD.open(src, FILE_READ));
     if (!srcFile_ || !asFile(srcFile_)) { Serial.printf("smp: %s: cannot open the source\n", src); fail(KEY_ERR_IO); return false; }
+    asFile(srcFile_).setBufferSize(512);
     srcSize_ = asFile(srcFile_).size();
     if (srcSize_ <= 44) { Serial.printf("smp: %s: empty (%u bytes)\n", src, (unsigned)srcSize_); fail(KEY_ERR_EMPTY); return false; }
     mp3_ = endsWithNoCase(src, ".mp3");

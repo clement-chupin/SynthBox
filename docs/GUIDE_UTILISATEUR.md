@@ -435,7 +435,7 @@ l'allumage par exemple), elles vont dans `/REC` comme avant. Charger un projet l
 
 **Une seule boucle : B1 deux fois** (vite) dans le panneau. Au lieu d'une prise libre, le synthé enregistre **exactement une boucle** du
 motif du mode (8, 16, 32 ou 64 pas) : en lecture, il attend le début du motif (« REC 0/16 ») puis enregistre jusqu'à « 16/16 » et
-s'arrête seul ; à l'arrêt, la boucle part avec PLAY. Si plusieurs pistes jouent (par exemple FM1 + DRUMS), tu obtiens `BOUCLE001.wav` et un
+s'arrête seul ; à l'arrêt, PLAY joue un premier tour pour lancer les sons, et le deuxième est enregistré : la boucle se rejoue sans raccord audible. Si plusieurs pistes jouent (par exemple FM1 + DRUMS), tu obtiens `BOUCLE001.wav` et un
 fichier par piste (`BOUCLE001_FM1.wav`, `BOUCLE001_DRUMS.wav`...). Chaque prise a son numéro : aucune n'en remplace une autre.
 
 **Réutiliser la prise dans SLICER ou SAMPL** (depuis le 27/12/2026) : le navigateur de SLICER propose **la dernière prise en premier**

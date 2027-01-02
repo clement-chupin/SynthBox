@@ -318,6 +318,7 @@ float audioMasterVolume();                   // the master volume (g_masterVolum
 bool audioKeyLoaded(uint8_t keyIdx);
 uint8_t audioKeyError(uint8_t keyIdx);
 bool audioKeySourced(uint8_t keyIdx);
+void audioTestReadFail(int n, int skip);   // tests: N of the sampler's card reads fail, after skip good ones
 void audioTestLoadFail(int n);   // tests: the next N sample loads fail   // a file asked on the key (false: none, or the sources' table was full)
 void audioPlayKeyWin(uint8_t keyIdx, float vel, float f0, float f1, bool loop, bool rev, float semis, float boost = 1.0f);   // MICRO: its window, loop, direction; boost: x1..x64 (a quiet take)
 void audioKeyWin(uint8_t keyIdx, float vel, float f0, float f1, float from, bool loop, bool rev, float semis, float boost, bool trig, bool liveWindow = false);   // liveWindow (trig false): the window applies to the sounding key too
@@ -437,6 +438,8 @@ void     audioRecStemsStop();
 int      audioRecStemBus(int i);                     // track i's MixBus (-1: none)
 int      audioRecStemPeak(int i);                    // its peak since the start / the reset
 void     audioRecStemPeakReset();
+uint32_t audioRecHead();
+uint32_t audioRecDropTo(uint32_t to);         // loop(): the frames before `to` dropped; the next frame's index
 int      audioRecTakeStems(int16_t *out, int16_t *stems, int max);   // as audioRecTake(), the tracks [frame][track] too
 uint32_t audioRecLost();
 float audioRecReplayBoost();   // a sample key's boost that plays an output take (REC) at the level it was heard                      // samples the ring had no room for since the start (the card too slow)

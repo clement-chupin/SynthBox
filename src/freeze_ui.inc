@@ -131,7 +131,9 @@ static void frzStep(bool fresh) {
     if (fresh) { s_fzBarMs = 0.0f; s_fzBar = 0; s_fzBarAt = drum2LastStepMs; }
     else if (drum2Step == 0) {
         const float ms = (float)(drum2LastStepMs - s_fzBarAt);
-        s_fzBarMs = ms; s_fzBarAt = drum2LastStepMs; s_fzBar++;
+        // (measured to the millisecond: the tempo's own length when it agrees, the clock keeps the fraction since 2027-01-02)
+        const float nom = 240000.0f / bpmF();
+        s_fzBarMs = fabsf(ms - nom) < 2.0f ? nom : ms; s_fzBarAt = drum2LastStepMs; s_fzBar++;
         for (int u = 0; u < FRZ_UNITS; u++) {
             FrzUi& f = s_fz[u];
             if (f.phase != FRP_READY && f.phase != FRP_ON) continue;

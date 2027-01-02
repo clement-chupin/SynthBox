@@ -571,6 +571,10 @@ the vendored engine's SampleBank + Pads (same engine instance as the drums), see
   `SampleBank`: heads keep 48 KB of the Pads heap free (`kHeadReserve`), and past that a sample streams from its start
   (one card read late) instead of failing. Board: 32 keys of a 156-file folder ready in ~5.6 s, cached; ~0.5 s a file
   more the first time (conversion). The simulator's Pads heap is the board's (576 KB since 2026-12-10). Test `35_samples_dossier`.
+- **One failed card read locked a file until a restart** (2027-01-02, the owner: "si je reset le synthé, le sample peut être chargé"):
+  `SampleBank`'s J_HEAD left `pending` above 0 on a failure, so `can_unload()` refused for good: neither read again nor freed (GrvEP-fusion
+  fix; the friend's upstream has it too, tell him). Also: no 4 KB of internal RAM for the read buffer = read a sector at a time (every read
+  failed). Runner `readfail N [SKIP]`; test `sim_hwv2/157_lecture_carte_ratee`.
 - Small `GrvEP-fusion` additions in `engine/modules/sampler_modules.*` (live tune/direction on a
   sounding pad, `PadBlob.reverse`), `SampleBank::kMaxSamples` 32→64, and in `sample_bank.cpp` the head reserve and
   the streaming fallback (above) — marked in the source.
@@ -1602,6 +1606,13 @@ notes: at the pattern's step 1 (`pjLoopPos()`; or the transport starting, `pjTic
 are written (`s_pjLoopN` samples), then the take closes itself (`pjRecFinish()`, "BOUCLE ENREGISTREE"). B1 meanwhile: stopped (waiting:
 the file removed). Tag "REC 0/16" waiting, "REC 5/16" recording. Metrics `pjloop`, `pjlooplen`, `pjrecn`, `pjloopn`; test
 `sim_hwv2/123_rec_une_boucle`.
+**The loop loops (2027-01-02**, the owner: "ne correspond pas exactement, ce qui fait que si on le loop, on entend le changement"): (1) the
+shared clock keeps each 16th's fraction of a millisecond (`s_clkFrac`; cut off, 16 steps at 130 BPM lasted 1840 ms instead of 1846); (2) no
+fade at a loop's edges: its last 10 ms cross into the 10 ms heard before its first frame (`pjSeam()`, `s_pjSeam`; the ring keeps its last
+~44 ms while it waits, the tracks start one step ahead), and it starts on the grid, not where loop() ran the step (`pjLoopMark()`); (3) a
+BOUCLEnnn file looped whole has no crossfade (`smpIsLoopTake()`; the Post fade made each turn 10 ms short), its start from silence faded
+in by `PadBlob::soft`. **Armed while stopped, the first turn is heard and the second recorded** (the first lacks what rings over from the turn before).
+Runner metrics `wavseam`, `wavstep`, `wavedge`; test `sim_hwv2/156_boucle_rec_sans_couture`.
 **The loop's tracks** (2026-12-24, the owner: "si jamais il y a plusieurs pistes, je veux qu'il y ai un .wav master, et un .wav par pistes
 jouées"): at the loop's start (`pjStemsOpen()`), the MASTER buses heard in the last loop + 1.5 s (`audioRecStemActive()`: each bus's last
 sound, kept by `mixPeakKeep()` always; nothing heard = the transport starts with the loop: all 8) are added to the record ring
@@ -2137,6 +2148,13 @@ drivers. The simulator has effectively unlimited RAM and catches none of this:
   RAM: the first version of `PSRAM_TABLE` gained nothing on the board). The boot line `[PSRAM] UI tables: N bytes (M of them in
   internal RAM)` must say 0. The map, what is left and why: `structure/RAM_BUDGET.md`
   (proposition 06). Boot failures (a task not created, an engine not loaded) go to `[BOOT] FAILED`, a popup and DIAG.
+- **The SD card's DMA cannot reach the RTC RAM, and the driver does not say so** (2027-01-02, the owner: "si je reset le synthé, le sample
+  peut être chargé"; board: SAMPL, FM1, SAMPL = every .smp refused, each header the same garbage): the 8 KB of RTC fast memory are in
+  malloc()'s heap (precompiled option); a file's stdio buffer landing there was read / written "with success" while nothing moved
+  (ESP-IDF 5.5's `sdmmc_host_check_buffer_alignment()` checks the alignment only). Probably also the earlier "writes lost without an
+  error" (files of zeros). `include/rtc_ram.h` takes all of it first thing in `setup()`: the keys' task's stack, the rest held (boot line
+  `[BOOT] RTC RAM: ... 0 free`). **Never put in MALLOC_CAP_RTCRAM anything the card reads or writes.** "sdRead"'s stack went to PSRAM and the
+  cache check's files to 512-byte buffers: SAMPL's heap 12 -> 16 KB, its minimum 5 -> 10 KB.
 - **A card that "fails" can be internal RAM** (2026-12-10, the owner: loads / recordings refused on a freshly formatted card): static RAM had grown 140 -> 153.8 KB, the heap after boot was ~11 KB with a 7.6 KB largest block, and FatFs / fopen / the SDMMC bounce buffers failed ("unreadable (err 2)", a project written as zeros). HWV2's display buffers (`shown`, `shownAttr`, `shownBg`) went to PSRAM and the cordic's six 1 KB scratches became one (`cordic_bins_scratch()`, GrvEP-fusion): static 153.1 -> 143.9 KB, "I2S running" 36 -> 45 KB, the menu's heap 20 KB (block 12 KB). Board 2026-12-10: a MICRO take recorded and replayed, a project saved, read back and loaded. Read the bridge's `heap` / `heapblk` / `heapmin` before blaming a card. **A write can be lost without an error** (2026-12-10, the owner: "je n'arrive plus à save la config dans SAMPLE" after
   many takes): FatFs's sector buffers are in PSRAM (`CONFIG_FATFS_ALLOC_PREFER_EXTRAM`), the SDMMC bounces them through internal DMA
   RAM, and with ~10 KB free the file kept its size but held zeros. `pjSaveConfig()` now reads the file back whole and compares an
